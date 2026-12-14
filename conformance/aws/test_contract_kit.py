@@ -39,8 +39,10 @@ def test_cf02_plain_mode(check, encoding, provider, driver):
     check(PlainKit(provider.channel, driver, encoding=encoding))
 
 
-def test_tfplugin6_lists_the_seven_types(provider):
+def test_tfplugin6_lists_the_types(provider):
     stub = tfplugin6_pb2_grpc.ProviderStub(provider.channel)
     names = sorted(r.type_name for r in stub.GetMetadata(tfplugin6_pb2.GetMetadata.Request()).resources)
-    assert names == ["aws_ec2_security_group", "aws_ec2_security_group_ingress", "aws_ec2_subnet", "aws_ec2_vpc",
-                     "aws_iam_role", "aws_s3_bucket", "aws_sqs_queue"]
+    assert names == ["aws_budgets_budget", "aws_codebuild_project", "aws_ec2_security_group",
+                     "aws_ec2_security_group_ingress", "aws_ec2_subnet", "aws_ec2_vpc", "aws_iam_managed_policy",
+                     "aws_iam_role", "aws_logs_log_group", "aws_s3_bucket", "aws_scheduler_schedule",
+                     "aws_secretsmanager_secret", "aws_sqs_queue"]

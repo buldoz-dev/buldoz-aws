@@ -1,7 +1,19 @@
 {
   "archive_sha256": "8d730a6305cb70a1f3de26a1d3363d89ed3a1ab812a69a88bd3f4c5693b655c5",
-  "description": "CloudFormation resource provider schemas vendored verbatim (unmodified bytes) as the input of the registry's generated layer (docs/plan/step16-registry-build.md). Licence: per upstream (AWS CloudFormation resource schemas).",
+  "description": "CloudFormation resource provider schemas vendored verbatim (unmodified bytes) as the input of the registry's generated layer (docs/plan/step16-registry-build.md). Licence: per upstream (AWS CloudFormation resource schemas). Files without their own `retrieved`/`archive_sha256` come from the archive named at the top level; the M4 infrastructure types (docs/plan/m4-infra-types.md) name theirs.",
   "files": {
+    "aws-budgets-budget.json": {
+      "sha256": "b2e94f2eb5ef7233251f3bdabecc503599976f6e65b3c91b55cb96012877a68c",
+      "typeName": "AWS::Budgets::Budget",
+      "retrieved": "2026-12-14",
+      "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
+    },
+    "aws-codebuild-project.json": {
+      "sha256": "c71c40201df3d2a68f6a572e69a56f4671d244d33d5a75bf0d69c4b8f75c7f49",
+      "typeName": "AWS::CodeBuild::Project",
+      "retrieved": "2026-12-14",
+      "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
+    },
     "aws-ec2-securitygroup.json": {
       "sha256": "ebe4642f1fb6eb6bdcff708d8a9de1e9ffa35e1a3d651da891970ff41976ca63",
       "typeName": "AWS::EC2::SecurityGroup"
@@ -18,13 +30,37 @@
       "sha256": "b2c6e7a064cf4c3dd3327e5a7841ec054009db127ec1e0f04bda28e8d3de4ce3",
       "typeName": "AWS::EC2::VPC"
     },
+    "aws-iam-managedpolicy.json": {
+      "sha256": "dca5255cf325cab22457f5bdae12e1f507c46650f3a281e5a65852625e0a8e05",
+      "typeName": "AWS::IAM::ManagedPolicy",
+      "retrieved": "2026-12-14",
+      "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
+    },
     "aws-iam-role.json": {
       "sha256": "f43e323a6b7f7e652687bf09bd0c4c2bf986b62cfc8c466b4d5e88e88c4731a1",
       "typeName": "AWS::IAM::Role"
     },
+    "aws-logs-loggroup.json": {
+      "sha256": "51171a46ee70701c365b539b0e5cefd9b94cb95c6b2d2ab96722c7931e28d107",
+      "typeName": "AWS::Logs::LogGroup",
+      "retrieved": "2026-12-14",
+      "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
+    },
     "aws-s3-bucket.json": {
       "sha256": "0bf6d010a003130e3e0a64ea2a641fb568c9ec3f6232d2e8ae0b3152cb584514",
       "typeName": "AWS::S3::Bucket"
+    },
+    "aws-scheduler-schedule.json": {
+      "sha256": "7e4f66528100a2407831515f9ab2c63625a878494389e735051d1769ae350164",
+      "typeName": "AWS::Scheduler::Schedule",
+      "retrieved": "2026-12-14",
+      "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
+    },
+    "aws-secretsmanager-secret.json": {
+      "sha256": "115930e5ea70ef399c0712344fab87abca1afada3c3d3058597aa1589e6b5a78",
+      "typeName": "AWS::SecretsManager::Secret",
+      "retrieved": "2026-12-14",
+      "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
     },
     "aws-sqs-queue.json": {
       "sha256": "2e484214f7c5fdc7f97ae2e5bce027293b2ea55776a3c133ee0326cbde8cedf6",

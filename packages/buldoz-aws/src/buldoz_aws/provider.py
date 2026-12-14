@@ -46,9 +46,11 @@ RATES = {"ec2:mutate": 20.0, "ec2:read": 50.0, "iam:mutate": 10.0, "iam:read": 2
 
 def tf_name(type_name: str) -> str:
     """``aws:AWS::SQS::Queue`` → ``aws_sqs_queue``; ``aws:AWS::EC2::SecurityGroupIngress``
-    → ``aws_ec2_security_group_ingress`` (provider local name ``aws``)."""
-    parts = type_name.split(":", 1)[1].split("::")[1:]
-    snake = []
+    → ``aws_ec2_security_group_ingress`` (provider local name ``aws``). The service is
+    lowercased whole, as Terraform names it: ``aws_codebuild_project``,
+    ``aws_secretsmanager_secret``."""
+    service, *parts = type_name.split(":", 1)[1].split("::")[1:]
+    snake = [service.lower()]
     for part in parts:
         word = ""
         for i, c in enumerate(part):

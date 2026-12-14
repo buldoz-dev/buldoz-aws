@@ -85,9 +85,15 @@ class Driver:
         """Objects carrying all ``tags``. Default: list everything, filter client-side
         (``observe.tag_filter: client``); EC2 drivers filter server-side."""
         for found in self.list_all(ctx):
-            current = tags_of(found.properties)
+            current = owned_tags(ctx.spec, found.properties)
             if all(current.get(k) == v for k, v in tags.items()):
                 yield found
+
+    def matches(self, found: Found, key: Props) -> bool:
+        """``by_natural_key``: does ``found`` carry this key? The engine keys on
+        top-level properties; a type whose natural key is nested (a budget's
+        ``Budget.BudgetName``) compares inside."""
+        return all(found.properties.get(p) == v for p, v in key.items())
 
     def read_many(self, ctx: Ctx, identifiers: list[Identifier]) -> tuple[list[Found], list[Identifier]]:
         """(found, absent) for ``by_ids``. Default: one read per identifier."""
@@ -119,6 +125,13 @@ class Driver:
 
 def tags_of(props: Props) -> dict[str, str]:
     return {t["Key"]: t["Value"] for t in props.get("Tags") or []}
+
+
+def owned_tags(spec: TypeSpec, props: Props) -> dict[str, str]:
+    """Tags of an object read back, from the type's own tag property (``Tags``,
+    or ``ResourceTags`` for budgets); none for tagless types."""
+    prop = spec.tag_property
+    return {t["Key"]: t.get("Value", "") for t in props.get(prop) or []} if prop else {}
 
 
 def tag_list(tags: dict[str, str] | Iterable[tuple[str, str]]) -> list[dict[str, str]]:

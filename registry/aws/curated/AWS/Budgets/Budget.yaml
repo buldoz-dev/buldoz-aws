@@ -1,0 +1,219 @@
+# Curated overlay for aws:AWS::Budgets::Budget on the generated CloudFormation layer (11 § Overlay files).
+type: aws:AWS::Budgets::Budget
+description: 'M4 infrastructure slice: a cost or usage limit per time unit with notifications to subscribers; no filters, planned limits or auto-adjust (docs/plan/m4-infra-types.md).'
+schema:
+  type: object
+  additionalProperties: false
+  required:
+  - Budget
+  definitions:
+    ResourceTag:
+      type: object
+      required:
+      - Key
+      - Value
+      additionalProperties: false
+      properties:
+        Key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        Value:
+          type: string
+          maxLength: 256
+    Notification:
+      type: object
+      additionalProperties: false
+      required:
+      - ComparisonOperator
+      - NotificationType
+      - Threshold
+      properties:
+        NotificationType:
+          type: string
+          enum:
+          - ACTUAL
+          - FORECASTED
+        ComparisonOperator:
+          type: string
+          enum:
+          - GREATER_THAN
+          - LESS_THAN
+          - EQUAL_TO
+        Threshold:
+          type: number
+        ThresholdType:
+          type: string
+          enum:
+          - PERCENTAGE
+          - ABSOLUTE_VALUE
+    Subscriber:
+      type: object
+      additionalProperties: false
+      required:
+      - SubscriptionType
+      - Address
+      properties:
+        SubscriptionType:
+          type: string
+          enum:
+          - EMAIL
+          - SNS
+        Address:
+          type: string
+  properties:
+    Budget:
+      type: object
+      additionalProperties: false
+      required:
+      - BudgetName
+      - BudgetType
+      - TimeUnit
+      properties:
+        BudgetName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^[^:\\]+$
+        BudgetType:
+          type: string
+          enum:
+          - COST
+          - USAGE
+        TimeUnit:
+          type: string
+          enum:
+          - DAILY
+          - MONTHLY
+          - QUARTERLY
+          - ANNUALLY
+        BudgetLimit:
+          type: object
+          additionalProperties: false
+          required:
+          - Amount
+          - Unit
+          properties:
+            Amount:
+              type: number
+            Unit:
+              type: string
+    NotificationsWithSubscribers:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+        - Notification
+        - Subscribers
+        properties:
+          Notification:
+            $ref: '#/definitions/Notification'
+          Subscribers:
+            type: array
+            minItems: 1
+            maxItems: 11
+            items:
+              $ref: '#/definitions/Subscriber'
+    ResourceTags:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/definitions/ResourceTag'
+    Id:
+      type: string
+create_only:
+- - Budget
+  - BudgetName
+- - NotificationsWithSubscribers
+read_only:
+- - Id
+derive:
+  Id:
+    cel: props.Budget.BudgetName
+identity:
+  primary:
+  - - Id
+  location: global
+  assigned: derived
+  natural_key:
+  - - Budget
+    - BudgetName
+ownership:
+  strategy: tags
+  tag_property:
+  - ResourceTags
+  tag_format: list_kv
+  tag_on_create: true
+  tag_api: separate
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: budgets:DescribeBudgets
+  read_operation: budgets:DescribeBudget
+  selectors:
+  - by_ids
+  - by_owner
+  - by_natural_key
+  - unowned_since
+  tag_filter: client
+  page_size: 100
+api_calls:
+  observe:
+  - budgets:DescribeBudgets
+  - budgets:ListTagsForResource
+  - budgets:DescribeNotificationsForBudget
+  - budgets:DescribeSubscribersForNotification
+  read:
+  - budgets:DescribeBudget
+  - budgets:ListTagsForResource
+  - budgets:DescribeNotificationsForBudget
+  - budgets:DescribeSubscribersForNotification
+  create:
+  - budgets:CreateBudget
+  - budgets:TagResource
+  update:attributes:
+  - budgets:UpdateBudget
+  update:tags:
+  - budgets:TagResource
+  - budgets:UntagResource
+  delete:
+  - budgets:DeleteBudget
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /NotificationsWithSubscribers:
+    normalize:
+    - set@1
+  /ResourceTags:
+    normalize:
+    - set@1
+    set_key:
+    - Key
+overrides:
+  description:
+    base: sha256:bb44b69d5d7ce41080190f67d1879a4703a0a2221e922fd6e9dbb932930b9c9e
+    reason: reviewed for the native AWS driver (docs/plan/m4-infra-types.md)
+  schema:
+    base: sha256:f3aaed2a3d0b514d7ce3069faef46832c01df72db98673cbd564e4f47f3e9524
+    reason: the native driver serves this reviewed subset of the CloudFormation properties (docs/plan/m4-infra-types.md)
+  create_only:
+    base: sha256:e05e408269452d83e64819c628966f6acfed89b2ef33b5d955e02ae9c1173f44
+    reason: matches the subset schema and the driver's update calls
+  read_only:
+    base: sha256:fa1636fa880aca5449a0b4edc5ffc93aa2e78a089c3b2b85ec9394423b4d2139
+    reason: matches the subset schema
+  identity:
+    base: sha256:626759397eb47c80362cae5c16476cc9da105d1b285aa99ab77df503bbc32e05
+    reason: reviewed identity (natural key / location / assignment) for the native driver
+  ownership:
+    base: sha256:c86e81232261ec8f49c0b4c670f7c650e0f35c7e36d44109e719a09ff1218c9b
+    reason: reviewed ownership strategy and tag API (docs/plan/m4-infra-types.md)
+  observe:
+    base: sha256:7e3b2e20f3c45a70ae08203efbd2e4026dbb8bbde2bf5a3315e9a763053029fc
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:f915bf5729966ee1d8832c049737afe43a8f3315397587ec1a82c4e5d87dbad1
+    reason: the calls the native driver makes

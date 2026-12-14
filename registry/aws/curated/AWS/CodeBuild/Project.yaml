@@ -1,0 +1,242 @@
+# Curated overlay for aws:AWS::CodeBuild::Project on the generated CloudFormation layer (11 § Overlay files).
+type: aws:AWS::CodeBuild::Project
+description: 'M4 infrastructure slice: one source (NO_SOURCE, GITHUB, ...), no artifacts, one environment, CloudWatch logs (docs/plan/m4-infra-types.md).'
+schema:
+  type: object
+  additionalProperties: false
+  required:
+  - Source
+  - Artifacts
+  - Environment
+  - ServiceRole
+  definitions:
+    Tag:
+      type: object
+      required:
+      - Key
+      - Value
+      additionalProperties: false
+      properties:
+        Key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        Value:
+          type: string
+          maxLength: 256
+    EnvironmentVariable:
+      type: object
+      required:
+      - Name
+      - Value
+      additionalProperties: false
+      properties:
+        Name:
+          type: string
+        Value:
+          type: string
+        Type:
+          type: string
+          enum:
+          - PLAINTEXT
+          - PARAMETER_STORE
+          - SECRETS_MANAGER
+  properties:
+    Name:
+      type: string
+      minLength: 2
+      maxLength: 150
+      pattern: ^[A-Za-z0-9][A-Za-z0-9\-_]{1,149}$
+    Description:
+      type: string
+      maxLength: 255
+    ServiceRole:
+      type: string
+    TimeoutInMinutes:
+      type: integer
+      minimum: 5
+      maximum: 2160
+    QueuedTimeoutInMinutes:
+      type: integer
+      minimum: 5
+      maximum: 480
+    Source:
+      type: object
+      additionalProperties: false
+      required:
+      - Type
+      properties:
+        Type:
+          type: string
+        Location:
+          type: string
+        BuildSpec:
+          type: string
+        GitCloneDepth:
+          type: integer
+          minimum: 0
+    SourceVersion:
+      type: string
+    Artifacts:
+      type: object
+      additionalProperties: false
+      required:
+      - Type
+      properties:
+        Type:
+          type: string
+          enum:
+          - NO_ARTIFACTS
+    Environment:
+      type: object
+      additionalProperties: false
+      required:
+      - Type
+      - Image
+      - ComputeType
+      properties:
+        Type:
+          type: string
+        Image:
+          type: string
+        ComputeType:
+          type: string
+        PrivilegedMode:
+          type: boolean
+        EnvironmentVariables:
+          type: array
+          items:
+            $ref: '#/definitions/EnvironmentVariable'
+    LogsConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        CloudWatchLogs:
+          type: object
+          additionalProperties: false
+          required:
+          - Status
+          properties:
+            Status:
+              type: string
+              enum:
+              - ENABLED
+              - DISABLED
+            GroupName:
+              type: string
+            StreamName:
+              type: string
+    Tags:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/definitions/Tag'
+    Arn:
+      type: string
+create_only:
+- - Name
+read_only:
+- - Arn
+derive:
+  Arn:
+    cel: '''arn:'' + partition + '':codebuild:'' + region + '':'' + account + '':project/'' + props.Name'
+write_only: null
+identity:
+  primary:
+  - - Name
+  location: regional
+  assigned: derived
+  natural_key:
+  - - Name
+ownership:
+  strategy: tags
+  tag_property:
+  - Tags
+  tag_format: list_kv
+  tag_on_create: true
+  tag_api: separate
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: codebuild:ListProjects
+  read_operation: codebuild:BatchGetProjects
+  selectors:
+  - by_ids
+  - by_owner
+  - by_natural_key
+  - unowned_since
+  tag_filter: client
+  page_size: 100
+api_calls:
+  observe:
+  - codebuild:ListProjects
+  - codebuild:BatchGetProjects
+  read:
+  - codebuild:BatchGetProjects
+  create:
+  - codebuild:CreateProject
+  - iam:PassRole
+  update:attributes:
+  - codebuild:UpdateProject
+  - iam:PassRole
+  update:tags:
+  - codebuild:BatchGetProjects
+  - codebuild:UpdateProject
+  delete:
+  - codebuild:DeleteProject
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /Name:
+    autoname:
+      charset: '[A-Za-z0-9_-]'
+      case: any
+      max_len: 150
+      suffix_len: 7
+  /ServiceRole:
+    normalize:
+    - arn_or_name@1
+    consistency:
+      after: aws:AWS::IAM::Role
+      retry:
+      - Invalid
+      for: PT1M
+  /TimeoutInMinutes:
+    default: 60
+  /QueuedTimeoutInMinutes:
+    default: 480
+  /Tags:
+    normalize:
+    - set@1
+    set_key:
+    - Key
+overrides:
+  description:
+    base: sha256:39cf1c07701776c2be9ca6b908a0a0754f582e3c9fbf8098f4bdb604eebf8c96
+    reason: reviewed for the native AWS driver (docs/plan/m4-infra-types.md)
+  schema:
+    base: sha256:04ef3f93cc3233a56dfa3549b98b93e79e5821fa215cb894921c37926885d3b1
+    reason: the native driver serves this reviewed subset of the CloudFormation properties (docs/plan/m4-infra-types.md)
+  create_only:
+    base: sha256:7493d676a9345aaa1a8063588bdeb623dacd55cc3754a25005611718d3b54521
+    reason: matches the subset schema and the driver's update calls
+  read_only:
+    base: sha256:323c1c92a3c8d34f5a1cdc60576204cd779de05e383bbd940bbea50bcbc38e80
+    reason: matches the subset schema
+  identity:
+    base: sha256:e2903f2b865b9e0c30f49a4da5e3e6f6928a1de840c09d2a61cf41f3814684fa
+    reason: reviewed identity (natural key / location / assignment) for the native driver
+  ownership:
+    base: sha256:864cb3c37a5a2803315c05cc16367ea3b4516aad1f781e57f33ce8e09b1f66ff
+    reason: reviewed ownership strategy and tag API (docs/plan/m4-infra-types.md)
+  observe:
+    base: sha256:e1f5aeff785fac0b399f7fc159cac323da7dd5899da220057328f762580232f1
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:b88cb223ec200088527a2e99804f72bc7ce18af47223d2b51af70d41a994e6ec
+    reason: the calls the native driver makes
+  write_only:
+    base: sha256:5caf693bb18019d7c0e2d004ff14ae7bbca5c442a1ecff6f721a614d91dde736
+    reason: Triggers (webhooks) is not served by the native driver
