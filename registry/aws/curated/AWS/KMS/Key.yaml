@@ -1,0 +1,142 @@
+# Curated overlay for aws:AWS::KMS::Key on the generated CloudFormation layer (11 § Overlay files).
+type: aws:AWS::KMS::Key
+description: 'Drafted from the CloudFormation handler (docs/plan/m2-native-mapping.md, mappings/SOURCES.md): description, enabled, rotation, key policy, usage, spec and tags. A deleted key is scheduled for deletion after the 7-day minimum and reads as gone at once (PendingDeletion). Not served: multi-region, external origin, rotation period, policy lockout bypass.'
+schema:
+  type: object
+  additionalProperties: false
+  definitions:
+    Tag:
+      type: object
+      required:
+      - Key
+      - Value
+      additionalProperties: false
+      properties:
+        Key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        Value:
+          type: string
+          maxLength: 256
+  properties:
+    Description:
+      type: string
+      maxLength: 8192
+    Enabled:
+      type: boolean
+    EnableKeyRotation:
+      type: boolean
+    KeyPolicy:
+      type: object
+    KeyUsage:
+      type: string
+      enum: [ENCRYPT_DECRYPT, SIGN_VERIFY, GENERATE_VERIFY_MAC, KEY_AGREEMENT]
+    KeySpec:
+      type: string
+      enum: [SYMMETRIC_DEFAULT, RSA_2048, RSA_3072, RSA_4096, ECC_NIST_P256, ECC_NIST_P384, ECC_NIST_P521,
+             ECC_SECG_P256K1, HMAC_224, HMAC_256, HMAC_384, HMAC_512]
+    Tags:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/definitions/Tag'
+    Arn:
+      type: string
+    KeyId:
+      type: string
+create_only:
+- - KeyUsage
+- - KeySpec
+write_only: null
+observe:
+  bulk: true
+  list_operation: kms:ListKeys
+  read_operation: kms:DescribeKey
+  selectors:
+  - by_ids
+  - by_owner
+  - unowned_since
+  tag_filter: client
+  page_size: 1000
+api_calls:
+  observe:
+  - kms:ListKeys
+  - kms:DescribeKey
+  - kms:GetKeyPolicy
+  - kms:GetKeyRotationStatus
+  - kms:ListResourceTags
+  read:
+  - kms:DescribeKey
+  - kms:GetKeyPolicy
+  - kms:GetKeyRotationStatus
+  - kms:ListResourceTags
+  create:
+  - kms:CreateKey
+  - kms:EnableKeyRotation
+  - kms:DisableKey
+  update:attributes:
+  - kms:EnableKey
+  - kms:DisableKey
+  - kms:EnableKeyRotation
+  - kms:DisableKeyRotation
+  - kms:UpdateKeyDescription
+  - kms:PutKeyPolicy
+  update:tags:
+  - kms:TagResource
+  - kms:UntagResource
+  delete:
+  - kms:ScheduleKeyDeletion
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /Enabled:
+    default: true
+  /EnableKeyRotation:
+    default: false
+  /KeyPolicy:
+    normalize:
+    - iam_policy@1
+    provider_computed: true  # left out: the account's default key policy (no static default)
+  /Tags:
+    normalize:
+    - set@1
+    set_key:
+    - Key
+  /Origin: null
+  /MultiRegion: null
+  /BypassPolicyLockoutSafetyCheck: null
+  /RotationPeriodInDays: null
+overrides:
+  description:
+    base: sha256:df895de2a65dcc316d7f2b1830eafbb8c3cc9d6b4bb258404a126a5eba8fec48
+    reason: reviewed for the native mapping (docs/plan/m2-native-mapping.md)
+  schema:
+    base: sha256:7503f5e9de8adf41ee0d490eac1298bf4a4a134fa6b70594b0b0cd0833e20ed5
+    reason: the native mapping serves this reviewed subset of the CloudFormation properties (mappings/AWS/KMS/Key.yaml)
+  write_only:
+    base: sha256:25f8620a5ca26487733c49dd7a99e6ec1f1039e2cc8726dd4b0dabda19a4f882
+    reason: the write-only properties are not in the served subset
+  observe:
+    base: sha256:f24201ad5c0a032346181eec642fc381ee5529b685862c8688e80096da154ad4
+    reason: selectors and operations the native mapping serves
+  api_calls:
+    base: sha256:c1f5565586006f13ac6bf0610b8ba18faa25e3e1879984997adb4f8db9ca9a86
+    reason: the calls the native mapping makes
+  properties/KeyPolicy:
+    base: sha256:5174351214cb500aeffcda730e528b703a44837324204509348e524acd4e647d
+    reason: the upstream default is a string template with placeholders; the policy is an object compared as an IAM policy
+  properties/Origin:
+    base: sha256:d3437059e5ef386ca9609f6b57bd2c38d7a67896b7c707ade25ec9a693e06345
+    reason: property not in the native mapping's schema
+  properties/MultiRegion:
+    base: sha256:66e191bd86a67e381d283cab5be05fb118848b39b84d8f58720cb979afaeee36
+    reason: property not in the native mapping's schema
+  properties/BypassPolicyLockoutSafetyCheck:
+    base: sha256:66e191bd86a67e381d283cab5be05fb118848b39b84d8f58720cb979afaeee36
+    reason: property not in the native mapping's schema
+  properties/RotationPeriodInDays:
+    base: sha256:4e0ead746b02da20ebf4e5b0e5c57cd85f4267467203b44a24347bea7321da92
+    reason: property not in the native mapping's schema

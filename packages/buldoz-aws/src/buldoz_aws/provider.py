@@ -129,11 +129,15 @@ class Extension(FakeExtension):
             return super().Identify(request, context)
         spec = self._spec(request.type, context)
         desired = from_jv(request.desired) or {}
-        if spec.assigned != "derived" or not all(k in desired for k in spec.primary):
-            return pb.IdentifyResponse(unknown_until_create=pb.IdentifyResponse.UnknownUntilCreate())
-        identifier = {k: desired[k] for k in spec.primary}
+        instance = instance_of(request.backend)
+        driver = DRIVERS.get(spec.name)
+        identifier = driver.plan_identifier(instance, desired) if driver and spec.assigned == "derived" else None
+        if identifier is None:
+            if spec.assigned != "derived" or not all(k in desired for k in spec.primary):
+                return pb.IdentifyResponse(unknown_until_create=pb.IdentifyResponse.UnknownUntilCreate())
+            identifier = {k: desired[k] for k in spec.primary}
         return pb.IdentifyResponse(found=pb.IdentifyResponse.Found(
-            pid=pid_for(spec, instance_of(request.backend), identifier), identifier=jv(identifier)))
+            pid=pid_for(spec, instance, identifier), identifier=jv(identifier)))
 
     def _observe_one(self, rid: int, spec, instance: dict[str, Any], req, cloud=None) -> Iterator:
         cloud = cloud or self._cloud()

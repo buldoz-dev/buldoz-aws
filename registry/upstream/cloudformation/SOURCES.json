@@ -1,6 +1,6 @@
 {
   "archive_sha256": "8d730a6305cb70a1f3de26a1d3363d89ed3a1ab812a69a88bd3f4c5693b655c5",
-  "description": "CloudFormation resource provider schemas vendored verbatim (unmodified bytes) as the input of the registry's generated layer (docs/plan/step16-registry-build.md). Licence: per upstream (AWS CloudFormation resource schemas). Files without their own `retrieved`/`archive_sha256` come from the archive named at the top level; the M4 infrastructure types (docs/plan/m4-infra-types.md) name theirs.",
+  "description": "CloudFormation resource provider schemas vendored verbatim (unmodified bytes) as the input of the registry's generated layer (docs/plan/step16-registry-build.md). Licence: per upstream (AWS CloudFormation resource schemas). Files without their own `retrieved`/`archive_sha256` come from the archive named at the top level; the M4 infrastructure types (docs/plan/m4-infra-types.md) and the types drafted from mappings (docs/plan/m2-native-mapping.md) name theirs.",
   "files": {
     "aws-budgets-budget.json": {
       "sha256": "b2e94f2eb5ef7233251f3bdabecc503599976f6e65b3c91b55cb96012877a68c",
@@ -40,6 +40,12 @@
       "sha256": "f43e323a6b7f7e652687bf09bd0c4c2bf986b62cfc8c466b4d5e88e88c4731a1",
       "typeName": "AWS::IAM::Role"
     },
+    "aws-kms-key.json": {
+      "sha256": "41e3e32bfd5bbbe353b5675bd683a324c765862e1ab539bcec61b79b70cf77fc",
+      "typeName": "AWS::KMS::Key",
+      "retrieved": "2026-12-14",
+      "archive_sha256": "ad8c5c922c06719029cee5b864cf857b98e6ae629d973c8df86f5d2e112248a8"
+    },
     "aws-logs-loggroup.json": {
       "sha256": "51171a46ee70701c365b539b0e5cefd9b94cb95c6b2d2ab96722c7931e28d107",
       "typeName": "AWS::Logs::LogGroup",
@@ -61,6 +67,12 @@
       "typeName": "AWS::SecretsManager::Secret",
       "retrieved": "2026-12-14",
       "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
+    },
+    "aws-sns-topic.json": {
+      "sha256": "a0974e5654c0b5953b937c77d4d57691817b70f1361ec5d1db7c4e0749b9df39",
+      "typeName": "AWS::SNS::Topic",
+      "retrieved": "2026-12-14",
+      "archive_sha256": "ad8c5c922c06719029cee5b864cf857b98e6ae629d973c8df86f5d2e112248a8"
     },
     "aws-sqs-queue.json": {
       "sha256": "2e484214f7c5fdc7f97ae2e5bce027293b2ea55776a3c133ee0326cbde8cedf6",

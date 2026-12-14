@@ -44,5 +44,5 @@ def test_tfplugin6_lists_the_types(provider):
     names = sorted(r.type_name for r in stub.GetMetadata(tfplugin6_pb2.GetMetadata.Request()).resources)
     assert names == ["aws_budgets_budget", "aws_codebuild_project", "aws_ec2_security_group",
                      "aws_ec2_security_group_ingress", "aws_ec2_subnet", "aws_ec2_vpc", "aws_iam_managed_policy",
-                     "aws_iam_role", "aws_logs_log_group", "aws_s3_bucket", "aws_scheduler_schedule",
-                     "aws_secretsmanager_secret", "aws_sqs_queue"]
+                     "aws_iam_role", "aws_kms_key", "aws_logs_log_group", "aws_s3_bucket", "aws_scheduler_schedule",
+                     "aws_secretsmanager_secret", "aws_sns_topic", "aws_sqs_queue"]

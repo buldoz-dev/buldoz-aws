@@ -440,3 +440,76 @@ def test_type_and_call_error_tables_override_the_provider_table(aws):
     with pytest.raises(CloudError) as raised:
         driver.delete(ctx, {"QueueUrl": QUEUE})
     assert raised.value.error_class == "Transient"
+
+
+# --------------------------------------------------------------------------- drafted: SNS topic, KMS key
+
+TOPIC = "arn:aws:sns:eu-west-3:123456789012:events"
+
+
+def test_a_create_identifier_without_out_is_known_at_plan():
+    """Identify PLAN: SNS builds its ARN from the name; SQS needs the create response."""
+    sns, sqs = MAPPED["aws:AWS::SNS::Topic"], MAPPED["aws:AWS::SQS::Queue"]
+    assert sns.plan_identifier(INSTANCE, {"TopicName": "events"}) == {"TopicArn": TOPIC}
+    assert sns.plan_identifier(INSTANCE, {}) is None
+    assert sqs.plan_identifier(INSTANCE, {"QueueName": "jobs"}) is None
+
+
+def test_topic_update_sets_one_attribute_per_call_with_cleared_values(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::SNS::Topic")
+    sns = aws.stub("sns")
+    for name, value in (("DisplayName", "Events"), ("ContentBasedDeduplication", "true"),
+                        ("TracingConfig", "PassThrough")):
+        sns.add_response("set_topic_attributes", {}, {"TopicArn": TOPIC, "AttributeName": name,
+                                                      "AttributeValue": value})
+    driver.update(ctx, {"TopicArn": TOPIC},
+                  {"DisplayName": "Events", "ContentBasedDeduplication": True, "TracingConfig": None},
+                  Found({"TopicArn": TOPIC}, {"TracingConfig": "Active"}))
+
+
+KEY = "1234abcd-12ab-34cd-56ef-1234567890ab"
+KEY_ARN = f"arn:aws:kms:eu-west-3:123456789012:key/{KEY}"
+
+
+def _key_metadata(**extra):
+    return {"KeyMetadata": {"KeyId": KEY, "Arn": KEY_ARN, "Enabled": True, "KeyState": "Enabled",
+                            "KeyManager": "CUSTOMER", "KeySpec": "SYMMETRIC_DEFAULT", **extra}}
+
+
+def test_key_created_disabled_turns_rotation_on_before_disabling(aws):
+    """The handler's order: rotation cannot change on a disabled key."""
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    kms.add_response("create_key", _key_metadata(), {"Description": "d", "Tags": [
+        {"TagKey": "team", "TagValue": "x"}]})
+    kms.add_response("enable_key_rotation", {}, {"KeyId": KEY})
+    kms.add_response("disable_key", {}, {"KeyId": KEY})
+    props = {"Description": "d", "Enabled": False, "EnableKeyRotation": True}
+    assert driver.create(ctx, props, {"team": "x"}, None) == {"KeyId": KEY}
+
+
+def test_key_pending_deletion_reads_as_gone_and_a_second_delete_is_not_found(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    kms.add_response("describe_key", _key_metadata(Enabled=False, KeyState="PendingDeletion"), {"KeyId": KEY})
+    with pytest.raises(CloudError) as raised:
+        driver.read(ctx, {"KeyId": KEY})
+    assert raised.value.error_class == "NotFound"
+    kms.add_client_error("schedule_key_deletion", "KMSInvalidStateException", http_status_code=400)
+    with pytest.raises(CloudError) as raised:
+        driver.delete(ctx, {"KeyId": KEY})
+    assert raised.value.error_class == "NotFound"
+
+
+def test_key_read_skips_rotation_for_asymmetric_keys_and_decodes_the_policy(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    kms.add_response("describe_key", _key_metadata(KeySpec="RSA_2048", KeyUsage="SIGN_VERIFY",
+                                                   CreationDate=dt.datetime(2026, 1, 1)), {"KeyId": KEY})
+    kms.add_response("get_key_policy", {"Policy": '{"Version": "2012-10-17"}'}, {"KeyId": KEY,
+                                                                                 "PolicyName": "default"})
+    kms.add_response("list_resource_tags", {"Tags": [{"TagKey": "team", "TagValue": "x"}]}, {"KeyId": KEY})
+    found = driver.read(ctx, {"KeyId": KEY})
+    assert found.properties["KeyPolicy"] == {"Version": "2012-10-17"}
+    assert found.properties["EnableKeyRotation"] is False  # not asked: asymmetric keys do not rotate
+    assert found.properties["Tags"] == [{"Key": "team", "Value": "x"}]

@@ -207,6 +207,16 @@ class MappedDriver(Driver):
                         self._apply_entry(ctx, entry, identifier, current, changes, "create")
         return identifier
 
+    def plan_identifier(self, instance: dict[str, Any], desired: Props) -> Identifier | None:
+        """``create.identifier`` when it needs only the desired properties and the
+        instance (no ``out``): the identity is then known at plan (05 identify PLAN)."""
+        env = {"instance": {"partition": "aws", **instance}, "props": dict(desired)}
+        identifier = evaluate(self.doc["create"]["identifier"], env)
+        if not identifier or any(v is None for v in identifier.values()) or \
+                set(identifier) != set(self.doc["create"]["identifier"]):
+            return None
+        return identifier
+
     def _check_not_foreign(self, ctx: Ctx, identifier: Identifier, tags: dict[str, str] | None,
                            rule: Mapping[str, Any]) -> None:
         """The create API answered with an existing object instead of failing (SQS

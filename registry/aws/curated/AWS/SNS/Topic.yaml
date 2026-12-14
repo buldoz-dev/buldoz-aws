@@ -1,0 +1,142 @@
+# Curated overlay for aws:AWS::SNS::Topic on the generated CloudFormation layer (11 § Overlay files).
+type: aws:AWS::SNS::Topic
+description: 'Drafted from the CloudFormation handler (docs/plan/m2-native-mapping.md, mappings/SOURCES.md): name, display name, KMS key, FIFO, signature version, tracing and tags; subscriptions, data-protection, archive and delivery-logging policies are not served.'
+schema:
+  type: object
+  additionalProperties: false
+  definitions:
+    Tag:
+      type: object
+      required:
+      - Key
+      - Value
+      additionalProperties: false
+      properties:
+        Key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        Value:
+          type: string
+          maxLength: 256
+  properties:
+    TopicName:
+      type: string
+      pattern: ^[A-Za-z0-9_-]{1,251}(\.fifo)?$
+      maxLength: 256
+    DisplayName:
+      type: string
+      maxLength: 100
+    KmsMasterKeyId:
+      type: string
+    FifoTopic:
+      type: boolean
+    ContentBasedDeduplication:
+      type: boolean
+    SignatureVersion:
+      type: string
+      enum: ['1', '2']
+    TracingConfig:
+      type: string
+      enum: [Active, PassThrough]
+    Tags:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/definitions/Tag'
+    TopicArn:
+      type: string
+derive:
+  TopicArn:
+    cel: '''arn:'' + partition + '':sns:'' + region + '':'' + account + '':'' + props.TopicName'
+identity:
+  primary:
+  - - TopicArn
+  location: regional
+  assigned: derived
+  natural_key:
+  - - TopicName
+ownership:
+  strategy: tags
+  tag_property:
+  - Tags
+  tag_format: list_kv
+  tag_on_create: true
+  tag_api: separate
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: sns:ListTopics
+  read_operation: sns:GetTopicAttributes
+  selectors:
+  - by_ids
+  - by_owner
+  - by_natural_key
+  - unowned_since
+  tag_filter: client
+  page_size: 100
+api_calls:
+  observe:
+  - sns:ListTopics
+  - sns:GetTopicAttributes
+  - sns:ListTagsForResource
+  read:
+  - sns:GetTopicAttributes
+  - sns:ListTagsForResource
+  create:
+  - sns:CreateTopic
+  - sns:TagResource
+  - sns:ListTagsForResource
+  update:attributes:
+  - sns:SetTopicAttributes
+  update:tags:
+  - sns:TagResource
+  - sns:UntagResource
+  delete:
+  - sns:DeleteTopic
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /TopicName:
+    autoname:
+      charset: '[A-Za-z0-9_-]'
+      case: any
+      max_len: 256
+      suffix_len: 7
+      ending:
+        text: .fifo
+        when:
+          cel: has(props.FifoTopic) && props.FifoTopic
+  /FifoTopic:
+    default: false
+  /ContentBasedDeduplication:
+    default: false
+  /KmsMasterKeyId:
+    normalize:
+    - arn_or_name@1
+  /Tags:
+    normalize:
+    - set@1
+    set_key:
+    - Key
+overrides:
+  description:
+    base: sha256:597bf37865e1a09bbf45196db164915950117dfe64841c4cacf222ec279c26b2
+    reason: reviewed for the native mapping (docs/plan/m2-native-mapping.md)
+  schema:
+    base: sha256:dd376604000c3aaaa0ed146b47f76fccdbd02aa9149b001324d1b5b9b80bce81
+    reason: the native mapping serves this reviewed subset of the CloudFormation properties (mappings/AWS/SNS/Topic.yaml)
+  identity:
+    base: sha256:303fc0a8ce83af2f3763bbb7d36eebdae988690fefca948de44c5c5ce3131173
+    reason: the topic ARN is derived from the name (partition, region, account), natural key TopicName
+  ownership:
+    base: sha256:6c7164d16b7b1df34799b525ec8c2cfe378f2a67574aaf48887b4ca07fb0d53d
+    reason: CreateTopic is idempotent by name (natural_key)
+  observe:
+    base: sha256:9848925ac9da169ab6a0830bbf2706ff9eb552061d96e5aa3d6d70255ccb174c
+    reason: selectors and operations the native mapping serves
+  api_calls:
+    base: sha256:8bb88ce7783ee5b4dfa1e7a476fba46fdff66ff66fb845a76e6036b9dbcc88dc
+    reason: the calls the native mapping makes
