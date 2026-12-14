@@ -18,7 +18,7 @@ repository is on disk). The token is never logged.
 
 Usage::
 
-    python report.py --secret-id buldoz-nightly/github-app --repo buldoz-dev/buldoz-aws \\
+    python report.py --secret-id buldoz-bootstrap/github-app --repo buldoz-dev/buldoz-aws \\
         --sha <commit> --engine <buldoz commit> --junit results.xml --sweep sweep.json [--url <build url>]
 """
 
@@ -28,6 +28,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -104,6 +105,17 @@ def installation_token(app: dict[str, Any], *, repository: str, transport: Trans
     return body["token"]
 
 
+def pem(text: str) -> str:
+    """The private key as PEM again when the console's key/value editor joined
+    its lines: header, base64 body in 64-column lines, footer."""
+    match = re.search(r"-----BEGIN ([A-Z ]+)-----(.*?)-----END \1-----", text, re.S)
+    if not match:
+        raise GitHubError("private_key: no PEM block (-----BEGIN … KEY-----)")
+    body = re.sub(r"\s+", "", match.group(2))
+    lines = [body[i:i + 64] for i in range(0, len(body), 64)]
+    return "\n".join([f"-----BEGIN {match.group(1)}-----", *lines, f"-----END {match.group(1)}-----", ""])
+
+
 def app_from_secret(secret_id: str, region: str | None = None) -> dict[str, Any]:
     import botocore.session
 
@@ -112,7 +124,7 @@ def app_from_secret(secret_id: str, region: str | None = None) -> dict[str, Any]
     missing = {"app_id", "installation_id", "private_key"} - set(app)
     if missing:
         raise GitHubError(f"secret {secret_id}: missing {sorted(missing)}")
-    return app
+    return {**app, "private_key": pem(app["private_key"])}
 
 
 class GitHub:

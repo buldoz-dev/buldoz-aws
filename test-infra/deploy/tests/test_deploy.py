@@ -5,6 +5,8 @@ docs/plan/m4-real-aws.md § Checks."""
 from __future__ import annotations
 
 import json
+import shlex
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -187,3 +189,25 @@ def test_a_local_store_is_refused(monkeypatch, capsys):
 def test_the_nightly_buildspec_checks_out_the_deployed_commit():
     spec = (Path(deploy.ROOT) / "nightly" / "buildspec.yml").read_text("utf-8")
     assert 'fetch -q --depth 1 "https://github.com/$PROVIDER_REPO.git" "$PROVIDER_REF"' in spec
+
+
+@pytest.mark.skipif(not (shutil.which("jq") and shutil.which("openssl")), reason="jq or openssl missing")
+@pytest.mark.parametrize("spec", ["deploy/buildspec.yml", "nightly/buildspec.yml"])
+def test_the_buildspecs_rebuild_a_flattened_key(tmp_path, spec):
+    """The bash twin of report.pem: the key as the console's key/value editor stores it."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    text = (Path(deploy.ROOT) / spec).read_text("utf-8")
+    snippet = text[text.index("        pem=$("):text.index("        unset pem")]
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    original = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
+                                 serialization.NoEncryption()).decode()
+    for value in (original, " ".join(original.split("\n")).strip()):
+        app = json.dumps({"private_key": value})
+        script = f"set -euo pipefail\napp={shlex.quote(app)}\nkey={tmp_path}/key.pem\n{snippet}\n"
+        subprocess.run(["bash", "-c", script], check=True)
+        assert (tmp_path / "key.pem").read_text() == original
+        signed = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(tmp_path / "key.pem")], input=b"x",
+                                capture_output=True, check=True)
+        assert len(signed.stdout) == 256

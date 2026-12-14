@@ -340,7 +340,14 @@ Resources:
                   app=$(aws secretsmanager get-secret-value --secret-id "$GITHUB_APP_SECRET" \
                         --query SecretString --output text)
                   key=$(mktemp) && chmod 600 "$key"
-                  jq -r .private_key <<<"$app" > "$key"
+                  # The PEM as pasted in the console's key/value editor may have lost its line
+                  # breaks: rebuild it (header, base64 body in 64-column lines, footer).
+                  pem=$(jq -r .private_key <<<"$app")
+                  kind=$(sed -nE 's/.*-----BEGIN ([A-Z ]+)-----.*/\1/p' <<<"$pem" | head -n 1)
+                  { echo "-----BEGIN $kind-----"
+                    sed -E 's/-----(BEGIN|END) [A-Z ]+-----//g' <<<"$pem" | tr -d ' \t\r\n' | fold -w 64; echo
+                    echo "-----END $kind-----"; } > "$key"
+                  unset pem
                   now=$(date +%s)
                   unsigned="$(printf '{"alg":"RS256","typ":"JWT"}' | b64url).$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' \
                              $((now - 60)) $((now + 540)) "$(jq -r .app_id <<<"$app")" | b64url)"
