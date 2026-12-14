@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Nightly against the engine's main (not the pin): an engine change that
+  # breaks this provider shows up within a day (README § Development).
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
 
 jobs:
   test:
@@ -16,11 +21,15 @@ jobs:
         with:
           path: buldoz-aws
 
-      # The engine repository, at the commit pinned in BULDOZ_REV (private:
-      # read-only deploy key of buldoz-dev/buldoz).
-      - name: Read the pinned engine commit
+      # The engine repository (private: read-only deploy key of buldoz-dev/buldoz),
+      # at the commit pinned in BULDOZ_REV, or main for the nightly run. The
+      # lock file records the engine packages as path dependencies, so the
+      # nightly run re-locks instead of `--locked`.
+      - name: Choose the engine commit
         id: pin
-        run: echo "rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "${{ github.event_name }}" = schedule ]; then echo "rev=main" >> "$GITHUB_OUTPUT"
+          else echo "rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         with:
           repository: buldoz-dev/buldoz
@@ -42,7 +51,7 @@ jobs:
           for i in $(seq 1 30); do curl -s -o /dev/null localhost:19566 && break; sleep 1; done
 
       - working-directory: buldoz-aws
-        run: uv sync --locked
+        run: uv sync ${{ github.event_name == 'schedule' && '' || '--locked' }}
       - working-directory: buldoz-aws
         run: uvx ruff check packages conformance
       - working-directory: buldoz-aws

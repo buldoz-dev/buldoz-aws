@@ -13,8 +13,14 @@ registry bundle (CloudFormation schemas + curated overlays).
 | `conformance/aws` | the full AWS suite on Floci: contract kit, engine lifecycle, drift, rebuild, credentials, secrets, Cloud Control, faults |
 | `docs/plan` | M2 (native provider) and M3 (Cloud Control, fault proxy) plans |
 
-The engine's own CI runs one AWS smoke test against a pinned commit of this
-repository; the thorough AWS testing lives here.
+The engine repository never depends on this one: all AWS testing lives here.
+CI runs the suite against the engine commit pinned in `BULDOZ_REV` on every
+push, and nightly against the engine's `main`.
+
+When a test here reveals a behaviour the engine must handle (an error path, a
+retry or consistency pattern), the engine's fake provider learns to reproduce
+it and an engine test covers it there (engine `docs/specs/m0/07-conformance.md`
+§ Fake backend); the case stays here too, naming that engine test.
 
 ## Development
 
