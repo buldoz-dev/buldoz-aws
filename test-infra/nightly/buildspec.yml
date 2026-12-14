@@ -15,7 +15,7 @@ env:
   shell: bash
   variables:
     BULDOZ_TEST_REAL_AWS: "1"
-    BULDOZ_TEST_STORE_ID: bdztnightly
+    BULDOZ_TEST_STORE_ID: buldoznightlytests22222222
     PROVIDER_REPO: buldoz-dev/buldoz-aws
     ENGINE_REPO: buldoz-dev/buldoz
     UV_VERSION: "0.9.5"

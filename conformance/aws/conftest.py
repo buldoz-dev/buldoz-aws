@@ -63,7 +63,7 @@ NAME_PREFIX = "bdzt"
 ROLE_PATH = "/buldoz-test/"
 # One store id for every real-AWS test store: the nightly sweep finds leftovers by
 # their `buldoz:managed-by` marker (test-infra/nightly/sweep.py).
-REAL_STORE_ID = os.environ.get("BULDOZ_TEST_STORE_ID", "bdztnightly")
+REAL_STORE_ID = os.environ.get("BULDOZ_TEST_STORE_ID", "buldoznightlytests22222222")
 
 # Tests that only make sense on Floci, by node id prefix (module or module::test).
 FLOCI_ONLY = {

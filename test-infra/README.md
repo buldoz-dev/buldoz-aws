@@ -32,16 +32,20 @@ aws s3control put-public-access-block --account-id <account> --public-access-blo
   BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 
 # 1. First apply on a local SQLite store, with a fixed store id
-uv run bdz state init --store-id buldoz-test-infra
-uv run bdz plan --out first.bdz-plan          # review it
-uv run bdz apply first.bdz-plan
+#    (a store id is 26 characters of a-z and 2-7; this one is the stack's for good)
+uv run bdz state init --store-id m2gza2chktjdn7z6vmuvdztsad
+uv run bdz plan --out .                       # review it; writes test-infra.<hash>.bdz-plan
+uv run bdz apply test-infra.*.bdz-plan
+rm test-infra.*.bdz-plan
 
 # 2. Move the state into the bucket it just created: same store id, rows rebuilt
 #    from the ownership tags (the schedule, untagged, by its name from the program)
 export BULDOZ_STORE="s3://buldoz-test-infra-<account>/test-infra?region=eu-west-1"
-uv run bdz state init --store-id buldoz-test-infra
+uv run bdz state init --store-id m2gza2chktjdn7z6vmuvdztsad
 uv run bdz state rebuild
-uv run bdz plan                               # expect no change
+uv run bdz apply --yes                        # no cloud change: writes the stack's exports,
+                                              # which rebuild does not restore
+uv run bdz plan                               # expect "No changes."
 rm -r .buldoz                                 # the SQLite store is no longer the truth
 ```
 

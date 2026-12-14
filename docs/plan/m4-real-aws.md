@@ -38,7 +38,7 @@ types, added in parallel by `docs/plan/m4-infra-types.md`.
 | switch | `BULDOZ_TEST_FLOCI_ENDPOINT` | `BULDOZ_TEST_REAL_AWS=1` + `BULDOZ_TEST_AWS_ACCOUNT` |
 | credentials | fixed test keys | ambient (the CodeBuild role) |
 | region | eu-west-3 | `BULDOZ_TEST_AWS_REGION`, default eu-west-1 |
-| store id | random per test | `BULDOZ_TEST_STORE_ID`, default `bdztnightly` |
+| store id | random per test | `BULDOZ_TEST_STORE_ID`, default `buldoznightlytests22222222` |
 
 Real AWS is refused unless explicitly enabled: both switches together are an
 error, a missing or malformed account id is an error, and STS
@@ -47,7 +47,7 @@ session exits with code 4). With no switch, every test is skipped.
 
 On real AWS, names carry the `bdzt` prefix, roles live under `/buldoz-test/`,
 stacks are suffixed with the run id, and every object carries
-`buldoz:managed-by=bdztnightly`, so the sweep finds whatever a crashed test
+`buldoz:managed-by=buldoznightlytests22222222`, so the sweep finds whatever a crashed test
 left. Floci-only tests are skipped on real AWS ◆ (`FLOCI_ONLY` in the
 conftest, each with its reason): fault injection (the proxy fronts Floci
 only), the account-mismatch and per-phase-identity tests (Floci's per-key
@@ -59,9 +59,9 @@ swept yet).
 ## Sweep
 
 `sweep.py` lists the tagging API (and IAM roles under `/buldoz-test/`, which
-the tagging API does not cover) for `buldoz:managed-by=bdztnightly`, groups by
+the tagging API does not cover) for `buldoz:managed-by=buldoznightlytests22222222`, groups by
 `buldoz:stack`, and for each stack writes a throwaway project declaring only
-the AWS backend, runs `bdz state init --store-id bdztnightly`,
+the AWS backend, runs `bdz state init --store-id buldoznightlytests22222222`,
 `bdz state rebuild`, `bdz apply --destroy --yes`, then lists again. What is
 still there is reported as left over. The sweep is Buldoz's own
 ownership-and-rebuild model used for cleanup: a leftover means a delete or a

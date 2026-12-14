@@ -4,6 +4,7 @@ of a stack a test left behind."""
 from __future__ import annotations
 
 import os
+import secrets
 import shutil
 import sys
 import uuid
@@ -12,7 +13,7 @@ from pathlib import Path
 import pytest
 import sweep
 
-STORE = "bdztsweeptest"
+STORE = "buldozsweeptests2222222222"  # a store id: 26 of a-z, 2-7
 
 
 class FakeTagging:
@@ -92,7 +93,7 @@ def test_sweep_destroys_a_left_over_stack_on_floci(tmp_path, monkeypatch):
                AWS_EC2_METADATA_DISABLED="true")
     for key, value in env.items():
         monkeypatch.setenv(key, value)
-    store_id = STORE + uuid.uuid4().hex[:6]
+    store_id = STORE[:20] + "".join(secrets.choice("abcdefghijklmnopqrstuvwxyz234567") for _ in range(6))
     run_id = "bdzt" + uuid.uuid4().hex[:8]
     stack = f"net-{run_id}"
     store = str(tmp_path / "state.db")

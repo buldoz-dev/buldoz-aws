@@ -2,7 +2,7 @@
 real-AWS tests left behind, found through Buldoz's own ownership markers.
 
 Every real-AWS test store carries one store id (``BULDOZ_TEST_STORE_ID``,
-default ``bdztnightly``), so every object a test created is tagged
+default ``buldoznightlytests22222222``), so every object a test created is tagged
 ``buldoz:managed-by=<that id>`` and ``buldoz:stack=<the test's stack>``.
 For each stack found:
 
@@ -158,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--account", required=True)
     parser.add_argument("--region", default="eu-west-1")
-    parser.add_argument("--store-id", default=os.environ.get("BULDOZ_TEST_STORE_ID", "bdztnightly"))
+    parser.add_argument("--store-id", default=os.environ.get("BULDOZ_TEST_STORE_ID", "buldoznightlytests22222222"))
     parser.add_argument("--bdz", default="bdz", help="the bdz command (split on spaces)")
     parser.add_argument("--bundle", help="AWS registry bundle (default: the installed buldoz_aws one)")
     parser.add_argument("--out", help="write the JSON report here (default stdout)")

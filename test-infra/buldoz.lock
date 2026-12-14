@@ -1,0 +1,10 @@
+{
+  "entries": {},
+  "lock_version": 1,
+  "registries": {
+    "aws": {
+      "root": "sha256:698194d7a97d8986880df225d5a78b239b71fc4ccf12e1150d0fb71940b460dd",
+      "version": "2026.12.1"
+    }
+  }
+}
