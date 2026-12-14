@@ -1,89 +1,188 @@
 # Test infrastructure
 
 The nightly run of `conformance/aws` on real AWS, in the standalone test
-account (eu-west-1), defined as a Buldoz program. Design, costs and security:
+account (eu-west-1). Design, trust chain, costs:
 [docs/plan/m4-real-aws.md](../docs/plan/m4-real-aws.md).
 
-| Path | What |
-|---|---|
-| `main.py`, `buldoz.toml` | the stack `test-infra`: state bucket, GitHub App secret, log group, runner role + policy, CodeBuild project, scheduler role + policy + schedule, budget |
-| `policies.py` | the IAM documents (what the tests may do), unit-tested |
-| `nightly/buildspec.yml` | the CodeBuild job: token → checkout → tests → sweep → report |
-| `nightly/sweep.py` | destroys what the tests left, found by Buldoz ownership tags |
-| `nightly/report.py` | commit status `nightly-aws` + one issue per failure streak |
+Two layers:
 
-`main.py` needs the M4 types (`aws.iam.ManagedPolicy`, `aws.logs.LogGroup`,
-`aws.codebuild.Project`, `aws.scheduler.Schedule`,
-`aws.secretsmanager.Secret`, `aws.budgets.Budget`).
+| Path | What | Changed by |
+|---|---|---|
+| `bootstrap.cfn.yaml` | CloudFormation stack `buldoz-bootstrap`: state bucket, **ceiling** (permissions boundary), deploy role + CodeBuild project `buldoz-bootstrap-deploy` + its log group, the nightly schedule, the GitHub App secret (empty), the budget | the account owner, by hand, rarely |
+| `main.py`, `policies.py`, `buldoz.toml` | Buldoz stack `test-infra`: runner role (bounded by the ceiling) + policy, CodeBuild project `buldoz-nightly-aws` + log group | a merge to `main`; applied every night by the deploy job |
+| `deploy/buildspec.yml` | the deploy job: token → checkout → `deploy.py` (embedded in the template: a test keeps them equal) | with the template |
+| `deploy/deploy.py` | init the store (first run) → plan → refuse deletes/replaces → apply → GitHub status → start the nightly | a merge to `main` |
+| `nightly/buildspec.yml` | the nightly job: token → checkout → tests → sweep → report | a merge to `main` |
+| `nightly/sweep.py`, `nightly/report.py` | cleanup by ownership tags; status `nightly-aws` + one issue per failure streak | a merge to `main` |
 
-## Bootstrap (once, by hand, with admin credentials)
+Every night: the schedule starts `buldoz-bootstrap-deploy`, which applies
+`test-infra` from `main` and, if that worked, starts `buldoz-nightly-aws` on
+the same commit.
 
-CodeBuild cannot create the role it runs as, so the first apply is local.
-`<account>` is the test account id, never committed.
+The owner signs in as **root** (no SSO, no IAM user), so everything below is
+done in the AWS console; nothing needs credentials on the laptop, nor
+CloudShell. The console links are pinned to **eu-west-1**; if one opens in
+another region, switch with the region selector in the top bar to
+*Europe (Ireland) eu-west-1* (IAM and Budgets are global).
+
+## 1. Root hygiene (once)
+
+1. [Security credentials](https://us-east-1.console.aws.amazon.com/iam/home#/security_credentials):
+   *Multi-factor authentication (MFA)* → *Assign MFA device* (a passkey or an
+   authenticator app). Keep a second device or the recovery path at hand.
+2. Same page, *Access keys*: there must be none. Delete any you find; never
+   create one: the automation runs on roles, nothing needs a root key.
+3. [S3 → Block Public Access settings for this account](https://s3.console.aws.amazon.com/s3/settings?region=eu-west-1):
+   *Edit* → tick *Block all public access* → *Save changes* → type `confirm`.
+4. Sign in as root only to update the bootstrap stack (rare) or start a build
+   by hand.
+
+## 2. Create the bootstrap stack (once; updates the same way)
+
+From your local buldoz-aws checkout (the template is never published):
+
+1. Open [CloudFormation → Create stack (eu-west-1)](https://eu-west-1.console.aws.amazon.com/cloudformation/home?region=eu-west-1#/stacks/create).
+   The stack refuses any other region (rule `IrelandOnly`: "switch the
+   console region to Europe (Ireland) eu-west-1").
+2. *Prepare template*: **Choose an existing template**; *Template source*:
+   **Upload a template file** → *Choose file* → `test-infra/bootstrap.cfn.yaml`
+   → *Next*. (The console keeps the uploaded file in a private
+   `cf-templates-…` bucket it creates.)
+3. *Specify stack details*: stack name **`buldoz-bootstrap`**. Parameters:
+   - *BudgetEmail*: the address for the budget alerts (required);
+   - *BudgetUsd*: `20` (proposal) — monthly budget of the account;
+   - *ScheduleExpression* `cron(30 2 * * ? *)` and *ScheduleTimezone*
+     `Europe/Paris`: when the nightly deploy + run starts;
+   - *GitHubOwner* `buldoz-dev`, *ProviderRepo* `buldoz-aws`, *EngineRepo*
+     `buldoz`: keep.
+
+   → *Next*.
+4. *Configure stack options*: leave tags and permissions empty (the stack
+   runs as you). Under *Stack creation options* (or *Termination protection*),
+   choose **Activate** termination protection. → *Next*.
+5. *Review*: at the bottom, tick **"I acknowledge that AWS CloudFormation
+   might create IAM resources with custom names."** → *Submit*.
+6. Wait for `CREATE_COMPLETE` (about a minute). The **Outputs** tab lists
+   `StateBucket`, `StoreUrl`, `CeilingArn`, `DeployProject`,
+   `GitHubAppSecretName`, `GitHubAppSecretArn`. You need none of them by hand:
+   the deploy project already carries them.
+
+If termination protection was not set at creation:
+[stacks](https://eu-west-1.console.aws.amazon.com/cloudformation/home?region=eu-west-1#/stacks)
+→ select `buldoz-bootstrap` → *Stack actions* → *Edit termination
+protection* → *Activate*.
+
+**Updating** (a new template version): same list → select `buldoz-bootstrap`
+→ *Update* → *Replace existing template* → *Upload a template file* → the
+new file → *Next* through the pages (parameters keep their values) → tick the
+IAM acknowledgement → *Submit*. The state bucket and the secret's value
+survive updates (the bucket is `Retain`; the template never holds the value).
+
+Alternative, with credentials of the account at hand (not the owner's path):
 
 ```sh
-cd buldoz-aws/test-infra          # buldoz (the engine) checked out beside buldoz-aws
-export AWS_PROFILE=<admin profile of the test account>
-export BULDOZ_CONFIG_AWS__ACCOUNT=<account>
-export BULDOZ_CONFIG_BUDGET_EMAIL=<address for budget alerts>
-
-# 0. Account guard rails the program does not manage
-aws s3control put-public-access-block --account-id <account> --public-access-block-configuration \
-  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-
-# 1. First apply on a local SQLite store, with a fixed store id
-#    (a store id is 26 characters of a-z and 2-7; this one is the stack's for good)
-uv run bdz state init --store-id m2gza2chktjdn7z6vmuvdztsad
-uv run bdz plan --out .                       # review it; writes test-infra.<hash>.bdz-plan
-uv run bdz apply test-infra.*.bdz-plan
-rm test-infra.*.bdz-plan
-
-# 2. Move the state into the bucket it just created: same store id, rows rebuilt
-#    from the ownership tags (the schedule, untagged, by its name from the program)
-export BULDOZ_STORE="s3://buldoz-test-infra-<account>/test-infra?region=eu-west-1"
-uv run bdz state init --store-id m2gza2chktjdn7z6vmuvdztsad
-uv run bdz state rebuild
-uv run bdz apply --yes                        # no cloud change: writes the stack's exports,
-                                              # which rebuild does not restore
-uv run bdz plan                               # expect "No changes."
-rm -r .buldoz                                 # the SQLite store is no longer the truth
+aws cloudformation deploy --region eu-west-1 --stack-name buldoz-bootstrap \
+  --template-file test-infra/bootstrap.cfn.yaml --capabilities CAPABILITY_NAMED_IAM \
+  --parameter-overrides BudgetEmail=<address>
+aws cloudformation update-termination-protection --region eu-west-1 \
+  --stack-name buldoz-bootstrap --enable-termination-protection
 ```
 
-`bdz state migrate` is not a store-to-store copy (it upgrades row schemas in
-place), hence `init --store-id` + `rebuild` (proposal: a `bdz state copy`).
+## 3. GitHub App (once)
 
-## GitHub App
+1. [buldoz-dev → Settings → Developer settings → GitHub Apps → New GitHub App](https://github.com/organizations/buldoz-dev/settings/apps/new):
+   - *GitHub App name* `buldoz-nightly`; *Homepage URL*
+     `https://github.com/buldoz-dev/buldoz-aws`;
+   - *Webhook*: untick **Active**;
+   - *Repository permissions*: **Contents: Read-only**, **Commit statuses:
+     Read and write**, **Issues: Read and write** (Metadata: Read-only is
+     added by GitHub);
+   - *Where can this GitHub App be installed?* **Only on this account** →
+     *Create GitHub App*.
+2. On the App's page: note the **App ID**; at the bottom, *Private keys* →
+   *Generate a private key*: a `.pem` file downloads.
+3. *Install App* (left menu) → *Install* next to buldoz-dev → **Only select
+   repositories**: `buldoz` and `buldoz-aws` → *Install*. The page you land
+   on ends with `/installations/<number>`: that number is the **installation
+   id**.
 
-Create it in the buldoz-dev organization settings → Developer settings →
-GitHub Apps → New:
+   App permissions apply to every selected repository; each token the jobs
+   mint is narrowed further: contents read on both for the checkout, statuses
+   and issues on buldoz-aws only for the reports.
+4. Optional: [buldoz-aws → Labels → New label](https://github.com/buldoz-dev/buldoz-aws/labels)
+   `nightly-aws` (the reports find their issue by title if the label is
+   missing).
 
-- **Name** `buldoz-nightly`; homepage: the repository URL; **Webhook**: off.
-- **Repository permissions**: Contents *read*, Commit statuses *read & write*,
-  Issues *read & write* (Metadata *read* is implied).
-- **Where can it be installed**: only this account.
+## 4. Put the App's key in the secret (once; again to rotate)
 
-Then *Install* it on buldoz-dev, **only select repositories**: `buldoz` and
-`buldoz-aws`. Note the App id (App settings page) and the installation id (the
-number at the end of the installation's settings URL), and generate a private
-key (`.pem`). Each token the job mints is narrowed further: contents read for
-the checkout; statuses and issues on buldoz-aws only for the report.
+1. Open [Secrets Manager → `buldoz-bootstrap/github-app` (eu-west-1)](https://eu-west-1.console.aws.amazon.com/secretsmanager/secret?name=buldoz-bootstrap%2Fgithub-app&region=eu-west-1)
+   (output `GitHubAppSecretName`).
+2. *Overview* → *Secret value* → **Set secret value** (on an existing value:
+   *Retrieve secret value* → *Edit*).
+3. **Key/value** tab, three rows:
 
-Put the key in the secret, then delete the file:
+   | Key | Value |
+   |---|---|
+   | `app_id` | the App ID |
+   | `installation_id` | the installation id |
+   | `private_key` | the whole content of the `.pem` file, `-----BEGIN` to `END … KEY-----` |
+
+   The field drops the key's line breaks; the jobs rebuild them. → *Save*.
+4. Delete the `.pem` file from your computer (and from the trash). A new key
+   later: generate it on the App page, replace `private_key` the same way,
+   then delete the old key on the App page.
+
+## 5. First deploy (once; by hand later whenever you want)
+
+1. Open [CodeBuild → `buldoz-bootstrap-deploy` (eu-west-1)](https://eu-west-1.console.aws.amazon.com/codesuite/codebuild/projects/buldoz-bootstrap-deploy/history?region=eu-west-1)
+   → **Start build** (top right).
+2. The first build creates everything in `test-infra` (`applied: 4 create`)
+   and ends with `nightly started: buldoz-nightly-aws:1`.
+
+A plan that deletes or replaces something is refused (proposal). When that is
+intended: *Start build* ▸ **Start build with overrides** → *Environment
+variables override* → add `BULDOZ_DEPLOY_ALLOW_DESTRUCTIVE` = `1` → *Start
+build*. The runner role is also `protect`-ed: deleting or replacing it needs a
+change in `main.py` first.
+
+## 6. What to check
+
+- The deploy build: [history](https://eu-west-1.console.aws.amazon.com/codesuite/codebuild/projects/buldoz-bootstrap-deploy/history?region=eu-west-1)
+  → the build → *Build logs*: the plan as `bdz` renders it, then
+  `{"ok": true, "summary": "applied: …"}` and `nightly started: …`. The same
+  lines in [CloudWatch Logs `/buldoz/buldoz-bootstrap-deploy`](https://eu-west-1.console.aws.amazon.com/cloudwatch/home?region=eu-west-1#logsV2:log-groups/log-group/$252Fbuldoz$252Fbuldoz-bootstrap-deploy).
+- The nightly build: [`buldoz-nightly-aws` history](https://eu-west-1.console.aws.amazon.com/codesuite/codebuild/projects/buldoz-nightly-aws/history?region=eu-west-1)
+  (logs in `/buldoz/buldoz-nightly`).
+- On GitHub, the [commits of buldoz-aws main](https://github.com/buldoz-dev/buldoz-aws/commits/main):
+  the deployed commit carries the statuses **`deploy-test-infra`**
+  ("test-infra applied: …") and **`nightly-aws`** ("real AWS: N passed, …");
+  click the mark next to the commit to see them and their log links.
+- An open issue **"Nightly real-AWS run failing"** (label `nightly-aws`) while
+  deploys or nights are red: one per failure streak, a comment per red run,
+  closed by the next green night.
+- A build that fails before its checkout (secret empty or wrong, GitHub
+  down) reports nothing on GitHub: it is red in the CodeBuild history only.
+- The budget mails *BudgetEmail* at 80 % of the month's spend and at 100 %
+  forecast.
+
+## Changing the infrastructure
+
+- New types under test, wider runner permissions: `policies.py` (and
+  `main.py`), merged to `main`, applied the next night (or start a deploy).
+  The ceiling caps whatever the runner policy says, and every role the
+  runner or the tests create must carry it as boundary (the ceiling refuses
+  any other `CreateRole`), so no new role escapes it.
+- The deploy flow (`deploy/buildspec.yml`), the ceiling, the deploy role, the
+  schedule, the budget: `bootstrap.cfn.yaml` (keep `deploy/buildspec.yml`
+  embedded verbatim), then a stack update (§ 2).
+
+## Checks
 
 ```sh
-jq -n --arg app_id <app id> --arg installation_id <installation id> --rawfile private_key app.pem \
-  '{app_id: $app_id, installation_id: $installation_id, private_key: $private_key}' \
-| aws secretsmanager put-secret-value --region eu-west-1 --secret-id buldoz-nightly/github-app \
-    --secret-string file:///dev/stdin
-shred -u app.pem
-gh label create nightly-aws --repo buldoz-dev/buldoz-aws --description "nightly real-AWS run"
+uvx cfn-lint test-infra/bootstrap.cfn.yaml
+uv run pytest -q test-infra          # template limits, deploy flow, policies, report, sweep
 ```
 
-## Running it
-
-- The schedule starts the job every night at 02:30 Europe/Paris (30-minute
-  window). By hand: `aws codebuild start-build --project-name buldoz-nightly-aws`.
-- Results: the `nightly-aws` status on the tested buldoz-aws commit, and an
-  open issue labelled `nightly-aws` while nights are red.
-- Later changes to this stack: `bdz plan --out` / `bdz apply <plan>` with the
-  S3 store, from the same admin profile.
+Rehearsal on Floci (CloudFormation there creates every resource but the
+budget, which it stubs, and ignores `Rules`): docs/plan/m4-real-aws.md
+§ Checks.

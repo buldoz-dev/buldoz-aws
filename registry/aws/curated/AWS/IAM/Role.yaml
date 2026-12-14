@@ -36,6 +36,8 @@ schema:
       maximum: 43200
     Path:
       type: string
+    PermissionsBoundary:
+      type: string
     Tags:
       type: array
       uniqueItems: true
@@ -80,6 +82,7 @@ observe:
 api_calls:
   observe:
   - iam:ListRoles
+  - iam:GetRole
   - iam:ListRoleTags
   read:
   - iam:GetRole
@@ -95,6 +98,8 @@ api_calls:
   update:attributes:
   - iam:UpdateAssumeRolePolicy
   - iam:UpdateRole
+  - iam:PutRolePermissionsBoundary
+  - iam:DeleteRolePermissionsBoundary
 timeouts:
   create: PT2M
   update: PT2M

@@ -16,7 +16,10 @@ if case != "empty":
     trust = {"Version": "2012-10-17", "Statement": [{
         "Effect": "Allow", "Action": "sts:AssumeRole",
         "Principal": {"Service": ["codebuild.amazonaws.com", "scheduler.amazonaws.com"]}}]}
-    role = aws.iam.Role("runner", role_name=f"runner-{run}", assume_role_policy_document=trust)
+    boundary = config.get("role_boundary")  # the ceiling on real AWS (conformance/aws/conftest.py)
+    role = aws.iam.Role("runner", role_name=f"runner-{run}", path=config.get("role_path") or "/",
+                        assume_role_policy_document=trust,
+                        **({"permissions_boundary": boundary} if boundary else {}))
     actions = ["logs:CreateLogStream", "logs:PutLogEvents"] + (["codebuild:StartBuild"] if update else [])
     aws.iam.ManagedPolicy("runner-policy", managed_policy_name=f"runner-{run}", roles=[role.role_name],
                           policy_document={"Version": "2012-10-17", "Statement": [

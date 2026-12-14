@@ -195,3 +195,13 @@ def test_a_dropped_label_still_finds_the_streak_by_title(tmp_path):
     first = run(gh, tmp_path, failures=1)
     second = run(gh, tmp_path, failures=1)
     assert second["action"] == "commented" and second["issue"] == first["issue"] and len(gh.issues) == 1
+
+
+def test_a_key_pasted_without_line_breaks_is_pem_again():
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    original = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
+                                 serialization.NoEncryption()).decode()
+    flattened = " ".join(original.split("\n")).strip()  # the console's key/value field
+    assert report.pem(flattened) == original == report.pem(original)
+    with pytest.raises(report.GitHubError, match="no PEM block"):
+        report.pem("not a key")

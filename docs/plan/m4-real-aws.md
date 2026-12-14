@@ -9,25 +9,63 @@ engine test (engine `docs/specs/m0/07-conformance.md` § Fake backend).
 Decisions (Antoine, 12-14): the nightly runs **in AWS** (CodeBuild, started by
 EventBridge Scheduler), results are reported **in GitHub**; a **standalone
 account**, region **eu-west-1**; GitHub access through a **GitHub App** owned
-by buldoz-dev. Proposals are marked ◆.
+by buldoz-dev. Then (12-14): the infrastructure is **split** into a
+CloudFormation bootstrap deployed by hand by root and a Buldoz stack applied
+every night by a deploy job, every role it creates bounded by a **ceiling**
+(§ Design). Proposals are marked ◆ (proposal).
 
 ## Design
 
+Two layers (decision 12-14: `test-infra` changes with every family of types
+under test, the owner has only root on the account and wants no long-lived
+secret on the laptop):
+
 ```
-EventBridge Scheduler (02:30 Europe/Paris) ──StartBuild──▶ CodeBuild buldoz-nightly-aws
-  role buldoz-nightly-runner (policies.py)
-  1. GitHub App key (Secrets Manager) → JWT → installation token (contents:read)
-  2. clone buldoz-aws main + buldoz at BULDOZ_REV; uv sync --locked
-  3. pytest conformance/aws with BULDOZ_TEST_REAL_AWS=1   → results.xml
-  4. sweep.py: rebuild + destroy every test stack still tagged → sweep.json
-  5. report.py: token (statuses+issues, buldoz-aws only) → status + streak issue
+bootstrap.cfn.yaml — CloudFormation stack buldoz-bootstrap, by hand in the console, rarely
+  state bucket · ceiling (permissions boundary) · deploy role · GitHub App secret (empty) · budget
+  EventBridge Scheduler (02:30 Europe/Paris) ──StartBuild──▶ CodeBuild buldoz-bootstrap-deploy
+    role buldoz-bootstrap-deploy
+    1. GitHub App key → installation token (contents:read); clone buldoz-aws main + buldoz at BULDOZ_REV
+    2. deploy.py: bdz state init (first run) → bdz plan --out → guard → bdz apply <plan file>
+       of the Buldoz stack test-infra (store s3://<bucket>/test-infra)
+    3. status deploy-test-infra on the commit (+ the streak issue on failure)
+    4. StartBuild buldoz-nightly-aws with PROVIDER_REF = that commit
+
+test-infra/ — Buldoz stack test-infra, applied by step 2
+  runner role /buldoz-test/buldoz-nightly-runner (boundary: the ceiling) + policy (policies.py)
+  CodeBuild buldoz-nightly-aws (nightly/buildspec.yml) + log group
+    1. token → clone buldoz-aws at PROVIDER_REF + buldoz at BULDOZ_REV; uv sync --locked
+    2. pytest conformance/aws with BULDOZ_TEST_REAL_AWS=1   → results.xml
+    3. sweep.py: rebuild + destroy every test stack still tagged → sweep.json
+    4. report.py: status nightly-aws + streak issue
 ```
 
-Everything AWS-side is the Buldoz program `test-infra/` (stack `test-infra`):
-the S3 bucket of its own state, the App secret (container only), the log
-group, the two roles and their managed policies, the CodeBuild project (the
-buildspec embedded, no source), the schedule, the budget. It needs the M4
-types, added in parallel by `docs/plan/m4-infra-types.md`.
+### Trust chain
+
+1. **Root** (MFA, no keys) creates and updates `buldoz-bootstrap` by hand: the
+   only way to change the ceiling, the deploy role, the deploy job or the
+   budget.
+2. **The deploy role** is assumable only by the CodeBuild project
+   `buldoz-bootstrap-deploy` of this account (`aws:SourceArn`), which runs the
+   template's own buildspec.
+3. It runs **`main` of buldoz-aws** (the program and `deploy.py`): write access
+   to `main` is the root of trust for everything below; the template bounds
+   what `main` can reach.
+4. It may create or change roles **only under `/buldoz-test/buldoz-nightly-*`
+   and only with the ceiling as boundary**; it cannot remove a boundary, touch
+   users or keys, or change any bootstrap resource.
+5. So **the runner** acts at most within the ceiling: this region, no
+   account/billing/identity, IAM writes under `/buldoz-test/` only, hands off
+   the bootstrap. The ceiling is **self-propagating**: it denies `CreateRole`
+   without itself as boundary, so every role a bounded role creates (the
+   tests' roles included) is bounded too, whatever policies, trust or
+   `PassRole` later runner policies allow: creating a role, granting it
+   AdministratorAccess and assuming it still ends inside the ceiling.
+
+Residual (accepted): a role's trust policy has no IAM condition key, so a
+malicious `main` could let another account assume a `/buldoz-test/` role;
+that role is still capped by the ceiling. The ceiling would be an SCP with an
+organization; the account has none.
 
 ## Real-AWS mode of `conformance/aws`
 
@@ -39,6 +77,7 @@ types, added in parallel by `docs/plan/m4-infra-types.md`.
 | credentials | fixed test keys | ambient (the CodeBuild role) |
 | region | eu-west-3 | `BULDOZ_TEST_AWS_REGION`, default eu-west-1 |
 | store id | random per test | `BULDOZ_TEST_STORE_ID`, default `buldoznightlytests22222222` |
+| role boundary | none | `BULDOZ_TEST_ROLE_BOUNDARY` (required): the ceiling, on every role a test creates |
 
 Real AWS is refused unless explicitly enabled: both switches together are an
 error, a missing or malformed account id is an error, and STS
@@ -86,46 +125,133 @@ CodeBuild build is red in the console ◆ (an EventBridge rule on failed builds
 
 ## Security
 
-The runner's policy (`test-infra/policies.py`, unit-tested):
+**The ceiling** (`buldoz-bootstrap-ceiling`, bootstrap.cfn.yaml, each
+statement commented there and asserted by `deploy/tests/test_bootstrap.py`):
+allow `*`, then deny: other regions than the stack's (global services
+excepted: IAM, STS, Budgets, CloudFront, Route 53); Organizations, account,
+billing, cost, support, IAM Identity Center; IAM writes and `iam:PassRole`
+outside `/buldoz-test/`; users, access keys, login profiles; removing a
+boundary or setting another one; **creating a role without the ceiling as
+boundary**; everything on the bootstrap's resources (name prefix
+`buldoz-bootstrap`, the stack itself, so the ceiling's own versions and
+deletion too) but reading the GitHub App secret.
+
+**The deploy role** (inline policy in the template): reads (IAM, CodeBuild,
+Logs, Scheduler listings, `sts:GetCallerIdentity`); `iam:CreateRole` /
+`PutRolePermissionsBoundary` on `role/buldoz-test/buldoz-nightly-*` with
+`iam:PermissionsBoundary` = the ceiling (and an explicit deny otherwise);
+role and policy writes under `/buldoz-test/buldoz-nightly-*`, attachments of
+those policies only (`iam:PolicyARN`); `iam:PassRole` of those roles to
+CodeBuild/Scheduler; CodeBuild projects, log groups `/buldoz/buldoz-nightly*`
+and schedules `buldoz-nightly-*`; the state bucket's objects; the secret's
+value. Explicit denies: no boundary removal, no users or keys, nothing but
+data-plane use of the bootstrap's resources (so not itself, the ceiling, the
+deploy project, the bucket or its policy, the secret or its policy, the
+budget). It is not bounded by the ceiling ◆: it needs the state bucket, which
+the ceiling closes; its own document is root-reviewed in the template.
+
+**The runner's policy** (`test-infra/policies.py`, unit-tested), inside the
+ceiling:
 
 - the types under test only: EC2 VPC/subnet/security group/rules and Cloud
   Control conditioned on `aws:RequestedRegion` = the test region; SQS and S3
   on names containing `bdzt`; IAM roles under `/buldoz-test/` only;
 - **no escalation**: explicit denies on attaching/putting policies, policy
   creation or versions, permissions-boundary changes, users/keys/logins,
-  `iam:PassRole`, `sts:AssumeRole`. A role the tests create has no permission
-  at all, so creating one grants nothing;
+  `iam:PassRole`, `sts:AssumeRole` (these will loosen as tests need roles
+  with policies, `PassRole` for Lambda or CodeBuild);
+- **every role the tests create carries the ceiling**: `TestRolesBounded`
+  denies `CreateRole` otherwise (repeating the ceiling's `EveryNewRoleBounded`),
+  and in real-AWS mode the conformance fixtures set `PermissionsBoundary` from
+  `BULDOZ_TEST_ROLE_BOUNDARY` (required there; the nightly project sets it to
+  the ceiling; no boundary on Floci);
 - no bucket exposure (bucket policies, ACLs, deleting public-access blocks
-  denied; account-level S3 Block Public Access set at bootstrap);
-- hands off the infrastructure: `iam:*` denied on `buldoz-nightly-*` roles and
-  policies;
-- reads: the App secret, its own log group, describes/lists.
-
-◆ The directive asked for a permissions **boundary**. The M2 `Role` type does
-not serve `PermissionsBoundary` yet, so the limits are the runner's own policy
-with explicit denies (the runner cannot change its policy: denied). With
-`PermissionsBoundary` served, the stronger form is: the runner may create
-roles only with `iam:PermissionsBoundary` = a test boundary policy.
+  denied; account-level S3 Block Public Access set by hand, README § 1);
+- hands off the infrastructure: `iam:*` denied on
+  `/buldoz-test/buldoz-nightly-*` roles and policies (the runner shares the
+  path with the roles the tests create);
+- reads: the App secret (by ARN), its own log group, describes/lists.
 
 ◆ EC2 is bounded by region, not by ownership tag: tag conditions on EC2
 (`aws:RequestTag` / `ec2:ResourceTag`) interact with untagged security-group
 rules and are worth tightening once the first real nights show which calls
 need what. The account is dedicated to these tests.
 
-Trust policies of both roles are bound to the account (`aws:SourceAccount`).
-The GitHub tokens are narrowed per use (`contents:read` for the checkout;
-`statuses`+`issues` on buldoz-aws only for the report), never on a command
-line or in a log. The account id and the budget address are config values
-set in the environment, never committed.
+Trust policies are bound to the account (`aws:SourceAccount`) and, for the
+deploy and runner roles, to their CodeBuild project (`aws:SourceArn`). The
+GitHub tokens are narrowed per use (`contents:read` for the checkout;
+`statuses`+`issues` on buldoz-aws only for the reports), never on a command
+line or in a log. The account id and the budget address are template
+parameters or pseudo parameters, never committed.
 
-## Bootstrap
+## Bootstrap and deploy
 
-`test-infra/README.md`. The first apply is local with admin credentials on a
-SQLite store with a fixed store id; the state then moves to the S3 bucket by
-`bdz state init --store-id` (same id) + `bdz state rebuild` ◆ — `bdz state
-migrate` upgrades row schemas in place, it does not copy between stores; a
-`bdz state copy` would make this one step. Then the GitHub App is created,
-installed on `buldoz` and `buldoz-aws`, and its key put in the secret.
+`test-infra/README.md`, for the owner (root, console only): root hygiene;
+CloudFormation *Create stack* → *Upload a template file* with
+`bootstrap.cfn.yaml` (region-pinned links; a `Rules` assertion refuses any
+region but eu-west-1; termination protection); the GitHub App; its key put in
+the secret through the console's key/value editor (the jobs rebuild the
+PEM's line breaks); the first deploy started from the console.
+
+The secret is `AWS::SecretsManager::Secret` with neither `SecretString` nor
+`GenerateSecretString`: CloudFormation creates it empty and never holds,
+writes or overwrites the value. The state bucket is `Retain` on delete and
+replace.
+
+`deploy/buildspec.yml` is embedded verbatim in the template ◆ (a test
+compares them): token and checkout only, so it changes rarely; the steps
+after the checkout are `deploy/deploy.py` from `main`. `deploy.py`:
+
+- **store**: an empty `s3://<bucket>/test-infra` is initialised with the
+  stack's fixed store id `m2gza2chktjdn7z6vmuvdztsad` (so a lost store is
+  rebuilt from the ownership tags with the same id);
+- **plan → guard → apply** ◆: `bdz --json plan --out`, the plan rendered in
+  the log by `bdz show`, then refused if it deletes, replaces or releases
+  anything (or has blocked actions) unless the build is started with
+  `BULDOZ_DEPLOY_ALLOW_DESTRUCTIVE=1`; the runner role is `protect`-ed too,
+  so the engine refuses to plan its deletion or replacement at all; then
+  `bdz apply <plan file>`: exactly the plan in the log. Drift is reverted,
+  not a failure (no `--strict`);
+- **report**: status `deploy-test-infra` on the deployed commit ("test-infra
+  applied: 1 update"); a failure (stage, message, planned actions) opens or
+  comments the same failure-streak issue as the nightly ◆, and the nightly is
+  not started ◆; a green deploy does not close the streak, the next green
+  night does;
+- **nightly**: `StartBuild` of `buldoz-nightly-aws` with `PROVIDER_REF` = the
+  deployed commit ◆, so the night tests the commit whose permissions were
+  just applied.
+
+Moving from the earlier single-stack layout: it was never applied on real
+AWS; a rehearsal of it must be removed first (its role and policy names
+collide with the new ones under another path): apply the old program
+reduced to its state bucket, which deletes the rest.
+
+## Checks
+
+- `uvx cfn-lint test-infra/bootstrap.cfn.yaml`: clean.
+- `test-infra/deploy/tests/test_bootstrap.py` reads the template (a YAML
+  loader with CloudFormation's tags) and asserts the ceiling's denies and
+  conditions, the deploy role's boundary condition and denies, the names, the
+  empty secret, the embedded buildspec, no account id or address.
+- `test-infra/deploy/tests/test_deploy.py`: deploy.py against a fake bdz, S3
+  and GitHub; the buildspecs' PEM rebuild run in bash with openssl.
+- Floci 2.6.0 rehearsal (12-14): `CreateStack` of the template (named IAM
+  capability, termination protection) completes; every resource is created
+  with its properties (bucket encryption/versioning/public-access block and
+  policy, ceiling, roles and trust, project with its environment and the
+  buildspec byte for byte, schedule, log group retention, secret) except the
+  budget, which Floci stubs; Floci ignores `Rules` (an eu-north-1 stack is
+  not refused) and puts `{}` in the secret CloudFormation creates without a
+  value (real AWS: no version). Then `deploy.py --no-report` with the
+  outputs as config, on the bucket the stack created: first run `state init`
+  + `applied: 4 create` (runner under `/buldoz-test/` with the ceiling as
+  boundary and its project-bound trust, policy at
+  `policy/buldoz-test/buldoz-nightly-runner`, project, log group), second run
+  `no changes`, `StartBuild` of the nightly with `PROVIDER_REF`; a renamed
+  log group is refused by the guard (`replace.create logs; replace.delete
+  logs`), a changed runner path by `plan.protected`. IAM policies are not
+  evaluated by Floci: the ceiling and the deploy role's limits are only
+  checked statically until the first real deploy.
 
 ## Cost (estimate)
 
@@ -133,30 +259,42 @@ To check against the price list before relying on it:
 
 | Item | Estimate / month |
 |---|---|
-| CodeBuild arm1.small (ARM, 2 vCPU), ~20 min × 30 nights | ~600 min × ~$0.0034 ≈ **$2**, partly free tier |
+| CodeBuild arm1.small (ARM, 2 vCPU), ~20 min nightly + ~3 min deploy × 30 nights | ~700 min × ~$0.0034 ≈ **$2.4**, partly free tier |
 | Resources under test (VPC, SG, SQS, IAM: free; S3: cents), minutes each | < $0.10 |
 | Secrets Manager, 1 secret | $0.40 |
 | CloudWatch Logs (30-day retention, a few MB per night) | < $0.10 |
 | Scheduler, Budgets (2 free), S3 state | ~$0 |
 | **Total** | **~$3** |
 
-◆ Budget cap: `budget_usd`, default **20 USD**; e-mail at 80 % actual and
+◆ Budget cap: template parameter `BudgetUsd`, default **20 USD**; e-mail at 80 % actual and
 100 % forecast.
 
 ## Proposals (◆)
 
-1. Budget cap 20 USD (config `budget_usd`).
+1. Budget cap 20 USD (template parameter `BudgetUsd`).
 2. Sweep failures and leftovers make the night red.
-3. Floci-only tests skipped on real AWS (list above).
-4. Limits by the runner's policy with explicit denies, until `Role` serves
-   `PermissionsBoundary`.
+3. Floci-only tests skipped on real AWS (list above; `test_role_boundary`
+   joins it: the runner may not create the boundary policies).
+4. The ceiling propagates itself (`CreateRole` only with it as boundary);
+   the tests' roles carry it through `BULDOZ_TEST_ROLE_BOUNDARY`.
 5. EC2 bounded by region; tag conditions after the first real nights.
-6. State moved by `init --store-id` + `rebuild`; a `bdz state copy` command.
-7. Failures before the checkout visible in CodeBuild only.
+6. Failures before the checkout visible in CodeBuild only.
+7. The deploy role is not bounded by the ceiling (it needs the state
+   bucket); its document is in the template.
+8. The deploy buildspec embedded in the template, the rest in `deploy.py`.
+9. The deploy refuses deletes, replaces, releases and blocked actions unless
+   `BULDOZ_DEPLOY_ALLOW_DESTRUCTIVE=1`; the runner role is `protect`-ed.
+10. A failed deploy feeds the nightly's streak issue and skips the night.
+11. The nightly tests the deployed commit (`PROVIDER_REF`).
+12. Write access of the deploy role narrowed to the stack's names
+    (`buldoz-nightly-*`), not all of `/buldoz-test/`.
 
 ## Remaining
 
-- `test-infra/main.py` synthesizes against the in-progress types bundle
-  (10 resources); planning and applying it waits for the types branch.
-- The first real night: expect Forbidden errors to tune the policy, and
-  findings for the normalizer catalog.
+- The first real deploy: expect Forbidden errors to tune the deploy role (the
+  calls Buldoz makes while observing), then the first real night: Forbidden
+  errors to tune the runner policy, and findings for the normalizer catalog.
+- `aws.iam.Role` removed `PermissionsBoundary` from a program means "no
+  longer managed" (a `record`, engine 08 § Diff), not "remove the boundary";
+  removing one takes `DeleteRolePermissionsBoundary` by hand (denied to every
+  automation role anyway).

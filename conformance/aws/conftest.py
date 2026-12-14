@@ -18,7 +18,10 @@ credentials are used as they are (the nightly's CodeBuild role). Tests that
 only make sense on Floci (fault proxy, Floci's static-key accounts, raw
 objects the sweep could not find) are skipped there, each with its reason
 (``FLOCI_ONLY``). Names carry the ``bdzt`` prefix and IAM roles the
-``/buldoz-test/`` path, which is all the test role may create.
+``/buldoz-test/`` path, which is all the test role may create. Every role a
+test creates there carries ``BULDOZ_TEST_ROLE_BOUNDARY`` (required: the
+bootstrap's ceiling, set by the nightly project) as permissions boundary: the
+ceiling refuses to create a role without it (test-infra/bootstrap.cfn.yaml).
 """
 
 from __future__ import annotations
@@ -49,10 +52,15 @@ if REAL_AWS:
     if not (len(ACCOUNT) == 12 and ACCOUNT.isdigit()):
         raise RuntimeError(f"BULDOZ_TEST_REAL_AWS=1 needs BULDOZ_TEST_AWS_ACCOUNT (12 digits), got {ACCOUNT!r}")
     REGION = os.environ.get("BULDOZ_TEST_AWS_REGION", "eu-west-1")
+    ROLE_BOUNDARY = os.environ.get("BULDOZ_TEST_ROLE_BOUNDARY", "")
+    if not ROLE_BOUNDARY.startswith(f"arn:aws:iam::{ACCOUNT}:policy/"):
+        raise RuntimeError("BULDOZ_TEST_REAL_AWS=1 needs BULDOZ_TEST_ROLE_BOUNDARY, the ceiling's ARN in "
+                           f"{ACCOUNT} (roles the tests create must carry it), got {ROLE_BOUNDARY!r}")
     TARGET = "aws"
 else:
     ACCOUNT = "000000000000"  # Floci's default account for non-IAM access keys
     REGION = "eu-west-3"
+    ROLE_BOUNDARY = ""  # Floci: no boundary
     TARGET = "floci" if ENDPOINT else ""
 INSTANCE = {"partition": "aws", "account": ACCOUNT, "region": REGION}
 
@@ -74,6 +82,7 @@ FLOCI_ONLY = {
     "test_errors": "creates raw objects (no ownership markers) the nightly sweep could not find",
     "test_secrets_inventory": "creates raw SSM/Secrets Manager objects the nightly sweep could not find",
     "test_contract_kit": "contract-kit objects are left behind by some checks (kit stores, not swept yet)",
+    "test_role_boundary": "creates managed policies (the boundaries), which the nightly runner may not",
 }
 
 
@@ -228,7 +237,7 @@ class AwsEngine:
 
     def config(self, **config: Any) -> dict[str, Any]:
         return {"aws:region": REGION, "aws:account": ACCOUNT, "run": self.run_id, "role_path": ROLE_PATH,
-                **config}
+                **({"role_boundary": ROLE_BOUNDARY} if ROLE_BOUNDARY else {}), **config}
 
     def run(self, program: str = "network.py", *, plan_only: bool = False, strict: bool = False,
             refresh: str = "auto", settings: dict[str, Any] | None = None, **config: Any) -> dict[str, Any]:

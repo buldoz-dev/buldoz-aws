@@ -3,12 +3,15 @@
 # Embedded in the CodeBuild project by test-infra/main.py (source NO_SOURCE):
 # the project has no checkout of its own. The job mints a one-hour GitHub App
 # installation token (key in Secrets Manager) with openssl, clones buldoz-aws
-# main and the engine at the commit pinned in BULDOZ_REV, runs the real-AWS
+# (PROVIDER_REF: the commit the deploy job just applied, else main) and the
+# engine at the commit pinned in BULDOZ_REV, runs the real-AWS
 # suite, sweeps what the tests left behind, then report.py puts the result on
 # GitHub (commit status + failure-streak issue).
 #
 # Set by the project: BULDOZ_TEST_AWS_ACCOUNT, BULDOZ_TEST_AWS_REGION,
-# GITHUB_APP_SECRET (the secret's name). Credentials: the project's role.
+# GITHUB_APP_SECRET (the secret's ARN), BULDOZ_TEST_ROLE_BOUNDARY (the ceiling,
+# boundary of every role the tests create); by the deploy job's StartBuild:
+# PROVIDER_REF. Credentials: the project's role (buldoz-nightly-runner).
 version: 0.2
 
 env:
@@ -37,7 +40,14 @@ phases:
         app=$(aws secretsmanager get-secret-value --secret-id "$GITHUB_APP_SECRET" \
               --query SecretString --output text)
         key=$(mktemp) && chmod 600 "$key"
-        jq -r .private_key <<<"$app" > "$key"
+        # The PEM as pasted in the console's key/value editor may have lost its line
+        # breaks: rebuild it (header, base64 body in 64-column lines, footer).
+        pem=$(jq -r .private_key <<<"$app")
+        kind=$(sed -nE 's/.*-----BEGIN ([A-Z ]+)-----.*/\1/p' <<<"$pem" | head -n 1)
+        { echo "-----BEGIN $kind-----"
+          sed -E 's/-----(BEGIN|END) [A-Z ]+-----//g' <<<"$pem" | tr -d ' \t\r\n' | fold -w 64; echo
+          echo "-----END $kind-----"; } > "$key"
+        unset pem
         now=$(date +%s)
         unsigned="$(printf '{"alg":"RS256","typ":"JWT"}' | b64url).$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' \
                    $((now - 60)) $((now + 540)) "$(jq -r .app_id <<<"$app")" | b64url)"
@@ -53,7 +63,13 @@ phases:
         git config --global http.https://github.com/.extraheader \
           "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$token" | base64 -w0)"
         unset token
-        git clone -q --depth 1 "https://github.com/$PROVIDER_REPO.git" buldoz-aws
+        if [ -n "${PROVIDER_REF:-}" ]; then  # the commit the deploy job applied (proposal)
+          git init -q buldoz-aws
+          git -C buldoz-aws fetch -q --depth 1 "https://github.com/$PROVIDER_REPO.git" "$PROVIDER_REF"
+          git -C buldoz-aws checkout -q FETCH_HEAD
+        else
+          git clone -q --depth 1 "https://github.com/$PROVIDER_REPO.git" buldoz-aws
+        fi
         rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)
         git init -q buldoz
         git -C buldoz fetch -q --depth 1 "https://github.com/$ENGINE_REPO.git" "$rev"

@@ -12,7 +12,7 @@ registry bundle (CloudFormation schemas + curated overlays).
 | `registry/upstream/cloudformation` | vendored CloudFormation resource schemas (`SOURCES.json`) |
 | `registry/aws/curated` | curated overlays (ownership, composites, normalizers) |
 | `conformance/aws` | the full AWS suite, on Floci (or real AWS: `BULDOZ_TEST_REAL_AWS=1`): contract kit, engine lifecycle, drift, rebuild, credentials, secrets, Cloud Control, faults |
-| `test-infra` | the nightly run on real AWS (CodeBuild, reported on GitHub), as a Buldoz program: [test-infra/README.md](test-infra/README.md) |
+| `test-infra` | the nightly run on real AWS (CodeBuild, reported on GitHub): a CloudFormation bootstrap + a Buldoz stack the bootstrap's deploy job applies: [test-infra/README.md](test-infra/README.md) |
 | `docs/plan` | M2 (native provider, native mappings), M3 (Cloud Control, fault proxy), M4 (real AWS) plans |
 
 The engine repository never depends on this one: all AWS testing lives here.

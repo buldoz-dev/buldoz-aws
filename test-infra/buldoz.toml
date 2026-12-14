@@ -1,8 +1,10 @@
-# Test infrastructure of buldoz-aws (README.md, docs/plan/m4-real-aws.md).
-# Not committed, set in the environment:
-#   BULDOZ_CONFIG_AWS__ACCOUNT=<12 digits>      the standalone test account
-#   BULDOZ_CONFIG_BUDGET_EMAIL=<address>        budget notifications
-#   BULDOZ_STORE=s3://<state bucket>/test-infra?region=eu-west-1   (after the bootstrap)
+# The Buldoz stack test-infra (README.md, docs/plan/m4-real-aws.md), applied by
+# the bootstrap's deploy project (bootstrap.cfn.yaml), which sets:
+#   BULDOZ_STORE=s3://<state bucket>/test-infra?region=eu-west-1   (output StoreUrl)
+#   BULDOZ_CONFIG_AWS__ACCOUNT, BULDOZ_CONFIG_AWS__REGION
+#   BULDOZ_CONFIG_CEILING_ARN, BULDOZ_CONFIG_GITHUB_APP_SECRET_ARN
+# No [store] here: without BULDOZ_STORE, deploy/deploy.py refuses to run (a local
+# SQLite store would plan the whole stack as new).
 
 [project]
 name = "buldoz-aws-test-infra"
@@ -11,13 +13,6 @@ stack = "test-infra"
 
 [config]
 "aws:region" = "eu-west-1"
-budget_usd = 20                     # proposal: monthly cap of the test account, USD
-schedule = "cron(30 2 * * ? *)"
-schedule_timezone = "Europe/Paris"
-
-# Bootstrap only: the S3 store lives in a bucket this stack creates (README).
-[store]
-url = "sqlite:.buldoz/state.db"
 
 # The bundle built into this repository's buldoz_aws package.
 [registries]

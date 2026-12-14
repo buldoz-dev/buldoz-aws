@@ -6,11 +6,13 @@ import json
 import policies
 
 ACCOUNT, REGION = "123456789012", "eu-west-1"
+CEILING = f"arn:aws:iam::{ACCOUNT}:policy/buldoz-bootstrap-ceiling"
+SECRET = f"arn:aws:secretsmanager:{REGION}:{ACCOUNT}:secret:buldoz-bootstrap/github-app-AbC123"
 
 
 def doc():
-    return policies.runner_policy(account=ACCOUNT, region=REGION, secret_name="buldoz-nightly/github-app",
-                                  log_group="/buldoz/buldoz-nightly")
+    return policies.runner_policy(account=ACCOUNT, region=REGION, secret_arn=SECRET, log_group="/buldoz/buldoz-nightly",
+                                  ceiling_arn=CEILING)
 
 
 def statements(effect):
@@ -56,3 +58,26 @@ def test_trust_is_bound_to_the_account():
     t = policies.trust("codebuild.amazonaws.com", ACCOUNT)["Statement"][0]
     assert t["Principal"] == {"Service": "codebuild.amazonaws.com"}
     assert t["Condition"] == {"StringEquals": {"aws:SourceAccount": ACCOUNT}}
+
+
+def test_the_runner_cannot_touch_its_own_role_and_policy():
+    """The runner lives under /buldoz-test/ like the roles the tests create: the
+    deny names it there."""
+    by_sid = {s["Sid"]: s for s in doc()["Statement"]}
+    hands_off = by_sid["HandsOffTheInfrastructure"]
+    assert hands_off["Action"] == "iam:*"
+    assert hands_off["Resource"] == [f"arn:aws:iam::{ACCOUNT}:role/buldoz-test/buldoz-nightly-*",
+                                     f"arn:aws:iam::{ACCOUNT}:policy/buldoz-test/buldoz-nightly-*"]
+    assert by_sid["GitHubApp"]["Resource"] == SECRET
+
+
+def test_trust_can_name_one_source():
+    t = policies.trust("codebuild.amazonaws.com", ACCOUNT, source_arn="arn:aws:codebuild:eu-west-1:1:project/p")
+    assert t["Statement"][0]["Condition"] == {"StringEquals": {
+        "aws:SourceAccount": ACCOUNT, "aws:SourceArn": "arn:aws:codebuild:eu-west-1:1:project/p"}}
+
+
+def test_roles_the_tests_create_carry_the_ceiling():
+    bounded = {s["Sid"]: s for s in doc()["Statement"]}["TestRolesBounded"]
+    assert bounded["Effect"] == "Deny" and bounded["Action"] == "iam:CreateRole"
+    assert bounded["Condition"] == {"StringNotEquals": {"iam:PermissionsBoundary": CEILING}}
