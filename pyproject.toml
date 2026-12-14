@@ -49,5 +49,7 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
 known-first-party = ["buldoz", "buldoz_core", "buldoz_engine", "buldoz_store", "buldoz_fake", "buldoz_plugin", "buldoz_registry", "buldoz_aws", "buldoz_faultproxy", "adapter", "conftest"]
 
 [tool.pytest.ini_options]
-testpaths = ["packages/buldoz-aws/tests", "packages/buldoz-faultproxy/tests", "conformance"]
+testpaths = ["packages/buldoz-aws/tests", "packages/buldoz-faultproxy/tests", "conformance", "test-infra/nightly/tests"]
 addopts = "-ra"
+# test-infra scripts are plain files, not packages (test-infra/README.md)
+pythonpath = ["test-infra", "test-infra/nightly"]

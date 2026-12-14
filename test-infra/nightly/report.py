@@ -1,0 +1,263 @@
+"""Nightly report (docs/plan/m4-real-aws.md § Reporting): put the result of
+the real-AWS run on GitHub.
+
+- a commit status ``nightly-aws`` on the tested buldoz-aws commit, linking to
+  the CodeBuild logs;
+- one issue per failure streak (label ``nightly-aws``): opened by the first
+  red night, a comment per red night after that, a comment and closed by the
+  next green one. A red night = a failed or errored test, no test results at
+  all (the suite crashed), or a sweep that failed or left objects behind
+  **(proposal)**: leftovers are a provider bug.
+
+GitHub access is a GitHub App owned by buldoz-dev. Its id, installation id and
+private key are one JSON secret in Secrets Manager
+(``{"app_id": …, "installation_id": …, "private_key": "-----BEGIN…"}``); this
+module signs a JWT with the key and exchanges it for a one-hour installation
+token (buildspec.yml mints its own with openssl for the checkout, before this
+repository is on disk). The token is never logged.
+
+Usage::
+
+    python report.py --secret-id buldoz-nightly/github-app --repo buldoz-dev/buldoz-aws \\
+        --sha <commit> --engine <buldoz commit> --junit results.xml --sweep sweep.json [--url <build url>]
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+API = "https://api.github.com"
+CONTEXT = "nightly-aws"
+LABEL = "nightly-aws"
+TITLE = "Nightly real-AWS run failing"
+MAX_LISTED = 30  # failed tests / leftovers listed in one comment
+
+# (method, url, headers, body) -> (status, parsed JSON or None)
+Transport = Callable[[str, str, dict[str, str], bytes | None], tuple[int, Any]]
+
+
+class GitHubError(RuntimeError):
+    pass
+
+
+def urllib_transport(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, Any]:
+    request = urllib.request.Request(url, data=body, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            raw = response.read()
+            return response.status, json.loads(raw) if raw else None
+    except urllib.error.HTTPError as error:
+        raw = error.read()
+        try:
+            return error.code, json.loads(raw) if raw else None
+        except json.JSONDecodeError:
+            return error.code, {"message": raw.decode("utf-8", "replace")[:500]}
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def app_jwt(app_id: str | int, private_key_pem: str, now: float | None = None) -> str:
+    """RS256 JWT for the App: valid 9 minutes, issued a minute in the past to
+    absorb clock skew (GitHub refuses more than 10 minutes)."""
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+
+    now = int(time.time() if now is None else now)
+    header = _b64url(json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode())
+    payload = _b64url(json.dumps({"iat": now - 60, "exp": now + 540, "iss": str(app_id)},
+                                 separators=(",", ":")).encode())
+    key = serialization.load_pem_private_key(private_key_pem.encode(), password=None)
+    signature = key.sign(f"{header}.{payload}".encode(), padding.PKCS1v15(), hashes.SHA256())
+    return f"{header}.{payload}.{_b64url(signature)}"
+
+
+# The report token is narrowed to what reporting needs, on the reported
+# repository only; the App's contents:read (both repositories) is for the
+# checkout token minted by buildspec.yml.
+REPORT_PERMISSIONS = {"statuses": "write", "issues": "write", "metadata": "read"}
+
+
+def installation_token(app: dict[str, Any], *, repository: str, transport: Transport = urllib_transport,
+                       api: str = API) -> str:
+    jwt = app_jwt(app["app_id"], app["private_key"])
+    scope = json.dumps({"repositories": [repository], "permissions": REPORT_PERMISSIONS}).encode()
+    status, body = transport("POST", f"{api}/app/installations/{app['installation_id']}/access_tokens",
+                             {"Authorization": f"Bearer {jwt}", "Accept": "application/vnd.github+json",
+                              "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "buldoz-nightly",
+                              "Content-Type": "application/json"}, scope)
+    if status != 201 or not isinstance(body, dict) or "token" not in body:
+        message = body.get("message") if isinstance(body, dict) else body
+        raise GitHubError(f"installation token: HTTP {status}: {message}")
+    return body["token"]
+
+
+def app_from_secret(secret_id: str, region: str | None = None) -> dict[str, Any]:
+    import botocore.session
+
+    client = botocore.session.Session().create_client("secretsmanager", region_name=region)
+    app = json.loads(client.get_secret_value(SecretId=secret_id)["SecretString"])
+    missing = {"app_id", "installation_id", "private_key"} - set(app)
+    if missing:
+        raise GitHubError(f"secret {secret_id}: missing {sorted(missing)}")
+    return app
+
+
+class GitHub:
+    def __init__(self, token: str, repo: str, transport: Transport = urllib_transport, api: str = API):
+        self.token, self.repo, self.transport, self.api = token, repo, transport, api
+
+    def call(self, method: str, path: str, body: Any = None, ok: tuple[int, ...] = (200, 201)) -> Any:
+        headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
+                   "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "buldoz-nightly"}
+        data = None
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+            data = json.dumps(body).encode()
+        status, parsed = self.transport(method, f"{self.api}/repos/{self.repo}{path}", headers, data)
+        if status not in ok:
+            message = parsed.get("message") if isinstance(parsed, dict) else parsed
+            raise GitHubError(f"{method} {path}: HTTP {status}: {message}")
+        return parsed
+
+    def status(self, sha: str, state: str, description: str, url: str | None) -> None:
+        body = {"state": state, "context": CONTEXT, "description": description[:140]}
+        if url:
+            body["target_url"] = url
+        self.call("POST", f"/statuses/{sha}", body)
+
+    def open_streak(self) -> dict[str, Any] | None:
+        """The open streak issue: by label, else by title (GitHub drops a label
+        it cannot apply, and a streak must not open an issue every night)."""
+        for query in (f"state=open&labels={LABEL}&per_page=10", "state=open&per_page=100"):
+            issues = [i for i in self.call("GET", f"/issues?{query}") or []
+                      if "pull_request" not in i and (LABEL in query or i.get("title") == TITLE)]
+            if issues:
+                return min(issues, key=lambda i: i["number"])
+        return None
+
+
+# ---- results
+
+
+def junit_results(path: Path) -> dict[str, Any]:
+    """Counts and failed test ids from pytest's ``--junitxml`` file; a missing
+    or unreadable file means the suite never finished."""
+    if not path.is_file():
+        return {"ran": False, "error": f"no test results ({path.name} missing): the suite did not finish"}
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as error:
+        return {"ran": False, "error": f"unreadable test results: {error}"}
+    counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+    failed: list[str] = []
+    for case in root.iter("testcase"):
+        counts["tests"] += 1
+        name = f"{case.get('classname', '')}::{case.get('name', '')}".strip(":")
+        for kind, key in (("failure", "failures"), ("error", "errors")):
+            node = case.find(kind)
+            if node is not None:
+                counts[key] += 1
+                first = (node.get("message") or "").splitlines()[0][:200] if node.get("message") else ""
+                failed.append(f"{name}: {first}" if first else name)
+        if case.find("skipped") is not None:
+            counts["skipped"] += 1
+    return {"ran": True, **counts, "failed": failed}
+
+
+def sweep_results(path: Path | None) -> dict[str, Any]:
+    if path is None:
+        return {"ran": False}
+    if not path.is_file():
+        return {"ran": False, "error": f"no sweep report ({path.name} missing)"}
+    report = json.loads(path.read_text())
+    failed = [f"{s['stack']}: {s['failed_at']}" for s in report.get("stacks", []) if s.get("failed_at")]
+    left = [arn for arns in (report.get("left") or {}).values() for arn in arns]
+    return {"ran": True, "found": sorted(report.get("found") or {}), "failed": failed, "left": left}
+
+
+def verdict(tests: dict[str, Any], sweep: dict[str, Any]) -> tuple[bool, str]:
+    if not tests.get("ran"):
+        return False, tests["error"]
+    bad = tests["failures"] + tests["errors"]
+    passed = tests["tests"] - bad - tests["skipped"]
+    summary = f"{passed} passed, {bad} failed, {tests['skipped']} skipped"
+    if sweep.get("error"):
+        return False, f"{summary}; {sweep['error']}"
+    if sweep.get("failed") or sweep.get("left"):
+        return False, f"{summary}; sweep: {len(sweep['failed'])} stack(s) failed, {len(sweep['left'])} left over"
+    return bad == 0, summary
+
+
+def _listing(title: str, items: list[str]) -> str:
+    if not items:
+        return ""
+    shown = "\n".join(f"- `{item}`" for item in items[:MAX_LISTED])
+    more = f"\n- … and {len(items) - MAX_LISTED} more" if len(items) > MAX_LISTED else ""
+    return f"\n\n**{title}**\n{shown}{more}"
+
+
+def details(*, sha: str, engine: str, url: str | None, summary: str, tests: dict[str, Any],
+            sweep: dict[str, Any]) -> str:
+    logs = f" ([logs]({url}))" if url else ""
+    text = f"Run on buldoz-aws `{sha[:12]}` with engine buldoz `{engine[:12]}`{logs}: {summary}."
+    text += _listing("Failed tests", tests.get("failed") or [])
+    text += _listing("Sweep failures", sweep.get("failed") or [])
+    text += _listing("Left over after the sweep (a provider bug: deletion missed them)", sweep.get("left") or [])
+    return text
+
+
+def publish(gh: GitHub, *, sha: str, engine: str, url: str | None, tests: dict[str, Any],
+            sweep: dict[str, Any]) -> dict[str, Any]:
+    green, summary = verdict(tests, sweep)
+    gh.status(sha, "success" if green else "failure", f"real AWS: {summary}", url)
+    issue = gh.open_streak()
+    body = details(sha=sha, engine=engine, url=url, summary=summary, tests=tests, sweep=sweep)
+    action = "none"
+    if not green and issue is None:
+        created = gh.call("POST", "/issues", {"title": TITLE, "labels": [LABEL], "body": body})
+        action, issue = "opened", created
+    elif not green:
+        gh.call("POST", f"/issues/{issue['number']}/comments", {"body": body})
+        action = "commented"
+    elif issue is not None:
+        gh.call("POST", f"/issues/{issue['number']}/comments", {"body": f"Green again. {body}"})
+        gh.call("PATCH", f"/issues/{issue['number']}", {"state": "closed", "state_reason": "completed"})
+        action = "closed"
+    return {"green": green, "summary": summary, "issue": issue and issue["number"], "action": action}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--secret-id", default=os.environ.get("GITHUB_APP_SECRET"))
+    parser.add_argument("--region", default=os.environ.get("AWS_REGION"))
+    parser.add_argument("--repo", default="buldoz-dev/buldoz-aws")
+    parser.add_argument("--sha", required=True)
+    parser.add_argument("--engine", required=True)
+    parser.add_argument("--junit", type=Path, required=True)
+    parser.add_argument("--sweep", type=Path)
+    parser.add_argument("--url", default=os.environ.get("CODEBUILD_BUILD_URL"))
+    args = parser.parse_args(argv)
+    if not args.secret_id:
+        parser.error("--secret-id (or GITHUB_APP_SECRET) is required")
+    token = installation_token(app_from_secret(args.secret_id, args.region), repository=args.repo.split("/")[1])
+    outcome = publish(GitHub(token, args.repo), sha=args.sha, engine=args.engine, url=args.url,
+                      tests=junit_results(args.junit), sweep=sweep_results(args.sweep))
+    print(json.dumps(outcome))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

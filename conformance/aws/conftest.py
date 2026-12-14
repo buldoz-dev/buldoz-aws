@@ -1,13 +1,24 @@
-"""M2 conformance (docs/plan/m2-aws.md): the native AWS provider against Floci.
+"""M2 conformance (docs/plan/m2-aws.md): the native AWS provider against one of
+two targets.
 
-Skipped unless ``BULDOZ_TEST_FLOCI_ENDPOINT`` names a running Floci, e.g.::
+**Floci** (every push): ``BULDOZ_TEST_FLOCI_ENDPOINT`` names a running Floci, e.g.::
 
     podman run -d --name buldoz-floci -p 127.0.0.1:19566:4566 docker.io/floci/floci:2.6.0
     BULDOZ_TEST_FLOCI_ENDPOINT=http://127.0.0.1:19566 uv run pytest conformance/aws
 
-The provider never sees the developer's AWS configuration: profiles, config
-and credential files are masked, and the credentials are Floci's dummy ones,
-so these tests cannot reach a real account.
+The provider then never sees the developer's AWS configuration: profiles,
+config and credential files are masked, and the credentials are Floci's dummy
+ones, so these tests cannot reach a real account.
+
+**Real AWS** (M4 nightly, docs/plan/m4-real-aws.md): only with all of
+``BULDOZ_TEST_REAL_AWS=1``, ``BULDOZ_TEST_AWS_ACCOUNT`` (12 digits, must equal
+the account of the ambient credentials, checked once with STS before any test)
+and optionally ``BULDOZ_TEST_AWS_REGION`` (default eu-west-1). The ambient
+credentials are used as they are (the nightly's CodeBuild role). Tests that
+only make sense on Floci (fault proxy, Floci's static-key accounts, raw
+objects the sweep could not find) are skipped there, each with its reason
+(``FLOCI_ONLY``). Names carry the ``bdzt`` prefix and IAM roles the
+``/buldoz-test/`` path, which is all the test role may create.
 """
 
 from __future__ import annotations
@@ -28,10 +39,43 @@ from buldoz_plugin.goplugin import launch
 from conftest import FIXTURES
 
 ENDPOINT = os.environ.get("BULDOZ_TEST_FLOCI_ENDPOINT", "")
+REAL_AWS = os.environ.get("BULDOZ_TEST_REAL_AWS") == "1"
 BUNDLE = Path(__file__).resolve().parents[2] / "packages" / "buldoz-aws" / "src" / "buldoz_aws" / "bundle"
-ACCOUNT = "000000000000"  # Floci's default account for non-IAM access keys
-REGION = "eu-west-3"
+
+if REAL_AWS:
+    if ENDPOINT:
+        raise RuntimeError("BULDOZ_TEST_REAL_AWS=1 and BULDOZ_TEST_FLOCI_ENDPOINT are exclusive: pick one target")
+    ACCOUNT = os.environ.get("BULDOZ_TEST_AWS_ACCOUNT", "")
+    if not (len(ACCOUNT) == 12 and ACCOUNT.isdigit()):
+        raise RuntimeError(f"BULDOZ_TEST_REAL_AWS=1 needs BULDOZ_TEST_AWS_ACCOUNT (12 digits), got {ACCOUNT!r}")
+    REGION = os.environ.get("BULDOZ_TEST_AWS_REGION", "eu-west-1")
+    TARGET = "aws"
+else:
+    ACCOUNT = "000000000000"  # Floci's default account for non-IAM access keys
+    REGION = "eu-west-3"
+    TARGET = "floci" if ENDPOINT else ""
 INSTANCE = {"partition": "aws", "account": ACCOUNT, "region": REGION}
+
+# The test role may only create names with this prefix and roles under this path
+# (test-infra/main.py, permissions boundary); Floci runs use them too, so both
+# targets exercise the same programs.
+NAME_PREFIX = "bdzt"
+ROLE_PATH = "/buldoz-test/"
+# One store id for every real-AWS test store: the nightly sweep finds leftovers by
+# their `buldoz:managed-by` marker (test-infra/nightly/sweep.py).
+REAL_STORE_ID = os.environ.get("BULDOZ_TEST_STORE_ID", "buldoznightlytests22222222")
+
+# Tests that only make sense on Floci, by node id prefix (module or module::test).
+FLOCI_ONLY = {
+    "test_faults": "the fault proxy re-signs nothing: it only fronts Floci (M3)",
+    "test_rebuild_credentials.py::test_identity_of_another_account_refuses_the_run":
+        "Floci maps a 12-digit access key to that account; real AWS has no second account here",
+    "test_rebuild_credentials.py::test_one_identity_per_phase": "static Floci keys per phase",
+    "test_errors": "creates raw objects (no ownership markers) the nightly sweep could not find",
+    "test_secrets_inventory": "creates raw SSM/Secrets Manager objects the nightly sweep could not find",
+    "test_contract_kit": "contract-kit objects are left behind by some checks (kit stores, not swept yet)",
+}
+
 
 def _require_local_endpoint() -> None:
     # Without an endpoint, botocore would talk to real AWS: refuse rather than rely on skips.
@@ -39,16 +83,44 @@ def _require_local_endpoint() -> None:
         raise RuntimeError(f"BULDOZ_TEST_FLOCI_ENDPOINT must be a local Floci URL, got {ENDPOINT!r}")
 
 
+def _real_identity_checked() -> None:
+    """Real AWS: the ambient credentials must belong to BULDOZ_TEST_AWS_ACCOUNT,
+    or nothing runs (a wrong profile must never reach another account)."""
+    import botocore.session
+
+    account = botocore.session.Session().create_client("sts", region_name=REGION).get_caller_identity()["Account"]
+    if account != ACCOUNT:
+        pytest.exit(f"ambient AWS credentials are for account {account}, not BULDOZ_TEST_AWS_ACCOUNT={ACCOUNT}",
+                    returncode=4)
+
+
+@pytest.fixture(scope="session")
+def _target_checked():
+    if TARGET == "aws":
+        _real_identity_checked()
+    return TARGET
+
+
 @pytest.fixture(autouse=True)
-def _floci_required():
+def _target_required(request, _target_checked):
     # A module-level ``pytestmark`` in a conftest applies to the conftest only, not to
     # the test modules beside it; an autouse fixture covers every test in this directory.
-    if not ENDPOINT:
-        pytest.skip("BULDOZ_TEST_FLOCI_ENDPOINT not set (Floci not running)")
+    if not TARGET:
+        pytest.skip("no AWS target: set BULDOZ_TEST_FLOCI_ENDPOINT (Floci) or BULDOZ_TEST_REAL_AWS=1 (real AWS)")
+    if TARGET == "aws":
+        node = request.node.nodeid.split("conformance/aws/", 1)[-1]
+        for prefix, reason in FLOCI_ONLY.items():
+            if node.startswith(prefix):
+                pytest.skip(f"Floci only: {reason}")
 
 
 def aws_env() -> dict[str, str]:
-    """Provider environment: Floci endpoint and dummy keys, the host's AWS setup masked."""
+    """Provider environment. Floci: its endpoint and dummy keys, the host's AWS
+    setup masked. Real AWS: the ambient credentials as they are, the region set."""
+    if TARGET == "aws":
+        env = {k: v for k, v in os.environ.items() if k != "AWS_ENDPOINT_URL"}
+        env.update(AWS_DEFAULT_REGION=REGION, AWS_REGION=REGION)
+        return env
     _require_local_endpoint()
     env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")}
     env.update(AWS_ENDPOINT_URL=ENDPOINT, AWS_ACCESS_KEY_ID="test", AWS_SECRET_ACCESS_KEY="test",
@@ -58,15 +130,17 @@ def aws_env() -> dict[str, str]:
 
 
 def botocore_client(service: str, region: str = REGION) -> Any:
-    """A botocore client on Floci for out-of-band changes (drift) and checks."""
+    """A botocore client on the target for out-of-band changes (drift) and checks."""
     import botocore.session
     from botocore.config import Config
 
+    config = Config(s3={"addressing_style": "path"}, retries={"total_max_attempts": 2})
+    if TARGET == "aws":
+        return botocore.session.Session().create_client(service, region_name=region, config=config)
     _require_local_endpoint()
     session = botocore.session.Session()
     session.set_credentials("test", "test")
-    return session.create_client(service, region_name=region, endpoint_url=ENDPOINT,
-                                 config=Config(s3={"addressing_style": "path"}, retries={"total_max_attempts": 2}))
+    return session.create_client(service, region_name=region, endpoint_url=ENDPOINT, config=config)
 
 
 class AwsDriver:
@@ -135,7 +209,9 @@ def driver() -> AwsDriver:
 
 
 class AwsEngine:
-    """Runs conformance/fixtures/aws programs against one SQLite store and Floci."""
+    """Runs conformance/fixtures/aws programs against one SQLite store and the target.
+    Real AWS: the store carries the nightly's fixed store id and the stack the run
+    id, so the sweep finds whatever a failed test left (test-infra/nightly/sweep.py)."""
 
     def __init__(self, tmp: Path, run_id: str, stack: str = "net"):
         self.program_dir = tmp / "prog"
@@ -143,10 +219,16 @@ class AwsEngine:
         self.store_path = str(tmp / "state.db")
         self.stack = stack
         self.run_id = run_id
+        if TARGET == "aws":
+            from buldoz_store.sqlite import SQLiteStore
+
+            self.stack = f"{stack}-{run_id}"
+            SQLiteStore.init(self.store_path, {"store_id": REAL_STORE_ID}).close()
         self.providers = {"aws": {"command": [sys.executable, "-m", "buldoz_aws.provider"], "env": aws_env()}}
 
     def config(self, **config: Any) -> dict[str, Any]:
-        return {"aws:region": REGION, "aws:account": ACCOUNT, "run": self.run_id, **config}
+        return {"aws:region": REGION, "aws:account": ACCOUNT, "run": self.run_id, "role_path": ROLE_PATH,
+                **config}
 
     def run(self, program: str = "network.py", *, plan_only: bool = False, strict: bool = False,
             refresh: str = "auto", settings: dict[str, Any] | None = None, **config: Any) -> dict[str, Any]:
@@ -168,7 +250,7 @@ class AwsEngine:
 
 @pytest.fixture
 def aws_engine(tmp_path) -> AwsEngine:
-    return AwsEngine(tmp_path, uuid.uuid4().hex[:8])
+    return AwsEngine(tmp_path, NAME_PREFIX + uuid.uuid4().hex[:8])
 
 
 # -- M3: the fault proxy in front of Floci (docs/plan/m3-cloudcontrol-faults.md) -------------

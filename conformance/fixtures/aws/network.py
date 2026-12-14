@@ -25,7 +25,9 @@ if case != "empty":
     aws.sqs.Queue("jobs", queue_name=f"jobs-{run}", visibility_timeout=60 if case == "update" else 30)
     trust = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "sts:AssumeRole",
                                                       "Principal": {"Service": "lambda.amazonaws.com"}}]}
-    aws.iam.Role("worker", role_name=f"worker-{run}", assume_role_policy_document=trust,
+    # role_path: /buldoz-test/ on real AWS, where the test role may only create roles there
+    aws.iam.Role("worker", role_name=f"worker-{run}", path=config.get("role_path") or "/",
+                 assume_role_policy_document=trust,
                  description="worker v2" if case == "update" else "worker")
     versioning = {"versioning_configuration": {"status": "Enabled"}} if case == "update" else {}
     aws.s3.Bucket("data", bucket_name=f"data-{run}", **versioning)
