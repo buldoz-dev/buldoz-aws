@@ -3,12 +3,15 @@
 Every type the bundle carries is served by one of two tiers
 (docs/plan/m2-cloudcontrol-generic.md):
 
-- **native**: the type's driver in ``types/`` (13 reviewed types);
+- **native**: the type's native code — a declarative mapping
+  (``mappings/``, run by ``native/``) or a hand-written driver (``types/``);
 - **cloudcontrol**: the generic handler (``generic.py``) over the Cloud
   Control API — ``CreateResource``, ``GetResource``, ``UpdateResource`` (JSON
   Patch), ``DeleteResource``, ``ListResources`` — for every other type.
 
-Default: native when a driver exists, else cloudcontrol. The backend config
+Default (owner decision): native whenever the type has native code (a
+mapping or a hand-written driver: ``types.DRIVERS``), Cloud Control only as
+the fallback for the others. The backend config
 overrides it per type (05 § AWS backend config, proposal)::
 
     {"partition": "aws", "account": "…", "region": "…",

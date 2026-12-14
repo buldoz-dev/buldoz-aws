@@ -48,10 +48,10 @@ def test_counts_and_skipped_reasons():
 
 def test_generated_entries_ownership_and_observe():
     bundle = Bundle.open(BUNDLE)
-    topic = bundle.entry("aws:AWS::SNS::Topic")
-    assert topic["ownership"]["strategy"] == "tags" and topic["ownership"]["tag_format"] == "list_kv"
-    assert topic["observe"]["bulk"] and "by_owner" in topic["observe"]["selectors"]
-    assert "list_complete" not in topic["observe"]  # never claimed by the generated layer
+    machine = bundle.entry("aws:AWS::StepFunctions::StateMachine")  # no curated overlay
+    assert machine["ownership"]["strategy"] == "tags" and machine["ownership"]["tag_format"] == "list_kv"
+    assert machine["observe"]["bulk"] and "by_owner" in machine["observe"]["selectors"]
+    assert "list_complete" not in machine["observe"]  # never claimed by the generated layer
     fn = bundle.entry("aws:AWS::Lambda::Function")
     assert fn["ownership"]["tag_property"] == ["Tags"]
     # a list handler that needs a parent: by_ids only

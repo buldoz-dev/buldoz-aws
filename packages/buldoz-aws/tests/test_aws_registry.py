@@ -58,7 +58,7 @@ def test_bundle_layers_and_provenance():
     # reviewed values come from the curated overlay of the type
     assert entries["aws:AWS::SQS::Queue"]["/schema"] == {"layer": "curated", "source": "AWS/SQS/Queue.yaml"}
     # a type of the archive, no overlay
-    assert entries["aws:AWS::SNS::Topic"]["/schema"]["layer"] == "generated"
+    assert entries["aws:AWS::StepFunctions::StateMachine"]["/schema"]["layer"] == "generated"
 
 
 def test_upstream_change_fails_the_build_as_stale_override(tmp_path):

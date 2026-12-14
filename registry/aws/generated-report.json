@@ -5,13 +5,13 @@
     "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
   },
   "bundle": {
-    "bytes": 30130878,
+    "bytes": 30125698,
     "files": 1702
   },
   "counts": {
     "bulk": 1296,
-    "cloudcontrol": 1685,
-    "native": 13,
+    "cloudcontrol": 1683,
+    "native": 15,
     "ownership": {
       "natural_key": 226,
       "parent_exclusive": 1,
@@ -26,7 +26,7 @@
     },
     "types": 1698
   },
-  "root": "sha256:f1ee675627eb3372b805ffe7b0c3edf9cf1d30be0c6f25c50d78620327bf6f55",
+  "root": "sha256:8b6c753d8fee9a9fd4f73ae5ec4481ce46f0dd5d1cebf06d2f6bb0aa4dc710c2",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"

@@ -1,8 +1,8 @@
 """Unit tests of the generic Cloud Control tier (generic.py, cloud.py) with
 botocore's ``Stubber``: no network, every Cloud Control call checked.
 
-Types used (generated entries, no native driver): ``AWS::SNS::Topic`` (list
-tags, bulk), ``AWS::SSM::Parameter`` (map tags), ``AWS::Route53::HealthCheck``
+Types used (generated entries, no native driver): ``AWS::StepFunctions::StateMachine``
+(list tags, bulk), ``AWS::SSM::Parameter`` (map tags), ``AWS::Route53::HealthCheck``
 (no tag on create), ``AWS::Logs::LogStream`` (compound identifier, no bulk)."""
 
 from __future__ import annotations
@@ -28,11 +28,11 @@ from buldoz_plugin.gen.buldoz.v1 import extension_pb2 as pb
 
 REGISTRY = FakeRegistry(BUNDLE)
 INSTANCE = {"partition": "aws", "account": "123456789012", "region": "eu-west-1"}
-TOPIC = "aws:AWS::SNS::Topic"
+MACHINE = "aws:AWS::StepFunctions::StateMachine"
 PARAM = "aws:AWS::SSM::Parameter"
 CHECK = "aws:AWS::Route53::HealthCheck"
 STREAM = "aws:AWS::Logs::LogStream"
-ARN = "arn:aws:sns:eu-west-1:123456789012:t"
+ARN = "arn:aws:states:eu-west-1:123456789012:stateMachine:t"
 OURS = {"buldoz:pid": "p-1"}
 
 
@@ -91,8 +91,9 @@ def _kv(tags: dict[str, str]) -> list[dict[str, str]]:
 
 def test_tier_default_and_override():
     cloud = AwsCloud(REGISTRY)
-    assert cloud.tier(INSTANCE, REGISTRY.get(TOPIC)) == "cloudcontrol"
-    assert cloud.tier(INSTANCE, REGISTRY.get("aws:AWS::SQS::Queue")) == "native"
+    assert cloud.tier(INSTANCE, REGISTRY.get(MACHINE)) == "cloudcontrol"
+    assert cloud.tier(INSTANCE, REGISTRY.get("aws:AWS::SQS::Queue")) == "native"  # mapping
+    assert cloud.tier(INSTANCE, REGISTRY.get("aws:AWS::EC2::VPC")) == "native"  # hand-written driver
     forced = {**INSTANCE, "api": {"AWS::SQS::Queue": "cloudcontrol"}}
     assert cloud.tier(forced, REGISTRY.get("aws:AWS::SQS::Queue")) == "cloudcontrol"
     assert cloud.tier({**INSTANCE, "api": {"*": "cloudcontrol"}}, REGISTRY.get("aws:AWS::S3::Bucket")) == "native"
@@ -112,17 +113,17 @@ def test_native_type_forced_to_cloudcontrol_reads_through_get_resource(aws):
 
 def test_create_sync_sends_desired_state_with_tags(aws):
     cloud, stub = aws
-    desired = {"Tags": _kv({**OURS, "team": "a"}), "TopicName": "t"}
-    stub.add_response("create_resource", {"ProgressEvent": _event(TOPIC, "SUCCESS", ident=ARN)},
-                      {"TypeName": "AWS::SNS::Topic", "DesiredState": json.dumps(desired, sort_keys=True),
+    desired = {"Tags": _kv({**OURS, "team": "a"}), "StateMachineName": "t"}
+    stub.add_response("create_resource", {"ProgressEvent": _event(MACHINE, "SUCCESS", ident=ARN)},
+                      {"TypeName": "AWS::StepFunctions::StateMachine", "DesiredState": json.dumps(desired, sort_keys=True),
                        "ClientToken": "ct-1"})
-    _get(stub, TOPIC, ARN, {"TopicName": "t", "Tags": _kv({"team": "a", **OURS}), "NotInTheSchema": 1})
-    out = cloud.cloud("create", instance=INSTANCE, type=TOPIC, client_token="ct-1",
-                      properties={"TopicName": "t", "Tags": _kv({**OURS, "team": "a"})})
+    _get(stub, MACHINE, ARN, {"StateMachineName": "t", "Tags": _kv({"team": "a", **OURS}), "NotInTheSchema": 1})
+    out = cloud.cloud("create", instance=INSTANCE, type=MACHINE, client_token="ct-1",
+                      properties={"StateMachineName": "t", "Tags": _kv({**OURS, "team": "a"})})
     done = out["done"]
-    assert done["identifier"] == {"TopicArn": ARN}
-    assert done["properties"] == {"TopicName": "t", "Tags": _kv({**OURS, "team": "a"}), "TopicArn": ARN}
-    assert done["pid"] == f"aws/aws/123456789012/eu-west-1/AWS::SNS::Topic/{ARN.replace(':', '%3A')}"
+    assert done["identifier"] == {"Arn": ARN}
+    assert done["properties"] == {"StateMachineName": "t", "Tags": _kv({**OURS, "team": "a"}), "Arn": ARN}
+    assert done["pid"] == f"aws/aws/123456789012/eu-west-1/AWS::StepFunctions::StateMachine/{ARN.replace(':', '%3A')}"
 
 
 def test_create_async_map_tags_pending_then_poll(aws):
@@ -144,10 +145,10 @@ def test_create_async_map_tags_pending_then_poll(aws):
 
 def test_create_landing_on_a_foreign_object_is_already_exists(aws):
     cloud, stub = aws
-    stub.add_response("create_resource", {"ProgressEvent": _event(TOPIC, "SUCCESS", ident=ARN)})
-    _get(stub, TOPIC, ARN, {"TopicName": "t", "Tags": _kv({"buldoz:pid": "someone-else"})})
+    stub.add_response("create_resource", {"ProgressEvent": _event(MACHINE, "SUCCESS", ident=ARN)})
+    _get(stub, MACHINE, ARN, {"StateMachineName": "t", "Tags": _kv({"buldoz:pid": "someone-else"})})
     with pytest.raises(CloudError) as exc:
-        cloud.cloud("create", instance=INSTANCE, type=TOPIC, properties={"TopicName": "t", "Tags": _kv(OURS)})
+        cloud.cloud("create", instance=INSTANCE, type=MACHINE, properties={"StateMachineName": "t", "Tags": _kv(OURS)})
     assert exc.value.error_class == "AlreadyExists"
 
 
@@ -197,20 +198,22 @@ def test_late_tags_poll_is_idempotent(aws):
 
 
 def test_json_patch_top_level_ops_arrays_tags_and_escaping():
-    spec = REGISTRY.get(TOPIC)
-    current = {"TopicArn": ARN, "DisplayName": "old", "KmsMasterKeyId": "k",
-               "Subscription": [{"Endpoint": "a", "Protocol": "sqs"}],
+    spec = REGISTRY.get(MACHINE)
+    logging = {"Level": "ALL", "Destinations": [{"CloudWatchLogsLogGroup": {"LogGroupArn": "a"}}]}
+    current = {"Arn": ARN, "RoleArn": "old", "DefinitionString": "{}", "LoggingConfiguration": logging,
                "Tags": _kv({"b": "2", "a": "1"})}
-    changes = {"DisplayName": "new", "KmsMasterKeyId": None, "SignatureVersion": "2", "TracingConfig": None,
-               "Subscription": [{"Endpoint": "a", "Protocol": "sqs"}, {"Endpoint": "b", "Protocol": "sqs"}],
+    changes = {"RoleArn": "new", "DefinitionString": None, "TracingConfiguration": {"Enabled": True},
+               "EncryptionConfiguration": None,
+               "LoggingConfiguration": {**logging, "Destinations": [*logging["Destinations"],
+                                                                     {"CloudWatchLogsLogGroup": {"LogGroupArn": "b"}}]},
                "Tags": [{"Key": "a", "Value": "1"}, {"Key": "b", "Value": "2"}], "a/b~c": 1}
     assert generic.json_patch(spec, current, changes) == [
-        {"op": "replace", "path": "/DisplayName", "value": "new"},
-        {"op": "remove", "path": "/KmsMasterKeyId"},
-        {"op": "add", "path": "/SignatureVersion", "value": "2"},
-        {"op": "replace", "path": "/Subscription", "value": changes["Subscription"]},  # arrays whole
+        {"op": "remove", "path": "/DefinitionString"},
+        {"op": "replace", "path": "/LoggingConfiguration", "value": changes["LoggingConfiguration"]},  # whole
+        {"op": "replace", "path": "/RoleArn", "value": "new"},
+        {"op": "add", "path": "/TracingConfiguration", "value": {"Enabled": True}},
         {"op": "add", "path": "/a~1b~0c", "value": 1},
-    ]  # same tags in another order: no op; TracingConfig absent and None: no op
+    ]  # same tags in another order: no op; EncryptionConfiguration absent and None: no op
     changed = generic.json_patch(spec, current, {"Tags": _kv({"a": "1", "b": "3"})})
     assert changed == [{"op": "replace", "path": "/Tags", "value": _kv({"a": "1", "b": "3"})}]
     param = REGISTRY.get(PARAM)
@@ -221,42 +224,42 @@ def test_json_patch_top_level_ops_arrays_tags_and_escaping():
 
 def test_update_sends_the_patch_and_reads_back(aws):
     cloud, stub = aws
-    current = {"TopicArn": ARN, "TopicName": "t", "DisplayName": "old", "Tags": _kv({**OURS, "x": "1"})}
-    _get(stub, TOPIC, ARN, current)
-    patch = [{"op": "replace", "path": "/DisplayName", "value": "new"},
+    current = {"Arn": ARN, "StateMachineName": "t", "RoleArn": "old", "Tags": _kv({**OURS, "x": "1"})}
+    _get(stub, MACHINE, ARN, current)
+    patch = [{"op": "replace", "path": "/RoleArn", "value": "new"},
              {"op": "replace", "path": "/Tags", "value": _kv({**OURS, "x": "1", "team": "a"})}]
-    stub.add_response("update_resource", {"ProgressEvent": _event(TOPIC, "SUCCESS", op="UPDATE", ident=ARN)},
-                      {"TypeName": "AWS::SNS::Topic", "Identifier": ARN, "PatchDocument": json.dumps(patch)})
-    _get(stub, TOPIC, ARN, {**current, "DisplayName": "new", "Tags": _kv({**OURS, "x": "1", "team": "a"})})
-    out = cloud.cloud("update", instance=INSTANCE, type=TOPIC, identifier={"TopicArn": ARN},
-                      properties={"TopicName": "t", "DisplayName": "new",
+    stub.add_response("update_resource", {"ProgressEvent": _event(MACHINE, "SUCCESS", op="UPDATE", ident=ARN)},
+                      {"TypeName": "AWS::StepFunctions::StateMachine", "Identifier": ARN, "PatchDocument": json.dumps(patch)})
+    _get(stub, MACHINE, ARN, {**current, "RoleArn": "new", "Tags": _kv({**OURS, "x": "1", "team": "a"})})
+    out = cloud.cloud("update", instance=INSTANCE, type=MACHINE, identifier={"Arn": ARN},
+                      properties={"StateMachineName": "t", "RoleArn": "new",
                                   "Tags": _kv({**OURS, "x": "1", "team": "a"})})
-    assert out["done"]["properties"]["DisplayName"] == "new"
+    assert out["done"]["properties"]["RoleArn"] == "new"
 
 
 def test_update_without_changes_sends_nothing_and_create_only_is_refused(aws):
     cloud, stub = aws
-    current = {"TopicArn": ARN, "TopicName": "t", "Tags": _kv(OURS)}
-    _get(stub, TOPIC, ARN, current)
-    out = cloud.cloud("update", instance=INSTANCE, type=TOPIC, identifier={"TopicArn": ARN},
-                      properties={"TopicName": "t", "Tags": list(reversed(_kv(OURS)))})
+    current = {"Arn": ARN, "StateMachineName": "t", "Tags": _kv(OURS)}
+    _get(stub, MACHINE, ARN, current)
+    out = cloud.cloud("update", instance=INSTANCE, type=MACHINE, identifier={"Arn": ARN},
+                      properties={"StateMachineName": "t", "Tags": list(reversed(_kv(OURS)))})
     assert out["done"]["properties"] == current
-    _get(stub, TOPIC, ARN, current)
+    _get(stub, MACHINE, ARN, current)
     with pytest.raises(CloudError) as exc:
-        cloud.cloud("update", instance=INSTANCE, type=TOPIC, identifier={"TopicArn": ARN},
-                    properties={"TopicName": "renamed"})
+        cloud.cloud("update", instance=INSTANCE, type=MACHINE, identifier={"Arn": ARN},
+                    properties={"StateMachineName": "renamed"})
     assert exc.value.code == "CreateOnly"
 
 
 def test_update_async_then_poll(aws):
     cloud, stub = aws
-    _get(stub, TOPIC, ARN, {"TopicArn": ARN, "DisplayName": "old"})
-    stub.add_response("update_resource", {"ProgressEvent": _event(TOPIC, "IN_PROGRESS", op="UPDATE", rt="rt-u")})
-    pending = cloud.cloud("update", instance=INSTANCE, type=TOPIC, identifier={"TopicArn": ARN},
-                          properties={"DisplayName": "new"})["pending"]
-    assert pending["identifier"] == {"TopicArn": ARN}
-    assert cloudcontrol.decode_token(pending["token"])["identifier"] == {"TopicArn": ARN}
-    _status(stub, _event(TOPIC, "FAILED", op="UPDATE", rt="rt-u", ErrorCode="NotUpdatable",
+    _get(stub, MACHINE, ARN, {"Arn": ARN, "RoleArn": "old"})
+    stub.add_response("update_resource", {"ProgressEvent": _event(MACHINE, "IN_PROGRESS", op="UPDATE", rt="rt-u")})
+    pending = cloud.cloud("update", instance=INSTANCE, type=MACHINE, identifier={"Arn": ARN},
+                          properties={"RoleArn": "new"})["pending"]
+    assert pending["identifier"] == {"Arn": ARN}
+    assert cloudcontrol.decode_token(pending["token"])["identifier"] == {"Arn": ARN}
+    _status(stub, _event(MACHINE, "FAILED", op="UPDATE", rt="rt-u", ErrorCode="NotUpdatable",
                          StatusMessage="nope"))
     with pytest.raises(CloudError) as exc:
         cloud.cloud("poll", token=pending["token"])
@@ -294,9 +297,9 @@ def test_delete_compound_identifier_async(aws):
 def test_failed_operation_error_classes(aws, code, cls):
     cloud, stub = aws
     extra = {"ErrorCode": code} if code else {}
-    stub.add_response("create_resource", {"ProgressEvent": _event(TOPIC, "FAILED", **extra)})
+    stub.add_response("create_resource", {"ProgressEvent": _event(MACHINE, "FAILED", **extra)})
     with pytest.raises(CloudError) as exc:
-        cloud.cloud("create", instance=INSTANCE, type=TOPIC, properties={"TopicName": "t"})
+        cloud.cloud("create", instance=INSTANCE, type=MACHINE, properties={"StateMachineName": "t"})
     assert exc.value.error_class == cls
 
 
@@ -310,7 +313,7 @@ def test_api_errors_map_to_classes(aws, code, status, cls):
     cloud, stub = aws
     stub.add_client_error("get_resource", service_error_code=code, http_status_code=status)
     with pytest.raises(CloudError) as exc:
-        cloud.cloud("read", instance=INSTANCE, type=TOPIC, identifier={"TopicArn": ARN})
+        cloud.cloud("read", instance=INSTANCE, type=MACHINE, identifier={"Arn": ARN})
     assert (exc.value.error_class, exc.value.code) == (cls, code)
 
 
@@ -319,7 +322,7 @@ def test_poll_of_an_unknown_request_is_not_found(aws):
     stub.add_client_error("get_resource_request_status", service_error_code="RequestTokenNotFoundException",
                           http_status_code=400)
     with pytest.raises(CloudError) as exc:
-        cloud.cloud("poll", token=cloudcontrol.encode_token(INSTANCE, "create", TOPIC, "rt-gone"))
+        cloud.cloud("poll", token=cloudcontrol.encode_token(INSTANCE, "create", MACHINE, "rt-gone"))
     assert exc.value.error_class == "NotFound"
 
 
@@ -342,16 +345,16 @@ def test_by_owner_lists_every_page_and_reads_identifier_only_items(aws, monkeypa
     monkeypatch.setattr(generic, "READ_CONCURRENCY", 1)  # Stubber answers in order
     cloud, stub = aws
     arn = [f"{ARN}-{i}" for i in range(4)]
-    _list(stub, TOPIC, [(arn[0], {"TopicArn": arn[0]}),  # identifiers only
-                        (arn[1], {"TopicArn": arn[1], "Tags": _kv({"buldoz:pid": "other"})})], next_token="n1")
-    _list(stub, TOPIC, [(arn[2], {"TopicArn": arn[2]}),
-                        (arn[3], {"TopicArn": arn[3], "Tags": _kv(OURS)})], token="n1")
-    _get(stub, TOPIC, arn[0], {"TopicArn": arn[0], "TopicName": "a", "Tags": _kv(OURS)})
-    _get(stub, TOPIC, arn[2], {"TopicArn": arn[2], "TopicName": "c", "Tags": _kv({"buldoz:pid": "other"})})
-    _get(stub, TOPIC, arn[3], {"TopicArn": arn[3], "TopicName": "d", "Tags": _kv(OURS)})
-    out = cloud.cloud("list", instance=INSTANCE, type=TOPIC, selector={"by_owner": {"tags": OURS}})
-    assert [v["identifier"]["TopicArn"] for v in out["items"]] == [arn[0], arn[3]]
-    assert out["items"][1]["properties"]["TopicName"] == "d"  # the read, not the listed model
+    _list(stub, MACHINE, [(arn[0], {"Arn": arn[0]}),  # identifiers only
+                        (arn[1], {"Arn": arn[1], "Tags": _kv({"buldoz:pid": "other"})})], next_token="n1")
+    _list(stub, MACHINE, [(arn[2], {"Arn": arn[2]}),
+                        (arn[3], {"Arn": arn[3], "Tags": _kv(OURS)})], token="n1")
+    _get(stub, MACHINE, arn[0], {"Arn": arn[0], "StateMachineName": "a", "Tags": _kv(OURS)})
+    _get(stub, MACHINE, arn[2], {"Arn": arn[2], "StateMachineName": "c", "Tags": _kv({"buldoz:pid": "other"})})
+    _get(stub, MACHINE, arn[3], {"Arn": arn[3], "StateMachineName": "d", "Tags": _kv(OURS)})
+    out = cloud.cloud("list", instance=INSTANCE, type=MACHINE, selector={"by_owner": {"tags": OURS}})
+    assert [v["identifier"]["Arn"] for v in out["items"]] == [arn[0], arn[3]]
+    assert out["items"][1]["properties"]["StateMachineName"] == "d"  # the read, not the listed model
 
 
 def test_by_ids_drops_objects_gone_and_reports_absent(aws, monkeypatch):
@@ -368,13 +371,13 @@ def test_by_ids_drops_objects_gone_and_reports_absent(aws, monkeypatch):
 
 def test_list_complete_trusts_listed_models(aws):
     cloud, stub = aws
-    spec = REGISTRY.get(TOPIC)
+    spec = REGISTRY.get(MACHINE)
     spec = dataclasses.replace(spec, entry={**spec.entry, "observe": {**spec.observe, "list_complete": True}})
     driver = generic.CloudControlDriver(spec)
-    _list(stub, TOPIC, [(ARN, {"TopicArn": ARN, "TopicName": "t", "Tags": _kv(OURS)})])
+    _list(stub, MACHINE, [(ARN, {"Arn": ARN, "StateMachineName": "t", "Tags": _kv(OURS)})])
     ctx = Ctx(cloud.clients(INSTANCE), INSTANCE, spec)
     found = list(driver.list_tagged(ctx, OURS))
-    assert [f.properties["TopicName"] for f in found] == ["t"]
+    assert [f.properties["StateMachineName"] for f in found] == ["t"]
 
 
 def test_list_without_bulk_is_refused():
@@ -386,7 +389,7 @@ def test_list_without_bulk_is_refused():
 
 def test_fallback_reads_are_bounded_and_ordered():
     """``GetResource`` fallback: at most READ_CONCURRENCY in flight, results in list order."""
-    spec = REGISTRY.get(TOPIC)
+    spec = REGISTRY.get(MACHINE)
     lock = threading.Lock()
     state = {"now": 0, "max": 0}
 
@@ -398,13 +401,13 @@ def test_fallback_reads_are_bounded_and_ordered():
             time.sleep(0.01)
             with lock:
                 state["now"] -= 1
-            return {"ResourceDescription": {"Identifier": Identifier, "Properties": json.dumps({"TopicName": "x"})}}
+            return {"ResourceDescription": {"Identifier": Identifier, "Properties": json.dumps({"StateMachineName": "x"})}}
 
     class Clients:
         def get(self, service: str) -> Client:
             return Client()
 
-    ids = [{"TopicArn": f"{ARN}-{i}"} for i in range(40)]
+    ids = [{"Arn": f"{ARN}-{i}"} for i in range(40)]
     found, absent = generic.CloudControlDriver(spec).read_many(Ctx(Clients(), INSTANCE, spec), ids)
     assert [f.identifier for f in found] == ids and absent == []
     assert 1 < state["max"] <= generic.READ_CONCURRENCY
@@ -439,8 +442,9 @@ def test_extension_instance_carries_api_and_describe_lists_every_type():
     described = ext.Describe(pb.DescribeRequest(), None)
     assert len(described.types) == len(REGISTRY.types)
     families = described.concurrency.op_family
-    assert families[TOPIC].by_op["create"] == "cloudcontrol:mutate"
+    assert families[MACHINE].by_op["create"] == "cloudcontrol:mutate"
     assert families["aws:AWS::SQS::Queue"].by_op["create"] == "sqs:mutate"
+    assert families["aws:AWS::SNS::Topic"].by_op["create"] == "sns:mutate"  # a native mapping
 
 
 def test_extension_create_without_tag_on_create_hands_late_tags():
@@ -460,13 +464,13 @@ def test_extension_update_patches_tags_inline():
     """``tag_api: separate`` in the entry, but a Cloud Control type's tags go
     in the same UpdateResource: no tag/untag calls."""
     ext = _extension()
-    assert REGISTRY.get(TOPIC).tag_api == "separate"
-    view = {"pid": "p", "type": TOPIC, "identifier": {"TopicArn": ARN}, "etag": "", "created_at": None,
-            "status": "ready", "properties": {"TopicArn": ARN, "Tags": _kv({"foreign": "1", "gone": "x"})}}
+    assert REGISTRY.get(MACHINE).tag_api == "separate"
+    view = {"pid": "p", "type": MACHINE, "identifier": {"Arn": ARN}, "etag": "", "created_at": None,
+            "status": "ready", "properties": {"Arn": ARN, "Tags": _kv({"foreign": "1", "gone": "x"})}}
     cloud = _Recorder({"read": view, "update": {"done": view}})
-    request = pb.ApplyRequest(op=pb.ApplyRequest.UPDATE, type=TOPIC, backend=_backend(),
-                              identifier=jv({"TopicArn": ARN}), desired=jv({"DisplayName": "d"}),
+    request = pb.ApplyRequest(op=pb.ApplyRequest.UPDATE, type=MACHINE, backend=_backend(),
+                              identifier=jv({"Arn": ARN}), desired=jv({"RoleArn": "d"}),
                               prior=pb.Prior(applied=jv({"Tags": _kv({"gone": "x"})})), ownership_tags=OURS)
-    ext._apply(REGISTRY.get(TOPIC), INSTANCE, request, cloud)  # noqa: SLF001
+    ext._apply(REGISTRY.get(MACHINE), INSTANCE, request, cloud)  # noqa: SLF001
     assert [op for op, _ in cloud.calls] == ["read", "update"]
-    assert cloud.calls[1][1]["properties"] == {"DisplayName": "d", "Tags": _kv({"foreign": "1", **OURS})}
+    assert cloud.calls[1][1]["properties"] == {"RoleArn": "d", "Tags": _kv({"foreign": "1", **OURS})}

@@ -10,9 +10,11 @@ and M4 ([m4-infra-types.md](m4-infra-types.md)). Needs the engine branch
 
 Every CloudFormation type that Cloud Control can provision works with no
 per-type code: the registry is generated for all of them, and a generic
-Cloud Control handler serves every type without a native driver. The 13
-natively implemented types (M2, M4) keep their drivers and curated overlays,
-unchanged.
+Cloud Control handler serves every type without native code. Native APIs
+stay the default (owner decision): the natively implemented types (M2, M4,
+and the declarative mappings of [m2-native-mapping.md](m2-native-mapping.md),
+15 types today) keep their drivers and curated overlays, unchanged; Cloud
+Control is only the fallback.
 
 ## Upstream schemas
 
@@ -21,7 +23,7 @@ unchanged.
   (sha256 and retrieval date in that directory's `SOURCES.json`). The zip is
   read in memory (`zipfile`, member names checked: flat `*.json`); nothing is
   extracted.
-- The 13 per-file schemas of `registry/upstream/cloudformation/` stay pinned
+- The per-file schemas of `registry/upstream/cloudformation/` stay pinned
   for the curated types: a type present there is taken from there, not from
   the archive, so refreshing the archive never moves a reviewed type
   (refreshing those files is a separate, reviewed step, as before).
@@ -128,8 +130,10 @@ With `list_complete: true` the listed models are used as they are.
 
 ## Tier selection
 
-- Default per type: **native** when the provider has a driver for it, else
-  **cloudcontrol**.
+- Default per type: **native** when the type has native code — a mapping
+  file (`mappings/`, run by the generic native driver) or a hand-written
+  driver (`types/`), i.e. `types.DRIVERS` — else **cloudcontrol**. Adding a
+  mapping moves a type from the fallback to native with no other change.
 - The backend config `api` (M3, unchanged shape) overrides:
   `{"AWS::SQS::Queue": "cloudcontrol"}`, `{"*": "cloudcontrol"}`, `native`.
   `cloudcontrol` now means the whole generic handler (create, read, update,
@@ -202,7 +206,7 @@ Archive of 2026-12-14 (eu-west-1, sha256 `238c1379…abaff3`, 1,808 schemas):
 
 | | Types |
 |---|---|
-| in the bundle | **1,698** (13 native, 1,685 Cloud Control) |
+| in the bundle | **1,698** (15 native: mappings or hand-written drivers, 1,683 Cloud Control) |
 | skipped: no create handler (non-provisionable) | 100 (+ `AWS::Budgets::Budget`, handler-less in the archive, kept from its pinned schema: native) |
 | skipped: no read handler | 7 |
 | skipped: nested `primaryIdentifier` | 3 |
@@ -231,6 +235,9 @@ Archive of 2026-12-14 (eu-west-1, sha256 `238c1379…abaff3`, 1,808 schemas):
   through `ListResources`; update and IAM Role skipped with reasons), M3
   fault scenarios through the full generic path (the unknown-token case
   moved to a VPC: Floci has no `ListResources` for queues).
+- Full suite (rebased on main 5ef885e: native mappings #4, bootstrap split #5; engine branch
+  `feat/registry-at-scale` rebased on engine main 1b7c6a4, Floci 2.6.0): 264 passed,
+  17 skipped; ruff clean.
 
 ## Open issues / proposals
 
