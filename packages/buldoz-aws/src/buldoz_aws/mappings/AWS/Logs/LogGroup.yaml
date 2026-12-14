@@ -1,0 +1,38 @@
+# AWS::Logs::LogGroup: identity LogGroupName (derived). Retention unset = never expire:
+# removing it deletes the retention policy. Tags on the log-group ARN without ":*".
+format: 1
+type: aws:AWS::Logs::LogGroup
+service: logs
+let:
+  arn: "arn:${instance.partition}:logs:${instance.region}:${instance.account}:log-group:${id.LogGroupName}"
+create:
+  call: {op: CreateLogGroup, params: {logGroupName: $props.LogGroupName, tags: $tags}}
+  identifier: {LogGroupName: $props.LogGroupName}
+read:
+  calls:
+    - op: DescribeLogGroups
+      params: {logGroupNamePrefix: $id.LogGroupName}
+      items: logGroups
+      match: {logGroupName: $id.LogGroupName}
+      not_found: ResourceNotFoundException
+      as: group
+    - {op: ListTagsForResource, params: {resourceArn: "$group.logGroupArn || remove_suffix(group.arn, ':*')"}, as: t}
+  identifier: {LogGroupName: $group.logGroupName}
+  properties:
+    LogGroupName: $group.logGroupName
+    RetentionInDays: $group.retentionInDays
+    Arn: $group.arn
+    Tags: $tag_list(t.tags)
+  created_at: $epoch_ms(group.creationTime)
+update:
+  - covers: [RetentionInDays]
+    after_create: true
+    call: {op: PutRetentionPolicy, params: {logGroupName: $id.LogGroupName, retentionInDays: $props.RetentionInDays}}
+    unset: {op: DeleteRetentionPolicy, params: {logGroupName: $id.LogGroupName}}
+delete: {op: DeleteLogGroup, params: {logGroupName: $id.LogGroupName}}
+tags:
+  tag: {op: TagResource, params: {resourceArn: $arn, tags: $tags}}
+  untag: {op: UntagResource, params: {resourceArn: $arn, tagKeys: $keys}}
+list:
+  call: {op: DescribeLogGroups, items: logGroups}
+  as: group

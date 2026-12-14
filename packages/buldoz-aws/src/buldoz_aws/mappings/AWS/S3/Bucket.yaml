@@ -1,0 +1,81 @@
+# AWS::S3::Bucket: composite (registry composite.steps), identity derived from BucketName.
+# One update entry per step: a property removed from the configuration runs the entry's
+# unset call (Delete*), except versioning, which S3 can only suspend once enabled.
+format: 1
+type: aws:AWS::S3::Bucket
+service: s3
+gone: [NoSuchBucket, "404"]  # any other NotFound of a Get* below means "not configured"
+x-bucket: &bucket {Bucket: $id.BucketName}
+create:
+  call:
+    op: CreateBucket
+    params:
+      Bucket: $props.BucketName
+      CreateBucketConfiguration:
+        LocationConstraint: "$when(instance.region != 'us-east-1', instance.region)"
+        Tags: $tags_kv
+      ObjectLockEnabledForBucket: $when(props.ObjectLockEnabled, `true`)
+  identifier: {BucketName: $props.BucketName}
+read:
+  calls:
+    - {op: HeadBucket, params: *bucket}  # NotFound (404) when the bucket is gone
+    - {op: GetBucketTagging, params: *bucket, as: tagging, optional: [NoSuchTagSet, NoSuchTagSetError]}
+    - {op: GetPublicAccessBlock, params: *bucket, as: pab, optional: [NoSuchPublicAccessBlockConfiguration]}
+    - {op: GetBucketEncryption, params: *bucket, as: enc, optional: [ServerSideEncryptionConfigurationNotFoundError]}
+    - {op: GetBucketVersioning, params: *bucket, as: ver}
+    - {op: GetBucketOwnershipControls, params: *bucket, as: own, optional: [OwnershipControlsNotFoundError]}
+    - {op: GetObjectLockConfiguration, params: *bucket, as: lock, optional: [ObjectLockConfigurationNotFoundError]}
+  identifier: {BucketName: $id.BucketName}
+  properties:
+    BucketName: $id.BucketName
+    Tags: $tag_list(tagging.TagSet)
+    PublicAccessBlockConfiguration: $pab.PublicAccessBlockConfiguration
+    BucketEncryption: >-
+      $enc && compact({ServerSideEncryptionConfiguration: enc.ServerSideEncryptionConfiguration.Rules[].{
+      ServerSideEncryptionByDefault: ApplyServerSideEncryptionByDefault.{SSEAlgorithm: SSEAlgorithm,
+      KMSMasterKeyID: KMSMasterKeyID}, BucketKeyEnabled: BucketKeyEnabled}})
+    VersioningConfiguration: "$ver.Status && {Status: ver.Status}"
+    OwnershipControls: $own.OwnershipControls
+    ObjectLockEnabled: $to_bool(lock.ObjectLockConfiguration.ObjectLockEnabled)
+    Arn: "arn:${instance.partition}:s3:::${id.BucketName}"
+update:
+  - covers: [Tags]
+    call: {op: PutBucketTagging, params: {Bucket: $id.BucketName, Tagging: {TagSet: $tag_list(props.Tags)}}}
+    unset: {op: DeleteBucketTagging, params: *bucket}
+  - covers: [OwnershipControls]
+    call: {op: PutBucketOwnershipControls, params: {Bucket: $id.BucketName, OwnershipControls: $props.OwnershipControls}}
+    unset: {op: DeleteBucketOwnershipControls, params: *bucket}
+  - covers: [PublicAccessBlockConfiguration]
+    call: {op: PutPublicAccessBlock, params: {Bucket: $id.BucketName,
+                                               PublicAccessBlockConfiguration: $props.PublicAccessBlockConfiguration}}
+    unset: {op: DeletePublicAccessBlock, params: *bucket}
+  - covers: [BucketEncryption]
+    call:
+      op: PutBucketEncryption
+      params:
+        Bucket: $id.BucketName
+        ServerSideEncryptionConfiguration: >-
+          $compact({Rules: props.BucketEncryption.ServerSideEncryptionConfiguration[].{
+          ApplyServerSideEncryptionByDefault: ServerSideEncryptionByDefault, BucketKeyEnabled: BucketKeyEnabled}})
+    unset: {op: DeleteBucketEncryption, params: *bucket}  # back to the account default (SSE-S3)
+  - covers: [VersioningConfiguration]
+    call: {op: PutBucketVersioning, params: {Bucket: $id.BucketName,
+                                             VersioningConfiguration: {Status: $props.VersioningConfiguration.Status}}}
+    unset: {op: PutBucketVersioning, params: {Bucket: $id.BucketName, VersioningConfiguration: {Status: Suspended}},
+            when: "$current.VersioningConfiguration.Status == 'Enabled'"}
+delete: {op: DeleteBucket, params: *bucket}
+delete_steps:
+  empty:  # opt-in (force_destroy-like): every object version and delete marker, one batch per page
+    for_each: {op: ListObjectVersions, params: *bucket,
+               items: "[Versions, DeleteMarkers][][].{Key: Key, VersionId: VersionId}"}
+    batch: true
+    op: DeleteObjects
+    params: {Bucket: $id.BucketName, Delete: {Objects: $items, Quiet: true}}
+tags:  # whole-set API: tag/untag read, merge and put the full set
+  replace: {op: PutBucketTagging, params: {Bucket: $id.BucketName, Tagging: {TagSet: $tags_kv}}}
+  clear: {op: DeleteBucketTagging, params: *bucket}
+list:  # ListBuckets is account-wide: keep the instance's region (when the endpoint reports it)
+  call: {op: ListBuckets, items: Buckets}
+  where: "$!(item.BucketRegion) || item.BucketRegion == instance.region"
+  identifier: {BucketName: $item.Name}
+  created_at: $epoch(item.CreationDate)

@@ -1,0 +1,55 @@
+# AWS::IAM::ManagedPolicy: identity the policy ARN, derived from Path and name; global
+# (IAM answers in us-east-1). The document lives in the default version; Roles = attachments.
+format: 1
+type: aws:AWS::IAM::ManagedPolicy
+service: iam
+codecs: {PolicyDocument: iam_json}
+create:
+  call:
+    op: CreatePolicy
+    params: {PolicyName: $props.ManagedPolicyName, PolicyDocument: $wire.PolicyDocument, Path: $props.Path,
+             Description: $props.Description, Tags: $tags_kv}
+  identifier: {PolicyArn: $out.Policy.Arn}
+read:
+  calls:
+    - {op: GetPolicy, params: {PolicyArn: $id.PolicyArn}, as: p}
+    - {op: GetPolicyVersion, params: {PolicyArn: $id.PolicyArn, VersionId: $p.Policy.DefaultVersionId}, as: v}
+    - {op: ListPolicyTags, params: {PolicyArn: $id.PolicyArn}, items: Tags, as: tags}
+    - {op: ListEntitiesForPolicy, params: {PolicyArn: $id.PolicyArn, EntityFilter: Role}, items: PolicyRoles, as: roles}
+  identifier: {PolicyArn: $p.Policy.Arn}
+  properties:
+    ManagedPolicyName: $p.Policy.PolicyName
+    Path: "$p.Policy.Path || '/'"
+    Description: $nonempty(p.Policy.Description)
+    PolicyDocument: $v.PolicyVersion.Document
+    Roles: $sort(roles[].RoleName)
+    Tags: $tag_list(tags)
+    PolicyArn: $p.Policy.Arn
+    PolicyId: $p.Policy.PolicyId
+  created_at: $epoch(p.Policy.CreateDate)
+update:
+  - covers: [PolicyDocument]
+    call:
+      - {hook: iam_policy_version_room}  # at the 5-version quota, drop the oldest non-default one
+      - {op: CreatePolicyVersion, params: {PolicyArn: $id.PolicyArn, PolicyDocument: $wire.PolicyDocument, SetAsDefault: true}}
+  - covers: [Roles]
+    after_create: true
+    remove: {op: DetachRolePolicy, params: {RoleName: $item, PolicyArn: $id.PolicyArn}}
+    add:  # a role created in the same run may not be visible to IAM yet
+      {op: AttachRolePolicy, params: {RoleName: $item, PolicyArn: $id.PolicyArn}, retry: {classes: [NotFound], attempts: 7}}
+delete:  # IAM refuses to delete an attached policy or one with versions left
+  - {for_each: {op: ListEntitiesForPolicy, params: {PolicyArn: $id.PolicyArn, EntityFilter: Role}, items: PolicyRoles},
+     op: DetachRolePolicy, params: {RoleName: $item.RoleName, PolicyArn: $id.PolicyArn}}
+  - {for_each: {op: ListEntitiesForPolicy, params: {PolicyArn: $id.PolicyArn, EntityFilter: User}, items: PolicyUsers},
+     op: DetachUserPolicy, params: {UserName: $item.UserName, PolicyArn: $id.PolicyArn}}
+  - {for_each: {op: ListEntitiesForPolicy, params: {PolicyArn: $id.PolicyArn, EntityFilter: Group}, items: PolicyGroups},
+     op: DetachGroupPolicy, params: {GroupName: $item.GroupName, PolicyArn: $id.PolicyArn}}
+  - {for_each: {op: ListPolicyVersions, params: {PolicyArn: $id.PolicyArn}, items: "Versions[?!IsDefaultVersion]"},
+     op: DeletePolicyVersion, params: {PolicyArn: $id.PolicyArn, VersionId: $item.VersionId}}
+  - {op: DeletePolicy, params: {PolicyArn: $id.PolicyArn}}
+tags:
+  tag: {op: TagPolicy, params: {PolicyArn: $id.PolicyArn, Tags: $tags_kv}}
+  untag: {op: UntagPolicy, params: {PolicyArn: $id.PolicyArn, TagKeys: $keys}}
+list:  # customer-managed policies only: AWS-managed ones are not ownable
+  call: {op: ListPolicies, params: {Scope: Local}, items: Policies}
+  identifier: {PolicyArn: $item.Arn}

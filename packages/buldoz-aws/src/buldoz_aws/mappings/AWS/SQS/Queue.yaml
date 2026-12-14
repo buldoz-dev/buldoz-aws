@@ -1,0 +1,41 @@
+# AWS::SQS::Queue: primary QueueUrl (provider-assigned), natural key QueueName.
+# Attributes travel as strings (codecs). CreateQueue on an existing name with the same
+# attributes returns that queue: ours only if it carries our ownership markers.
+format: 1
+type: aws:AWS::SQS::Queue
+service: sqs
+codecs: {DelaySeconds: int_string, MaximumMessageSize: int_string, MessageRetentionPeriod: int_string,
+         ReceiveMessageWaitTimeSeconds: int_string, VisibilityTimeout: int_string, FifoQueue: bool_string,
+         ContentBasedDeduplication: bool_string, RedrivePolicy: json_string}
+x-attributes: &attributes [DelaySeconds, MaximumMessageSize, MessageRetentionPeriod, ReceiveMessageWaitTimeSeconds,
+                           VisibilityTimeout, FifoQueue, ContentBasedDeduplication, KmsMasterKeyId, RedrivePolicy]
+create:
+  omit: [{props: [FifoQueue, ContentBasedDeduplication], unless: $props.FifoQueue}]  # standard queues refuse them
+  call: {op: CreateQueue, params: {QueueName: $props.QueueName, Attributes: {$pack: *attributes}, tags: $tags}}
+  identifier: {QueueUrl: $out.QueueUrl}
+  returns_existing: {code: QueueAlreadyExists, read: [t]}
+read:
+  calls:
+    - {op: GetQueueAttributes, params: {QueueUrl: $id.QueueUrl, AttributeNames: [All]}, as: q}
+    - {op: ListQueueTags, params: {QueueUrl: $id.QueueUrl}, as: t}
+  identifier: {QueueUrl: $id.QueueUrl}
+  unpack: {from: $q.Attributes, props: *attributes}
+  properties:
+    FifoQueue: "$q.Attributes.FifoQueue || 'false'"
+    ContentBasedDeduplication: "$q.Attributes.ContentBasedDeduplication || 'false'"
+    QueueName: $last_segment(id.QueueUrl, '/')
+    QueueUrl: $id.QueueUrl
+    Arn: $q.Attributes.QueueArn
+    Tags: $tag_list(t.Tags)
+  created_at: $epoch(q.Attributes.CreatedTimestamp)
+update:
+  - covers: *attributes
+    call: {op: SetQueueAttributes, params: {QueueUrl: $id.QueueUrl, Attributes: {$pack: *attributes}}}
+    cleared: ""  # an attribute without registry default is cleared with an empty string
+delete: {op: DeleteQueue, params: {QueueUrl: $id.QueueUrl}}
+tags:
+  tag: {op: TagQueue, params: {QueueUrl: $id.QueueUrl, Tags: $tags}}
+  untag: {op: UntagQueue, params: {QueueUrl: $id.QueueUrl, TagKeys: $keys}}
+list:  # no bulk describe: list the URLs, read each (tag_filter: client)
+  call: {op: ListQueues, items: QueueUrls, page_size: 1000}
+  identifier: {QueueUrl: $item}
