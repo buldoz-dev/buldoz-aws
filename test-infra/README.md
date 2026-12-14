@@ -169,7 +169,9 @@ change in `main.py` first.
 
 - New types under test, wider runner permissions: `policies.py` (and
   `main.py`), merged to `main`, applied the next night (or start a deploy).
-  The ceiling caps whatever the runner policy says.
+  The ceiling caps whatever the runner policy says, and every role the
+  runner or the tests create must carry it as boundary (the ceiling refuses
+  any other `CreateRole`), so no new role escapes it.
 - The deploy flow (`deploy/buildspec.yml`), the ceiling, the deploy role, the
   schedule, the budget: `bootstrap.cfn.yaml` (keep `deploy/buildspec.yml`
   embedded verbatim), then a stack update (§ 2).

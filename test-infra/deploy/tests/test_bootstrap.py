@@ -4,6 +4,7 @@ cfn-lint checks the template's syntax and types (README § Checks)."""
 
 from __future__ import annotations
 
+import fnmatch
 import re
 from pathlib import Path
 from typing import Any
@@ -141,6 +142,28 @@ def test_ceiling_allows_broadly_and_denies_the_limits(ceiling):
 def _bootstrap_resources(statement: dict[str, Any]) -> set[str]:
     """The services of the statement's resources (``arn:${AWS::Partition}:<service>:…``)."""
     return {sub(r).removeprefix("arn:${AWS::Partition}:").split(":", 1)[0] for r in statement["Resource"]}
+
+
+def test_ceiling_propagates_to_every_role_a_bounded_role_creates(ceiling):
+    """Roles the runner (or the tests) create carry the ceiling too: whatever
+    policies they get later, trusting and assuming them escapes nothing."""
+    bounded = ceiling["EveryNewRoleBounded"]
+    assert bounded["Effect"] == "Deny" and bounded["Action"] == "iam:CreateRole" and bounded["Resource"] == "*"
+    (operator, condition), = bounded["Condition"].items()
+    assert operator == "StringNotEquals"  # an absent boundary matches too: denied
+    assert sub(condition["iam:PermissionsBoundary"]) == \
+        f"arn:${{AWS::Partition}}:iam::${{AWS::AccountId}}:policy/{CEILING_NAME}"
+
+
+def test_the_ceiling_cannot_be_changed_by_what_it_bounds(template, ceiling):
+    """The ceiling's own ARN falls under HandsOffTheBootstrap: no new or default
+    version, no deletion, by any bounded role (nor by the deploy role)."""
+    name = template["Resources"]["Ceiling"]["Properties"]["ManagedPolicyName"]
+    arn = f"arn:${{AWS::Partition}}:iam::${{AWS::AccountId}}:policy/{name}"
+    patterns = [sub(r) for r in ceiling["HandsOffTheBootstrap"]["Resource"]]
+    assert any(fnmatch.fnmatchcase(arn, p) for p in patterns), patterns
+    assert not {"iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "iam:DeletePolicy"} & set(
+        ceiling["HandsOffTheBootstrap"]["NotAction"])
 
 
 def test_ceiling_keeps_the_bootstrap_out_of_reach(ceiling):

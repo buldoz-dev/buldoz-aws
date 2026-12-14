@@ -54,9 +54,13 @@ test-infra/ — Buldoz stack test-infra, applied by step 2
 4. It may create or change roles **only under `/buldoz-test/buldoz-nightly-*`
    and only with the ceiling as boundary**; it cannot remove a boundary, touch
    users or keys, or change any bootstrap resource.
-5. So **the runner**, and any role the deploy job could ever create, acts at
-   most within the ceiling: this region, no account/billing/identity, IAM
-   writes under `/buldoz-test/` only, hands off the bootstrap.
+5. So **the runner** acts at most within the ceiling: this region, no
+   account/billing/identity, IAM writes under `/buldoz-test/` only, hands off
+   the bootstrap. The ceiling is **self-propagating**: it denies `CreateRole`
+   without itself as boundary, so every role a bounded role creates (the
+   tests' roles included) is bounded too, whatever policies, trust or
+   `PassRole` later runner policies allow: creating a role, granting it
+   AdministratorAccess and assuming it still ends inside the ceiling.
 
 Residual (accepted): a role's trust policy has no IAM condition key, so a
 malicious `main` could let another account assume a `/buldoz-test/` role;
@@ -73,6 +77,7 @@ organization; the account has none.
 | credentials | fixed test keys | ambient (the CodeBuild role) |
 | region | eu-west-3 | `BULDOZ_TEST_AWS_REGION`, default eu-west-1 |
 | store id | random per test | `BULDOZ_TEST_STORE_ID`, default `buldoznightlytests22222222` |
+| role boundary | none | `BULDOZ_TEST_ROLE_BOUNDARY` (required): the ceiling, on every role a test creates |
 
 Real AWS is refused unless explicitly enabled: both switches together are an
 error, a missing or malformed account id is an error, and STS
@@ -126,9 +131,10 @@ allow `*`, then deny: other regions than the stack's (global services
 excepted: IAM, STS, Budgets, CloudFront, Route 53); Organizations, account,
 billing, cost, support, IAM Identity Center; IAM writes and `iam:PassRole`
 outside `/buldoz-test/`; users, access keys, login profiles; removing a
-boundary or setting another one; everything on the bootstrap's resources
-(name prefix `buldoz-bootstrap`, the stack itself) but reading the GitHub App
-secret.
+boundary or setting another one; **creating a role without the ceiling as
+boundary**; everything on the bootstrap's resources (name prefix
+`buldoz-bootstrap`, the stack itself, so the ceiling's own versions and
+deletion too) but reading the GitHub App secret.
 
 **The deploy role** (inline policy in the template): reads (IAM, CodeBuild,
 Logs, Scheduler listings, `sts:GetCallerIdentity`); `iam:CreateRole` /
@@ -152,10 +158,13 @@ ceiling:
   on names containing `bdzt`; IAM roles under `/buldoz-test/` only;
 - **no escalation**: explicit denies on attaching/putting policies, policy
   creation or versions, permissions-boundary changes, users/keys/logins,
-  `iam:PassRole`, `sts:AssumeRole`. A role the tests create has no permission
-  at all, so creating one grants nothing (test roles carry no boundary ◆:
-  requiring the ceiling on them too is the next step when tests need roles
-  with policies);
+  `iam:PassRole`, `sts:AssumeRole` (these will loosen as tests need roles
+  with policies, `PassRole` for Lambda or CodeBuild);
+- **every role the tests create carries the ceiling**: `TestRolesBounded`
+  denies `CreateRole` otherwise (repeating the ceiling's `EveryNewRoleBounded`),
+  and in real-AWS mode the conformance fixtures set `PermissionsBoundary` from
+  `BULDOZ_TEST_ROLE_BOUNDARY` (required there; the nightly project sets it to
+  the ceiling; no boundary on Floci);
 - no bucket exposure (bucket policies, ACLs, deleting public-access blocks
   denied; account-level S3 Block Public Access set by hand, README § 1);
 - hands off the infrastructure: `iam:*` denied on
@@ -266,8 +275,8 @@ To check against the price list before relying on it:
 2. Sweep failures and leftovers make the night red.
 3. Floci-only tests skipped on real AWS (list above; `test_role_boundary`
    joins it: the runner may not create the boundary policies).
-4. Test roles carry no boundary (powerless anyway); the ceiling on them too
-   when tests need roles with policies.
+4. The ceiling propagates itself (`CreateRole` only with it as boundary);
+   the tests' roles carry it through `BULDOZ_TEST_ROLE_BOUNDARY`.
 5. EC2 bounded by region; tag conditions after the first real nights.
 6. Failures before the checkout visible in CodeBuild only.
 7. The deploy role is not bounded by the ceiling (it needs the state

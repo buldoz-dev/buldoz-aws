@@ -9,7 +9,8 @@
 # GitHub (commit status + failure-streak issue).
 #
 # Set by the project: BULDOZ_TEST_AWS_ACCOUNT, BULDOZ_TEST_AWS_REGION,
-# GITHUB_APP_SECRET (the secret's ARN); by the deploy job's StartBuild:
+# GITHUB_APP_SECRET (the secret's ARN), BULDOZ_TEST_ROLE_BOUNDARY (the ceiling,
+# boundary of every role the tests create); by the deploy job's StartBuild:
 # PROVIDER_REF. Credentials: the project's role (buldoz-nightly-runner).
 version: 0.2
 

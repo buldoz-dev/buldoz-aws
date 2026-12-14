@@ -143,8 +143,19 @@ Resources:
             Condition:
               StringNotEquals:
                 iam:PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/buldoz-bootstrap-ceiling
-          # Hands off the bootstrap (this stack and its resources, by name prefix),
-          # except reading the GitHub App key, which the nightly report needs.
+          # Self-propagating: a bounded role creates bounded roles only, so no role
+          # it creates (and gives policies, trusts, assumes…) can escape this ceiling.
+          - Sid: EveryNewRoleBounded
+            Effect: Deny
+            Action: iam:CreateRole
+            Resource: "*"
+            Condition:
+              StringNotEquals:
+                iam:PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/buldoz-bootstrap-ceiling
+          # Hands off the bootstrap (this stack and its resources, by name prefix:
+          # the ceiling itself is policy/buldoz-bootstrap-ceiling, so no new version,
+          # default version or deletion), except reading the GitHub App key, which
+          # the nightly report needs.
           - Sid: HandsOffTheBootstrap
             Effect: Deny
             NotAction: [secretsmanager:GetSecretValue, secretsmanager:DescribeSecret]

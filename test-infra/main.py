@@ -46,7 +46,8 @@ runner = aws.iam.Role("runner", role_name=f"{name}-runner", path=policies.ROLE_P
 aws.iam.ManagedPolicy("runner-policy", managed_policy_name=f"{name}-runner", path=policies.ROLE_PATH,
                       description="what the nightly tests may do; see test-infra/policies.py",
                       policy_document=policies.runner_policy(account=account, region=region,
-                                                             secret_arn=secret_arn, log_group=log_group_name),
+                                                             secret_arn=secret_arn, log_group=log_group_name,
+                                                             ceiling_arn=ceiling),
                       roles=[runner.role_name])
 
 project = aws.codebuild.Project(
@@ -62,7 +63,9 @@ project = aws.codebuild.Project(
                  "image": "aws/codebuild/amazonlinux-aarch64-standard:3.0",
                  "environment_variables": [{"name": "BULDOZ_TEST_AWS_ACCOUNT", "value": account},
                                            {"name": "BULDOZ_TEST_AWS_REGION", "value": region},
-                                           {"name": "GITHUB_APP_SECRET", "value": secret_arn}]},
+                                           {"name": "GITHUB_APP_SECRET", "value": secret_arn},
+                                           # every role the tests create carries the ceiling
+                                           {"name": "BULDOZ_TEST_ROLE_BOUNDARY", "value": ceiling}]},
     logs_config={"cloud_watch_logs": {"status": "ENABLED", "group_name": logs.log_group_name}},
 )
 

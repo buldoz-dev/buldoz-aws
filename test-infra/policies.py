@@ -7,10 +7,12 @@ ceiling) may:
 
 - create, change and delete the types under test, in the test region only;
 - for name-scoped services, only names carrying the test prefix (``bdzt``);
-- create roles only under ``/buldoz-test/``, and never give a role any
+- create roles only under ``/buldoz-test/`` and only with the ceiling as
+  permissions boundary (the ceiling itself denies any other ``CreateRole``:
+  bounded roles create bounded roles), and today never give a role any
   permission: no policy attach/put, no boundary change, no policy creation,
-  no ``iam:PassRole``, no ``sts:AssumeRole``. A role the tests create is
-  powerless, so creating one is no escalation;
+  no ``iam:PassRole``, no ``sts:AssumeRole``. When tests need some of these,
+  the roles they create stay capped by the ceiling;
 - read the GitHub App secret and write its own logs.
 
 Explicit denies repeat the escalation limits and protect the infrastructure's
@@ -60,7 +62,8 @@ def _in_region(region: str) -> dict[str, Any]:
     return {"StringEquals": {"aws:RequestedRegion": region}}
 
 
-def runner_policy(*, account: str, region: str, secret_arn: str, log_group: str) -> dict[str, Any]:
+def runner_policy(*, account: str, region: str, secret_arn: str, log_group: str,
+                  ceiling_arn: str) -> dict[str, Any]:
     return {
         "Version": "2012-10-17",
         "Statement": [
@@ -82,6 +85,9 @@ def runner_policy(*, account: str, region: str, secret_arn: str, log_group: str)
             {"Sid": "OwnLogs", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
              "Resource": f"arn:aws:logs:{region}:{account}:log-group:{log_group}:*"},
             {"Sid": "NoEscalation", "Effect": "Deny", "Resource": "*", "Action": ESCALATION},
+            # repeats the ceiling's EveryNewRoleBounded (conformance: BULDOZ_TEST_ROLE_BOUNDARY)
+            {"Sid": "TestRolesBounded", "Effect": "Deny", "Resource": "*", "Action": "iam:CreateRole",
+             "Condition": {"StringNotEquals": {"iam:PermissionsBoundary": ceiling_arn}}},
             {"Sid": "NoBucketExposure", "Effect": "Deny", "Resource": "*",
              "Action": ["s3:PutBucketPolicy", "s3:PutBucketAcl", "s3:PutObjectAcl", "s3:PutAccountPublicAccessBlock",
                         "s3:DeletePublicAccessBlock"]},

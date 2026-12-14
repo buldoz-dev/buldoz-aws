@@ -6,11 +6,13 @@ import json
 import policies
 
 ACCOUNT, REGION = "123456789012", "eu-west-1"
+CEILING = f"arn:aws:iam::{ACCOUNT}:policy/buldoz-bootstrap-ceiling"
 SECRET = f"arn:aws:secretsmanager:{REGION}:{ACCOUNT}:secret:buldoz-bootstrap/github-app-AbC123"
 
 
 def doc():
-    return policies.runner_policy(account=ACCOUNT, region=REGION, secret_arn=SECRET, log_group="/buldoz/buldoz-nightly")
+    return policies.runner_policy(account=ACCOUNT, region=REGION, secret_arn=SECRET, log_group="/buldoz/buldoz-nightly",
+                                  ceiling_arn=CEILING)
 
 
 def statements(effect):
@@ -73,3 +75,9 @@ def test_trust_can_name_one_source():
     t = policies.trust("codebuild.amazonaws.com", ACCOUNT, source_arn="arn:aws:codebuild:eu-west-1:1:project/p")
     assert t["Statement"][0]["Condition"] == {"StringEquals": {
         "aws:SourceAccount": ACCOUNT, "aws:SourceArn": "arn:aws:codebuild:eu-west-1:1:project/p"}}
+
+
+def test_roles_the_tests_create_carry_the_ceiling():
+    bounded = {s["Sid"]: s for s in doc()["Statement"]}["TestRolesBounded"]
+    assert bounded["Effect"] == "Deny" and bounded["Action"] == "iam:CreateRole"
+    assert bounded["Condition"] == {"StringNotEquals": {"iam:PermissionsBoundary": CEILING}}
