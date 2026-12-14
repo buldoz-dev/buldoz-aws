@@ -116,6 +116,8 @@ def app_from_secret(secret_id: str, region: str | None = None) -> dict[str, Any]
 
 
 class GitHub:
+    """One repository's REST API: statuses, issues (also used by deploy/deploy.py)."""
+
     def __init__(self, token: str, repo: str, transport: Transport = urllib_transport, api: str = API):
         self.token, self.repo, self.transport, self.api = token, repo, transport, api
 
@@ -132,8 +134,8 @@ class GitHub:
             raise GitHubError(f"{method} {path}: HTTP {status}: {message}")
         return parsed
 
-    def status(self, sha: str, state: str, description: str, url: str | None) -> None:
-        body = {"state": state, "context": CONTEXT, "description": description[:140]}
+    def status(self, sha: str, state: str, description: str, url: str | None, context: str = CONTEXT) -> None:
+        body = {"state": state, "context": context, "description": description[:140]}
         if url:
             body["target_url"] = url
         self.call("POST", f"/statuses/{sha}", body)
@@ -219,24 +221,32 @@ def details(*, sha: str, engine: str, url: str | None, summary: str, tests: dict
     return text
 
 
+def streak(gh: GitHub, *, green: bool, body: str, close: bool = True) -> tuple[str, int | None]:
+    """The failure-streak issue: opened by the first red result, a comment per
+    red one after that, a comment and closed by the next green one (unless
+    ``close`` is false: a green deploy does not end a streak, the night does).
+    Returns (action, issue number)."""
+    issue = gh.open_streak()
+    if not green and issue is None:
+        issue = gh.call("POST", "/issues", {"title": TITLE, "labels": [LABEL], "body": body})
+        return "opened", issue["number"]
+    if not green:
+        gh.call("POST", f"/issues/{issue['number']}/comments", {"body": body})
+        return "commented", issue["number"]
+    if issue is not None and close:
+        gh.call("POST", f"/issues/{issue['number']}/comments", {"body": f"Green again. {body}"})
+        gh.call("PATCH", f"/issues/{issue['number']}", {"state": "closed", "state_reason": "completed"})
+        return "closed", issue["number"]
+    return "none", issue and issue["number"]
+
+
 def publish(gh: GitHub, *, sha: str, engine: str, url: str | None, tests: dict[str, Any],
             sweep: dict[str, Any]) -> dict[str, Any]:
     green, summary = verdict(tests, sweep)
     gh.status(sha, "success" if green else "failure", f"real AWS: {summary}", url)
-    issue = gh.open_streak()
     body = details(sha=sha, engine=engine, url=url, summary=summary, tests=tests, sweep=sweep)
-    action = "none"
-    if not green and issue is None:
-        created = gh.call("POST", "/issues", {"title": TITLE, "labels": [LABEL], "body": body})
-        action, issue = "opened", created
-    elif not green:
-        gh.call("POST", f"/issues/{issue['number']}/comments", {"body": body})
-        action = "commented"
-    elif issue is not None:
-        gh.call("POST", f"/issues/{issue['number']}/comments", {"body": f"Green again. {body}"})
-        gh.call("PATCH", f"/issues/{issue['number']}", {"state": "closed", "state_reason": "completed"})
-        action = "closed"
-    return {"green": green, "summary": summary, "issue": issue and issue["number"], "action": action}
+    action, issue = streak(gh, green=green, body=body)
+    return {"green": green, "summary": summary, "issue": issue, "action": action}
 
 
 def main(argv: list[str] | None = None) -> int:

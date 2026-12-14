@@ -1,7 +1,9 @@
-"""IAM documents of the test infrastructure (docs/plan/m4-real-aws.md
-§ Security), as plain functions so they are unit-tested without a synth.
+"""IAM documents of the Buldoz stack test-infra (docs/plan/m4-real-aws.md
+§ Security), as plain functions so they are unit-tested without a synth. The
+bootstrap's documents (ceiling, deploy role) are in bootstrap.cfn.yaml.
 
-The nightly runner (the CodeBuild project's role) may:
+The nightly runner (the CodeBuild project's role, bounded by the bootstrap's
+ceiling) may:
 
 - create, change and delete the types under test, in the test region only;
 - for name-scoped services, only names carrying the test prefix (``bdzt``);
@@ -12,7 +14,8 @@ The nightly runner (the CodeBuild project's role) may:
 - read the GitHub App secret and write its own logs.
 
 Explicit denies repeat the escalation limits and protect the infrastructure's
-own roles and policies (``buldoz-nightly-*``), whatever a later allow says.
+own roles and policies (``/buldoz-test/buldoz-nightly-*``, under the path the
+tests' roles share), whatever a later allow says.
 """
 
 from __future__ import annotations
@@ -21,7 +24,8 @@ from typing import Any
 
 PREFIX = "bdzt"
 ROLE_PATH = "/buldoz-test/"
-INFRA = "buldoz-nightly"  # names of the infrastructure's own roles, policies, project, schedule
+INFRA = "buldoz-nightly"  # names of test-infra's own roles, policies, project, log group
+NIGHTLY_PROJECT = f"{INFRA}-aws"
 
 EC2_TYPES_UNDER_TEST = [
     "ec2:CreateVpc", "ec2:DeleteVpc", "ec2:ModifyVpcAttribute",
@@ -56,7 +60,7 @@ def _in_region(region: str) -> dict[str, Any]:
     return {"StringEquals": {"aws:RequestedRegion": region}}
 
 
-def runner_policy(*, account: str, region: str, secret_name: str, log_group: str) -> dict[str, Any]:
+def runner_policy(*, account: str, region: str, secret_arn: str, log_group: str) -> dict[str, Any]:
     return {
         "Version": "2012-10-17",
         "Statement": [
@@ -74,8 +78,7 @@ def runner_policy(*, account: str, region: str, secret_name: str, log_group: str
             {"Sid": "RolesUnderTest", "Effect": "Allow", "Action": TEST_ROLE_ACTIONS,
              "Resource": f"arn:aws:iam::{account}:role{ROLE_PATH}*"},
             {"Sid": "GitHubApp", "Effect": "Allow", "Action": "secretsmanager:GetSecretValue",
-             # Secrets Manager appends a random 6-character suffix to the ARN.
-             "Resource": f"arn:aws:secretsmanager:{region}:{account}:secret:{secret_name}-??????"},
+             "Resource": secret_arn},  # the bootstrap's output, random suffix included
             {"Sid": "OwnLogs", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
              "Resource": f"arn:aws:logs:{region}:{account}:log-group:{log_group}:*"},
             {"Sid": "NoEscalation", "Effect": "Deny", "Resource": "*", "Action": ESCALATION},
@@ -83,19 +86,17 @@ def runner_policy(*, account: str, region: str, secret_name: str, log_group: str
              "Action": ["s3:PutBucketPolicy", "s3:PutBucketAcl", "s3:PutObjectAcl", "s3:PutAccountPublicAccessBlock",
                         "s3:DeletePublicAccessBlock"]},
             {"Sid": "HandsOffTheInfrastructure", "Effect": "Deny", "Action": "iam:*",
-             "Resource": [f"arn:aws:iam::{account}:role/{INFRA}-*", f"arn:aws:iam::{account}:policy/{INFRA}-*"]},
+             "Resource": [f"arn:aws:iam::{account}:role{ROLE_PATH}{INFRA}-*",
+                          f"arn:aws:iam::{account}:policy{ROLE_PATH}{INFRA}-*"]},
         ],
     }
 
 
-def scheduler_policy(*, project_arn: str) -> dict[str, Any]:
-    return {"Version": "2012-10-17",
-            "Statement": [{"Effect": "Allow", "Action": "codebuild:StartBuild", "Resource": project_arn}]}
-
-
-def trust(service: str, account: str) -> dict[str, Any]:
+def trust(service: str, account: str, source_arn: str | None = None) -> dict[str, Any]:
     """Trust policy for an AWS service, limited to calls on behalf of this
-    account (confused-deputy guard)."""
+    account, and of one resource when ``source_arn`` is given (confused-deputy
+    guard)."""
+    condition = {"aws:SourceAccount": account, **({"aws:SourceArn": source_arn} if source_arn else {})}
     return {"Version": "2012-10-17",
             "Statement": [{"Effect": "Allow", "Action": "sts:AssumeRole", "Principal": {"Service": service},
-                           "Condition": {"StringEquals": {"aws:SourceAccount": account}}}]}
+                           "Condition": {"StringEquals": condition}}]}

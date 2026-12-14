@@ -1,0 +1,62 @@
+# Deploy job of test-infra (docs/plan/m4-real-aws.md § Deploy), embedded in
+# bootstrap.cfn.yaml (project buldoz-bootstrap-deploy, role buldoz-bootstrap-deploy):
+# a test keeps the two identical, and changing this file takes a stack update.
+# Token and checkout only: the deploy itself is test-infra/deploy/deploy.py on
+# the checked-out commit (plan → guard → apply → GitHub → start the nightly).
+# Set by the project: GITHUB_APP_SECRET, PROVIDER_REPO, ENGINE_REPO, BULDOZ_STORE,
+# BULDOZ_CONFIG_* (account, region, ceiling, secret), NIGHTLY_PROJECT.
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+    UV_VERSION: "0.9.5"
+    WORK: /tmp/deploy
+
+phases:
+  install:
+    commands:
+      - python3 -m pip install --quiet "uv==${UV_VERSION}"
+
+  pre_build:
+    commands:
+      # A failure here reports nothing on GitHub (no commit yet): the build is red in the console.
+      - |
+        set -euo pipefail
+        mkdir -p "$WORK" && cd "$WORK"
+        b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+        app=$(aws secretsmanager get-secret-value --secret-id "$GITHUB_APP_SECRET" \
+              --query SecretString --output text)
+        key=$(mktemp) && chmod 600 "$key"
+        jq -r .private_key <<<"$app" > "$key"
+        now=$(date +%s)
+        unsigned="$(printf '{"alg":"RS256","typ":"JWT"}' | b64url).$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' \
+                   $((now - 60)) $((now + 540)) "$(jq -r .app_id <<<"$app")" | b64url)"
+        jwt="$unsigned.$(printf %s "$unsigned" | openssl dgst -sha256 -sign "$key" | b64url)"
+        rm -f "$key"
+        # Checkout token: contents:read only (deploy.py mints its own for the report).
+        token=$(curl -fsS -X POST -H "Authorization: Bearer $jwt" -H "Accept: application/vnd.github+json" \
+                -d "{\"repositories\":[\"${PROVIDER_REPO#*/}\",\"${ENGINE_REPO#*/}\"],\"permissions\":{\"contents\":\"read\"}}" \
+                "https://api.github.com/app/installations/$(jq -r .installation_id <<<"$app")/access_tokens" \
+                | jq -r .token)
+        unset app jwt
+        # The token rides in git's config of this throwaway container, never on a command line.
+        git config --global http.https://github.com/.extraheader \
+          "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$token" | base64 -w0)"
+        unset token
+        git clone -q --depth 1 "https://github.com/$PROVIDER_REPO.git" buldoz-aws
+        rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)
+        git init -q buldoz
+        git -C buldoz fetch -q --depth 1 "https://github.com/$ENGINE_REPO.git" "$rev"
+        git -C buldoz checkout -q FETCH_HEAD
+        printf 'PROVIDER_SHA=%s\nENGINE_SHA=%s\n' "$(git -C buldoz-aws rev-parse HEAD)" "$rev" > env
+        cd buldoz-aws && uv sync --locked
+
+  build:
+    commands:
+      - |
+        set -euo pipefail
+        source "$WORK/env"
+        cd "$WORK/buldoz-aws"
+        uv run python test-infra/deploy/deploy.py --sha "$PROVIDER_SHA" --engine "$ENGINE_SHA" \
+          --bdz "$WORK/buldoz-aws/.venv/bin/bdz"
