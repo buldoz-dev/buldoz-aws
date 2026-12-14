@@ -149,8 +149,9 @@ overrides:
     base: sha256:e2903f2b865b9e0c30f49a4da5e3e6f6928a1de840c09d2a61cf41f3814684fa
     reason: reviewed identity (natural key / location / assignment) for the native driver
   ownership:
-    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
-    reason: reviewed ownership strategy and tag API (docs/plan/m4-infra-types.md)
+    base: sha256:53ba7e83673d2ef0c1813d47f3b525ac31a0737ed3ac6ea9360afa3ff6650e36
+    reason: reviewed ownership strategy and tag API (docs/plan/m4-infra-types.md); the generated layer now also
+      says natural_key (engine importer, registry-at-scale), idempotency natural_key is the reviewed part
   observe:
     base: sha256:fad454fd12664d03c6e716663fa5b948558875a1880305942320abc9a413de70
     reason: selectors and operations the native driver serves

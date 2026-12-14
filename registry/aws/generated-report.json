@@ -1,0 +1,363 @@
+{
+  "archive": {
+    "retrieved": "2026-12-14",
+    "schemas": 1808,
+    "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+  },
+  "bundle": {
+    "bytes": 30130878,
+    "files": 1702
+  },
+  "counts": {
+    "bulk": 1296,
+    "cloudcontrol": 1685,
+    "native": 13,
+    "ownership": {
+      "natural_key": 226,
+      "parent_exclusive": 1,
+      "state_only": 297,
+      "tags": 1174
+    },
+    "skipped": 110,
+    "skipped_by_reason": {
+      "nested primaryIdentifier": 3,
+      "no create handler": 100,
+      "no read handler": 7
+    },
+    "types": 1698
+  },
+  "root": "sha256:f1ee675627eb3372b805ffe7b0c3edf9cf1d30be0c6f25c50d78620327bf6f55",
+  "skipped": {
+    "aws:AWS::AmazonMQ::ConfigurationAssociation": [
+      "no read handler"
+    ],
+    "aws:AWS::AppMesh::GatewayRoute": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::AppMesh::Mesh": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::AppMesh::Route": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::AppMesh::VirtualGateway": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::AppMesh::VirtualNode": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::AppMesh::VirtualRouter": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::AppMesh::VirtualService": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::AppSync::GraphQLSchema": [
+      "no read handler"
+    ],
+    "aws:AWS::CloudFormation::CustomResource": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::CloudFormation::Macro": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::CloudFormation::WaitCondition": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::CloudFormation::WaitConditionHandle": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::CloudFront::StreamingDistribution": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::CloudWatch::AnomalyDetector": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::CodeStar::GitHubRepository": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::DocDB::DBCluster": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::EC2::NetworkAclEntry": [
+      "no read handler"
+    ],
+    "aws:AWS::EC2::NetworkInterfacePermission": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::EC2::VPNGatewayRoutePropagation": [
+      "no read handler"
+    ],
+    "aws:AWS::ElastiCache::SecurityGroup": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::ElastiCache::SecurityGroupIngress": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::ElasticLoadBalancingV2::ListenerCertificate": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::FSx::FileSystem": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Glue::DevEndpoint": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::ConnectorDefinition": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::ConnectorDefinitionVersion": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::CoreDefinition": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::CoreDefinitionVersion": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::DeviceDefinition": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::DeviceDefinitionVersion": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::FunctionDefinition": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::FunctionDefinitionVersion": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::Group": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::GroupVersion": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::LoggerDefinition": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::LoggerDefinitionVersion": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::ResourceDefinition": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::ResourceDefinitionVersion": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::SubscriptionDefinition": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Greengrass::SubscriptionDefinitionVersion": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::IAM::AccessKey": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::IAM::Policy": [
+      "no read handler"
+    ],
+    "aws:AWS::IAM::UserToGroupAddition": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::IoTThingsGraph::FlowTemplate": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::KinesisAnalytics::Application": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::KinesisAnalytics::ApplicationOutput": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::KinesisAnalytics::ApplicationReferenceDataSource": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::KinesisAnalyticsV2::ApplicationCloudWatchLoggingOption": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::KinesisAnalyticsV2::ApplicationOutput": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::KinesisAnalyticsV2::ApplicationReferenceDataSource": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::LakeFormation::Permissions": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::ManagedBlockchain::Member": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::ManagedBlockchain::Node": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::MediaLive::Channel": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::MediaStore::Container": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::ADMChannel": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::APNSChannel": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::APNSSandboxChannel": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::APNSVoipChannel": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::APNSVoipSandboxChannel": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::App": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::ApplicationSettings": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::BaiduChannel": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::Campaign": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::EmailChannel": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::EmailTemplate": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::EventStream": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::GCMChannel": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::PushTemplate": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::SMSChannel": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::Segment": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::SmsTemplate": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Pinpoint::VoiceChannel": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::PinpointEmail::ConfigurationSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::PinpointEmail::ConfigurationSetEventDestination": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::PinpointEmail::DedicatedIpPool": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::PinpointEmail::Identity": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::QLDB::Ledger": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::QuickSight::RefreshSchedule": [
+      "nested primaryIdentifier [['AwsAccountId'], ['DataSetId'], ['Schedule', 'ScheduleId']] (identities key on top-level properties)"
+    ],
+    "aws:AWS::RDS::DBSecurityGroup": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::RDS::DBSecurityGroupIngress": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Redshift::ClusterSecurityGroup": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Redshift::ClusterSecurityGroupIngress": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::Route53::RecordSetGroup": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::S3::StorageLens": [
+      "nested primaryIdentifier [['StorageLensConfiguration', 'Id']] (identities key on top-level properties)"
+    ],
+    "aws:AWS::SES::ReceiptRule": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::SNS::TopicPolicy": [
+      "no read handler"
+    ],
+    "aws:AWS::SQS::QueuePolicy": [
+      "no read handler"
+    ],
+    "aws:AWS::SageMaker::Device": [
+      "nested primaryIdentifier [['Device', 'DeviceName']] (identities key on top-level properties)"
+    ],
+    "aws:AWS::SageMaker::ExperimentTrialComponent": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAF::ByteMatchSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAF::IPSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAF::Rule": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAF::SizeConstraintSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAF::SqlInjectionMatchSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAF::WebACL": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAF::XssMatchSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAFRegional::ByteMatchSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAFRegional::GeoMatchSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAFRegional::IPSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAFRegional::RateBasedRule": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAFRegional::RegexPatternSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAFRegional::Rule": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAFRegional::SizeConstraintSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAFRegional::SqlInjectionMatchSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAFRegional::WebACL": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAFRegional::WebACLAssociation": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:AWS::WAFRegional::XssMatchSet": [
+      "no create handler (non-provisionable)"
+    ],
+    "aws:Alexa::ASK::Skill": [
+      "no create handler (non-provisionable)"
+    ]
+  },
+  "version": "2026.12.2"
+}

@@ -1,5 +1,5 @@
-"""The checked-in AWS bundle is the build of the curated entries, and every
-registry type has a driver (and every driver a registry type)."""
+"""The AWS bundle: generated CloudFormation layer + curated overlays; every
+driver has a curated registry type (the build itself: test_aws_scale.py)."""
 
 from __future__ import annotations
 
@@ -7,23 +7,18 @@ import json
 
 from buldoz_aws.cloud import identifier_from_pid, pid_for
 from buldoz_aws.provider import BUNDLE, tf_name
-from buldoz_aws.registry.build import build
 from buldoz_aws.types import DRIVERS
 from buldoz_core.registry import Bundle
 from buldoz_fake.registry import FakeRegistry
 
 
-def test_bundle_is_up_to_date(tmp_path):
-    root = build(tmp_path / "bundle")
-    manifest = json.loads((BUNDLE / "manifest.json").read_text())
-    assert manifest["root"] == root, "stale bundle: run `uv run python -m buldoz_aws.registry.build`"
-    for path in (tmp_path / "bundle").rglob("*"):
-        if path.is_file():
-            assert (BUNDLE / path.relative_to(tmp_path / "bundle")).read_bytes() == path.read_bytes(), path
+def test_every_driver_has_a_curated_type():
+    from buldoz_aws.registry.build import CURATED
 
-
-def test_every_type_has_a_driver():
-    assert set(Bundle.open(BUNDLE).types()) == set(DRIVERS)
+    assert set(DRIVERS) <= set(Bundle.open(BUNDLE).types())
+    curated = {"aws:" + "::".join(p.relative_to(CURATED).with_suffix("").parts) for p in CURATED.rglob("*.yaml")
+               if p.parent != CURATED / "normalizers"}
+    assert set(DRIVERS) <= curated
 
 
 def test_pid_format_round_trips():
@@ -52,7 +47,9 @@ def test_bundle_layers_and_provenance():
     overlays (step 16); the manifest names both, sources repo-relative."""
     manifest = json.loads((BUNDLE / "manifest.json").read_text())
     assert [(lay["layer"], lay["source"]) for lay in manifest["layers"]] == [
-        ("generated", "registry/upstream/cloudformation"), ("curated", "registry/aws/curated")]
+        ("generated", "registry/upstream/cloudformation + "
+                      "registry/upstream/cloudformation-archive/CloudformationSchema.zip"),
+        ("curated", "registry/aws/curated")]
     provenance = json.loads((BUNDLE / "provenance.json").read_text())
     entries = provenance.get("entries", provenance)
     # upstream values kept as is (no curated override)
@@ -60,6 +57,8 @@ def test_bundle_layers_and_provenance():
     assert entries["aws:AWS::EC2::Subnet"]["/ownership"]["layer"] == "generated"
     # reviewed values come from the curated overlay of the type
     assert entries["aws:AWS::SQS::Queue"]["/schema"] == {"layer": "curated", "source": "AWS/SQS/Queue.yaml"}
+    # a type of the archive, no overlay
+    assert entries["aws:AWS::SNS::Topic"]["/schema"]["layer"] == "generated"
 
 
 def test_upstream_change_fails_the_build_as_stale_override(tmp_path):
