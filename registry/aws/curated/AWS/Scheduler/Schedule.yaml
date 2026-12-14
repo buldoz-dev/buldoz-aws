@@ -1,0 +1,165 @@
+# Curated overlay for aws:AWS::Scheduler::Schedule on the generated CloudFormation layer (11 § Overlay files).
+type: aws:AWS::Scheduler::Schedule
+description: 'M4 infrastructure slice: schedules of the default group, universal targets without dead-letter queue; no tags in the API, owned by name (docs/plan/m4-infra-types.md).'
+schema:
+  type: object
+  additionalProperties: false
+  required:
+  - FlexibleTimeWindow
+  - ScheduleExpression
+  - Target
+  properties:
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[0-9a-zA-Z-_.]+$
+    Description:
+      type: string
+      maxLength: 512
+    ScheduleExpression:
+      type: string
+      minLength: 1
+      maxLength: 256
+    ScheduleExpressionTimezone:
+      type: string
+    State:
+      type: string
+      enum:
+      - ENABLED
+      - DISABLED
+    FlexibleTimeWindow:
+      type: object
+      additionalProperties: false
+      required:
+      - Mode
+      properties:
+        Mode:
+          type: string
+          enum:
+          - 'OFF'
+          - FLEXIBLE
+        MaximumWindowInMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+    Target:
+      type: object
+      additionalProperties: false
+      required:
+      - Arn
+      - RoleArn
+      properties:
+        Arn:
+          type: string
+        RoleArn:
+          type: string
+        Input:
+          type: string
+        RetryPolicy:
+          type: object
+          additionalProperties: false
+          properties:
+            MaximumEventAgeInSeconds:
+              type: integer
+              minimum: 60
+              maximum: 86400
+            MaximumRetryAttempts:
+              type: integer
+              minimum: 0
+              maximum: 185
+    Arn:
+      type: string
+create_only:
+- - Name
+read_only:
+- - Arn
+derive:
+  Arn:
+    cel: '''arn:'' + partition + '':scheduler:'' + region + '':'' + account + '':schedule/default/'' + props.Name'
+identity:
+  primary:
+  - - Name
+  location: regional
+  assigned: derived
+  natural_key:
+  - - Name
+ownership:
+  strategy: natural_key
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: scheduler:ListSchedules
+  read_operation: scheduler:GetSchedule
+  selectors:
+  - by_ids
+  - by_natural_key
+  tag_filter: client
+  page_size: 100
+api_calls:
+  observe:
+  - scheduler:ListSchedules
+  - scheduler:GetSchedule
+  read:
+  - scheduler:GetSchedule
+  create:
+  - scheduler:CreateSchedule
+  - iam:PassRole
+  update:attributes:
+  - scheduler:GetSchedule
+  - scheduler:UpdateSchedule
+  - iam:PassRole
+  delete:
+  - scheduler:DeleteSchedule
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /Name:
+    autoname:
+      charset: '[A-Za-z0-9_.-]'
+      case: any
+      max_len: 64
+      suffix_len: 7
+  /State:
+    default: ENABLED
+  /Target:
+    consistency:
+      after: aws:AWS::IAM::Role
+      retry:
+      - Invalid
+      for: PT1M
+  /Target/EcsParameters/CapacityProviderStrategy/*/Base: null
+  /Target/EcsParameters/CapacityProviderStrategy/*/Weight: null
+overrides:
+  description:
+    base: sha256:9137c90f3b947412bf8302ac3b54c32ac07774110caf07ebf9ebc2e2ab3d10c7
+    reason: reviewed for the native AWS driver (docs/plan/m4-infra-types.md)
+  schema:
+    base: sha256:1c0f2d93730cb9f9f3c19a31730ba912145fc371189bf9838651dd9a348ca712
+    reason: the native driver serves this reviewed subset of the CloudFormation properties (docs/plan/m4-infra-types.md)
+  create_only:
+    base: sha256:7493d676a9345aaa1a8063588bdeb623dacd55cc3754a25005611718d3b54521
+    reason: matches the subset schema and the driver's update calls
+  read_only:
+    base: sha256:323c1c92a3c8d34f5a1cdc60576204cd779de05e383bbd940bbea50bcbc38e80
+    reason: matches the subset schema
+  identity:
+    base: sha256:e2903f2b865b9e0c30f49a4da5e3e6f6928a1de840c09d2a61cf41f3814684fa
+    reason: reviewed identity (natural key / location / assignment) for the native driver
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: reviewed ownership strategy and tag API (docs/plan/m4-infra-types.md)
+  observe:
+    base: sha256:fad454fd12664d03c6e716663fa5b948558875a1880305942320abc9a413de70
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:fe0acc414744c5fff6d22f690709c111e8386464fb0c9b5bb98a6f61aeac5f38
+    reason: the calls the native driver makes
+  properties/Target/EcsParameters/CapacityProviderStrategy/*/Base:
+    base: sha256:9603c2272038a5d3fc83ce67f55a8b71f32dd2a67719db75d1fe3a018f5a083b
+    reason: property not in the native driver's schema
+  properties/Target/EcsParameters/CapacityProviderStrategy/*/Weight:
+    base: sha256:9603c2272038a5d3fc83ce67f55a8b71f32dd2a67719db75d1fe3a018f5a083b
+    reason: property not in the native driver's schema

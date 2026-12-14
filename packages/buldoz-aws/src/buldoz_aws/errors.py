@@ -40,6 +40,7 @@ EXACT: dict[str, str] = {
     "QueueNameExists": "AlreadyExists", "InvalidGroup.Duplicate": "AlreadyExists",
     "InvalidPermission.Duplicate": "AlreadyExists", "ParameterAlreadyExists": "AlreadyExists",
     "ResourceAlreadyExistsException": "AlreadyExists",
+    "ResourceExistsException": "AlreadyExists", "DuplicateRecordException": "AlreadyExists",
     # dependencies
     "DependencyViolation": "DependencyViolation", "DeleteConflict": "DependencyViolation",
     "BucketNotEmpty": "DependencyViolation", "InvalidGroup.InUse": "DependencyViolation",

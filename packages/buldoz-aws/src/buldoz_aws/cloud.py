@@ -38,7 +38,7 @@ from buldoz_fake.registry import FakeRegistry, TypeSpec
 from . import cloudcontrol
 from .errors import cloud_error, from_botocore
 from .types import DRIVERS
-from .types.base import Ctx, Driver, Found, tags_of
+from .types.base import Ctx, Driver, Found, owned_tags, tags_of
 
 MARKER_PREFIXES = ("buldoz:", "buldoz-")
 _READ_AFTER_WRITE_TRIES = 6  # eventual consistency right after a create (≈3 s in total)
@@ -101,6 +101,15 @@ class _GuardedPaginator:
             raise from_botocore(exc) from exc
 
 
+def _at(value: Any, path: list[Any]) -> Any:
+    """The value at ``path`` inside ``value`` (``None`` when absent)."""
+    for segment in path:
+        if not isinstance(value, dict):
+            return None
+        value = value.get(segment)
+    return value
+
+
 class Clients:
     """botocore clients for one instance (region) and one credential set, created lazily."""
 
@@ -126,7 +135,7 @@ class Clients:
                     keys = {"aws_access_key_id": self._credentials["access_key_id"],
                             "aws_secret_access_key": self._credentials.get("secret_access_key"),
                             "aws_session_token": self._credentials.get("session_token")}
-                region = "us-east-1" if service in ("iam",) else self._region
+                region = "us-east-1" if service in ("iam", "budgets") else self._region  # global APIs
                 client = self._clients[service] = _Guarded(self._session.create_client(
                     service, region_name=region, config=config, **keys))
             return client
@@ -290,7 +299,7 @@ class AwsCloud:
         # A create that "succeeds" on an existing object (SQS: same name, same
         # attributes) must not claim a foreign one: our own create carries our markers.
         wanted = {k: v for k, v in (tags or {}).items() if k.startswith(MARKER_PREFIXES)}
-        have = tags_of(found.properties)
+        have = owned_tags(ctx.spec, found.properties)
         if wanted and any(have.get(k) != v for k, v in wanted.items()):
             raise cloud_error("AlreadyExists", "AlreadyExists",
                               f"{local_type(ctx.spec.name)} {event['Identifier']} already exists and is not "
@@ -306,15 +315,18 @@ class AwsCloud:
     def _changes(self, ctx: Ctx, patch: dict[str, Any], current: Found) -> dict[str, Any]:
         """Keys of ``patch`` whose value differs from the current object (``None``
         compares as the registry default). A create-only change is refused: the
-        planner replaces instead (03 § replace)."""
+        planner replaces instead (03 § replace). A nested create-only path
+        (``/Budget/BudgetName``) refuses only when that path changed."""
         out = {}
         for key, value in patch.items():
             want = value if value is not None else ctx.spec.meta(key).get("default")
             have = current.properties.get(key)
             if want == have or (want is None and have in (None, [], {})):
                 continue
-            if key in ctx.spec.create_only:
-                raise cloud_error("Invalid", "CreateOnly", f"{ctx.spec.name}.{key} cannot change after create")
+            for path in ctx.spec.entry.get("create_only") or []:
+                if path and path[0] == key and (len(path) == 1 or _at(want, path[1:]) != _at(have, path[1:])):
+                    raise cloud_error("Invalid", "CreateOnly",
+                                      f"{ctx.spec.name}.{'.'.join(map(str, path))} cannot change after create")
             out[key] = value
         return out
 
@@ -371,8 +383,7 @@ class AwsCloud:
             found = list(driver.list_tagged(ctx, dict(value["tags"])))
         elif kind == "by_natural_key":
             keys = [dict(k) for k in value]
-            found = [f for f in driver.list_all(ctx)
-                     if any(all(f.properties.get(p) == v for p, v in key.items()) for key in keys)]
+            found = [f for f in driver.list_all(ctx) if any(driver.matches(f, key) for key in keys)]
         elif kind == "children_of":
             found = list(driver.children(ctx, str(value["parent_id"])))
         elif kind == "inventory":
@@ -383,13 +394,13 @@ class AwsCloud:
             want_tags = dict(value.get("tags", {}))
             pool = driver.read_many(ctx, wanted)[0] if wanted else list(driver.list_all(ctx))
             found = [f for f in pool
-                     if not any(k.startswith(MARKER_PREFIXES) for k in tags_of(f.properties))
-                     and all(tags_of(f.properties).get(k) == v for k, v in want_tags.items())]
+                     if not any(k.startswith(MARKER_PREFIXES) for k in owned_tags(ctx.spec, f.properties))
+                     and all(owned_tags(ctx.spec, f.properties).get(k) == v for k, v in want_tags.items())]
         elif kind == "unowned_since":
             since = float(value.get("since") or 0)
             prefixes = tuple(value.get("marker_prefixes") or MARKER_PREFIXES)
             found = [f for f in driver.list_all(ctx)
-                     if not any(k.startswith(prefixes) for k in tags_of(f.properties))
+                     if not any(k.startswith(prefixes) for k in owned_tags(ctx.spec, f.properties))
                      and (f.created_at is None or f.created_at >= since)]
         else:
             raise cloud_error("Invalid", "UnsupportedSelector", f"selector {kind} is not served by the AWS provider")

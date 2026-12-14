@@ -36,12 +36,15 @@ def test_pid_format_round_trips():
     assert identifier_from_pid(queue, pid) == {"QueueUrl": url}
     role = registry.get("aws:AWS::IAM::Role")
     assert pid_for(role, instance, {"RoleName": "worker"}) == "aws/aws/123456789012/-/AWS::IAM::Role/worker"
+    budget = registry.get("aws:AWS::Budgets::Budget")  # global, like IAM (us-east-1 API)
+    assert pid_for(budget, instance, {"Id": "nightly"}) == "aws/aws/123456789012/-/AWS::Budgets::Budget/nightly"
 
 
 def test_terraform_type_names():
-    assert [tf_name(t) for t in sorted(DRIVERS)] == [
-        "aws_ec2_security_group", "aws_ec2_security_group_ingress", "aws_ec2_subnet", "aws_ec2_vpc",
-        "aws_iam_role", "aws_s3_bucket", "aws_sqs_queue"]
+    assert sorted(tf_name(t) for t in DRIVERS) == [
+        "aws_budgets_budget", "aws_codebuild_project", "aws_ec2_security_group", "aws_ec2_security_group_ingress",
+        "aws_ec2_subnet", "aws_ec2_vpc", "aws_iam_managed_policy", "aws_iam_role", "aws_logs_log_group",
+        "aws_s3_bucket", "aws_scheduler_schedule", "aws_secretsmanager_secret", "aws_sqs_queue"]
 
 
 def test_bundle_layers_and_provenance():

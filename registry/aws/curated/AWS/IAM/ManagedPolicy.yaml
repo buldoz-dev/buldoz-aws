@@ -1,0 +1,168 @@
+# Curated overlay for aws:AWS::IAM::ManagedPolicy on the generated CloudFormation layer (11 § Overlay files).
+type: aws:AWS::IAM::ManagedPolicy
+description: 'M4 infrastructure slice: attachments to roles only (Roles); Users and Groups are not served (docs/plan/m4-infra-types.md).'
+schema:
+  type: object
+  additionalProperties: false
+  definitions:
+    Tag:
+      type: object
+      required:
+      - Key
+      - Value
+      additionalProperties: false
+      properties:
+        Key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        Value:
+          type: string
+          maxLength: 256
+  required:
+  - PolicyDocument
+  properties:
+    ManagedPolicyName:
+      type: string
+      maxLength: 128
+    Path:
+      type: string
+      pattern: ^/(.*/)?$
+    Description:
+      type: string
+      maxLength: 1000
+    PolicyDocument:
+      type: object
+    Roles:
+      type: array
+      uniqueItems: true
+      items:
+        type: string
+    Tags:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/definitions/Tag'
+    PolicyArn:
+      type: string
+    PolicyId:
+      type: string
+create_only:
+- - ManagedPolicyName
+- - Description
+- - Path
+read_only:
+- - PolicyArn
+- - PolicyId
+derive:
+  PolicyArn:
+    cel: '''arn:'' + partition + '':iam::'' + account + '':policy'' + (has(props.Path) ? props.Path : ''/'') + props.ManagedPolicyName'
+identity:
+  primary:
+  - - PolicyArn
+  location: global
+  assigned: derived
+  natural_key:
+  - - ManagedPolicyName
+ownership:
+  strategy: tags
+  tag_property:
+  - Tags
+  tag_format: list_kv
+  tag_on_create: true
+  tag_api: separate
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: iam:ListPolicies
+  read_operation: iam:GetPolicy
+  selectors:
+  - by_ids
+  - by_owner
+  - by_natural_key
+  - unowned_since
+  tag_filter: client
+  page_size: 1000
+api_calls:
+  observe:
+  - iam:ListPolicies
+  - iam:ListPolicyTags
+  - iam:GetPolicyVersion
+  - iam:ListEntitiesForPolicy
+  read:
+  - iam:GetPolicy
+  - iam:GetPolicyVersion
+  - iam:ListPolicyTags
+  - iam:ListEntitiesForPolicy
+  create:
+  - iam:CreatePolicy
+  - iam:AttachRolePolicy
+  update:attributes:
+  - iam:CreatePolicyVersion
+  - iam:ListPolicyVersions
+  - iam:DeletePolicyVersion
+  - iam:AttachRolePolicy
+  - iam:DetachRolePolicy
+  update:tags:
+  - iam:TagPolicy
+  - iam:UntagPolicy
+  delete:
+  - iam:ListEntitiesForPolicy
+  - iam:DetachRolePolicy
+  - iam:ListPolicyVersions
+  - iam:DeletePolicyVersion
+  - iam:DeletePolicy
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /ManagedPolicyName:
+    autoname:
+      charset: '[A-Za-z0-9+=,.@_-]'
+      case: any
+      max_len: 128
+      suffix_len: 7
+  /PolicyDocument:
+    normalize:
+    - iam_policy@1
+  /Roles:
+    normalize:
+    - set@1
+    consistency:
+      after: aws:AWS::IAM::Role
+      retry:
+      - NotFound
+      for: PT1M
+  /Tags:
+    normalize:
+    - set@1
+    set_key:
+    - Key
+  /PolicyId:
+    provider_computed: true
+overrides:
+  description:
+    base: sha256:a8cc10eeaa8a1a58ba408a526c65961ae4cedd90ce7df9ffb9dfac09f8c515bc
+    reason: reviewed for the native AWS driver (docs/plan/m4-infra-types.md)
+  schema:
+    base: sha256:b2f834b99d7d680cf8f14987111db4adbc8591ab0a5600392b6eef0d2ec7947a
+    reason: the native driver serves this reviewed subset of the CloudFormation properties (docs/plan/m4-infra-types.md)
+  create_only:
+    base: sha256:7b17a49cf370aa3f4b025dfd2e7f7323c2de955bfd5b9c9ba848538e789af77c
+    reason: matches the subset schema and the driver's update calls
+  read_only:
+    base: sha256:d9c963db3cd97883af4c6ee79a8aaf33551f3eb9bea2f49d25b19f4c620980a3
+    reason: matches the subset schema
+  identity:
+    base: sha256:b9f91527156f1c8b9fae29fc2757e5d30b983030ce37c1ca19b19fcb34e03740
+    reason: reviewed identity (natural key / location / assignment) for the native driver
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: reviewed ownership strategy and tag API (docs/plan/m4-infra-types.md)
+  observe:
+    base: sha256:214d5ec79154717be3bb715bed853e3621b4eaddc57853f97cc8efa533b51ff3
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:091a0cfa9796193292bce3a8e464a5cfccd63e7084c2e270add192b6b4e37db5
+    reason: the calls the native driver makes

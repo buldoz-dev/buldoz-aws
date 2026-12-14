@@ -1,0 +1,141 @@
+# Curated overlay for aws:AWS::Logs::LogGroup on the generated CloudFormation layer (11 § Overlay files).
+type: aws:AWS::Logs::LogGroup
+description: 'M4 infrastructure slice: name, retention and tags; KMS key, log-group class and policies are not served (docs/plan/m4-infra-types.md).'
+schema:
+  type: object
+  additionalProperties: false
+  definitions:
+    Tag:
+      type: object
+      required:
+      - Key
+      - Value
+      additionalProperties: false
+      properties:
+        Key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        Value:
+          type: string
+          maxLength: 256
+  properties:
+    LogGroupName:
+      type: string
+      minLength: 1
+      maxLength: 512
+      pattern: ^[.\-_/#A-Za-z0-9]{1,512}\Z
+    RetentionInDays:
+      type: integer
+      enum: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]
+    Tags:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/definitions/Tag'
+    Arn:
+      type: string
+create_only:
+- - LogGroupName
+read_only:
+- - Arn
+derive:
+  Arn:
+    cel: '''arn:'' + partition + '':logs:'' + region + '':'' + account + '':log-group:'' + props.LogGroupName + '':*'''
+identity:
+  primary:
+  - - LogGroupName
+  location: regional
+  assigned: derived
+  natural_key:
+  - - LogGroupName
+ownership:
+  strategy: tags
+  tag_property:
+  - Tags
+  tag_format: list_kv
+  tag_on_create: true
+  tag_api: separate
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: logs:DescribeLogGroups
+  read_operation: logs:DescribeLogGroups
+  selectors:
+  - by_ids
+  - by_owner
+  - by_natural_key
+  - unowned_since
+  tag_filter: client
+  page_size: 50
+api_calls:
+  observe:
+  - logs:DescribeLogGroups
+  - logs:ListTagsForResource
+  read:
+  - logs:DescribeLogGroups
+  - logs:ListTagsForResource
+  create:
+  - logs:CreateLogGroup
+  - logs:PutRetentionPolicy
+  update:attributes:
+  - logs:PutRetentionPolicy
+  - logs:DeleteRetentionPolicy
+  update:tags:
+  - logs:TagResource
+  - logs:UntagResource
+  delete:
+  - logs:DeleteLogGroup
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /LogGroupName:
+    autoname:
+      charset: '[A-Za-z0-9._/#-]'
+      case: any
+      max_len: 512
+      suffix_len: 7
+  /Tags:
+    normalize:
+    - set@1
+    set_key:
+    - Key
+  /BearerTokenAuthenticationEnabled: null
+  /DeletionProtectionEnabled: null
+  /LogGroupClass: null
+overrides:
+  description:
+    base: sha256:6231eb246c072f4e7e79ad0f424e5358d0b3a71b0f6499421373eabbcd4f6016
+    reason: reviewed for the native AWS driver (docs/plan/m4-infra-types.md)
+  schema:
+    base: sha256:d2fba1b49ede569ebc43c24b3178b4d3ce500154d5a01f72cc6dc34705f614fb
+    reason: the native driver serves this reviewed subset of the CloudFormation properties (docs/plan/m4-infra-types.md)
+  create_only:
+    base: sha256:89c1235faa26385b9adfc2c43ce3c50f8f1b63e73f7dbde48c5cf3e15cbd152f
+    reason: matches the subset schema and the driver's update calls
+  read_only:
+    base: sha256:816e7516692a87d1a3e18800ab9bceb91b0a04bedb2365acb97a3be59e711289
+    reason: matches the subset schema
+  identity:
+    base: sha256:c08524e160cd879d2ee2131c3dd8932e9d0161b6c4da5446bb0ec08f4a03b78f
+    reason: reviewed identity (natural key / location / assignment) for the native driver
+  ownership:
+    base: sha256:6c7164d16b7b1df34799b525ec8c2cfe378f2a67574aaf48887b4ca07fb0d53d
+    reason: reviewed ownership strategy and tag API (docs/plan/m4-infra-types.md)
+  observe:
+    base: sha256:40b2e43a25c0cccc19bb5efbe9df58d051b1173713fe0b467fd5fe3604ec8d10
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:08363f35a6fd7fbfd42f2d25e23b9e405fab1f74ef810a8de390fe6bd419e261
+    reason: the calls the native driver makes
+  properties/BearerTokenAuthenticationEnabled:
+    base: sha256:66e191bd86a67e381d283cab5be05fb118848b39b84d8f58720cb979afaeee36
+    reason: property not in the native driver's schema
+  properties/DeletionProtectionEnabled:
+    base: sha256:66e191bd86a67e381d283cab5be05fb118848b39b84d8f58720cb979afaeee36
+    reason: property not in the native driver's schema
+  properties/LogGroupClass:
+    base: sha256:9fc35758ae55b26ead76373a8b511fa71a77671543a858281f88d7e4980026bf
+    reason: property not in the native driver's schema

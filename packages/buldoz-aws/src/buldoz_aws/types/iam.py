@@ -1,4 +1,9 @@
-"""AWS::IAM::Role — global, identity derived from RoleName (``assigned: derived``).
+"""AWS::IAM::Role and AWS::IAM::ManagedPolicy — global (the IAM API answers in us-east-1).
+
+Role: identity derived from RoleName (``assigned: derived``).
+ManagedPolicy (docs/plan/m4-infra-types.md): identity the policy ARN, derived
+from Path and ManagedPolicyName; the document lives in the default version;
+``Roles`` are the policy's attachments.
 
 Policy documents come back from IAM URL-encoded; botocore decodes them to
 objects. The registry normalizes them with ``iam_policy@1`` for comparison
@@ -10,6 +15,7 @@ policies and managed-policy attachments are out of this slice
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Iterator
 from typing import Any
 from urllib.parse import unquote
@@ -99,3 +105,103 @@ class Role(Driver):
                 continue  # service-linked roles belong to AWS
             tags = list(paginate(iam, "list_role_tags", "Tags", RoleName=role["RoleName"]))
             yield self._found(ctx, role, tags)
+
+
+_MAX_VERSIONS = 5  # IAM quota of versions per managed policy
+
+
+def _attach_roles(iam: Any, arn: str, roles: list[str]) -> None:
+    """Attach, retrying ``NoSuchEntity`` a few seconds: a role created in the same
+    run may not be visible to IAM yet (eventual consistency)."""
+    for role in roles:
+        delay = 0.5
+        for attempt in range(7):
+            try:
+                iam.attach_role_policy(RoleName=role, PolicyArn=arn)
+                break
+            except CloudError as exc:
+                if exc.error_class != "NotFound" or attempt == 6:
+                    raise
+            time.sleep(delay)
+            delay = min(delay * 2, 8)
+
+
+class ManagedPolicy(Driver):
+    type_name = "aws:AWS::IAM::ManagedPolicy"
+    service = "iam"
+
+    def create(self, ctx: Ctx, props: Props, tags: dict[str, str] | None, client_token: str | None) -> Identifier:
+        iam = ctx.client("iam")
+        params: dict[str, Any] = {"PolicyName": props["ManagedPolicyName"],
+                                  "PolicyDocument": json.dumps(props["PolicyDocument"])}
+        for key in ("Path", "Description"):
+            if props.get(key) is not None:
+                params[key] = props[key]
+        if tags:
+            params["Tags"] = tag_list(tags)
+        arn = iam.create_policy(**params)["Policy"]["Arn"]
+        _attach_roles(iam, arn, sorted(props.get("Roles") or []))
+        return {"PolicyArn": arn}
+
+    def read(self, ctx: Ctx, identifier: Identifier) -> Found:
+        iam = ctx.client("iam")
+        arn = identifier["PolicyArn"]
+        policy = iam.get_policy(PolicyArn=arn)["Policy"]
+        version = iam.get_policy_version(PolicyArn=arn, VersionId=policy["DefaultVersionId"])["PolicyVersion"]
+        tags = list(paginate(iam, "list_policy_tags", "Tags", PolicyArn=arn))
+        roles = sorted(r["RoleName"] for r in paginate(iam, "list_entities_for_policy", "PolicyRoles",
+                                                       PolicyArn=arn, EntityFilter="Role"))
+        props: Props = {"ManagedPolicyName": policy["PolicyName"], "Path": policy.get("Path", "/"),
+                        "PolicyDocument": _doc(version["Document"]), "Roles": roles,
+                        "Tags": tag_list({t["Key"]: t["Value"] for t in tags}),
+                        "PolicyArn": policy["Arn"], "PolicyId": policy["PolicyId"]}
+        if policy.get("Description"):
+            props["Description"] = policy["Description"]
+        created = policy.get("CreateDate")
+        return Found({"PolicyArn": policy["Arn"]}, props, created.timestamp() if created else None)
+
+    def update(self, ctx: Ctx, identifier: Identifier, patch: Props, current: Found) -> None:
+        iam = ctx.client("iam")
+        arn = identifier["PolicyArn"]
+        if patch.get("PolicyDocument") is not None:
+            versions = list(paginate(iam, "list_policy_versions", "Versions", PolicyArn=arn))
+            if len(versions) >= _MAX_VERSIONS:  # make room: drop the oldest non-default version
+                oldest = min((v for v in versions if not v["IsDefaultVersion"]), key=lambda v: v["CreateDate"])
+                iam.delete_policy_version(PolicyArn=arn, VersionId=oldest["VersionId"])
+            iam.create_policy_version(PolicyArn=arn, PolicyDocument=json.dumps(patch["PolicyDocument"]),
+                                      SetAsDefault=True)
+        if "Roles" in patch:
+            want, have = set(patch["Roles"] or []), set(current.properties.get("Roles") or [])
+            for role in sorted(have - want):
+                iam.detach_role_policy(RoleName=role, PolicyArn=arn)
+            _attach_roles(iam, arn, sorted(want - have))
+
+    def delete(self, ctx: Ctx, identifier: Identifier) -> None:
+        iam = ctx.client("iam")
+        arn = identifier["PolicyArn"]
+        # Detach everything first: IAM refuses to delete an attached policy (DeleteConflict).
+        for role in paginate(iam, "list_entities_for_policy", "PolicyRoles", PolicyArn=arn, EntityFilter="Role"):
+            iam.detach_role_policy(RoleName=role["RoleName"], PolicyArn=arn)
+        for user in paginate(iam, "list_entities_for_policy", "PolicyUsers", PolicyArn=arn, EntityFilter="User"):
+            iam.detach_user_policy(UserName=user["UserName"], PolicyArn=arn)
+        for group in paginate(iam, "list_entities_for_policy", "PolicyGroups", PolicyArn=arn, EntityFilter="Group"):
+            iam.detach_group_policy(GroupName=group["GroupName"], PolicyArn=arn)
+        for version in paginate(iam, "list_policy_versions", "Versions", PolicyArn=arn):
+            if not version["IsDefaultVersion"]:
+                iam.delete_policy_version(PolicyArn=arn, VersionId=version["VersionId"])
+        iam.delete_policy(PolicyArn=arn)
+
+    def tag(self, ctx: Ctx, identifier: Identifier, tags: dict[str, str]) -> None:
+        ctx.client("iam").tag_policy(PolicyArn=identifier["PolicyArn"], Tags=tag_list(tags))
+
+    def untag(self, ctx: Ctx, identifier: Identifier, keys: list[str]) -> None:
+        ctx.client("iam").untag_policy(PolicyArn=identifier["PolicyArn"], TagKeys=keys)
+
+    def list_all(self, ctx: Ctx) -> Iterator[Found]:
+        # Customer-managed policies only (Scope=Local): AWS-managed ones are not ownable.
+        for policy in paginate(ctx.client("iam"), "list_policies", "Policies", Scope="Local"):
+            try:
+                yield self.read(ctx, {"PolicyArn": policy["Arn"]})
+            except CloudError as exc:  # deleted between list and read
+                if exc.error_class != "NotFound":
+                    raise
