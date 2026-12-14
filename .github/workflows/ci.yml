@@ -53,6 +53,6 @@ jobs:
       - working-directory: buldoz-aws
         run: uv sync ${{ github.event_name == 'schedule' && '' || '--locked' }}
       - working-directory: buldoz-aws
-        run: uvx ruff check packages conformance
+        run: uvx ruff check packages conformance test-infra
       - working-directory: buldoz-aws
         run: uv run pytest

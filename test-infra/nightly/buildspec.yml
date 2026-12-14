@@ -1,0 +1,86 @@
+# Nightly real-AWS run of buldoz-aws (docs/plan/m4-real-aws.md).
+#
+# Embedded in the CodeBuild project by test-infra/main.py (source NO_SOURCE):
+# the project has no checkout of its own. The job mints a one-hour GitHub App
+# installation token (key in Secrets Manager) with openssl, clones buldoz-aws
+# main and the engine at the commit pinned in BULDOZ_REV, runs the real-AWS
+# suite, sweeps what the tests left behind, then report.py puts the result on
+# GitHub (commit status + failure-streak issue).
+#
+# Set by the project: BULDOZ_TEST_AWS_ACCOUNT, BULDOZ_TEST_AWS_REGION,
+# GITHUB_APP_SECRET (the secret's name). Credentials: the project's role.
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+    BULDOZ_TEST_REAL_AWS: "1"
+    BULDOZ_TEST_STORE_ID: bdztnightly
+    PROVIDER_REPO: buldoz-dev/buldoz-aws
+    ENGINE_REPO: buldoz-dev/buldoz
+    UV_VERSION: "0.9.5"
+    WORK: /tmp/nightly
+
+phases:
+  install:
+    commands:
+      - python3 -m pip install --quiet "uv==${UV_VERSION}"
+
+  pre_build:
+    commands:
+      # A failure here reports nothing on GitHub (no commit to report on): the
+      # CodeBuild build fails, visible in the console (plan § Reporting).
+      - |
+        set -euo pipefail
+        mkdir -p "$WORK" && cd "$WORK"
+        b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+        app=$(aws secretsmanager get-secret-value --secret-id "$GITHUB_APP_SECRET" \
+              --query SecretString --output text)
+        key=$(mktemp) && chmod 600 "$key"
+        jq -r .private_key <<<"$app" > "$key"
+        now=$(date +%s)
+        unsigned="$(printf '{"alg":"RS256","typ":"JWT"}' | b64url).$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' \
+                   $((now - 60)) $((now + 540)) "$(jq -r .app_id <<<"$app")" | b64url)"
+        jwt="$unsigned.$(printf %s "$unsigned" | openssl dgst -sha256 -sign "$key" | b64url)"
+        rm -f "$key"
+        # Checkout token: contents:read only (report.py mints its own, narrower still).
+        token=$(curl -fsS -X POST -H "Authorization: Bearer $jwt" -H "Accept: application/vnd.github+json" \
+                -d '{"repositories":["buldoz-aws","buldoz"],"permissions":{"contents":"read"}}' \
+                "https://api.github.com/app/installations/$(jq -r .installation_id <<<"$app")/access_tokens" \
+                | jq -r .token)
+        unset app jwt
+        # The token rides in git's config of this throwaway container, never on a command line.
+        git config --global http.https://github.com/.extraheader \
+          "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$token" | base64 -w0)"
+        unset token
+        git clone -q --depth 1 "https://github.com/$PROVIDER_REPO.git" buldoz-aws
+        rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)
+        git init -q buldoz
+        git -C buldoz fetch -q --depth 1 "https://github.com/$ENGINE_REPO.git" "$rev"
+        git -C buldoz checkout -q FETCH_HEAD
+        printf 'PROVIDER_SHA=%s\nENGINE_SHA=%s\n' "$(git -C buldoz-aws rev-parse HEAD)" "$rev" > env
+        cd buldoz-aws && uv sync --locked
+
+  build:
+    commands:
+      - |
+        set +e -uo pipefail  # a red step must not stop the build: its exit is recorded
+        cd "$WORK/buldoz-aws"
+        uv run pytest conformance/aws -p no:cacheprovider -q --junitxml="$WORK/results.xml"
+        echo "TESTS_EXIT=$?" >> "$WORK/env"
+        uv run python test-infra/nightly/sweep.py --account "$BULDOZ_TEST_AWS_ACCOUNT" \
+          --region "$BULDOZ_TEST_AWS_REGION" --bdz "$WORK/buldoz-aws/.venv/bin/bdz" \
+          --out "$WORK/sweep.json"
+        echo "SWEEP_EXIT=$?" >> "$WORK/env"
+
+  post_build:
+    commands:
+      - |
+        set +e -uo pipefail  # a red step must not stop the build: its exit is recorded
+        source "$WORK/env"
+        cd "$WORK/buldoz-aws"
+        uv run python test-infra/nightly/report.py --repo "$PROVIDER_REPO" --sha "$PROVIDER_SHA" \
+          --engine "$ENGINE_SHA" --junit "$WORK/results.xml" --sweep "$WORK/sweep.json"
+        report=$?
+        # The CodeBuild build is red too when the night is, so the console agrees with GitHub.
+        exit $(( ${TESTS_EXIT:-1} != 0 || ${SWEEP_EXIT:-1} != 0 || report != 0 ))

@@ -1,0 +1,27 @@
+# Test infrastructure of buldoz-aws (README.md, docs/plan/m4-real-aws.md).
+# Not committed, set in the environment:
+#   BULDOZ_CONFIG_AWS__ACCOUNT=<12 digits>      the standalone test account
+#   BULDOZ_CONFIG_BUDGET_EMAIL=<address>        budget notifications
+#   BULDOZ_STORE=s3://<state bucket>/test-infra?region=eu-west-1   (after the bootstrap)
+
+[project]
+name = "buldoz-aws-test-infra"
+entry = "main.py"
+stack = "test-infra"
+
+[config]
+"aws:region" = "eu-west-1"
+budget_usd = 20                     # proposal: monthly cap of the test account, USD
+schedule = "cron(30 2 * * ? *)"
+schedule_timezone = "Europe/Paris"
+
+# Bootstrap only: the S3 store lives in a bucket this stack creates (README).
+[store]
+url = "sqlite:.buldoz/state.db"
+
+# The bundle built into this repository's buldoz_aws package.
+[registries]
+aws = { path = "../packages/buldoz-aws/src/buldoz_aws/bundle" }
+
+[providers]
+aws = { command = ["python", "-m", "buldoz_aws.provider"] }

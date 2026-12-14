@@ -4,7 +4,7 @@ types of conformance/fixtures/aws/network.py."""
 
 from __future__ import annotations
 
-from .conftest import ACCOUNT, botocore_client
+from .conftest import ACCOUNT, ROLE_PATH, botocore_client
 
 
 def kinds(result) -> dict[str, str]:
@@ -31,7 +31,7 @@ def test_lifecycle_create_noop_update_destroy(aws_engine):
     assert attrs["Attributes"]["VisibilityTimeout"] == "60"
     role = botocore_client("iam").get_role(RoleName=f"worker-{aws_engine.run_id}")["Role"]
     assert role["Description"] == "worker v2"
-    assert role["Arn"] == f"arn:aws:iam::{ACCOUNT}:role/worker-{aws_engine.run_id}"
+    assert role["Arn"] == f"arn:aws:iam::{ACCOUNT}:role{ROLE_PATH}worker-{aws_engine.run_id}"
 
     destroyed = aws_engine.run(case="empty")
     assert set(kinds(destroyed).values()) == {"delete"} and len(destroyed["actions"]) == 8
