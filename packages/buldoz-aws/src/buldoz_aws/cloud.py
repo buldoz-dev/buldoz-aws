@@ -9,9 +9,11 @@ plain ``Provider``) call a narrow set of operations — ``create``, ``read``,
     {pid, type, identifier, properties, etag, created_at, status}
 
 This module implements exactly those operations on top of per-type drivers
-(types/), so the AWS provider reuses the whole extension and tfplugin6 logic
-(tags on create vs after, foreign-tag preservation, composite steps, recover
-candidates, plain-mode plans). See docs/plan/m2-aws.md.
+(types/) or, for every type without one (or forced by the backend's ``api``),
+the generic Cloud Control tier (generic.py, cloudcontrol.py), so the AWS
+provider reuses the whole extension and tfplugin6 logic (tags on create vs
+after, foreign-tag preservation, composite steps, recover candidates,
+plain-mode plans). See docs/plan/m2-aws.md, m2-cloudcontrol-generic.md.
 
 Endpoint and credentials are botocore's usual ones: ``AWS_ENDPOINT_URL``
 (Floci), ``AWS_ACCESS_KEY_ID``/profiles/SSO/web identity… Per-phase
@@ -35,10 +37,11 @@ from botocore.config import Config
 from buldoz_fake.client import CloudError
 from buldoz_fake.registry import FakeRegistry, TypeSpec
 
-from . import cloudcontrol
+from . import cloudcontrol, generic
 from .errors import cloud_error, from_botocore
+from .generic import CloudControlDriver
 from .types import DRIVERS
-from .types.base import Ctx, Driver, Found, owned_tags, tags_of
+from .types.base import Ctx, Driver, Found
 
 MARKER_PREFIXES = ("buldoz:", "buldoz-")
 _READ_AFTER_WRITE_TRIES = 6  # eventual consistency right after a create (≈3 s in total)
@@ -151,6 +154,7 @@ class AwsCloud:
         self._credentials: dict[str, dict[str, Any]] = {}  # credential set name → material
         self._lock = threading.Lock()
         self._local = threading.local()  # credential set of the operation running on this thread
+        self._generic: dict[str, CloudControlDriver] = {}  # generic drivers, built per type on first use
 
     # -- plumbing ------------------------------------------------------------------
 
@@ -185,18 +189,28 @@ class AwsCloud:
                                                        self._credentials.get(credentials))
             return clients
 
-    def _driver(self, type_name: str) -> tuple[TypeSpec, Driver]:
+    def _spec(self, type_name: str) -> TypeSpec:
         try:
-            spec = self._registry.get(type_name)
+            return self._registry.get(type_name)
         except KeyError:
             raise cloud_error("Invalid", "UnknownType", f"unknown type {type_name!r}") from None
-        driver = DRIVERS.get(type_name)
-        if driver is None:
-            raise cloud_error("Invalid", "NoDriver", f"{type_name} has no AWS driver")
-        return spec, driver
 
-    def _ctx(self, instance: dict[str, Any], type_name: str) -> tuple[Ctx, Driver]:
-        spec, driver = self._driver(type_name)
+    def tier(self, instance: dict[str, Any], spec: TypeSpec) -> str:
+        """``native`` or ``cloudcontrol`` for ``spec`` in this backend instance (cloudcontrol.mode)."""
+        return cloudcontrol.mode(instance, spec.name, native=spec.name in DRIVERS, composite=bool(spec.steps))
+
+    def generic_driver(self, spec: TypeSpec) -> CloudControlDriver:
+        with self._lock:
+            driver = self._generic.get(spec.name)
+            if driver is None:
+                driver = self._generic[spec.name] = CloudControlDriver(spec)
+            return driver
+
+    def _ctx(self, instance: dict[str, Any], type_name: str, tier: str | None = None) -> tuple[Ctx, Driver]:
+        """The call context and the driver of the type's tier (``tier`` forces one: a poll)."""
+        spec = self._spec(type_name)
+        tier = tier or self.tier(instance, spec)
+        driver = self.generic_driver(spec) if tier == "cloudcontrol" else DRIVERS[type_name]
         return Ctx(self.clients(instance), instance, spec), driver
 
     def view(self, ctx: Ctx, found: Found) -> dict[str, Any]:
@@ -255,39 +269,55 @@ class AwsCloud:
         raise AssertionError("unreachable")
 
     def op_create(self, instance: dict[str, Any], type: str, properties: dict[str, Any],  # noqa: A002
-                  client_token: str | None = None) -> dict[str, Any]:
+                  client_token: str | None = None, late_tags: dict[str, str] | None = None) -> dict[str, Any]:
+        """``late_tags``: tags to write once the create succeeded (Cloud Control
+        types without tag-on-create; the provider's ``_apply`` passes them)."""
         ctx, driver = self._ctx(instance, type)
         props = dict(properties)
         tag_prop = ctx.spec.tag_property
-        tags = tags_of({"Tags": props.pop(tag_prop)}) if tag_prop and tag_prop in props else None
+        tags = generic.tags_from(props.pop(tag_prop)) if tag_prop and tag_prop in props else None
         unknown = set(props) - ctx.spec.properties
         if unknown:
             raise cloud_error("Invalid", "UnknownProperty", f"{type}: unknown properties {sorted(unknown)}")
-        if cloudcontrol.mode(instance, type) == "cloudcontrol":
-            return self._cc_create(ctx, driver, props, tags, client_token)
+        if isinstance(driver, CloudControlDriver):
+            return self._cc_create(ctx, props, tags, client_token, late_tags)
+        if late_tags:
+            raise cloud_error("Invalid", "LateTags", f"{type}: late tags are a Cloud Control create option")
         identifier = driver.create(ctx, props, tags, client_token)
         return {"done": {**self.view(ctx, self._read_back(ctx, driver, identifier)), "generated": {}}}
 
-    # -- Cloud Control (M3, cloudcontrol.py) -------------------------------------------
+    @staticmethod
+    def _tags(spec: TypeSpec, props: dict[str, Any]) -> dict[str, str]:
+        """Tags of an object read back, from the type's tag property (list or map); none for tagless types."""
+        return generic.tags_from(props.get(spec.tag_property)) if spec.tag_property else {}
 
-    def _cc_create(self, ctx: Ctx, driver: Driver, props: dict[str, Any], tags: dict[str, str] | None,
-                   client_token: str | None) -> dict[str, Any]:
+    # -- Cloud Control tier (generic.py, cloudcontrol.py) ---------------------------------
+
+    def _cc_create(self, ctx: Ctx, props: dict[str, Any], tags: dict[str, str] | None,
+                   client_token: str | None, late_tags: dict[str, str] | None) -> dict[str, Any]:
+        native = DRIVERS.get(ctx.spec.name)  # a native type forced to Cloud Control keeps its create quirks
+        desired = native.cc_desired(ctx, props, tags) if native else generic.desired_state(ctx.spec, props, tags)
         params: dict[str, Any] = {"TypeName": local_type(ctx.spec.name),
-                                  "DesiredState": json.dumps(driver.cc_desired(ctx, props, tags), sort_keys=True)}
+                                  "DesiredState": json.dumps(desired, sort_keys=True)}
         if client_token:
             params["ClientToken"] = client_token
         event = ctx.client("cloudcontrol").create_resource(**params)["ProgressEvent"]
-        return self._cc_progress(ctx, driver, event, "create", None, tags)
+        markers = {k: v for k, v in (tags or {}).items() if k.startswith(MARKER_PREFIXES)}
+        return self._cc_progress(ctx, event, "create", None, markers=markers, late_tags=late_tags)
 
-    def _cc_progress(self, ctx: Ctx, driver: Driver, event: dict[str, Any], op: str,
-                     identifier: dict[str, Any] | None, tags: dict[str, str] | None = None) -> dict[str, Any]:
-        """One ProgressEvent → ``pending`` (still running) or ``done``; FAILED raises."""
+    def _cc_progress(self, ctx: Ctx, event: dict[str, Any], op: str, identifier: dict[str, Any] | None, *,
+                     markers: dict[str, str] | None = None,
+                     late_tags: dict[str, str] | None = None) -> dict[str, Any]:
+        """One ProgressEvent → ``pending`` (still running) or ``done``; FAILED raises.
+        ``markers``: ownership markers a create sent (its read-back must carry
+        them); ``late_tags``: tags still to write after a create."""
         status = event.get("OperationStatus")
         if status in cloudcontrol.IN_PROGRESS:
             known = identifier
             if known is None and event.get("Identifier"):
                 known = cloudcontrol.identifier_of(ctx.spec.primary, event["Identifier"])
-            token = cloudcontrol.encode_token(ctx.instance, op, ctx.spec.name, event["RequestToken"], identifier)
+            token = cloudcontrol.encode_token(ctx.instance, op, ctx.spec.name, event["RequestToken"], identifier,
+                                              markers=markers, late_tags=late_tags)
             return {"pending": {"token": token, "identifier": known}}
         if status == "FAILED":
             raise cloudcontrol.failure(event)
@@ -295,33 +325,89 @@ class AwsCloud:
             raise cloud_error("Fatal", "CloudControlStatus", f"unexpected Cloud Control status {status!r}")
         if op == "delete":
             return {"done": {"pid": pid_for(ctx.spec, ctx.instance, identifier or {}), "deleted": True}}
-        found = self._read_back(ctx, driver, cloudcontrol.identifier_of(ctx.spec.primary, event["Identifier"]))
+        if event.get("Identifier"):
+            identifier = cloudcontrol.identifier_of(ctx.spec.primary, event["Identifier"])
+        if identifier is None:
+            raise cloud_error("Fatal", "NoIdentifier", f"Cloud Control {op} succeeded without an identifier")
+        found = self._read_back(ctx, self.generic_driver(ctx.spec), identifier)
+        have = self._tags(ctx.spec, found.properties)
         # A create that "succeeds" on an existing object (SQS: same name, same
         # attributes) must not claim a foreign one: our own create carries our markers.
-        wanted = {k: v for k, v in (tags or {}).items() if k.startswith(MARKER_PREFIXES)}
-        have = owned_tags(ctx.spec, found.properties)
-        if wanted and any(have.get(k) != v for k, v in wanted.items()):
+        if markers and any(have.get(k) != v for k, v in markers.items()):
             raise cloud_error("AlreadyExists", "AlreadyExists",
-                              f"{local_type(ctx.spec.name)} {event['Identifier']} already exists and is not "
-                              "owned by this address")
+                              f"{local_type(ctx.spec.name)} {cloudcontrol.cc_identifier(ctx.spec.primary, identifier)}"
+                              " already exists and is not owned by this address")
+        if op == "create" and late_tags and any(have.get(k) != v for k, v in late_tags.items()):
+            return self._cc_late_tags(ctx, identifier, found, late_tags, event)
         return {"done": {**self.view(ctx, found), "generated": {}}}
 
-    def _cc_delete(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any]) -> dict[str, Any]:
+    def _cc_late_tags(self, ctx: Ctx, identifier: dict[str, Any], found: Found, late_tags: dict[str, str],
+                      create: dict[str, Any]) -> dict[str, Any]:
+        """The tags of a create without tag-on-create, written by ``UpdateResource``
+        once the create succeeded. Idempotent: a later poll of the create
+        token finds them there (done) or sends them again."""
+        prop = ctx.spec.tag_property or ""
+        merged = {**self._tags(ctx.spec, found.properties), **late_tags}
+        patch = generic.json_patch(ctx.spec, found.properties, {prop: generic.tags_value(ctx.spec, merged)})
+        try:
+            event = ctx.client("cloudcontrol").update_resource(
+                TypeName=local_type(ctx.spec.name), Identifier=cloudcontrol.cc_identifier(ctx.spec.primary, identifier),
+                PatchDocument=json.dumps(patch))["ProgressEvent"]
+        except CloudError as exc:
+            if exc.error_class != "OperationInProgress":
+                raise
+            # another operation on the object (a tag update sent by an earlier poll): poll the create again
+            token = cloudcontrol.encode_token(ctx.instance, "create", ctx.spec.name, create["RequestToken"], None,
+                                              late_tags=late_tags)
+            return {"pending": {"token": token, "identifier": identifier}}
+        return self._cc_progress(ctx, event, "update", identifier)
+
+    def _cc_update(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any],
+                   properties: dict[str, Any]) -> dict[str, Any]:
+        """``UpdateResource`` with the JSON Patch from the current model to the
+        desired one (generic.json_patch); nothing sent when nothing changed."""
+        spec = ctx.spec
+        current = driver.read(ctx, identifier)
+        # read-only paths are never patched; a write-only property is never read back:
+        # re-sent when updatable, left alone when create-only (the planner replaces on a change)
+        props = {k: v for k, v in properties.items() if k not in spec.read_only
+                 and not (k in spec.write_only and k in spec.create_only and k not in current.properties)}
+        patch = generic.json_patch(spec, current.properties, self._changes(ctx, props, current))
+        if not patch:
+            return {"done": self.view(ctx, current)}
+        event = ctx.client("cloudcontrol").update_resource(
+            TypeName=local_type(spec.name), Identifier=cloudcontrol.cc_identifier(spec.primary, identifier),
+            PatchDocument=json.dumps(patch))["ProgressEvent"]
+        return self._cc_progress(ctx, event, "update", identifier)
+
+    def _cc_retag(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any], add: dict[str, str],
+                  drop: list[str]) -> dict[str, Any]:
+        """tag / untag of a Cloud Control type: ``UpdateResource`` patching the tag property."""
+        prop = ctx.spec.tag_property
+        if not prop:
+            raise cloud_error("Invalid", "TagsUnsupported", f"{ctx.spec.name} has no tags")
+        current = driver.read(ctx, identifier)
+        merged = {k: v for k, v in self._tags(ctx.spec, current.properties).items() if k not in drop}
+        return self._cc_update(ctx, driver, identifier, {prop: generic.tags_value(ctx.spec, {**merged, **add})})
+
+    def _cc_delete(self, ctx: Ctx, identifier: dict[str, Any]) -> dict[str, Any]:
         event = ctx.client("cloudcontrol").delete_resource(
             TypeName=local_type(ctx.spec.name),
             Identifier=cloudcontrol.cc_identifier(ctx.spec.primary, identifier))["ProgressEvent"]
-        return self._cc_progress(ctx, driver, event, "delete", identifier)
+        return self._cc_progress(ctx, event, "delete", identifier)
 
     def _changes(self, ctx: Ctx, patch: dict[str, Any], current: Found) -> dict[str, Any]:
         """Keys of ``patch`` whose value differs from the current object (``None``
-        compares as the registry default). A create-only change is refused: the
-        planner replaces instead (03 § replace). A nested create-only path
-        (``/Budget/BudgetName``) refuses only when that path changed."""
+        compares as the registry default; tags compare as maps). A create-only
+        change is refused: the planner replaces instead (03 § replace). A nested
+        create-only path (``/Budget/BudgetName``) refuses only when that path changed."""
         out = {}
         for key, value in patch.items():
             want = value if value is not None else ctx.spec.meta(key).get("default")
             have = current.properties.get(key)
             if want == have or (want is None and have in (None, [], {})):
+                continue
+            if key == ctx.spec.tag_property and generic.tags_from(want) == generic.tags_from(have):
                 continue
             for path in ctx.spec.entry.get("create_only") or []:
                 if path and path[0] == key and (len(path) == 1 or _at(want, path[1:]) != _at(have, path[1:])):
@@ -333,6 +419,10 @@ class AwsCloud:
     def op_update(self, instance: dict[str, Any], type: str, identifier: dict[str, Any],  # noqa: A002
                   properties: dict[str, Any], step: str | None = None, etag: str | None = None) -> dict[str, Any]:
         ctx, driver = self._ctx(instance, type)
+        if isinstance(driver, CloudControlDriver):
+            if step:
+                raise cloud_error("Invalid", "NoSteps", f"{type} is not composite through Cloud Control")
+            return self._cc_update(ctx, driver, identifier, properties)
         current = driver.read(ctx, identifier)
         if ctx.spec.steps:
             if not step:
@@ -349,23 +439,29 @@ class AwsCloud:
                   step: str | None = None) -> dict[str, Any]:
         ctx, driver = self._ctx(instance, type)
         pid = pid_for(ctx.spec, instance, identifier)
+        if isinstance(driver, CloudControlDriver):
+            if step:
+                raise cloud_error("Invalid", "NoSteps", f"{type} has no delete step {step!r} through Cloud Control")
+            return self._cc_delete(ctx, identifier)
         if step:
             driver.delete_step(ctx, identifier, step)
             return {"done": {"pid": pid, "emptied": True}}
-        if cloudcontrol.mode(instance, type) == "cloudcontrol":
-            return self._cc_delete(ctx, driver, identifier)
         driver.delete(ctx, identifier)
         return {"done": {"pid": pid, "deleted": True}}
 
     def op_tag(self, instance: dict[str, Any], type: str, identifier: dict[str, Any],  # noqa: A002
-               tags: list[dict[str, str]]) -> dict[str, Any]:
+               tags: list[dict[str, str]] | dict[str, str]) -> dict[str, Any]:
         ctx, driver = self._ctx(instance, type)
-        driver.tag(ctx, identifier, tags_of({"Tags": tags}))
+        if isinstance(driver, CloudControlDriver):
+            return self._cc_retag(ctx, driver, identifier, generic.tags_from(tags), [])
+        driver.tag(ctx, identifier, generic.tags_from(tags))
         return {"done": self.view(ctx, self._read_back(ctx, driver, identifier))}
 
     def op_untag(self, instance: dict[str, Any], type: str, identifier: dict[str, Any],  # noqa: A002
                  keys: list[str]) -> dict[str, Any]:
         ctx, driver = self._ctx(instance, type)
+        if isinstance(driver, CloudControlDriver):
+            return self._cc_retag(ctx, driver, identifier, {}, list(keys))
         driver.untag(ctx, identifier, list(keys))
         return {"done": self.view(ctx, self._read_back(ctx, driver, identifier))}
 
@@ -394,13 +490,13 @@ class AwsCloud:
             want_tags = dict(value.get("tags", {}))
             pool = driver.read_many(ctx, wanted)[0] if wanted else list(driver.list_all(ctx))
             found = [f for f in pool
-                     if not any(k.startswith(MARKER_PREFIXES) for k in owned_tags(ctx.spec, f.properties))
-                     and all(owned_tags(ctx.spec, f.properties).get(k) == v for k, v in want_tags.items())]
+                     if not any(k.startswith(MARKER_PREFIXES) for k in self._tags(ctx.spec, f.properties))
+                     and all(self._tags(ctx.spec, f.properties).get(k) == v for k, v in want_tags.items())]
         elif kind == "unowned_since":
             since = float(value.get("since") or 0)
             prefixes = tuple(value.get("marker_prefixes") or MARKER_PREFIXES)
             found = [f for f in driver.list_all(ctx)
-                     if not any(k.startswith(prefixes) for k in owned_tags(ctx.spec, f.properties))
+                     if not any(k.startswith(prefixes) for k in self._tags(ctx.spec, f.properties))
                      and (f.created_at is None or f.created_at >= since)]
         else:
             raise cloud_error("Invalid", "UnsupportedSelector", f"selector {kind} is not served by the AWS provider")
@@ -410,7 +506,7 @@ class AwsCloud:
         """05 `poll`: a Cloud Control LRO token (cloudcontrol.encode_token). An
         unknown request token is NotFound (``recover`` then identifies instead)."""
         lro = cloudcontrol.decode_token(token)
-        ctx, driver = self._ctx(lro["instance"], lro["type"])
+        ctx, _ = self._ctx(lro["instance"], lro["type"], tier="cloudcontrol")
         try:
             event = ctx.client("cloudcontrol").get_resource_request_status(
                 RequestToken=lro["request_token"])["ProgressEvent"]
@@ -419,7 +515,8 @@ class AwsCloud:
                 raise cloud_error("NotFound", exc.code, f"Cloud Control request {lro['request_token']} is unknown") \
                     from None
             raise
-        return self._cc_progress(ctx, driver, event, lro["op"], lro["identifier"])
+        return self._cc_progress(ctx, event, lro["op"], lro["identifier"], markers=lro["markers"],
+                                 late_tags=lro["late_tags"])
 
     def op_find_by_token(self, instance: dict[str, Any], type: str, client_token: str) -> dict[str, Any]:  # noqa: A002
         return {"items": []}  # no client-token type in this slice

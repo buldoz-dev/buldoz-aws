@@ -284,16 +284,17 @@ def test_lro_crash_recover_polls_same_token(fault_engine, op):
 def test_lro_token_unknown_falls_back_to_identify(fault_engine):
     """A journaled token Cloud Control no longer knows (request history
     expired): ``poll`` answers NotFound and ``recover`` identifies the object
-    by its ownership tags instead."""
+    by its ownership tags instead. A VPC: identifying by tags lists the type
+    through Cloud Control (``ListResources``), which Floci has for VPCs, not queues."""
     fe = fault_engine
-    token = _crash_while_pending(fe, "CreateResource", api="cloudcontrol")
+    token = _crash_while_pending(fe, "CreateResource", what="vpc", api="cloudcontrol")
     fe.proxy.error(400, {"service": "cloudcontrolapi", "action": "GetResourceRequestStatus"},
                    code="RequestTokenNotFoundException", times=-1)
-    fe.recover(api="cloudcontrol")
+    fe.recover(what="vpc", api="cloudcontrol")
     assert any(e["request_token"] == token and e["status"] == 400 for e in _calls(fe, "GetResourceRequestStatus"))
     assert fe.open_entries() == []
-    assert fe.state()["jobs"]["status"] == "live"
-    assert len(_queues(f"jobs-{fe.run_id}")) == 1
+    assert fe.state()["vpc"]["status"] == "live"
+    assert len(_vpcs_of(fe)) == 1
     fe.proxy.clear()
-    _converged(fe, api="cloudcontrol")
+    _converged(fe, what="vpc", api="cloudcontrol")
     _destroy(fe, api="cloudcontrol")

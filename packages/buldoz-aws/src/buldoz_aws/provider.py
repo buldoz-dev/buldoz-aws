@@ -7,12 +7,14 @@ and the plain tfplugin6 surface (05 § Wire protocol), on botocore.
 Both surfaces are buldoz_fake's registry-driven implementations, unchanged:
 the AWS provider supplies ``AwsCloud`` (the fake daemon's operation API over
 botocore, cloud.py), its own Describe, AWS pids and Terraform type names. All
-type knowledge comes from the registry bundle (buldoz_aws/bundle) plus one
-driver per type (types/). See docs/plan/m2-aws.md.
+type knowledge comes from the registry bundle (buldoz_aws/bundle); a type is
+served by its native driver (types/) or, without one, by the generic Cloud
+Control tier (generic.py). See docs/plan/m2-aws.md, m2-cloudcontrol-generic.md.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import sys
@@ -26,7 +28,8 @@ from buldoz_fake.client import CloudError
 from buldoz_fake.plain import Provider as PlainProvider
 from buldoz_fake.provider import PHASE_NAMES, _Cloud, error_pb, from_jv, instance_of, jv
 from buldoz_fake.provider import Extension as FakeExtension
-from buldoz_fake.registry import FakeRegistry
+from buldoz_fake.registry import FakeRegistry, TypeSpec
+from buldoz_fake.tags import tag_map
 from buldoz_plugin.gen.buldoz.v1 import extension_pb2 as pb
 from buldoz_plugin.gen.buldoz.v1 import extension_pb2_grpc as pb_grpc
 from buldoz_plugin.gen.tfplugin6 import tfplugin6_pb2_grpc
@@ -40,8 +43,10 @@ REGISTRY_ENV = "BULDOZ_AWS_REGISTRY"
 
 # Starting rates per op family (requests/s); the engine's AIMD limiter adapts
 # on Throttled (05 § concurrency). Conservative against default account quotas.
+# Cloud Control types share one family: its API quotas are per account and region.
 RATES = {"ec2:mutate": 20.0, "ec2:read": 50.0, "iam:mutate": 10.0, "iam:read": 20.0,
-         "sqs:mutate": 50.0, "sqs:read": 100.0, "s3:mutate": 20.0, "s3:read": 50.0}
+         "sqs:mutate": 50.0, "sqs:read": 100.0, "s3:mutate": 20.0, "s3:read": 50.0,
+         "cloudcontrol:mutate": 5.0, "cloudcontrol:read": 20.0}
 
 
 def tf_name(type_name: str) -> str:
@@ -63,6 +68,14 @@ def tf_name(type_name: str) -> str:
     return "aws_" + "_".join(snake)
 
 
+def _inline_tags(spec: TypeSpec) -> TypeSpec:
+    """``spec`` with ``tag_api: inline``: a Cloud Control type's tags are a
+    property like the others, patched in the same ``UpdateResource``."""
+    if spec.tag_api == "inline":
+        return spec
+    return dataclasses.replace(spec, entry={**spec.entry, "ownership": {**spec.ownership, "tag_api": "inline"}})
+
+
 class Extension(FakeExtension):
     """buldoz_fake's Extension over ``AwsCloud``, with AWS's Describe, pids and children."""
 
@@ -79,10 +92,19 @@ class Extension(FakeExtension):
             credentials = self._credentials.get((request.backend.backend_id, request.phase))
         return _Cloud(self._aws, {"phase": PHASE_NAMES.get(request.phase), "credentials": credentials})
 
+    def _instance(self, backend) -> dict[str, Any]:
+        """buldoz_fake's instance (identity keys) plus the backend's ``api``
+        choice (tier selection, cloudcontrol.mode), for every operation."""
+        instance = instance_of(backend)
+        api = (from_jv(backend.config) or {}).get("api") if backend.config.json else None
+        if api:
+            instance["api"] = api
+        return instance
+
     def Describe(self, request, context):  # noqa: N802
         families = {}
         for name in self._index:
-            service = DRIVERS[name].service if name in DRIVERS else "aws"
+            service = DRIVERS[name].service if name in DRIVERS else "cloudcontrol"
             families[name] = pb.OpFamilies(by_op={"create": f"{service}:mutate", "update": f"{service}:mutate",
                                                   "delete": f"{service}:mutate", "observe": f"{service}:read"})
         return pb.DescribeResponse(
@@ -93,8 +115,9 @@ class Extension(FakeExtension):
                 "properties": {"partition": {"type": "string", "enum": ["aws", "aws-cn", "aws-us-gov"]},
                                "account": {"type": "string", "pattern": "^[0-9]{12}$"},
                                "region": {"type": "string"},
-                               # M3 (proposal): which API serves a type's create/delete; "*" = every
-                               # type Cloud Control supports in this provider (cloudcontrol.SUPPORTED).
+                               # proposal: which tier serves a type (CloudFormation name, or "*" for
+                               # every type); default native when the provider has a driver, else
+                               # cloudcontrol (cloudcontrol.mode)
                                "api": {"type": "object",
                                        "additionalProperties": {"enum": ["native", "cloudcontrol"]}}},
             }),
@@ -107,19 +130,21 @@ class Extension(FakeExtension):
             concurrency=pb.Concurrency(max_inflight=16, rates_per_second=RATES, op_family=families),
         )
 
-    def Apply(self, request, context):  # noqa: N802
-        """As buldoz_fake's, with the backend's ``api`` choice (M3) in the instance
-        handed to create/delete (buldoz_fake's ``instance_of`` keeps the identity keys only)."""
-        self._gate(context, request.backend)
-        spec = self._spec(request.type, context)
-        instance = instance_of(request.backend)
-        api = (from_jv(request.backend.config) or {}).get("api")
-        if api:
-            instance["api"] = api
-        try:
-            return self._apply(spec, instance, request, self._cloud(request))
-        except CloudError as exc:
-            return pb.OperationResult(error=error_pb(exc))
+    def _apply(self, spec: TypeSpec, instance: dict[str, Any], request, cloud: _Cloud) -> pb.OperationResult:
+        """buldoz_fake's, except for tagged types of the Cloud Control tier:
+        tags are patched inline, and a create without tag-on-create hands its
+        tags to the create (``late_tags``: written once it succeeded, even when
+        it ends long after this call, through ``Poll``)."""
+        if not spec.tag_property or self._aws.tier(instance, spec) != "cloudcontrol":
+            return super()._apply(spec, instance, request, cloud)
+        if request.op == pb.ApplyRequest.CREATE and not spec.tag_on_create:
+            desired = from_jv(request.desired) or {}
+            wanted = {**tag_map(desired.get(spec.tag_property)), **dict(request.ownership_tags)}
+            return self._result(spec, cloud.cloud("create", instance=instance, type=spec.name,
+                                                  properties=self._writable(spec, desired),
+                                                  client_token=request.client_token or None,
+                                                  late_tags=wanted or None))
+        return super()._apply(_inline_tags(spec), instance, request, cloud)
 
     def identifier_from_pid(self, spec, pid: str) -> dict[str, Any]:
         return identifier_from_pid(spec, pid)
@@ -129,7 +154,7 @@ class Extension(FakeExtension):
             return super().Identify(request, context)
         spec = self._spec(request.type, context)
         desired = from_jv(request.desired) or {}
-        instance = instance_of(request.backend)
+        instance = self._instance(request.backend)
         driver = DRIVERS.get(spec.name)
         identifier = driver.plan_identifier(instance, desired) if driver and spec.assigned == "derived" else None
         if identifier is None:

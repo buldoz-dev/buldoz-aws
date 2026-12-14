@@ -1,4 +1,4 @@
-"""Unit tests of the Cloud Control helpers (M3): mode choice, LRO tokens, failures."""
+"""Unit tests of the Cloud Control helpers (M3, generic tier): tier choice, LRO tokens, failures."""
 
 from __future__ import annotations
 
@@ -10,22 +10,30 @@ from buldoz_fake.client import CloudError
 INSTANCE = {"partition": "aws", "account": "000000000000", "region": "eu-west-3"}
 
 
-def test_mode_default_native_and_opt_in():
-    assert cloudcontrol.mode(INSTANCE, "aws:AWS::SQS::Queue") == "native"
+def test_mode_default_native_driver_else_cloudcontrol():
+    assert cloudcontrol.mode(INSTANCE, "aws:AWS::SQS::Queue", native=True) == "native"
+    assert cloudcontrol.mode(INSTANCE, "aws:AWS::SNS::Topic", native=False) == "cloudcontrol"
     cc = {**INSTANCE, "api": {"AWS::SQS::Queue": "cloudcontrol"}}
-    assert cloudcontrol.mode(cc, "aws:AWS::SQS::Queue") == "cloudcontrol"
-    assert cloudcontrol.mode(cc, "aws:AWS::EC2::VPC") == "native"
+    assert cloudcontrol.mode(cc, "aws:AWS::SQS::Queue", native=True) == "cloudcontrol"
+    assert cloudcontrol.mode(cc, "aws:AWS::EC2::VPC", native=True) == "native"
 
 
-def test_mode_star_skips_unsupported_explicit_refused():
+def test_mode_star_skips_unservable_explicit_refused():
     star = {**INSTANCE, "api": {"*": "cloudcontrol"}}
-    assert cloudcontrol.mode(star, "aws:AWS::EC2::VPC") == "cloudcontrol"
-    assert cloudcontrol.mode(star, "aws:AWS::EC2::SecurityGroupIngress") == "native"
+    assert cloudcontrol.mode(star, "aws:AWS::EC2::VPC", native=True) == "cloudcontrol"
+    assert cloudcontrol.mode(star, "aws:AWS::S3::Bucket", native=True, composite=True) == "native"
     with pytest.raises(CloudError) as exc:
-        cloudcontrol.mode({**INSTANCE, "api": {"AWS::S3::Bucket": "cloudcontrol"}}, "aws:AWS::S3::Bucket")
-    assert exc.value.error_class == "Invalid"
-    with pytest.raises(CloudError):
-        cloudcontrol.mode({**INSTANCE, "api": {"*": "fast"}}, "aws:AWS::SQS::Queue")
+        cloudcontrol.mode({**INSTANCE, "api": {"AWS::S3::Bucket": "cloudcontrol"}}, "aws:AWS::S3::Bucket",
+                          native=True, composite=True)
+    assert exc.value.code == "CloudControlUnsupported"
+    native_star = {**INSTANCE, "api": {"*": "native"}}
+    assert cloudcontrol.mode(native_star, "aws:AWS::SNS::Topic", native=False) == "cloudcontrol"
+    with pytest.raises(CloudError) as exc:
+        cloudcontrol.mode({**INSTANCE, "api": {"AWS::SNS::Topic": "native"}}, "aws:AWS::SNS::Topic", native=False)
+    assert (exc.value.error_class, exc.value.code) == ("Invalid", "NoNativeDriver")
+    with pytest.raises(CloudError) as exc:
+        cloudcontrol.mode({**INSTANCE, "api": {"*": "fast"}}, "aws:AWS::SQS::Queue", native=True)
+    assert exc.value.code == "BadApiMode"
 
 
 def test_token_roundtrip_is_self_contained():
@@ -34,7 +42,12 @@ def test_token_roundtrip_is_self_contained():
     assert token.startswith("cc1:")
     assert cloudcontrol.decode_token(token) == {
         "instance": INSTANCE, "op": "delete", "type": "aws:AWS::EC2::VPC", "request_token": "rt-1",
-        "identifier": {"VpcId": "vpc-1"}}
+        "identifier": {"VpcId": "vpc-1"}, "markers": {}, "late_tags": {}}
+    late = cloudcontrol.encode_token(INSTANCE, "create", "aws:AWS::SNS::Topic", "rt-2",
+                                     markers={"buldoz:pid": "p"}, late_tags={"team": "a"})
+    decoded = cloudcontrol.decode_token(late)
+    assert (decoded["identifier"], decoded["markers"], decoded["late_tags"]) == (None, {"buldoz:pid": "p"},
+                                                                                  {"team": "a"})
     for bad in ("", "lro-1", "cc1:!!!", "cc1:e30"):
         with pytest.raises(CloudError) as exc:
             cloudcontrol.decode_token(bad)

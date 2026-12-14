@@ -79,6 +79,9 @@ EXACT: dict[str, str] = {
     "NetworkFailureException": "Transient", "ServiceInternalErrorException": "Transient",
     "NotStabilizedException": "Transient", "GeneralServiceException": "Fatal",
     "InvalidCredentialsException": "Forbidden",
+    # generic Cloud Control tier: an UpdateResource the type's handler refuses, a handler failing as such
+    "NotUpdatableException": "Invalid", "HandlerFailureException": "Fatal",
+    "ServiceLimitExceededException": "QuotaExceeded", "AlreadyExistsException": "AlreadyExists",
 }
 
 # Pattern classes, tried in order after EXACT: EC2's `<Thing>.NotFound` /
