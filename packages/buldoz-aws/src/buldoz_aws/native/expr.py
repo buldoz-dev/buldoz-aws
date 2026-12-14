@@ -1,0 +1,263 @@
+"""Values and expressions of native mappings (docs/plan/m2-native-mapping.md § Values).
+
+A mapping value is data, evaluated against a context dict (``props``, ``id``,
+``out``, ``instance``, bindings of earlier calls…):
+
+- ``"$<jmespath>"``: a JMESPath expression over the context (``$id.QueueUrl``);
+  ``"$$…"`` is a literal string starting with ``$``;
+- a string containing ``${<jmespath>}``: a template (``arn:${instance.partition}:…``);
+- ``{"$pack": [props…]}``: the wire values of these properties (create: those set;
+  update: those changed), keyed by property name;
+- a dict or list: evaluated element by element; ``None`` entries are dropped, and
+  a dict all of whose entries were dropped evaluates to ``None`` (so an optional
+  structure disappears instead of being sent empty);
+- anything else: itself.
+
+JMESPath is botocore's own query language: declarative, side-effect free, no
+code execution. The functions below are the only extensions; codecs (wire forms
+of a property, both directions) are a closed list too. Anything odder is a
+named Python hook (hooks.py), never code in a mapping.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import re
+from collections.abc import Callable, Mapping
+from functools import lru_cache
+from typing import Any
+from urllib.parse import unquote
+
+import jmespath
+from jmespath import functions
+
+_TEMPLATE = re.compile(r"\$\{([^}]+)\}")
+
+
+def tag_pairs(value: Any, key: str = "Key", val: str = "Value") -> dict[str, str]:
+    """Tags as a map, from a map or a list of ``{key, val}`` objects (missing value: "")."""
+    if not value:
+        return {}
+    if isinstance(value, Mapping):
+        return {str(k): "" if v is None else str(v) for k, v in value.items()}
+    return {t[key]: t.get(val, "") or "" for t in value}
+
+
+def kv_list(tags: Mapping[str, str] | None, key: str = "Key", val: str = "Value") -> list[dict[str, str]]:
+    return [{key: k, val: v} for k, v in sorted((tags or {}).items())]
+
+
+def _epoch(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, _dt.datetime):
+        return value.timestamp()
+    return float(value)
+
+
+def compact(value: Any) -> Any:
+    """``value`` without ``None`` entries in its objects (recursively)."""
+    if isinstance(value, Mapping):
+        return {k: compact(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [compact(v) for v in value]
+    return value
+
+
+def _empty(value: Any) -> bool:
+    return value is None or value == "" or value == [] or value == {}
+
+
+class _Functions(functions.Functions):
+    """Extensions to JMESPath's built-ins (all tolerate ``null`` arguments)."""
+
+    @functions.signature({"types": []})
+    def _func_tag_list(self, value):
+        """Map or ``[{Key, Value}]`` → ``[{Key, Value}]`` sorted by key (the registry's ``list_kv``)."""
+        return kv_list(tag_pairs(value))
+
+    @functions.signature({"types": []})
+    def _func_tag_map(self, value):
+        return tag_pairs(value)
+
+    @functions.signature({"types": []}, {"types": ["string"]}, {"types": ["string"]})
+    def _func_kv_list(self, value, key, val):
+        """Map or ``[{Key, Value}]`` → ``[{<key>, <val>}]`` sorted (KMS ``TagKey``/``TagValue``…)."""
+        return kv_list(tag_pairs(value), key, val)
+
+    @functions.signature({"types": []}, {"types": ["string"]}, {"types": ["string"]})
+    def _func_kv_map(self, value, key, val):
+        """``[{<key>, <val>}]`` → map."""
+        return tag_pairs(value, key, val)
+
+    @functions.signature({"types": []})
+    def _func_json_encode(self, value):
+        return None if value is None else json.dumps(value)
+
+    @functions.signature({"types": []})
+    def _func_json_decode(self, value):
+        return _json_or_none(value)
+
+    @functions.signature({"types": []})
+    def _func_epoch(self, value):
+        """datetime, number or numeric string → seconds since the epoch."""
+        return _epoch(value)
+
+    @functions.signature({"types": []})
+    def _func_epoch_ms(self, value):
+        return None if value is None else value / 1000
+
+    @functions.signature({"types": []}, {"types": []})
+    def _func_when(self, condition, value):
+        """``value`` when ``condition`` is truthy (JMESPath truthiness), else ``null``."""
+        return value if not _empty(condition) and condition is not False else None
+
+    @functions.signature({"types": []})
+    def _func_nonempty(self, value):
+        """``null`` for "", [], {} (APIs that answer an empty string for "unset")."""
+        return None if _empty(value) else value
+
+    @functions.signature({"types": []})
+    def _func_to_bool(self, value):
+        return bool(value)
+
+    @functions.signature({"types": ["string", "null"]}, {"types": ["string"]})
+    def _func_last_segment(self, value, sep):
+        return None if value is None else value.rstrip(sep).rsplit(sep, 1)[-1]
+
+    @functions.signature({"types": ["string", "null"]}, {"types": ["string"]})
+    def _func_remove_suffix(self, value, suffix):
+        return None if value is None else value.removesuffix(suffix)
+
+    @functions.signature({"types": []})
+    def _func_compact(self, value):
+        return compact(value)
+
+
+def _json_or_none(value: Any) -> Any:
+    if value is None or value == "":
+        return None
+    return json.loads(value) if isinstance(value, str) else value
+
+
+_OPTIONS = jmespath.Options(custom_functions=_Functions())
+
+
+@lru_cache(maxsize=2048)
+def compile_expr(expression: str) -> Any:
+    return jmespath.compile(expression)
+
+
+def search(expression: str, context: Mapping[str, Any]) -> Any:
+    return compile_expr(expression).search(context, options=_OPTIONS)
+
+
+# --------------------------------------------------------------------------- codecs
+
+
+def _int_from(value: Any) -> int | None:
+    return None if value in (None, "") else int(value)
+
+
+def _bool_to(value: Any) -> str:
+    return "true" if value else "false"
+
+
+def _bool_from(value: Any) -> bool | None:
+    if value is None or value == "":
+        return None
+    return value if isinstance(value, bool) else str(value).lower() == "true"
+
+
+def _iam_doc_from(value: Any) -> Any:
+    if isinstance(value, str):  # IAM answers URL-encoded JSON; botocore usually decodes it already
+        return json.loads(unquote(value)) if value else None
+    return value
+
+
+# name → (to wire, from wire). The wire form is what the API carries; the
+# property form is the registry's (CloudFormation-shaped) value.
+CODECS: dict[str, tuple[Callable[[Any], Any], Callable[[Any], Any]]] = {
+    "int_string": (lambda v: str(v), _int_from),
+    "bool_string": (_bool_to, _bool_from),
+    "json_string": (lambda v: json.dumps(v, separators=(",", ":"), sort_keys=True), _json_or_none),
+    "json": (lambda v: json.dumps(v), _json_or_none),
+    "iam_json": (lambda v: json.dumps(v), _iam_doc_from),
+}
+
+
+def encode(codecs: Mapping[str, str], prop: str, value: Any) -> Any:
+    if value is None or prop not in codecs:
+        return value
+    return CODECS[codecs[prop]][0](value)
+
+
+def decode(codecs: Mapping[str, str], prop: str, value: Any) -> Any:
+    if value is None or prop not in codecs:
+        return value
+    return CODECS[codecs[prop]][1](value)
+
+
+# --------------------------------------------------------------------------- evaluation
+
+
+class Packer:
+    """``$pack`` source: the wire values of the operation (create: set
+    properties; update: changed ones, a cleared one as its ``cleared`` value)."""
+
+    def __init__(self, wire: Mapping[str, Any]):
+        self.wire = wire
+
+    def pack(self, props: list[str]) -> dict[str, Any]:
+        return {p: self.wire[p] for p in props if p in self.wire and self.wire[p] is not None}
+
+
+def evaluate(spec: Any, context: Mapping[str, Any]) -> Any:
+    if isinstance(spec, str):
+        if spec.startswith("$$"):
+            return spec[1:]
+        if spec.startswith("$"):
+            return search(spec[1:], context)
+        if "${" in spec:
+            parts = []
+            for i, piece in enumerate(_TEMPLATE.split(spec)):
+                if i % 2:
+                    value = search(piece, context)
+                    if value is None:
+                        return None
+                    parts.append(str(value))
+                else:
+                    parts.append(piece)
+            return "".join(parts)
+        return spec
+    if isinstance(spec, Mapping):
+        if len(spec) == 1 and "$pack" in spec:
+            packer = context.get("__packer__")
+            return packer.pack(list(spec["$pack"])) if packer else {}
+        out = {}
+        for key, value in spec.items():
+            value = evaluate(value, context)
+            if value is not None:
+                out[key] = value
+        return out if out or not spec else None
+    if isinstance(spec, list):
+        return [v for v in (evaluate(item, context) for item in spec) if v is not None]
+    return spec
+
+
+def expressions_in(spec: Any) -> list[str]:
+    """Every JMESPath expression of a mapping value (load-time compile check)."""
+    found: list[str] = []
+    if isinstance(spec, str):
+        if spec.startswith("$") and not spec.startswith("$$"):
+            found.append(spec[1:])
+        elif "${" in spec:
+            found.extend(_TEMPLATE.findall(spec))
+    elif isinstance(spec, Mapping):
+        for value in spec.values():
+            found.extend(expressions_in(value))
+    elif isinstance(spec, list):
+        for value in spec:
+            found.extend(expressions_in(value))
+    return found

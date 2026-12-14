@@ -1,0 +1,63 @@
+# AWS::KMS::Key: identity KeyId (provider-assigned, no natural key: found by its tags).
+# Drafted from the CloudFormation handler (SOURCES.md): enable before and disable after a
+# rotation change (rotation cannot change on a disabled key); a key pending deletion is gone.
+format: 1
+type: aws:AWS::KMS::Key
+service: kms
+codecs: {KeyPolicy: json}
+x-key: &key {KeyId: $id.KeyId}
+create:
+  call:
+    op: CreateKey
+    params: {Description: $props.Description, KeyUsage: $props.KeyUsage, KeySpec: $props.KeySpec,
+             Policy: $wire.KeyPolicy, Tags: "$kv_list(tags, 'TagKey', 'TagValue')"}
+  identifier: {KeyId: $out.KeyMetadata.KeyId}
+read:
+  calls:
+    - op: DescribeKey
+      params: *key
+      as: k
+      absent_if: "$contains(['PendingDeletion', 'PendingReplicaDeletion'], k.KeyMetadata.KeyState) || k.KeyMetadata.KeyManager == 'AWS'"
+      not_found: NotFoundException
+    - {op: GetKeyPolicy, params: {KeyId: $id.KeyId, PolicyName: default}, as: policy}
+    - {op: GetKeyRotationStatus, params: *key, as: rotation, when: "$k.KeyMetadata.KeySpec == 'SYMMETRIC_DEFAULT'"}
+    - {op: ListResourceTags, params: *key, items: Tags, as: tags}
+  identifier: {KeyId: $k.KeyMetadata.KeyId}
+  properties:
+    KeyId: $k.KeyMetadata.KeyId
+    Arn: $k.KeyMetadata.Arn
+    Description: $nonempty(k.KeyMetadata.Description)
+    Enabled: $k.KeyMetadata.Enabled
+    KeyUsage: $k.KeyMetadata.KeyUsage
+    KeySpec: $k.KeyMetadata.KeySpec
+    KeyPolicy: $policy.Policy
+    EnableKeyRotation: $to_bool(rotation.KeyRotationEnabled)
+    Tags: "$tag_list(kv_map(tags, 'TagKey', 'TagValue'))"
+  created_at: $epoch(k.KeyMetadata.CreationDate)
+update:  # in this order (handler: enable, rotation, disable, description, policy)
+  - covers: [Enabled]
+    call: {op: EnableKey, params: *key, when: $props.Enabled}
+  - covers: [EnableKeyRotation]
+    after_create: true
+    call:
+      - {op: EnableKeyRotation, params: *key, when: $props.EnableKeyRotation}
+      - {op: DisableKeyRotation, params: *key, when: "$props.EnableKeyRotation == `false`"}
+  - covers: [Enabled]
+    after_create: true
+    call: {op: DisableKey, params: *key, when: "$props.Enabled == `false`"}
+  - covers: [Description]
+    call: {op: UpdateKeyDescription, params: {KeyId: $id.KeyId, Description: $patch.Description}}
+    cleared: ""
+  - covers: [KeyPolicy]
+    call: {op: PutKeyPolicy, params: {KeyId: $id.KeyId, PolicyName: default, Policy: $wire.KeyPolicy}}
+    cleared:  # the policy KMS gives a key created without one
+      KeyPolicy: '{"Version":"2012-10-17","Id":"key-default","Statement":[{"Sid":"Enable IAM User Permissions","Effect":"Allow","Principal":{"AWS":"arn:${instance.partition}:iam::${instance.account}:root"},"Action":"kms:*","Resource":"*"}]}'
+delete:  # the 7-day minimum; a key already pending deletion is gone
+  {op: ScheduleKeyDeletion, params: {KeyId: $id.KeyId, PendingWindowInDays: 7},
+   errors: {KMSInvalidStateException: NotFound}}
+tags:
+  tag: {op: TagResource, params: {KeyId: $id.KeyId, Tags: "$kv_list(tags, 'TagKey', 'TagValue')"}}
+  untag: {op: UntagResource, params: {KeyId: $id.KeyId, TagKeys: $keys}}
+list:  # pending-deletion and AWS-managed keys read as gone and are skipped
+  call: {op: ListKeys, items: Keys, page_size: 1000}
+  identifier: {KeyId: $item.KeyId}

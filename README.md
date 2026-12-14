@@ -7,12 +7,13 @@ registry bundle (CloudFormation schemas + curated overlays).
 | Path | What |
 |---|---|
 | `packages/buldoz-aws` | the provider (native APIs, Cloud Control path for LROs) |
+| `packages/buldoz-aws/src/buldoz_aws/mappings` | declarative native mappings, one YAML per type, run by one interpreter ([docs/plan/m2-native-mapping.md](docs/plan/m2-native-mapping.md)); types that don't fit stay in `types/*.py` |
 | `packages/buldoz-faultproxy` | fault-injection HTTP proxy for AWS-compatible endpoints |
 | `registry/upstream/cloudformation` | vendored CloudFormation resource schemas (`SOURCES.json`) |
 | `registry/aws/curated` | curated overlays (ownership, composites, normalizers) |
 | `conformance/aws` | the full AWS suite, on Floci (or real AWS: `BULDOZ_TEST_REAL_AWS=1`): contract kit, engine lifecycle, drift, rebuild, credentials, secrets, Cloud Control, faults |
 | `test-infra` | the nightly run on real AWS (CodeBuild, reported on GitHub), as a Buldoz program: [test-infra/README.md](test-infra/README.md) |
-| `docs/plan` | M2 (native provider), M3 (Cloud Control, fault proxy), M4 (real AWS) plans |
+| `docs/plan` | M2 (native provider, native mappings), M3 (Cloud Control, fault proxy), M4 (real AWS) plans |
 
 The engine repository never depends on this one: all AWS testing lives here.
 CI runs the suite against the engine commit pinned in `BULDOZ_REV` on every

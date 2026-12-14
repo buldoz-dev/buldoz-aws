@@ -1,0 +1,405 @@
+"""``MappedDriver``: one generic native driver interpreting a mapping file
+(docs/plan/m2-native-mapping.md).
+
+It implements the same ``Driver`` interface as the hand-written drivers
+(types/base.py), so ``AwsCloud`` (cloud.py) dispatches to it unchanged: views,
+read-after-write, create-only refusal, composite steps, selectors, tags on
+create or after and Cloud Control all stay where they are. The driver only
+turns the mapping's calls into botocore calls and the responses back into
+registry-shaped properties.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Iterator, Mapping
+from typing import Any
+
+from botocore import xform_name
+
+from buldoz_fake.client import CloudError
+
+from ..errors import cloud_error
+from ..types.base import Ctx, Driver, Found, Identifier, Props
+from . import hooks
+from .expr import Packer, _empty, decode, encode, evaluate, kv_list, search, tag_pairs
+
+OWNER_PREFIX = "buldoz:"
+
+
+def _calls(spec: Any) -> list[dict[str, Any]]:
+    if spec is None:
+        return []
+    return list(spec) if isinstance(spec, list) else [spec]
+
+
+def _truthy(value: Any) -> bool:
+    return not _empty(value) and value is not False
+
+
+def _key(value: Any) -> Any:
+    """Hashable form of a collection item (strings stay strings)."""
+    return value if isinstance(value, str | int | float | bool) else json.dumps(value, sort_keys=True)
+
+
+class MappedDriver(Driver):
+    def __init__(self, doc: Mapping[str, Any], source: str = ""):
+        self.doc = doc
+        self.source = source
+        self.type_name = doc["type"]
+        self.service = doc["service"]
+        self.codecs: dict[str, str] = dict(doc.get("codecs") or {})
+        self.errors: dict[str, str] = dict(doc.get("errors") or {})
+        self.gone = set(doc.get("gone") or [])
+        self.entries: list[dict[str, Any]] = list(doc.get("update") or [])
+
+    def __repr__(self) -> str:
+        return f"MappedDriver({self.type_name}, {self.source})"
+
+    # -- contexts ------------------------------------------------------------------------
+
+    def _env(self, ctx: Ctx, **values: Any) -> dict[str, Any]:
+        return {"instance": {"partition": "aws", **ctx.instance}, **values}
+
+    def _lets(self, env: dict[str, Any]) -> dict[str, Any]:
+        for name, spec in (self.doc.get("let") or {}).items():
+            env[name] = evaluate(spec, env)
+        return env
+
+    def _id_env(self, ctx: Ctx, identifier: Identifier, **values: Any) -> dict[str, Any]:
+        return self._lets(self._env(ctx, id=dict(identifier), **values))
+
+    # -- calls -----------------------------------------------------------------------------
+
+    def _remap(self, exc: CloudError, spec: Mapping[str, Any]) -> CloudError:
+        """Per-call, then per-type, error-code meaning (05 classes) over errors.py's table."""
+        error_class = (spec.get("errors") or {}).get(exc.code) or self.errors.get(exc.code)
+        if error_class and error_class != exc.error_class:
+            return CloudError({**(exc.raw or {}), "class": error_class})
+        return exc
+
+    def _invoke(self, ctx: Ctx, spec: Mapping[str, Any], params: dict[str, Any]) -> Any:
+        client = ctx.client(spec.get("service") or self.service)
+        method = xform_name(spec["op"])
+        items = spec.get("items")
+        try:
+            if items is None:
+                out = getattr(client, method)(**params)
+                out.pop("ResponseMetadata", None)
+                return out
+            if not client.can_paginate(method):
+                return search(items, getattr(client, method)(**params)) or []
+            if spec.get("page_size"):
+                params = {**params, "PaginationConfig": {"PageSize": spec["page_size"]}}
+            found: list[Any] = []
+            for page in client.get_paginator(method).paginate(**params):
+                found.extend(search(items, page) or [])
+            return found
+        except CloudError as exc:
+            optional = spec.get("optional")
+            if optional is not None and (exc.code in optional or (
+                    exc.error_class == "NotFound" and exc.code not in self.gone)):
+                return None  # the sub-resource is not configured: "unset", not "gone"
+            raise self._remap(exc, spec) from None
+
+    def _pages(self, ctx: Ctx, spec: Mapping[str, Any], env: Mapping[str, Any]) -> Iterator[list[Any]]:
+        """``for_each`` source: the items of each page of a list call."""
+        client = ctx.client(spec.get("service") or self.service)
+        method = xform_name(spec["op"])
+        params = evaluate(spec.get("params") or {}, env) or {}
+        try:
+            if client.can_paginate(method):
+                for page in client.get_paginator(method).paginate(**params):
+                    yield search(spec["items"], page) or []
+            else:
+                yield search(spec["items"], getattr(client, method)(**params)) or []
+        except CloudError as exc:
+            raise self._remap(exc, spec) from None
+
+    def call(self, ctx: Ctx, spec: Mapping[str, Any], env: dict[str, Any]) -> Any:
+        """One mapping call: a hook, a for-each, or one API call (retried as declared)."""
+        if "when" in spec and not _truthy(evaluate(spec["when"], env)):
+            return None
+        if "hook" in spec:
+            return hooks.HOOKS[spec["hook"]](self, ctx, env, spec.get("args") or {})
+        if "for_each" in spec:
+            for page in self._pages(ctx, spec["for_each"], env):
+                if spec.get("batch"):
+                    if page:
+                        self._once(ctx, spec, {**env, "items": page})
+                else:
+                    for item in page:
+                        self._once(ctx, spec, {**env, "item": item})
+            return None
+        return self._once(ctx, spec, env)
+
+    def _once(self, ctx: Ctx, spec: Mapping[str, Any], env: Mapping[str, Any]) -> Any:
+        params = evaluate(spec.get("params") or {}, env) or {}
+        retry = spec.get("retry")
+        if not retry:
+            result = self._invoke(ctx, spec, params)
+        else:
+            attempts, delay = int(retry.get("attempts", 5)), float(retry.get("delay", 0.5))
+            for attempt in range(attempts):
+                try:
+                    result = self._invoke(ctx, spec, params)
+                    break
+                except CloudError as exc:
+                    if exc.error_class not in retry["classes"] or attempt == attempts - 1:
+                        raise
+                time.sleep(delay)
+                delay = min(delay * 2, float(retry.get("max_delay", 8)))
+        return self._checked(spec, result, env)
+
+    def _checked(self, spec: Mapping[str, Any], result: Any, env: Mapping[str, Any]) -> Any:
+        """``match`` (pick the item answering to the identifier) and ``absent_if``
+        (an object the API still answers for but that is gone: deleted, pending deletion)."""
+        code = spec.get("not_found") or "NotFound"
+        if "match" in spec:
+            want = evaluate(spec["match"], env) or {}
+            result = next((i for i in result or [] if all(i.get(k) == v for k, v in want.items())), None)
+            if result is None:
+                raise cloud_error("NotFound", code, f"{self.type_name} {want} not found")
+        if "absent_if" in spec and result is not None:
+            scope = {**env, spec["as"]: result} if "as" in spec else {**env, "out": result}
+            if _truthy(evaluate(spec["absent_if"], scope)):
+                raise cloud_error("NotFound", code, f"{self.type_name} {dict(env.get('id') or {})} is gone")
+        return result
+
+    def run(self, ctx: Ctx, spec: Any, env: dict[str, Any]) -> Any:
+        result = None
+        for call in _calls(spec):
+            result = self.call(ctx, call, env)
+            if "as" in call:
+                env[call["as"]] = result
+        return result
+
+    # -- create ------------------------------------------------------------------------------
+
+    def _omit(self, props: Props) -> Props:
+        """``create.omit``: properties the create API refuses in some combinations
+        (SQS/SNS reject ``FifoQueue=false`` on standard queues)."""
+        props = dict(props)
+        for rule in (self.doc.get("create") or {}).get("omit") or []:
+            if not _truthy(evaluate(rule["unless"], {"props": props})):
+                for prop in rule["props"]:
+                    props.pop(prop, None)
+        return props
+
+    def create(self, ctx: Ctx, props: Props, tags: dict[str, str] | None, client_token: str | None) -> Identifier:
+        spec = self.doc["create"]
+        props = {k: v for k, v in self._omit(props).items() if v is not None}
+        wire = {k: encode(self.codecs, k, v) for k, v in props.items()}
+        env = self._env(ctx, props=props, wire=wire, tags=dict(tags) if tags else None,
+                        tags_kv=kv_list(tags) if tags else None, client_token=client_token)
+        env["__packer__"] = Packer(wire)
+        env["out"] = self.run(ctx, spec["call"], env)
+        identifier = evaluate(spec["identifier"], env)
+        if spec.get("returns_existing"):
+            self._check_not_foreign(ctx, identifier, tags, spec["returns_existing"])
+        if not ctx.spec.steps:  # composites: the engine runs the other steps itself
+            current: Props = {}
+            for entry in self.entries:
+                if entry.get("after_create"):
+                    changes = {k: props[k] for k in entry["covers"] if props.get(k) is not None}
+                    if changes:
+                        self._apply_entry(ctx, entry, identifier, current, changes, "create")
+        return identifier
+
+    def plan_identifier(self, instance: dict[str, Any], desired: Props) -> Identifier | None:
+        """``create.identifier`` when it needs only the desired properties and the
+        instance (no ``out``): the identity is then known at plan (05 identify PLAN)."""
+        env = {"instance": {"partition": "aws", **instance}, "props": dict(desired)}
+        identifier = evaluate(self.doc["create"]["identifier"], env)
+        if not identifier or any(v is None for v in identifier.values()) or \
+                set(identifier) != set(self.doc["create"]["identifier"]):
+            return None
+        return identifier
+
+    def _check_not_foreign(self, ctx: Ctx, identifier: Identifier, tags: dict[str, str] | None,
+                           rule: Mapping[str, Any]) -> None:
+        """The create API answered with an existing object instead of failing (SQS
+        CreateQueue, SNS CreateTopic: same name). Only a retry of our own create may
+        land there — its ownership markers then match; anything else is foreign and
+        surfaces as AlreadyExists (adoption is explicit), never claimed."""
+        wanted = {k: v for k, v in (tags or {}).items() if k.startswith(OWNER_PREFIX)}
+        if not wanted:
+            return
+        env = self._id_env(ctx, identifier)
+        wanted_calls = set(rule.get("read") or [])
+        for call in self.doc["read"]["calls"]:
+            if call.get("as") in wanted_calls:
+                env[call["as"]] = self.call(ctx, call, env)
+        tag_prop = ctx.spec.tag_property
+        existing = tag_pairs(evaluate(self.doc["read"]["properties"][tag_prop], env))
+        if any(existing.get(k) != v for k, v in wanted.items()):
+            raise cloud_error("AlreadyExists", rule.get("code") or "AlreadyExists",
+                              f"{self.type_name} {identifier} already exists and is not owned by this address")
+
+    # -- read / list ----------------------------------------------------------------------
+
+    def _read_env(self, ctx: Ctx, identifier: Identifier | None, seed: tuple[str, Any] | None = None) -> dict:
+        spec = self.doc["read"]
+        env = self._env(ctx, id=dict(identifier or {}))
+        if seed:
+            env[seed[0]] = seed[1]
+            env["id"] = evaluate(spec["identifier"], env)
+        self._lets(env)
+        for call in spec["calls"]:
+            if seed and call.get("as") == seed[0]:
+                continue
+            result = self.call(ctx, call, env)
+            if "as" in call:
+                env[call["as"]] = result
+        return env
+
+    def _found(self, env: Mapping[str, Any]) -> Found:
+        spec = self.doc["read"]
+        props: Props = {}
+        unpack = spec.get("unpack")
+        if unpack:
+            source = evaluate(unpack["from"], env) or {}
+            props.update({p: source[p] for p in unpack["props"] if p in source})
+        for prop, value in (spec.get("properties") or {}).items():
+            props[prop] = evaluate(value, env)
+        props = {k: decode(self.codecs, k, v) for k, v in props.items()}
+        props = {k: v for k, v in props.items() if v is not None}
+        created = evaluate(spec["created_at"], env) if "created_at" in spec else None
+        return Found(evaluate(spec["identifier"], env), props, created)
+
+    def read(self, ctx: Ctx, identifier: Identifier) -> Found:
+        return self._found(self._read_env(ctx, identifier))
+
+    def list_all(self, ctx: Ctx) -> Iterator[Found]:
+        spec = self.doc.get("list")
+        if not spec:
+            yield from super().list_all(ctx)
+            return
+        env = self._env(ctx)
+        for item in self.call(ctx, spec["call"], env) or []:
+            scope = {**env, "item": item}
+            if "where" in spec and not _truthy(evaluate(spec["where"], scope)):
+                continue
+            if "as" in spec:
+                found = self._found(self._read_env(ctx, None, seed=(spec["as"], item)))
+            else:
+                try:
+                    found = self.read(ctx, evaluate(spec["identifier"], scope))
+                except CloudError as exc:  # gone between list and read
+                    if exc.error_class != "NotFound":
+                        raise
+                    continue
+            if "created_at" in spec:
+                found.created_at = evaluate(spec["created_at"], scope)
+            yield found
+
+    # -- update -------------------------------------------------------------------------------
+
+    def _apply_entry(self, ctx: Ctx, entry: Mapping[str, Any], identifier: Identifier, current: Props,
+                     changes: Props, mode: str) -> None:
+        """Run one update entry for its covered properties that change.
+
+        ``mode``: ``update`` (a patch: ``None`` = back to the registry default),
+        ``step`` (a composite step: the full covered values, absent = reset) or
+        ``create`` (``after_create``: the values set at create)."""
+        props = dict(current)
+        effective: Props = {}
+        wire: dict[str, Any] = {}
+        base = self._id_env(ctx, identifier, current=current)
+        cleared = entry.get("cleared")
+        for key, value in changes.items():
+            if value is None and mode == "update":
+                value = ctx.spec.meta(key).get("default")
+            props[key] = value
+            if value is None and cleared is not None:
+                raw = cleared.get(key) if isinstance(cleared, Mapping) else cleared
+                raw = evaluate(raw, base)
+                effective[key] = wire[key] = raw
+            else:
+                effective[key] = value
+                wire[key] = encode(self.codecs, key, value)
+        env = {**base, "props": props, "patch": effective, "wire": wire, "__packer__": Packer(wire)}
+
+        if "add" in entry or "remove" in entry:
+            (key,) = entry["covers"]
+            want = {_key(v): v for v in props.get(key) or []}
+            have = {_key(v): v for v in current.get(key) or []}
+            for k in sorted(set(have) - set(want)):
+                self.run(ctx, entry.get("remove"), {**env, "item": have[k]})
+            for k in sorted(set(want) - set(have)):
+                self.run(ctx, entry.get("add"), {**env, "item": want[k]})
+            return
+        if entry.get("per_property"):
+            for key in changes:
+                self.run(ctx, entry["call"], {**env, "name": key, "value": wire[key]})
+            return
+        # Nothing left to send: the unset call when there is something to unset (a
+        # patch back to "no value", a composite step whose property was removed).
+        if all(_empty(v) for v in effective.values()) and ("unset" in entry or mode != "update"):
+            if "unset" in entry and any(not _empty(current.get(k)) for k in changes):
+                self.run(ctx, entry["unset"], env)
+            return
+        self.run(ctx, entry["call"], env)
+
+    def update(self, ctx: Ctx, identifier: Identifier, patch: Props, current: Found) -> None:
+        covered = {p for entry in self.entries for p in entry["covers"]}
+        refused = sorted(set(patch) - covered)
+        if refused:
+            raise cloud_error("Invalid", "NotUpdatable", f"{self.type_name}: no update call for {refused}")
+        for entry in self.entries:
+            changes = {k: patch[k] for k in entry["covers"] if k in patch}
+            if changes:
+                self._apply_entry(ctx, entry, identifier, current.properties, changes, "update")
+
+    def update_step(self, ctx: Ctx, identifier: Identifier, step: str, props: Props, current: Found) -> None:
+        steps = {s["name"]: {p[0] for p in s.get("covers") or []} for s in ctx.spec.steps}
+        if step not in steps:
+            raise cloud_error("Invalid", "UnknownStep", f"{self.type_name} has no step {step!r}")
+        for entry in self.entries:
+            keys = [k for k in entry["covers"] if k in steps[step]]
+            if keys:
+                self._apply_entry(ctx, entry, identifier, current.properties, {k: props.get(k) for k in keys}, "step")
+
+    # -- delete -------------------------------------------------------------------------------
+
+    def delete(self, ctx: Ctx, identifier: Identifier) -> None:
+        self.run(ctx, self.doc["delete"], self._id_env(ctx, identifier))
+
+    def delete_step(self, ctx: Ctx, identifier: Identifier, step: str) -> None:
+        steps = self.doc.get("delete_steps") or {}
+        if step not in steps:
+            raise cloud_error("Invalid", "UnknownStep", f"{self.type_name} has no delete step {step!r}")
+        self.run(ctx, steps[step], self._id_env(ctx, identifier))
+
+    # -- tags -----------------------------------------------------------------------------------
+
+    def _tags_spec(self) -> Mapping[str, Any]:
+        spec = self.doc.get("tags")
+        if not spec:
+            raise cloud_error("Invalid", "TagsUnsupported", f"{self.type_name} has no tags")
+        return spec
+
+    def _current_tags(self, ctx: Ctx, identifier: Identifier) -> dict[str, str]:
+        return tag_pairs(self.read(ctx, identifier).properties.get(ctx.spec.tag_property))
+
+    def tag(self, ctx: Ctx, identifier: Identifier, tags: dict[str, str]) -> None:
+        spec = self._tags_spec()
+        if "tag" not in spec:  # whole-set API: merge into the current set (S3 PutBucketTagging)
+            tags = {**self._current_tags(ctx, identifier), **tags}
+        env = self._id_env(ctx, identifier, tags=dict(tags), tags_kv=kv_list(tags))
+        self.run(ctx, spec.get("tag") or spec["replace"], env)
+
+    def untag(self, ctx: Ctx, identifier: Identifier, keys: list[str]) -> None:
+        spec = self._tags_spec()
+        if "untag" in spec:
+            self.run(ctx, spec["untag"], self._id_env(ctx, identifier, keys=list(keys)))
+            return
+        kept = {k: v for k, v in self._current_tags(ctx, identifier).items() if k not in keys}
+        env = self._id_env(ctx, identifier, tags=kept, tags_kv=kv_list(kept))
+        self.run(ctx, spec["replace"] if kept else spec["clear"], env)
+
+    # -- Cloud Control (M3) ---------------------------------------------------------------------
+
+    def cc_desired(self, ctx: Ctx, props: Props, tags: dict[str, str] | None) -> Props:
+        return super().cc_desired(ctx, self._omit(props), tags)

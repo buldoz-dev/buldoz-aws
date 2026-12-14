@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://buldoz.dev/schemas/aws-native-mapping-1.json",
+  "title": "Buldoz AWS native mapping, format 1",
+  "description": "One AWS resource type served natively by the generic interpreter (buldoz_aws.native). Semantics: docs/plan/m2-native-mapping.md. Values: '$<jmespath>' expressions, '${…}' templates, {'$pack': [props]}, literals.",
+  "type": "object",
+  "required": ["format", "type", "service", "create", "read", "delete"],
+  "additionalProperties": false,
+  "patternProperties": {"^x-": {"description": "free (YAML anchors, notes)"}},
+  "properties": {
+    "format": {"const": 1},
+    "type": {"type": "string", "pattern": "^aws:AWS::[A-Za-z0-9]+::[A-Za-z0-9]+$"},
+    "service": {"type": "string", "pattern": "^[a-z0-9-]+$", "description": "botocore service name (op family, client)"},
+    "codecs": {
+      "type": "object",
+      "description": "property → wire form (both directions)",
+      "additionalProperties": {"enum": ["int_string", "bool_string", "json_string", "json", "iam_json"]}
+    },
+    "errors": {"$ref": "#/$defs/errors"},
+    "gone": {"type": "array", "items": {"type": "string"}, "description": "error codes meaning the object itself is gone (vs. an unset sub-resource, see call.optional)"},
+    "let": {"type": "object", "additionalProperties": {"$ref": "#/$defs/value"}, "description": "named values, evaluated once the identifier is known"},
+    "create": {
+      "type": "object",
+      "required": ["call", "identifier"],
+      "additionalProperties": false,
+      "properties": {
+        "omit": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["props", "unless"], "additionalProperties": false,
+            "properties": {"props": {"$ref": "#/$defs/props"}, "unless": {"$ref": "#/$defs/expr"}}
+          }
+        },
+        "call": {"$ref": "#/$defs/call"},
+        "identifier": {"$ref": "#/$defs/identifier"},
+        "returns_existing": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "code": {"type": "string"},
+            "read": {"type": "array", "items": {"type": "string"}, "description": "read calls (by `as`) that yield the tag property"}
+          }
+        }
+      }
+    },
+    "read": {
+      "type": "object",
+      "required": ["calls", "identifier", "properties"],
+      "additionalProperties": false,
+      "properties": {
+        "calls": {"$ref": "#/$defs/calls"},
+        "identifier": {"$ref": "#/$defs/identifier"},
+        "unpack": {
+          "type": "object", "required": ["from", "props"], "additionalProperties": false,
+          "properties": {"from": {"$ref": "#/$defs/expr"}, "props": {"$ref": "#/$defs/props"}}
+        },
+        "properties": {"type": "object", "additionalProperties": {"$ref": "#/$defs/value"}},
+        "created_at": {"$ref": "#/$defs/expr"}
+      }
+    },
+    "update": {"type": "array", "items": {"$ref": "#/$defs/entry"}},
+    "delete": {"$ref": "#/$defs/calls"},
+    "delete_steps": {"type": "object", "additionalProperties": {"$ref": "#/$defs/calls"}},
+    "tags": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tag": {"$ref": "#/$defs/calls"},
+        "untag": {"$ref": "#/$defs/calls"},
+        "replace": {"$ref": "#/$defs/calls"},
+        "clear": {"$ref": "#/$defs/calls"}
+      },
+      "oneOf": [{"required": ["tag", "untag"]}, {"required": ["replace", "clear"]}]
+    },
+    "list": {
+      "type": "object",
+      "required": ["call"],
+      "additionalProperties": false,
+      "properties": {
+        "call": {"$ref": "#/$defs/call"},
+        "where": {"$ref": "#/$defs/expr"},
+        "as": {"type": "string", "description": "items stand for the read call bound under this name"},
+        "identifier": {"$ref": "#/$defs/identifier"},
+        "created_at": {"$ref": "#/$defs/expr"}
+      },
+      "oneOf": [{"required": ["as"]}, {"required": ["identifier"]}]
+    }
+  },
+  "$defs": {
+    "expr": {"type": "string", "pattern": "^\\$[^$]", "description": "a JMESPath expression over the context"},
+    "value": {"description": "expression, template, $pack, structure or literal"},
+    "props": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[A-Za-z0-9]+$"}},
+    "identifier": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/value"}},
+    "errors": {
+      "type": "object",
+      "description": "AWS error code → 05 class, over errors.py's table",
+      "additionalProperties": {"enum": ["Transient", "Throttled", "AlreadyExists", "PreconditionFailed", "DependencyViolation",
+                                        "OperationInProgress", "NotFound", "Invalid", "Forbidden", "QuotaExceeded", "Fatal"]}
+    },
+    "calls": {"oneOf": [{"$ref": "#/$defs/call"}, {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/call"}}]},
+    "call": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "op": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]+$", "description": "API operation (botocore model name)"},
+        "service": {"type": "string", "description": "another botocore service than the type's"},
+        "params": {"type": "object"},
+        "as": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "items": {"type": "string", "description": "JMESPath on each page: paginate and concatenate"},
+        "page_size": {"type": "integer", "minimum": 1},
+        "match": {"type": "object", "description": "pick the first item whose fields equal these values"},
+        "absent_if": {"$ref": "#/$defs/expr"},
+        "not_found": {"type": "string", "description": "error code of the NotFound raised by match / absent_if"},
+        "optional": {"type": "array", "items": {"type": "string"}, "description": "codes (and any NotFound not in `gone`) that mean 'not configured': binds null"},
+        "errors": {"$ref": "#/$defs/errors"},
+        "retry": {
+          "type": "object", "required": ["classes"], "additionalProperties": false,
+          "properties": {
+            "classes": {"type": "array", "items": {"type": "string"}},
+            "attempts": {"type": "integer", "minimum": 1, "maximum": 20},
+            "delay": {"type": "number", "minimum": 0},
+            "max_delay": {"type": "number", "minimum": 0}
+          }
+        },
+        "when": {"$ref": "#/$defs/expr"},
+        "hook": {"type": "string"},
+        "args": {"type": "object"},
+        "for_each": {
+          "type": "object", "required": ["op", "items"], "additionalProperties": false,
+          "properties": {"op": {"type": "string"}, "service": {"type": "string"}, "params": {"type": "object"},
+                         "items": {"type": "string"}}
+        },
+        "batch": {"type": "boolean", "description": "for_each: one call per page with `items`, not one per item"}
+      },
+      "oneOf": [{"required": ["op"], "not": {"required": ["hook"]}}, {"required": ["hook"], "not": {"required": ["op"]}}]
+    },
+    "entry": {
+      "type": "object",
+      "required": ["covers"],
+      "additionalProperties": false,
+      "properties": {
+        "covers": {"$ref": "#/$defs/props"},
+        "after_create": {"type": "boolean", "description": "also run after the create call for the covered properties set"},
+        "call": {"$ref": "#/$defs/calls"},
+        "unset": {"$ref": "#/$defs/calls"},
+        "cleared": {"description": "wire value sent for a property set back to 'no value' (scalar = every covered property)"},
+        "per_property": {"type": "boolean", "description": "one call per changed property (`name`, `value`)"},
+        "add": {"$ref": "#/$defs/calls"},
+        "remove": {"$ref": "#/$defs/calls"}
+      },
+      "oneOf": [
+        {"required": ["call"], "not": {"anyOf": [{"required": ["add"]}, {"required": ["remove"]}]}},
+        {"required": ["add", "remove"], "not": {"anyOf": [{"required": ["call"]}, {"required": ["unset"]}]},
+         "properties": {"covers": {"maxItems": 1}}}
+      ]
+    }
+  }
+}

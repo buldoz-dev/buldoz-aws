@@ -7,7 +7,7 @@ requires-python = ">=3.13"
 # buldoz-fake: the registry-driven Extension / tfplugin6 surfaces are reused from it
 # for now (docs/plan/m2-aws.md § Design); they move to a shared module later. The
 # engine packages come from the sibling engine checkout (root pyproject.toml).
-dependencies = ["botocore>=1.44", "buldoz-core", "buldoz-plugin", "buldoz-fake"]
+dependencies = ["botocore>=1.44", "jmespath>=1.0", "pyyaml>=6.0", "jsonschema>=4.23", "buldoz-core", "buldoz-plugin", "buldoz-fake"]
 
 [dependency-groups]
 # the bundle is built from registry/ (generated CFN layer + curated overlays) with the step-16 tool

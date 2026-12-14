@@ -1,0 +1,41 @@
+# AWS::SNS::Topic: identity TopicArn (derived from the name), natural key TopicName.
+# Drafted from the CloudFormation handler (SOURCES.md): attributes travel as strings,
+# one SetTopicAttributes per changed attribute; CreateTopic on an existing name returns it.
+format: 1
+type: aws:AWS::SNS::Topic
+service: sns
+codecs: {FifoTopic: bool_string, ContentBasedDeduplication: bool_string}
+x-attributes: &attributes [DisplayName, KmsMasterKeyId, FifoTopic, ContentBasedDeduplication, SignatureVersion,
+                           TracingConfig]
+create:
+  omit: [{props: [FifoTopic, ContentBasedDeduplication], unless: $props.FifoTopic}]  # standard topics refuse them
+  call: {op: CreateTopic, params: {Name: $props.TopicName, Attributes: {$pack: *attributes}, Tags: $tags_kv}}
+  identifier: {TopicArn: "arn:${instance.partition}:sns:${instance.region}:${instance.account}:${props.TopicName}"}
+  returns_existing: {code: TopicAlreadyExists, read: [t]}
+read:
+  calls:
+    - {op: GetTopicAttributes, params: {TopicArn: $id.TopicArn}, as: a}
+    - {op: ListTagsForResource, params: {ResourceArn: $id.TopicArn}, as: t}
+  identifier: {TopicArn: $a.Attributes.TopicArn}
+  properties:
+    TopicName: $last_segment(a.Attributes.TopicArn, ':')
+    TopicArn: $a.Attributes.TopicArn
+    DisplayName: $nonempty(a.Attributes.DisplayName)
+    KmsMasterKeyId: $nonempty(a.Attributes.KmsMasterKeyId)
+    FifoTopic: "$a.Attributes.FifoTopic || 'false'"
+    ContentBasedDeduplication: "$a.Attributes.ContentBasedDeduplication || 'false'"
+    SignatureVersion: $nonempty(a.Attributes.SignatureVersion)
+    TracingConfig: $nonempty(a.Attributes.TracingConfig)
+    Tags: $tag_list(t.Tags)
+update:
+  - covers: [DisplayName, KmsMasterKeyId, ContentBasedDeduplication, SignatureVersion, TracingConfig]
+    per_property: true  # SetTopicAttributes takes one attribute per call
+    call: {op: SetTopicAttributes, params: {TopicArn: $id.TopicArn, AttributeName: $name, AttributeValue: $value}}
+    cleared: {DisplayName: "", KmsMasterKeyId: "", SignatureVersion: "1", TracingConfig: PassThrough}
+delete: {op: DeleteTopic, params: {TopicArn: $id.TopicArn}}
+tags:
+  tag: {op: TagResource, params: {ResourceArn: $id.TopicArn, Tags: $tags_kv}}
+  untag: {op: UntagResource, params: {ResourceArn: $id.TopicArn, TagKeys: $keys}}
+list:
+  call: {op: ListTopics, items: Topics}
+  identifier: {TopicArn: $item.TopicArn}

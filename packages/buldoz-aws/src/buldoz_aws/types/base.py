@@ -110,6 +110,11 @@ class Driver:
     def children(self, ctx: Ctx, parent_id: str) -> Iterator[Found]:
         raise cloud_error("Invalid", "NoChildren", f"{self.type_name} has no parent")
 
+    def plan_identifier(self, instance: dict[str, Any], desired: Props) -> Identifier | None:
+        """Identify PLAN of a derived identity that is not a desired property itself
+        (an ARN built from a name): the identifier, or ``None`` when unknown until create."""
+        return None
+
     # -- Cloud Control (M3) -------------------------------------------------------------
     def cc_desired(self, ctx: Ctx, props: Props, tags: dict[str, str] | None) -> Props:
         """``DesiredState`` of a Cloud Control create: the CloudFormation-shaped

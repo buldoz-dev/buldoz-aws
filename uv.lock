@@ -71,6 +71,9 @@ dependencies = [
     { name = "buldoz-core" },
     { name = "buldoz-fake" },
     { name = "buldoz-plugin" },
+    { name = "jmespath" },
+    { name = "jsonschema" },
+    { name = "pyyaml" },
 ]
 
 [package.dev-dependencies]
@@ -84,6 +87,9 @@ requires-dist = [
     { name = "buldoz-core", editable = "../buldoz/packages/buldoz-core" },
     { name = "buldoz-fake", editable = "../buldoz/packages/buldoz-fake" },
     { name = "buldoz-plugin", editable = "../buldoz/packages/buldoz-plugin" },
+    { name = "jmespath", specifier = ">=1.0" },
+    { name = "jsonschema", specifier = ">=4.23" },
+    { name = "pyyaml", specifier = ">=6.0" },
 ]
 
 [package.metadata.requires-dev]
