@@ -74,6 +74,7 @@ FLOCI_ONLY = {
     "test_errors": "creates raw objects (no ownership markers) the nightly sweep could not find",
     "test_secrets_inventory": "creates raw SSM/Secrets Manager objects the nightly sweep could not find",
     "test_contract_kit": "contract-kit objects are left behind by some checks (kit stores, not swept yet)",
+    "test_role_boundary": "creates managed policies (the boundaries), which the nightly runner may not",
 }
 
 
