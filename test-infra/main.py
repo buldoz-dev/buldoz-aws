@@ -8,7 +8,8 @@ deploy project (bootstrap.cfn.yaml, deploy/) before the run itself.
                     └─ StartBuild ───────────▶ nightly project (nightly/buildspec.yml) + log group
 
 Config, all text (BULDOZ_CONFIG_*, set by the deploy project from the bootstrap):
-``aws:account``, ``aws:region`` (default eu-west-1), ``ceiling_arn`` (the
+``aws:account``, ``aws:region`` (the account's region), ``build_arch``
+(``x86`` | ``arm``, default x86), ``ceiling_arn`` (the
 permissions boundary), ``github_app_secret_arn``. Store: ``BULDOZ_STORE`` =
 the bootstrap's StoreUrl output.
 """
@@ -22,10 +23,13 @@ from buldoz.providers import aws
 
 aws_config = Config("aws")
 account = aws_config.require("account")
-region = aws_config.get("region") or "eu-west-1"
+region = aws_config.require("region")
 aws.Provider("default", region=region, account=account)
 
 config = Config()
+# Same machines as the deploy job (bootstrap.cfn.yaml, Mappings.Build).
+BUILD = {"x86": {"type": "LINUX_CONTAINER", "image": "aws/codebuild/amazonlinux-x86_64-standard:5.0"},
+         "arm": {"type": "ARM_CONTAINER", "image": "aws/codebuild/amazonlinux-aarch64-standard:3.0"}}
 ceiling = config.require("ceiling_arn")
 secret_arn = config.require("github_app_secret_arn")
 name = policies.INFRA
@@ -59,8 +63,7 @@ project = aws.codebuild.Project(
     artifacts={"type": "NO_ARTIFACTS"},
     source={"type": "NO_SOURCE",
             "build_spec": (Path(__file__).parent / "nightly" / "buildspec.yml").read_text("utf-8")},
-    environment={"type": "ARM_CONTAINER", "compute_type": "BUILD_GENERAL1_SMALL",
-                 "image": "aws/codebuild/amazonlinux-aarch64-standard:3.0",
+    environment={**BUILD[config.get("build_arch") or "x86"], "compute_type": "BUILD_GENERAL1_SMALL",
                  "environment_variables": [{"name": "BULDOZ_TEST_AWS_ACCOUNT", "value": account},
                                            {"name": "BULDOZ_TEST_AWS_REGION", "value": region},
                                            {"name": "GITHUB_APP_SECRET", "value": secret_arn},

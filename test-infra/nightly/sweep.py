@@ -18,7 +18,7 @@ over (a provider bug worth an issue). Output: a JSON report on stdout or
 
 Usage::
 
-    python sweep.py --account 123456789012 --region eu-west-1 [--bdz bdz] [--out sweep.json]
+    python sweep.py --account 123456789012 --region eu-north-1 [--bdz bdz] [--out sweep.json]
 
 Uses the ambient AWS credentials (and ``AWS_ENDPOINT_URL`` when set: Floci).
 """
@@ -157,7 +157,7 @@ def _clients(region: str) -> tuple[Any, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--account", required=True)
-    parser.add_argument("--region", default="eu-west-1")
+    parser.add_argument("--region", default=os.environ.get("AWS_REGION"), required=not os.environ.get("AWS_REGION"))
     parser.add_argument("--store-id", default=os.environ.get("BULDOZ_TEST_STORE_ID", "buldoznightlytests22222222"))
     parser.add_argument("--bdz", default="bdz", help="the bdz command (split on spaces)")
     parser.add_argument("--bundle", help="AWS registry bundle (default: the installed buldoz_aws one)")

@@ -45,13 +45,18 @@ Parameters:
   EngineRepo:
     Type: String
     Default: buldoz
+  BuildArch:
+    Type: String
+    Default: x86
+    AllowedValues: [x86, arm]
+    Description: >-
+      CodeBuild machines of the deploy and nightly jobs. x86_64 exists in every
+      region; arm is cheaper where CodeBuild offers ARM (proposal).
 
-Rules:
-  IrelandOnly:
-    Assertions:
-      - Assert: !Equals [!Ref "AWS::Region", eu-west-1]
-        AssertDescription: >-
-          This stack lives in eu-west-1: switch the console region to Europe (Ireland) eu-west-1.
+Mappings:
+  Build:
+    x86: {Type: LINUX_CONTAINER, Image: "aws/codebuild/amazonlinux-x86_64-standard:5.0"}
+    arm: {Type: ARM_CONTAINER, Image: "aws/codebuild/amazonlinux-aarch64-standard:3.0"}
 
 Resources:
   # ---- Buldoz state of the test-infra stack (the S3 store wants default encryption)
@@ -101,7 +106,7 @@ Resources:
             Effect: Allow
             Action: "*"
             Resource: "*"
-          # One region. Global services answer in us-east-1 whatever the caller's region.
+          # One region. Global services answer from their home region, whatever the caller's.
           - Sid: ThisRegionOnly
             Effect: Deny
             NotAction: [iam:*, sts:*, budgets:*, cloudfront:*, route53:*]
@@ -110,7 +115,7 @@ Resources:
           # The account itself: organization, contact/regions, billing, support, SSO.
           - Sid: NotTheAccount
             Effect: Deny
-            Action: [organizations:*, account:*, billing:*, aws-portal:*, ce:*, cur:*, payments:*, tax:*,
+            Action: [s3:PutAccountPublicAccessBlock, organizations:*, account:*, billing:*, aws-portal:*, ce:*, cur:*, payments:*, tax:*,
                      invoicing:*, freetier:*, purchase-orders:*, savingsplans:*, support:*, supportplans:*,
                      sso:*, sso-directory:*, identitystore:*]
             Resource: "*"
@@ -305,9 +310,9 @@ Resources:
       LogsConfig:
         CloudWatchLogs: {Status: ENABLED, GroupName: !Ref DeployLogs}
       Environment:
-        Type: ARM_CONTAINER
+        Type: !FindInMap [Build, !Ref BuildArch, Type]
         ComputeType: BUILD_GENERAL1_SMALL
-        Image: aws/codebuild/amazonlinux-aarch64-standard:3.0
+        Image: !FindInMap [Build, !Ref BuildArch, Image]
         EnvironmentVariables:
           - {Name: GITHUB_APP_SECRET, Value: !Ref GitHubAppSecret}
           - {Name: PROVIDER_REPO, Value: !Sub "${GitHubOwner}/${ProviderRepo}"}
@@ -315,6 +320,7 @@ Resources:
           - {Name: BULDOZ_STORE, Value: !Sub "s3://${StateBucket}/test-infra?region=${AWS::Region}"}
           - {Name: BULDOZ_CONFIG_AWS__ACCOUNT, Value: !Ref "AWS::AccountId"}
           - {Name: BULDOZ_CONFIG_AWS__REGION, Value: !Ref "AWS::Region"}
+          - {Name: BULDOZ_CONFIG_BUILD_ARCH, Value: !Ref BuildArch}
           - {Name: BULDOZ_CONFIG_CEILING_ARN, Value: !Ref Ceiling}
           - {Name: BULDOZ_CONFIG_GITHUB_APP_SECRET_ARN, Value: !Ref GitHubAppSecret}
       Source:

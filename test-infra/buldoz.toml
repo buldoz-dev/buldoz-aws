@@ -1,7 +1,7 @@
 # The Buldoz stack test-infra (README.md, docs/plan/m4-real-aws.md), applied by
 # the bootstrap's deploy project (bootstrap.cfn.yaml), which sets:
-#   BULDOZ_STORE=s3://<state bucket>/test-infra?region=eu-west-1   (output StoreUrl)
-#   BULDOZ_CONFIG_AWS__ACCOUNT, BULDOZ_CONFIG_AWS__REGION
+#   BULDOZ_STORE=s3://<state bucket>/test-infra?region=<region>   (output StoreUrl)
+#   BULDOZ_CONFIG_AWS__ACCOUNT, BULDOZ_CONFIG_AWS__REGION (the account's region), BULDOZ_CONFIG_BUILD_ARCH
 #   BULDOZ_CONFIG_CEILING_ARN, BULDOZ_CONFIG_GITHUB_APP_SECRET_ARN
 # No [store] here: without BULDOZ_STORE, deploy/deploy.py refuses to run (a local
 # SQLite store would plan the whole stack as new).
@@ -10,9 +10,6 @@
 name = "buldoz-aws-test-infra"
 entry = "main.py"
 stack = "test-infra"
-
-[config]
-"aws:region" = "eu-west-1"
 
 # The bundle built into this repository's buldoz_aws package.
 [registries]

@@ -8,7 +8,7 @@ engine test (engine `docs/specs/m0/07-conformance.md` § Fake backend).
 
 Decisions (Antoine, 12-14): the nightly runs **in AWS** (CodeBuild, started by
 EventBridge Scheduler), results are reported **in GitHub**; a **standalone
-account**, region **eu-west-1**; GitHub access through a **GitHub App** owned
+account** (an AWS *project* account: one assigned region, **eu-north-1** — the stack follows the region it is created in, nothing names it); GitHub access through a **GitHub App** owned
 by buldoz-dev. Then (12-14): the infrastructure is **split** into a
 CloudFormation bootstrap deployed by hand by root and a Buldoz stack applied
 every night by a deploy job, every role it creates bounded by a **ceiling**
@@ -75,7 +75,7 @@ organization; the account has none.
 |---|---|---|
 | switch | `BULDOZ_TEST_FLOCI_ENDPOINT` | `BULDOZ_TEST_REAL_AWS=1` + `BULDOZ_TEST_AWS_ACCOUNT` |
 | credentials | fixed test keys | ambient (the CodeBuild role) |
-| region | eu-west-3 | `BULDOZ_TEST_AWS_REGION`, default eu-west-1 |
+| region | eu-west-3 | `BULDOZ_TEST_AWS_REGION`, default `AWS_REGION` (the account's) |
 | store id | random per test | `BULDOZ_TEST_STORE_ID`, default `buldoznightlytests22222222` |
 | role boundary | none | `BULDOZ_TEST_ROLE_BOUNDARY` (required): the ceiling, on every role a test creates |
 
@@ -189,7 +189,7 @@ parameters or pseudo parameters, never committed.
 `test-infra/README.md`, for the owner (root, console only): root hygiene;
 CloudFormation *Create stack* → *Upload a template file* with
 `bootstrap.cfn.yaml` (region-pinned links; a `Rules` assertion refuses any
-region but eu-west-1; termination protection); the GitHub App; its key put in
+region rule: the account's region; termination protection); the GitHub App; its key put in
 the secret through the console's key/value editor (the jobs rebuild the
 PEM's line breaks); the first deploy started from the console.
 
@@ -259,7 +259,7 @@ To check against the price list before relying on it:
 
 | Item | Estimate / month |
 |---|---|
-| CodeBuild arm1.small (ARM, 2 vCPU), ~20 min nightly + ~3 min deploy × 30 nights | ~700 min × ~$0.0034 ≈ **$2.4**, partly free tier |
+| CodeBuild general1.small (x86 by default, `BuildArch`; ARM not confirmed in eu-north-1), ~20 min nightly + ~3 min deploy × 30 nights | ~700 min × ~$0.005 ≈ **$3.5** (ARM ≈ $2.4), partly free tier |
 | Resources under test (VPC, SG, SQS, IAM: free; S3: cents), minutes each | < $0.10 |
 | Secrets Manager, 1 secret | $0.40 |
 | CloudWatch Logs (30-day retention, a few MB per night) | < $0.10 |

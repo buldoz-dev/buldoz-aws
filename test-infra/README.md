@@ -1,7 +1,7 @@
 # Test infrastructure
 
 The nightly run of `conformance/aws` on real AWS, in the standalone test
-account (eu-west-1). Design, trust chain, costs:
+account. Design, trust chain, costs:
 [docs/plan/m4-real-aws.md](../docs/plan/m4-real-aws.md).
 
 Two layers:
@@ -21,9 +21,15 @@ the same commit.
 
 The owner signs in as **root** (no SSO, no IAM user), so everything below is
 done in the AWS console; nothing needs credentials on the laptop, nor
-CloudShell. The console links are pinned to **eu-west-1**; if one opens in
-another region, switch with the region selector in the top bar to
-*Europe (Ireland) eu-west-1* (IAM and Budgets are global).
+CloudShell.
+
+**Region:** the account is an AWS *project* account, which has one assigned
+region: **eu-north-1, Europe (Stockholm)** for a European address; other
+regions need "advanced features", which we don't use (the project's region
+lock is one more guard). Nothing in the template names a region: the stack,
+the ceiling and the jobs follow the region you create it in. The console
+links below are pinned to eu-north-1; if one opens elsewhere, switch with the
+region selector in the top bar (IAM and Budgets are global).
 
 ## 1. Root hygiene (once)
 
@@ -32,7 +38,7 @@ another region, switch with the region selector in the top bar to
    authenticator app). Keep a second device or the recovery path at hand.
 2. Same page, *Access keys*: there must be none. Delete any you find; never
    create one: the automation runs on roles, nothing needs a root key.
-3. [S3 → Block Public Access settings for this account](https://s3.console.aws.amazon.com/s3/settings?region=eu-west-1):
+3. [S3 → Block Public Access settings for this account](https://s3.console.aws.amazon.com/s3/settings?region=eu-north-1):
    *Edit* → tick *Block all public access* → *Save changes* → type `confirm`.
 4. Sign in as root only to update the bootstrap stack (rare) or start a build
    by hand.
@@ -41,9 +47,7 @@ another region, switch with the region selector in the top bar to
 
 From your local buldoz-aws checkout (the template is never published):
 
-1. Open [CloudFormation → Create stack (eu-west-1)](https://eu-west-1.console.aws.amazon.com/cloudformation/home?region=eu-west-1#/stacks/create).
-   The stack refuses any other region (rule `IrelandOnly`: "switch the
-   console region to Europe (Ireland) eu-west-1").
+1. Open [CloudFormation → Create stack (eu-north-1)](https://eu-north-1.console.aws.amazon.com/cloudformation/home?region=eu-north-1#/stacks/create).
 2. *Prepare template*: **Choose an existing template**; *Template source*:
    **Upload a template file** → *Choose file* → `test-infra/bootstrap.cfn.yaml`
    → *Next*. (The console keeps the uploaded file in a private
@@ -54,7 +58,9 @@ From your local buldoz-aws checkout (the template is never published):
    - *ScheduleExpression* `cron(30 2 * * ? *)` and *ScheduleTimezone*
      `Europe/Paris`: when the nightly deploy + run starts;
    - *GitHubOwner* `buldoz-dev`, *ProviderRepo* `buldoz-aws`, *EngineRepo*
-     `buldoz`: keep.
+     `buldoz`: keep;
+   - *BuildArch* `x86`: keep (proposal; `arm` is cheaper where CodeBuild
+     offers ARM machines in the region).
 
    → *Next*.
 4. *Configure stack options*: leave tags and permissions empty (the stack
@@ -68,7 +74,7 @@ From your local buldoz-aws checkout (the template is never published):
    the deploy project already carries them.
 
 If termination protection was not set at creation:
-[stacks](https://eu-west-1.console.aws.amazon.com/cloudformation/home?region=eu-west-1#/stacks)
+[stacks](https://eu-north-1.console.aws.amazon.com/cloudformation/home?region=eu-north-1#/stacks)
 → select `buldoz-bootstrap` → *Stack actions* → *Edit termination
 protection* → *Activate*.
 
@@ -81,10 +87,10 @@ survive updates (the bucket is `Retain`; the template never holds the value).
 Alternative, with credentials of the account at hand (not the owner's path):
 
 ```sh
-aws cloudformation deploy --region eu-west-1 --stack-name buldoz-bootstrap \
+aws cloudformation deploy --region eu-north-1 --stack-name buldoz-bootstrap \
   --template-file test-infra/bootstrap.cfn.yaml --capabilities CAPABILITY_NAMED_IAM \
   --parameter-overrides BudgetEmail=<address>
-aws cloudformation update-termination-protection --region eu-west-1 \
+aws cloudformation update-termination-protection --region eu-north-1 \
   --stack-name buldoz-bootstrap --enable-termination-protection
 ```
 
@@ -115,7 +121,7 @@ aws cloudformation update-termination-protection --region eu-west-1 \
 
 ## 4. Put the App's key in the secret (once; again to rotate)
 
-1. Open [Secrets Manager → `buldoz-bootstrap/github-app` (eu-west-1)](https://eu-west-1.console.aws.amazon.com/secretsmanager/secret?name=buldoz-bootstrap%2Fgithub-app&region=eu-west-1)
+1. Open [Secrets Manager → `buldoz-bootstrap/github-app` (eu-north-1)](https://eu-north-1.console.aws.amazon.com/secretsmanager/secret?name=buldoz-bootstrap%2Fgithub-app&region=eu-north-1)
    (output `GitHubAppSecretName`).
 2. *Overview* → *Secret value* → **Set secret value** (on an existing value:
    *Retrieve secret value* → *Edit*).
@@ -134,7 +140,7 @@ aws cloudformation update-termination-protection --region eu-west-1 \
 
 ## 5. First deploy (once; by hand later whenever you want)
 
-1. Open [CodeBuild → `buldoz-bootstrap-deploy` (eu-west-1)](https://eu-west-1.console.aws.amazon.com/codesuite/codebuild/projects/buldoz-bootstrap-deploy/history?region=eu-west-1)
+1. Open [CodeBuild → `buldoz-bootstrap-deploy` (eu-north-1)](https://eu-north-1.console.aws.amazon.com/codesuite/codebuild/projects/buldoz-bootstrap-deploy/history?region=eu-north-1)
    → **Start build** (top right).
 2. The first build creates everything in `test-infra` (`applied: 4 create`)
    and ends with `nightly started: buldoz-nightly-aws:1`.
@@ -147,11 +153,11 @@ change in `main.py` first.
 
 ## 6. What to check
 
-- The deploy build: [history](https://eu-west-1.console.aws.amazon.com/codesuite/codebuild/projects/buldoz-bootstrap-deploy/history?region=eu-west-1)
+- The deploy build: [history](https://eu-north-1.console.aws.amazon.com/codesuite/codebuild/projects/buldoz-bootstrap-deploy/history?region=eu-north-1)
   → the build → *Build logs*: the plan as `bdz` renders it, then
   `{"ok": true, "summary": "applied: …"}` and `nightly started: …`. The same
-  lines in [CloudWatch Logs `/buldoz/buldoz-bootstrap-deploy`](https://eu-west-1.console.aws.amazon.com/cloudwatch/home?region=eu-west-1#logsV2:log-groups/log-group/$252Fbuldoz$252Fbuldoz-bootstrap-deploy).
-- The nightly build: [`buldoz-nightly-aws` history](https://eu-west-1.console.aws.amazon.com/codesuite/codebuild/projects/buldoz-nightly-aws/history?region=eu-west-1)
+  lines in [CloudWatch Logs `/buldoz/buldoz-bootstrap-deploy`](https://eu-north-1.console.aws.amazon.com/cloudwatch/home?region=eu-north-1#logsV2:log-groups/log-group/$252Fbuldoz$252Fbuldoz-bootstrap-deploy).
+- The nightly build: [`buldoz-nightly-aws` history](https://eu-north-1.console.aws.amazon.com/codesuite/codebuild/projects/buldoz-nightly-aws/history?region=eu-north-1)
   (logs in `/buldoz/buldoz-nightly`).
 - On GitHub, the [commits of buldoz-aws main](https://github.com/buldoz-dev/buldoz-aws/commits/main):
   the deployed commit carries the statuses **`deploy-test-infra`**
