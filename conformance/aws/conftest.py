@@ -13,7 +13,7 @@ ones, so these tests cannot reach a real account.
 **Real AWS** (M4 nightly, docs/plan/m4-real-aws.md): only with all of
 ``BULDOZ_TEST_REAL_AWS=1``, ``BULDOZ_TEST_AWS_ACCOUNT`` (12 digits, must equal
 the account of the ambient credentials, checked once with STS before any test)
-and optionally ``BULDOZ_TEST_AWS_REGION`` (default eu-west-1). The ambient
+and ``BULDOZ_TEST_AWS_REGION`` (default ``AWS_REGION``: the account's region). The ambient
 credentials are used as they are (the nightly's CodeBuild role). Tests that
 only make sense on Floci (fault proxy, Floci's static-key accounts, raw
 objects the sweep could not find) are skipped there, each with its reason
@@ -51,7 +51,9 @@ if REAL_AWS:
     ACCOUNT = os.environ.get("BULDOZ_TEST_AWS_ACCOUNT", "")
     if not (len(ACCOUNT) == 12 and ACCOUNT.isdigit()):
         raise RuntimeError(f"BULDOZ_TEST_REAL_AWS=1 needs BULDOZ_TEST_AWS_ACCOUNT (12 digits), got {ACCOUNT!r}")
-    REGION = os.environ.get("BULDOZ_TEST_AWS_REGION", "eu-west-1")
+    REGION = os.environ.get("BULDOZ_TEST_AWS_REGION") or os.environ.get("AWS_REGION", "")
+    if not REGION:
+        raise RuntimeError("BULDOZ_TEST_REAL_AWS=1 needs BULDOZ_TEST_AWS_REGION (or AWS_REGION): the account's region")
     ROLE_BOUNDARY = os.environ.get("BULDOZ_TEST_ROLE_BOUNDARY", "")
     if not ROLE_BOUNDARY.startswith(f"arn:aws:iam::{ACCOUNT}:policy/"):
         raise RuntimeError("BULDOZ_TEST_REAL_AWS=1 needs BULDOZ_TEST_ROLE_BOUNDARY, the ceiling's ARN in "

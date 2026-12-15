@@ -75,10 +75,26 @@ def test_no_account_id_nor_address_inside():
     assert not re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}", text)
 
 
-def test_ireland_only(template):
-    (assertion,) = template["Rules"]["IrelandOnly"]["Assertions"]
-    assert assertion["Assert"] == {"Fn::Equals": [{"Ref": "AWS::Region"}, "eu-west-1"]}
-    assert "Europe (Ireland) eu-west-1" in assertion["AssertDescription"]
+def test_the_region_is_the_accounts(template):
+    """No region written anywhere: an AWS project account has one assigned region
+    (eu-north-1 for Europe), and the ceiling pins whatever region the stack is in."""
+    assert "Rules" not in template
+    assert not re.search(r"\b(?:eu|us|ap|sa|ca|me|af|il|mx)-[a-z]+-\d\b", TEMPLATE.read_text("utf-8"))
+
+
+def test_build_machines_follow_build_arch(template):
+    env = template["Resources"]["DeployProject"]["Properties"]["Environment"]
+    assert env["Type"] == {"Fn::FindInMap": ["Build", {"Ref": "BuildArch"}, "Type"]}
+    assert env["Image"] == {"Fn::FindInMap": ["Build", {"Ref": "BuildArch"}, "Image"]}
+    assert template["Parameters"]["BuildArch"]["Default"] == "x86"
+    names = {v["Name"]: v["Value"] for v in env["EnvironmentVariables"]}
+    assert names["BULDOZ_CONFIG_BUILD_ARCH"] == {"Ref": "BuildArch"}
+
+
+def test_the_ceiling_keeps_the_account_public_access_block(template):
+    statements = template["Resources"]["Ceiling"]["Properties"]["PolicyDocument"]["Statement"]
+    (account,) = [s for s in statements if s.get("Sid") == "NotTheAccount"]
+    assert account["Effect"] == "Deny" and "s3:PutAccountPublicAccessBlock" in account["Action"]
 
 
 def test_the_deploy_buildspec_is_the_file_verbatim(template):
