@@ -3,8 +3,8 @@
   "lock_version": 1,
   "registries": {
     "aws": {
-      "root": "sha256:7c6766d71a5d983707411abe27b1f8f4d34c45a8d89b061dc19cb35bbc56c915",
-      "version": "2026.12.1"
+      "root": "sha256:8b6c753d8fee9a9fd4f73ae5ec4481ce46f0dd5d1cebf06d2f6bb0aa4dc710c2",
+      "version": "2026.12.2"
     }
   }
 }

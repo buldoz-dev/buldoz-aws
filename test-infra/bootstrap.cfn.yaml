@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   buldoz-aws test account bootstrap (test-infra/README.md): state bucket, ceiling
-  (permissions boundary), deploy role + CodeBuild project + nightly schedule,
-  GitHub App secret (empty), cost budget. Deployed by hand, rarely; everything
+  (permissions boundary), deploy role + CodeBuild project, GitHub App secret
+  (empty), cost budget. Deployed by hand, rarely; everything
   else is the Buldoz stack test-infra, applied by the deploy project.
 
 # Names are fixed: every bootstrap resource starts with "buldoz-bootstrap" so the
@@ -15,8 +15,6 @@ Metadata:
     ParameterGroups:
       - Label: {default: Cost guard}
         Parameters: [BudgetEmail, BudgetUsd]
-      - Label: {default: "Nightly schedule (starts the deploy, which starts the tests)"}
-        Parameters: [ScheduleExpression, ScheduleTimezone]
       - Label: {default: GitHub}
         Parameters: [GitHubOwner, ProviderRepo, EngineRepo]
 
@@ -30,12 +28,6 @@ Parameters:
     Default: 20
     MinValue: 1
     Description: Monthly cost budget of the account, USD (proposal 20).
-  ScheduleExpression:
-    Type: String
-    Default: cron(30 2 * * ? *)
-  ScheduleTimezone:
-    Type: String
-    Default: Europe/Paris
   GitHubOwner:
     Type: String
     Default: buldoz-dev
@@ -163,7 +155,7 @@ Resources:
           # the nightly report needs.
           - Sid: HandsOffTheBootstrap
             Effect: Deny
-            NotAction: [secretsmanager:GetSecretValue, secretsmanager:DescribeSecret]
+            NotAction: [secretsmanager:GetSecretValue, secretsmanager:DescribeSecret, codebuild:StartBuild]
             Resource:
               - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AWS::StackName}/*
               - !Sub arn:${AWS::Partition}:s3:::buldoz-bootstrap-*
@@ -174,6 +166,16 @@ Resources:
               - !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/*/buldoz-bootstrap-*
               - !Sub arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:buldoz-bootstrap/*
               - !Sub arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/buldoz-bootstrap-*
+          # Starting the deploy: only test-infra's scheduler role (its nightly
+          # schedule), not the runner nor any role the tests create. The runner may not
+          # touch that role (policies.py, HandsOffTheInfrastructure).
+          - Sid: OnlyTheScheduleStartsTheDeploy
+            Effect: Deny
+            Action: codebuild:StartBuild
+            Resource: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/buldoz-bootstrap-*
+            Condition:
+              ArnNotEquals:
+                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/buldoz-test/buldoz-nightly-scheduler
 
   # ---- The deploy role: applies the Buldoz stack test-infra (runner role + policy,
   # nightly project + log group) and starts the nightly. Not bounded by the ceiling
@@ -396,40 +398,6 @@ Resources:
                   cd "$WORK/buldoz-aws"
                   uv run python test-infra/deploy/deploy.py --sha "$PROVIDER_SHA" --engine "$ENGINE_SHA" \
                     --bdz "$WORK/buldoz-aws/.venv/bin/bdz"
-
-  # ---- The schedule starts the deploy; the deploy starts the nightly.
-  SchedulerRole:
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: buldoz-bootstrap-scheduler
-      AssumeRolePolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Effect: Allow
-            Principal: {Service: scheduler.amazonaws.com}
-            Action: sts:AssumeRole
-            Condition: {StringEquals: {aws:SourceAccount: !Ref "AWS::AccountId"}}
-      Policies:
-        - PolicyName: start-deploy
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Effect: Allow
-                Action: codebuild:StartBuild
-                Resource: !GetAtt DeployProject.Arn
-
-  DeploySchedule:
-    Type: AWS::Scheduler::Schedule
-    Properties:
-      Name: buldoz-bootstrap-deploy
-      Description: Nightly deploy of test-infra, then the real-AWS run of buldoz-aws
-      ScheduleExpression: !Ref ScheduleExpression
-      ScheduleExpressionTimezone: !Ref ScheduleTimezone
-      FlexibleTimeWindow: {Mode: FLEXIBLE, MaximumWindowInMinutes: 30}
-      Target:
-        Arn: arn:aws:scheduler:::aws-sdk:codebuild:startBuild
-        RoleArn: !GetAtt SchedulerRole.Arn
-        Input: '{"ProjectName": "buldoz-bootstrap-deploy"}'
 
   # ---- GitHub App key. Neither SecretString nor GenerateSecretString: the secret
   # is created empty and CloudFormation never holds, writes or overwrites the value

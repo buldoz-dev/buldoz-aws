@@ -28,6 +28,8 @@ PREFIX = "bdzt"
 ROLE_PATH = "/buldoz-test/"
 INFRA = "buldoz-nightly"  # names of test-infra's own roles, policies, project, log group
 NIGHTLY_PROJECT = f"{INFRA}-aws"
+SCHEDULER_ROLE = f"{INFRA}-scheduler"  # the bootstrap's ceiling lets only this role start the deploy
+DEPLOY_PROJECT = "buldoz-bootstrap-deploy"  # bootstrap.cfn.yaml
 
 EC2_TYPES_UNDER_TEST = [
     "ec2:CreateVpc", "ec2:DeleteVpc", "ec2:ModifyVpcAttribute",
@@ -96,6 +98,13 @@ def runner_policy(*, account: str, region: str, secret_arn: str, log_group: str,
                           f"arn:aws:iam::{account}:policy{ROLE_PATH}{INFRA}-*"]},
         ],
     }
+
+
+def scheduler_policy(*, account: str, region: str) -> dict[str, Any]:
+    """The nightly schedule's role: start the bootstrap's deploy job, nothing else."""
+    return {"Version": "2012-10-17",
+            "Statement": [{"Sid": "StartTheDeploy", "Effect": "Allow", "Action": "codebuild:StartBuild",
+                           "Resource": f"arn:aws:codebuild:{region}:{account}:project/{DEPLOY_PROJECT}"}]}
 
 
 def trust(service: str, account: str, source_arn: str | None = None) -> dict[str, Any]:
