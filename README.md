@@ -2,18 +2,24 @@
 
 Native AWS provider for [Buldoz](https://github.com/buldoz-dev/buldoz), on
 botocore: the `buldoz.v1` extension plus plain tfplugin6, driven by the AWS
-registry bundle (CloudFormation schemas + curated overlays).
+registry bundle (CloudFormation schemas + curated overlays). Every
+CloudFormation type Cloud Control can provision is served: natively when
+the provider has native code for it (a mapping or a hand-written driver, 15
+types), by the generic Cloud Control tier otherwise (~1,700 types;
+`docs/plan/m2-cloudcontrol-generic.md`).
 
 | Path | What |
 |---|---|
-| `packages/buldoz-aws` | the provider (native APIs, Cloud Control path for LROs) |
+| `packages/buldoz-aws` | the provider (native drivers, generic Cloud Control tier) |
 | `packages/buldoz-aws/src/buldoz_aws/mappings` | declarative native mappings, one YAML per type, run by one interpreter ([docs/plan/m2-native-mapping.md](docs/plan/m2-native-mapping.md)); types that don't fit stay in `types/*.py` |
 | `packages/buldoz-faultproxy` | fault-injection HTTP proxy for AWS-compatible endpoints |
-| `registry/upstream/cloudformation` | vendored CloudFormation resource schemas (`SOURCES.json`) |
+| `registry/upstream/cloudformation` | CloudFormation schemas pinned for the natively implemented types (`SOURCES.json`) |
+| `registry/upstream/cloudformation-archive` | the whole CloudFormation schema archive, verbatim (`SOURCES.json`) |
+| `registry/aws/generated-report.json` | root, counts and skipped types of the registry build (checked; the bundle is not) |
 | `registry/aws/curated` | curated overlays (ownership, composites, normalizers) |
 | `conformance/aws` | the full AWS suite, on Floci (or real AWS: `BULDOZ_TEST_REAL_AWS=1`): contract kit, engine lifecycle, drift, rebuild, credentials, secrets, Cloud Control, faults |
 | `test-infra` | the nightly run on real AWS (CodeBuild, reported on GitHub): a CloudFormation bootstrap + a Buldoz stack the bootstrap's deploy job applies: [test-infra/README.md](test-infra/README.md) |
-| `docs/plan` | M2 (native provider, native mappings), M3 (Cloud Control, fault proxy), M4 (real AWS) plans |
+| `docs/plan` | M2 (native provider, native mappings, generic Cloud Control tier), M3 (Cloud Control, fault proxy), M4 (real AWS) plans |
 
 The engine repository never depends on this one: all AWS testing lives here.
 CI runs the suite against the engine commit pinned in `BULDOZ_REV` on every
@@ -35,8 +41,15 @@ pinned in `BULDOZ_REV`; bump that file to move to a newer engine.
 podman run -d --name buldoz-floci -p 127.0.0.1:19566:4566 docker.io/floci/floci:2.6.0
 uv sync
 BULDOZ_TEST_FLOCI_ENDPOINT=http://127.0.0.1:19566 uv run pytest
-uvx ruff check packages conformance
-uv run python -m buldoz_aws.registry.build   # rebuild the bundle after registry changes
+uvx ruff check .
+uv run python -m buldoz_aws.registry.build           # rebuild the bundle + report after registry changes
+uv run python -m buldoz_aws.registry.build --check   # does a clean build give the recorded report?
 ```
+
+The registry bundle (`src/buldoz_aws/bundle`, ~30 MB) is built, not checked
+in: the test session builds it when it is missing or stale (`conftest.py`),
+and a wheel build needs it built first. A change to the registry sources, the
+importer or the build tool that moves the bundle's root fails the tests until
+`registry/aws/generated-report.json` is regenerated and its diff reviewed.
 
 License: Apache-2.0.

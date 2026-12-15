@@ -116,9 +116,22 @@ def guard(plan: dict[str, Any], *, allow_destructive: bool) -> list[str]:
     return problems
 
 
+def build_bundle() -> Path:
+    """The AWS registry bundle is built, not checked in (docs/plan/m2-cloudcontrol-generic.md):
+    build it on the checked-out commit (about 25 s), refusing a root the report doesn't record."""
+    from buldoz_aws.registry.build import ensure
+
+    return ensure()
+
+
 def deploy(*, bdz: list[str], s3: Any, store_url: str, allow_destructive: bool = False, run: Runner = _run,
-           log: Callable[[str], None] = print, plan_dir: Path | None = None) -> dict[str, Any]:
-    """Init (first run) → plan → guard → apply. ``DeployFailed`` names the stage."""
+           log: Callable[[str], None] = print, plan_dir: Path | None = None,
+           bundle: Callable[[], Path] = build_bundle) -> dict[str, Any]:
+    """Bundle → init (first run) → plan → guard → apply. ``DeployFailed`` names the stage."""
+    try:
+        log(f"registry bundle: {bundle()}")
+    except Exception as exc:  # noqa: BLE001 - reported as the deploy's failed stage
+        raise DeployFailed("bundle", f"{type(exc).__name__}: {exc}") from exc
     if not store_initialised(s3, store_url):
         log(f"empty store {store_url}: bdz state init --store-id {STORE_ID}")
         proc = run([*bdz, "state", "init", "--store-id", STORE_ID], ROOT)

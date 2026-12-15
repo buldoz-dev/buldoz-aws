@@ -7,3 +7,6 @@ dist/
 build/
 *.egg-info/
 .buldoz/
+
+# the registry bundle is built (python -m buldoz_aws.registry.build), not checked in
+packages/buldoz-aws/src/buldoz_aws/bundle/

@@ -19,3 +19,5 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/buldoz_aws"]
+# The registry bundle is built (python -m buldoz_aws.registry.build), gitignored, and shipped.
+artifacts = ["src/buldoz_aws/bundle/**"]

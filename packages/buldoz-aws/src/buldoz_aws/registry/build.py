@@ -1,25 +1,40 @@
 """Build the AWS registry bundle with the registry build tool (11, step 16).
 
-    uv run python -m buldoz_aws.registry.build      # rewrites src/buldoz_aws/bundle
+    uv run python -m buldoz_aws.registry.build           # writes src/buldoz_aws/bundle + the report
+    uv run python -m buldoz_aws.registry.build --check   # rebuilds in a temp dir, compares with the report
 
 Layers, in order (11 § Layers):
 
-- ``generated``: the CloudFormation resource provider schemas vendored
-  unmodified in ``registry/upstream/cloudformation`` (step 16 importer);
+- ``generated``: CloudFormation resource provider schemas, from two sources
+  in priority order: ``registry/upstream/cloudformation`` (per-file schemas
+  pinned for the curated, natively implemented types) and the whole public
+  archive vendored verbatim in ``registry/upstream/cloudformation-archive``
+  (every other type; docs/plan/m2-cloudcontrol-generic.md). Types the
+  importer cannot provision (no create or read handler, nested primary
+  identifier) and generated-only types failing a registry rule are skipped
+  with their reasons (``skip_invalid``);
 - ``curated``: ``registry/aws/curated`` — one overlay per type
   (``AWS/<Service>/<Name>.yaml``) plus ``normalizers/vectors.yaml``.
 
 Every curated value that replaces a generated one carries ``override: {base,
 reason}``; when the vendored schemas are refreshed, each override whose
 upstream value moved fails the build with ``stale_override`` (look again).
-The bundle is checked in and a test fails when it is stale.
+
+The bundle (~1,700 types, tens of MB) is **not** checked in: it is built
+into ``src/buldoz_aws/bundle`` (gitignored, shipped in the wheel). The build
+is deterministic; ``registry/aws/generated-report.json`` (checked in) records
+its root, the counts and every skipped type with its reasons, and a test
+fails when a build gives anything else.
 """
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
+import tempfile
 from pathlib import Path
+from typing import Any
 
 from buldoz_registry.build import BuildResult, cfn_layer, load_layer
 from buldoz_registry.build import build as build_layers
@@ -28,27 +43,106 @@ HERE = Path(__file__).resolve().parent
 BUNDLE = HERE.parent / "bundle"
 REPO = HERE.parents[4]  # packages/buldoz-aws/src/buldoz_aws/registry → repository root
 UPSTREAM = REPO / "registry" / "upstream" / "cloudformation"
+ARCHIVE = REPO / "registry" / "upstream" / "cloudformation-archive" / "CloudformationSchema.zip"
 CURATED = REPO / "registry" / "aws" / "curated"
-VERSION = "2026.12.1"
+REPORT = REPO / "registry" / "aws" / "generated-report.json"
+VERSION = "2026.12.2"
+
+
+def layers() -> list[Any]:
+    if not UPSTREAM.is_dir() or not ARCHIVE.is_file() or not CURATED.is_dir():
+        raise FileNotFoundError(f"registry sources not found under {REPO}: the bundle is built from a checkout")
+    generated = cfn_layer(UPSTREAM, ARCHIVE)
+    generated.source = " + ".join(p.relative_to(REPO).as_posix() for p in (UPSTREAM, ARCHIVE))
+    curated = load_layer("curated", CURATED)
+    curated.source = CURATED.relative_to(REPO).as_posix()  # manifest: same bytes in every checkout
+    return [generated, curated]
 
 
 def result(out: Path | None = None) -> BuildResult:
-    if not UPSTREAM.is_dir() or not CURATED.is_dir():
-        raise FileNotFoundError(f"registry sources not found under {REPO}: the bundle is built from a checkout")
-    layers = [cfn_layer(UPSTREAM), load_layer("curated", CURATED)]
-    for layer, directory in zip(layers, (UPSTREAM, CURATED), strict=True):
-        layer.source = directory.relative_to(REPO).as_posix()  # manifest: same bytes in every checkout
-    return build_layers(layers, ns="aws", version=VERSION, out_dir=out)
+    return build_layers(layers(), ns="aws", version=VERSION, out_dir=out, skip_invalid=True)
 
 
-def build(out: Path = BUNDLE) -> str:
+def report_of(built: BuildResult, bundle_dir: Path | None = None) -> dict[str, Any]:
+    """The checked-in summary of a build (deterministic)."""
+    from ..types import DRIVERS
+
+    archive = json.loads((ARCHIVE.parent / "SOURCES.json").read_text("utf-8"))["files"][ARCHIVE.name]
+    reasons: dict[str, int] = {}
+    for why in built.skipped.values():
+        key = why[0].split(":", 1)[0] if why[0].startswith("registry.") else why[0].split(" (")[0].split(" [")[0]
+        reasons[key] = reasons.get(key, 0) + 1
+    ownership: dict[str, int] = {}
+    for entry in built.entries.values():
+        strategy = entry["ownership"]["strategy"]
+        ownership[strategy] = ownership.get(strategy, 0) + 1
+    out: dict[str, Any] = {
+        "version": VERSION,
+        "root": built.root,
+        "archive": {"sha256": archive["sha256"], "retrieved": archive["retrieved"], "schemas": archive["schemas"]},
+        "counts": {
+            "types": len(built.entries),
+            "native": len(set(DRIVERS) & set(built.entries)),
+            "cloudcontrol": len(set(built.entries) - set(DRIVERS)),
+            "bulk": sum(1 for e in built.entries.values() if e["observe"]["bulk"]),
+            "ownership": dict(sorted(ownership.items())),
+            "skipped": len(built.skipped),
+            "skipped_by_reason": dict(sorted(reasons.items())),
+        },
+        "skipped": built.skipped,
+    }
+    if bundle_dir is not None:
+        files = [p for p in bundle_dir.rglob("*") if p.is_file()]
+        out["bundle"] = {"files": len(files), "bytes": sum(p.stat().st_size for p in files)}
+    return out
+
+
+def build(out: Path = BUNDLE, report: Path | None = REPORT) -> str:
+    """Write the bundle into ``out`` (replaced) and, unless ``report`` is None, the report."""
     if out.exists():
         shutil.rmtree(out)
-    return result(out).root
+    built = result(out)
+    if report is not None:
+        report.write_text(json.dumps(report_of(built, out), indent=2, sort_keys=True) + "\n", "utf-8")
+    return built.root
 
 
-def main() -> int:
-    print(build(Path(sys.argv[1]) if len(sys.argv) > 1 else BUNDLE))
+def expected_root() -> str:
+    return json.loads(REPORT.read_text("utf-8"))["root"]
+
+
+def ensure(out: Path = BUNDLE) -> Path:
+    """The bundle at ``out``, built first when missing or not the one the
+    report records (a fresh checkout, an engine or registry change)."""
+    manifest = out / "manifest.json"
+    if manifest.is_file() and json.loads(manifest.read_text("utf-8")).get("root") == expected_root():
+        return out
+    with tempfile.TemporaryDirectory(prefix="buldoz-aws-bundle-", dir=out.parent) as tmp:
+        built = Path(tmp) / "bundle"
+        root = build(built, report=None)
+        if root != expected_root():
+            raise RuntimeError(f"the registry build gives {root}, the report records {expected_root()}: run "
+                               "`uv run python -m buldoz_aws.registry.build` and review the report diff")
+        if out.exists():
+            shutil.rmtree(out)
+        built.rename(out)
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] == ["--check"]:
+        with tempfile.TemporaryDirectory() as tmp:
+            built = result(Path(tmp) / "bundle")
+            got = report_of(built, Path(tmp) / "bundle")
+        want = json.loads(REPORT.read_text("utf-8"))
+        if got != want:
+            print(f"registry build differs from {REPORT.relative_to(REPO)}: root {got['root']} "
+                  f"(recorded {want.get('root')})", file=sys.stderr)
+            return 1
+        print(got["root"])
+        return 0
+    print(build(Path(args[0]) if args else BUNDLE))
     return 0
 
 

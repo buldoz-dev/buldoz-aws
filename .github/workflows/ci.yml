@@ -53,6 +53,9 @@ jobs:
       - working-directory: buldoz-aws
         run: uv sync ${{ github.event_name == 'schedule' && '' || '--locked' }}
       - working-directory: buldoz-aws
-        run: uvx ruff check packages conformance test-infra
+        run: uvx ruff check .
+      # The registry bundle is built, not checked in: the test session builds it
+      # (conftest.py) and fails when the build is not the one
+      # registry/aws/generated-report.json records.
       - working-directory: buldoz-aws
         run: uv run pytest

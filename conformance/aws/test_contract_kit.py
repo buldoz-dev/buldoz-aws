@@ -40,9 +40,15 @@ def test_cf02_plain_mode(check, encoding, provider, driver):
 
 
 def test_tfplugin6_lists_the_types(provider):
+    """Every type of the bundle: the native ones and the Cloud Control tier."""
+    from buldoz_aws.provider import BUNDLE, tf_name
+    from buldoz_core.registry import Bundle
+
     stub = tfplugin6_pb2_grpc.ProviderStub(provider.channel)
     names = sorted(r.type_name for r in stub.GetMetadata(tfplugin6_pb2.GetMetadata.Request()).resources)
-    assert names == ["aws_budgets_budget", "aws_codebuild_project", "aws_ec2_security_group",
-                     "aws_ec2_security_group_ingress", "aws_ec2_subnet", "aws_ec2_vpc", "aws_iam_managed_policy",
-                     "aws_iam_role", "aws_kms_key", "aws_logs_log_group", "aws_s3_bucket", "aws_scheduler_schedule",
-                     "aws_secretsmanager_secret", "aws_sns_topic", "aws_sqs_queue"]
+    assert names == sorted(tf_name(t) for t in Bundle.open(BUNDLE).index)
+    assert len(set(names)) == len(names)  # no two types share a Terraform name
+    assert {"aws_budgets_budget", "aws_codebuild_project", "aws_ec2_security_group",
+            "aws_ec2_security_group_ingress", "aws_ec2_subnet", "aws_ec2_vpc", "aws_iam_managed_policy",
+            "aws_iam_role", "aws_kms_key", "aws_logs_log_group", "aws_s3_bucket", "aws_scheduler_schedule",
+            "aws_secretsmanager_secret", "aws_sqs_queue", "aws_sns_topic", "aws_lambda_function"} <= set(names)
