@@ -92,12 +92,15 @@ On real AWS, names carry the `bdzt` prefix, roles live under `/buldoz-test/`,
 stacks are suffixed with the run id, and every object carries
 `buldoz:managed-by=buldoznightlytests22222222`, so the sweep finds whatever a crashed test
 left. Floci-only tests are skipped on real AWS ◆ (`FLOCI_ONLY` in the
-conftest, each with its reason): fault injection (the proxy fronts Floci
-only), the account-mismatch and per-phase-identity tests (Floci's per-key
-accounts; one real account here), error mapping and secrets inventory (they
-create raw objects without ownership markers, which the sweep could not
-find), and the contract kit (some checks leave objects in kit stores, not
-swept yet).
+conftest, each with its reason): fault injection and the Cloud Control
+recordings (the proxy fronts Floci only), the account-mismatch and
+per-phase-identity tests (Floci's per-key accounts; one real account here),
+error mapping and secrets inventory (they create raw objects without
+ownership markers, which the sweep could not find), the contract kit, the
+drafted types' included (some checks leave objects in kit stores, not swept
+yet), and the M4 infrastructure types (a managed policy created and
+attached, a role passed to CodeBuild and Scheduler: the runner's
+`NoEscalation`).
 
 ## Sweep
 

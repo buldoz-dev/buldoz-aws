@@ -16,8 +16,8 @@ the account of the ambient credentials, checked once with STS before any test)
 and ``BULDOZ_TEST_AWS_REGION`` (default ``AWS_REGION``: the account's region). The ambient
 credentials are used as they are (the nightly's CodeBuild role). Tests that
 only make sense on Floci (fault proxy, Floci's static-key accounts, raw
-objects the sweep could not find) are skipped there, each with its reason
-(``FLOCI_ONLY``). Names carry the ``bdzt`` prefix and IAM roles the
+objects the sweep could not find, permissions the runner may not have) are
+skipped there, each with its reason (``FLOCI_ONLY``). Names carry the ``bdzt`` prefix and IAM roles the
 ``/buldoz-test/`` path, which is all the test role may create. Every role a
 test creates there carries ``BULDOZ_TEST_ROLE_BOUNDARY`` (required: the
 bootstrap's ceiling, set by the nightly project) as permissions boundary: the
@@ -84,7 +84,13 @@ FLOCI_ONLY = {
     "test_errors": "creates raw objects (no ownership markers) the nightly sweep could not find",
     "test_secrets_inventory": "creates raw SSM/Secrets Manager objects the nightly sweep could not find",
     "test_contract_kit": "contract-kit objects are left behind by some checks (kit stores, not swept yet)",
+    # the same kit with the drafted types; its names (kit-…) carry no test prefix either
+    "test_drafted_types.py::test_cf02_":
+        "contract-kit objects are left behind by some checks (kit stores, not swept yet)",
     "test_role_boundary": "creates managed policies (the boundaries), which the nightly runner may not",
+    "test_infra_types": "creates and attaches a managed policy and passes a role to CodeBuild and Scheduler, "
+                        "which the nightly runner may not (policies.py, NoEscalation)",
+    "test_generic": "records the calls through the fault proxy, which only fronts Floci (M3)",
 }
 
 
@@ -152,6 +158,15 @@ def botocore_client(service: str, region: str = REGION) -> Any:
     session = botocore.session.Session()
     session.set_credentials("test", "test")
     return session.create_client(service, region_name=region, endpoint_url=ENDPOINT, config=config)
+
+
+def finished(result: dict[str, Any]) -> dict[str, Any]:
+    """``result`` of a run that finished; else the assertion says why: the run's
+    message, or its outcomes that are not done (a failed apply has no message)."""
+    if result["status"] != "finished":
+        undone = {a: o for a, o in (result.get("outcomes") or {}).items() if o.get("status") != "done"}
+        raise AssertionError(f"run {result['status']}: {result.get('message') or undone or result}")
+    return result
 
 
 class AwsDriver:

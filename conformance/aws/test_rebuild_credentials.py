@@ -7,7 +7,7 @@ from __future__ import annotations
 import os
 
 import adapter
-from aws.conftest import ACCOUNT
+from aws.conftest import ACCOUNT, finished
 
 ADDRESSES = {"vpc", "subnet", "web", "https", "jobs", "worker", "data"}
 
@@ -20,7 +20,7 @@ def static(key: str) -> dict:
 def test_rebuild_from_tags_after_losing_the_store(aws_engine):
     """RB-01/02 on AWS: every object found again through its ownership tags
     (the tagless ingress rule through its group, RB-06); the next plan is empty."""
-    assert aws_engine.run()["status"] == "finished"
+    finished(aws_engine.run())
     before = {a: r["pid"] for a, r in aws_engine.state().items()}
     store_id = adapter.store_meta(aws_engine.store_path)["store_id"]
     try:
@@ -30,10 +30,10 @@ def test_rebuild_from_tags_after_losing_the_store(aws_engine):
         assert {r["address"] for r in report["rows"]} == ADDRESSES, report
         assert not report["conflicts"] and not report["vanished"], report
         assert {a: r["pid"] for a, r in aws_engine.state().items()} == before
-        assert aws_engine.run(strict=True)["status"] == "finished"  # unverified differences are not drift
+        finished(aws_engine.run(strict=True))  # unverified differences are not drift
         assert aws_engine.run()["actions"] == []
     finally:
-        assert aws_engine.run(case="empty")["status"] == "finished"
+        finished(aws_engine.run(case="empty"))
 
 
 def test_identity_of_another_account_refuses_the_run(aws_engine):
@@ -51,8 +51,8 @@ def test_one_identity_per_phase(aws_engine):
     settings = {"credentials": {"aws.default": {"observe": static(ACCOUNT), "apply": static(ACCOUNT)}}}
     try:
         out = aws_engine.run(settings=settings)
-        assert out["status"] == "finished", out["message"]
+        finished(out)
         assert set(aws_engine.state()) == ADDRESSES
         assert aws_engine.run(settings=settings)["actions"] == []
     finally:
-        assert aws_engine.run(case="empty", settings=settings)["status"] == "finished"
+        finished(aws_engine.run(case="empty", settings=settings))

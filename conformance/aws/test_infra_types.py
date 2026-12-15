@@ -8,7 +8,7 @@ import os
 
 import adapter
 
-from .conftest import ACCOUNT, botocore_client
+from .conftest import ACCOUNT, botocore_client, finished
 
 PROGRAM = "infra.py"
 ADDRESSES = {"runner", "runner-policy", "build-logs", "nightly", "trigger", "app-key", "budget"}
@@ -30,13 +30,13 @@ def budget(run_id: str) -> dict:
 def test_lifecycle_create_noop_update_destroy(aws_engine):
     r = aws_engine.run_id
     created = run(aws_engine)
-    assert created["status"] == "finished", created["message"]
+    finished(created)
     assert kinds(created) == dict.fromkeys(ADDRESSES, "create")
     assert all(o["status"] == "done" for o in created["outcomes"].values()), created["outcomes"]
     assert run(aws_engine)["actions"] == []  # nothing changed: empty plan
 
     updated = run(aws_engine, case="update")
-    assert updated["status"] == "finished", updated["message"]
+    finished(updated)
     assert kinds(updated) == dict.fromkeys(
         ["runner-policy", "build-logs", "nightly", "trigger", "app-key", "budget"], "update")
     assert run(aws_engine, case="update")["actions"] == []
@@ -62,7 +62,7 @@ def test_lifecycle_create_noop_update_destroy(aws_engine):
     assert float(budget(r)["BudgetLimit"]["Amount"]) == 30
 
     destroyed = run(aws_engine, case="empty")
-    assert destroyed["status"] == "finished", destroyed["message"]
+    finished(destroyed)
     assert set(kinds(destroyed).values()) == {"delete"} and set(kinds(destroyed)) == ADDRESSES
     assert run(aws_engine, case="empty")["actions"] == []
     assert aws_engine.state() == {}
@@ -71,7 +71,7 @@ def test_lifecycle_create_noop_update_destroy(aws_engine):
 def test_drift_reverted(aws_engine):
     r = aws_engine.run_id
     try:
-        assert run(aws_engine)["status"] == "finished"
+        finished(run(aws_engine))
         state = aws_engine.state()
         botocore_client("logs").put_retention_policy(logGroupName=f"/buldoz/nightly-{r}", retentionInDays=1)
         botocore_client("codebuild").update_project(name=f"nightly-{r}", timeoutInMinutes=99)
@@ -100,14 +100,14 @@ def test_drift_reverted(aws_engine):
         assert {"Key": "buldoz:address", "Value": "app-key"} in tags
         assert run(aws_engine)["actions"] == []
     finally:
-        assert run(aws_engine, case="empty")["status"] == "finished"
+        finished(run(aws_engine, case="empty"))
 
 
 def test_rebuild_after_losing_the_store(aws_engine):
     """RB-01/02: the tagged types come back through their ownership markers, the
     schedule (no tags, ownership `natural_key`) through its name in the program."""
     try:
-        assert run(aws_engine)["status"] == "finished"
+        finished(run(aws_engine))
         before = {a: row["pid"] for a, row in aws_engine.state().items()}
         store_id = adapter.store_meta(aws_engine.store_path)["store_id"]
         os.remove(aws_engine.store_path)
@@ -116,10 +116,10 @@ def test_rebuild_after_losing_the_store(aws_engine):
         assert {row["address"] for row in report["rows"]} == ADDRESSES, report
         assert not report["conflicts"] and not report["vanished"], report
         assert {a: row["pid"] for a, row in aws_engine.state().items()} == before
-        assert run(aws_engine, strict=True)["status"] == "finished"
+        finished(run(aws_engine, strict=True))
         assert run(aws_engine)["actions"] == []
     finally:
-        assert run(aws_engine, case="empty")["status"] == "finished"
+        finished(run(aws_engine, case="empty"))
 
 
 def test_ownership_markers(aws_engine):
@@ -127,7 +127,7 @@ def test_ownership_markers(aws_engine):
     schedule carries none (tagless API)."""
     r = aws_engine.run_id
     try:
-        assert run(aws_engine)["status"] == "finished"
+        finished(run(aws_engine))
         state = aws_engine.state()
         found = {
             "runner-policy": botocore_client("iam").list_policy_tags(
@@ -143,9 +143,10 @@ def test_ownership_markers(aws_engine):
         }
         for address, tag_list in found.items():
             tags = {t["Key"]: t["Value"] for t in tag_list}
-            assert tags.get("buldoz:stack") == "net" and tags.get("buldoz:address") == address, (address, tags)
+            assert tags.get("buldoz:stack") == aws_engine.stack and tags.get("buldoz:address") == address, (
+                address, tags)
             assert tags.get("buldoz:managed-by"), (address, tags)
         assert {"Key": "purpose", "Value": "nightly"} in [
             {"Key": t["Key"], "Value": t["Value"]} for t in found["nightly"]]
     finally:
-        assert run(aws_engine, case="empty")["status"] == "finished"
+        finished(run(aws_engine, case="empty"))
