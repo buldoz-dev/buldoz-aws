@@ -20,7 +20,7 @@ def statements(effect):
 
 
 def actions(statement):
-    a = statement["Action"]
+    a = statement.get("Action", [])  # a NotAction statement names no action
     return [a] if isinstance(a, str) else a
 
 
@@ -65,10 +65,33 @@ def test_the_runner_cannot_touch_its_own_role_and_policy():
     deny names it there."""
     by_sid = {s["Sid"]: s for s in doc()["Statement"]}
     hands_off = by_sid["HandsOffTheInfrastructure"]
-    assert hands_off["Action"] == "iam:*"
+    # everything but reads: listing roles (rebuild, the sweep) reads the runner's too
+    assert "Action" not in hands_off and hands_off["NotAction"] == ["iam:Get*", "iam:List*"]
     assert hands_off["Resource"] == [f"arn:aws:iam::{ACCOUNT}:role/buldoz-test/buldoz-nightly-*",
                                      f"arn:aws:iam::{ACCOUNT}:policy/buldoz-test/buldoz-nightly-*"]
     assert by_sid["GitHubApp"]["Resource"] == SECRET
+
+
+def test_listed_types_are_readable_whole():
+    """A list reads every object of its type (by_owner): roles anywhere, every
+    bucket's configuration, topics and keys of the region, reads only."""
+    by_sid = {s["Sid"]: s for s in doc()["Statement"]}
+    assert {"iam:ListRoles", "iam:GetRole", "iam:ListRoleTags", "kms:ListKeys", "sns:ListTopics"} <= set(
+        by_sid["Read"]["Action"])
+    assert by_sid["ListedBucketsRead"]["Resource"] == "arn:aws:s3:::*"
+    assert all(a.startswith(("s3:Get", "s3:List")) for a in by_sid["ListedBucketsRead"]["Action"])
+    assert all(a.split(":")[1].startswith(("Get", "List")) for a in by_sid["ListedTopicsRead"]["Action"])
+
+
+def test_keys_and_topics_under_test_cannot_be_shared():
+    """KMS keys are bounded by region (no name), topics by the prefix; neither
+    resource policy can be opened to other accounts."""
+    by_sid = {s["Sid"]: s for s in doc()["Statement"]}
+    assert by_sid["KeysUnderTest"]["Condition"] == {"StringEquals": {"aws:RequestedRegion": REGION}}
+    assert by_sid["TopicsUnderTest"]["Resource"] == f"arn:aws:sns:{REGION}:{ACCOUNT}:*bdzt*"
+    allowed = {a for s in statements("Allow") for a in actions(s)}
+    assert not allowed & {"kms:PutKeyPolicy", "kms:CreateGrant", "kms:Decrypt", "kms:Encrypt", "sns:AddPermission",
+                          "kms:*", "sns:*"}
 
 
 def test_trust_can_name_one_source():

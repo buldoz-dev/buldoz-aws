@@ -157,9 +157,15 @@ the ceiling closes; its own document is root-reviewed in the template.
 **The runner's policy** (`test-infra/policies.py`, unit-tested), inside the
 ceiling:
 
-- the types under test only: EC2 VPC/subnet/security group/rules and Cloud
-  Control conditioned on `aws:RequestedRegion` = the test region; SQS and S3
-  on names containing `bdzt`; IAM roles under `/buldoz-test/` only;
+- the types under test only: EC2 VPC/subnet/security group/rules, KMS keys
+  (no name to scope by; no key policy change, no use of the keys) and Cloud
+  Control conditioned on `aws:RequestedRegion` = the test region; SQS, SNS
+  and S3 on names containing `bdzt`; IAM roles under `/buldoz-test/` only;
+- reads of every object of the listed types (roles, buckets' configuration,
+  topics, keys): finding the owned objects (observe `by_owner`, `state
+  rebuild`, the sweep) reads them all, and one denied read makes the list
+  incomplete: `--strict` refuses the run, rebuild misses the type (first
+  night, 12-15);
 - **no escalation**: explicit denies on attaching/putting policies, policy
   creation or versions, permissions-boundary changes, users/keys/logins,
   `iam:PassRole`, `sts:AssumeRole` (these will loosen as tests need roles
@@ -171,9 +177,9 @@ ceiling:
   the ceiling; no boundary on Floci);
 - no bucket exposure (bucket policies, ACLs, deleting public-access blocks
   denied; account-level S3 Block Public Access set by hand, README § 1);
-- hands off the infrastructure: `iam:*` denied on
-  `/buldoz-test/buldoz-nightly-*` roles and policies (the runner shares the
-  path with the roles the tests create);
+- hands off the infrastructure: everything but `iam:Get*`/`iam:List*`
+  denied on `/buldoz-test/buldoz-nightly-*` roles and policies (the runner
+  shares the path with the roles the tests create; listing roles reads them);
 - reads: the App secret (by ARN), its own log group, describes/lists.
 
 ◆ EC2 is bounded by region, not by ownership tag: tag conditions on EC2
