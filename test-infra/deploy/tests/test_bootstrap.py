@@ -121,7 +121,9 @@ def test_every_bootstrap_name_carries_the_prefix(template):
     for logical, key in names.items():
         name = sub(template["Resources"][logical]["Properties"][key])
         assert name.lstrip("/").removeprefix("buldoz/").startswith("buldoz-bootstrap"), (logical, name)
-    assert template["Resources"]["CostBudget"]["Properties"]["Budget"]["BudgetName"].startswith("buldoz-bootstrap")
+    # No AWS::Budgets::Budget: not a CloudFormation type in every region (refused in
+    # eu-north-1, 12-15); the budget is made by hand (README § 2b), under the same prefix.
+    assert not any(r["Type"].startswith("AWS::Budgets::") for r in template["Resources"].values())
 
 
 def test_the_secret_value_is_never_managed(template):
@@ -263,3 +265,16 @@ def test_deploy_project_feeds_the_program(template):
 def test_outputs(template):
     assert {"StateBucket", "StoreUrl", "CeilingArn", "DeployProject", "GitHubAppSecretArn"} <= set(
         template["Outputs"])
+
+
+def test_the_reader_user_reads_and_holds_no_credential(template):
+    resources = template["Resources"]
+    user = resources["ReaderUser"]["Properties"]
+    assert user["UserName"] == "buldoz-bootstrap-reader"
+    assert "LoginProfile" not in user  # console access is enabled by root, by hand
+    assert not any(r["Type"] in {"AWS::IAM::AccessKey", "AWS::IAM::LoginProfile"} for r in resources.values())
+    assert sorted(sub(arn).rsplit("/", 1)[1] for arn in user["ManagedPolicyArns"]) == [
+        "ReadOnlyAccess", "SignInLocalDevelopmentAccess"]
+    (policy,) = user["Policies"]
+    (deny,) = policy["PolicyDocument"]["Statement"]
+    assert deny["Effect"] == "Deny" and "secretsmanager:GetSecretValue" in deny["Action"]

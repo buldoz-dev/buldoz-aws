@@ -8,7 +8,7 @@ Two layers:
 
 | Path | What | Changed by |
 |---|---|---|
-| `bootstrap.cfn.yaml` | CloudFormation stack `buldoz-bootstrap`: state bucket, **ceiling** (permissions boundary), deploy role + CodeBuild project `buldoz-bootstrap-deploy` + its log group, the GitHub App secret (empty), the budget: only what the automation must not change itself | the account owner, by hand, rarely |
+| `bootstrap.cfn.yaml` | CloudFormation stack `buldoz-bootstrap`: state bucket, **ceiling** (permissions boundary), read-only user `buldoz-bootstrap-reader`, deploy role + CodeBuild project `buldoz-bootstrap-deploy` + its log group, the GitHub App secret (empty), the budget: only what the automation must not change itself | the account owner, by hand, rarely |
 | `main.py`, `policies.py`, `buldoz.toml` | Buldoz stack `test-infra`: runner role (bounded by the ceiling) + policy, CodeBuild project `buldoz-nightly-aws` + log group, the nightly schedule `buldoz-nightly-deploy` + its role (the only one the ceiling lets start the deploy) | a merge to `main`; applied every night by the deploy job |
 | `deploy/buildspec.yml` | the deploy job: token → checkout → `deploy.py` (embedded in the template: a test keeps them equal) | with the template |
 | `deploy/deploy.py` | init the store (first run) → plan → refuse deletes/replaces → apply → GitHub status → start the nightly | a merge to `main` |
@@ -55,12 +55,10 @@ From your local buldoz-aws checkout (the template is never published):
    → *Next*. (The console keeps the uploaded file in a private
    `cf-templates-…` bucket it creates.)
 3. *Specify stack details*: stack name **`buldoz-bootstrap`**. Parameters:
-   - *BudgetEmail*: the address for the budget alerts (required);
-   - *BudgetUsd*: `20` (proposal) — monthly budget of the account;
    - *GitHubOwner* `buldoz-dev`, *ProviderRepo* `buldoz-aws`, *EngineRepo*
      `buldoz`: keep;
-   - *BuildArch* `x86`: keep (proposal; `arm` is cheaper where CodeBuild
-     offers ARM machines in the region).
+   - *BuildArch*: `arm` in eu-north-1 ($0.00365 a build minute there, x86
+     $0.005); `x86` exists in every region.
 
    → *Next*.
 4. *Configure stack options*: leave tags and permissions empty (the stack
@@ -89,10 +87,53 @@ Alternative, with credentials of the account at hand (not the owner's path):
 ```sh
 aws cloudformation deploy --region eu-north-1 --stack-name buldoz-bootstrap \
   --template-file test-infra/bootstrap.cfn.yaml --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides BudgetEmail=<address>
+  --parameter-overrides BuildArch=arm
 aws cloudformation update-termination-protection --region eu-north-1 \
   --stack-name buldoz-bootstrap --enable-termination-protection
 ```
+
+## 2b. Cost budget (once, by hand)
+
+`AWS::Budgets::Budget` is not a CloudFormation type in every region
+(eu-north-1 refuses it), so the budget is made in the console; Budgets is
+global.
+
+1. Open [Billing and Cost Management → Budgets](https://us-east-1.console.aws.amazon.com/costmanagement/home#/budgets)
+   → **Create budget**.
+2. **Use a template (simplified)** → **Monthly cost budget**.
+3. *Budget name* **`buldoz-bootstrap-cost`** (the prefix puts it out of the
+   automation's reach: the ceiling and the deploy role deny every write on
+   `budget/buldoz-bootstrap-*`); *Budgeted amount* `20` (proposal);
+   *Email recipients*: your alert address.
+4. **Create budget**. It mails at 85 % and 100 % of the month's actual spend
+   and at 100 % forecast (the template's thresholds).
+
+## 2c. Read-only access for your tools (once)
+
+The stack creates the IAM user `buldoz-bootstrap-reader` (`ReadOnlyAccess`,
+`SignInLocalDevelopmentAccess`, secret values denied), with no password and
+no key. Root gives it console access and an MFA device by hand; the CLI then
+gets short-lived credentials from a browser sign-in (`aws login`), nothing
+long-lived on disk.
+
+1. [IAM → Users → `buldoz-bootstrap-reader`](https://us-east-1.console.aws.amazon.com/iam/home#/users/details/buldoz-bootstrap-reader?section=security_credentials)
+   → *Security credentials*:
+   - *Console access* → **Enable** → custom password (from your password
+     manager), *User must create a new password* unticked → *Enable*;
+   - *Multi-factor authentication (MFA)* → **Assign MFA device** → a passkey
+     or security key (the YubiKey) → register it.
+2. AWS CLI ≥ 2.32 (`aws login`); a distribution package may be older: the
+   official installer can go to `~/.local` without sudo.
+3. `~/.aws/config`:
+
+   ```ini
+   [profile buldoz-test]
+   region = eu-north-1
+   ```
+
+4. `aws login --profile buldoz-test`: the browser opens; sign in with the
+   account id, `buldoz-bootstrap-reader`, the password and the YubiKey. Check
+   with `aws sts get-caller-identity --profile buldoz-test`.
 
 ## 3. GitHub App (once)
 
@@ -168,8 +209,8 @@ change in `main.py` first.
   closed by the next green night.
 - A build that fails before its checkout (secret empty or wrong, GitHub
   down) reports nothing on GitHub: it is red in the CodeBuild history only.
-- The budget mails *BudgetEmail* at 80 % of the month's spend and at 100 %
-  forecast.
+- The budget (§ 2b) mails its recipients at 85 % and 100 % of the month's
+  spend and at 100 % forecast.
 
 ## Changing the infrastructure
 
@@ -180,8 +221,9 @@ change in `main.py` first.
   any other `CreateRole`), so no new role escapes it.
 - The schedule's time: `schedule` / `schedule_timezone` in `buldoz.toml`,
   merged to `main`.
-- The deploy flow (`deploy/buildspec.yml`), the ceiling, the deploy role, the
-  budget: `bootstrap.cfn.yaml` (keep `deploy/buildspec.yml`
+- The budget: in the console (§ 2b).
+- The deploy flow (`deploy/buildspec.yml`), the ceiling, the deploy role:
+  `bootstrap.cfn.yaml` (keep `deploy/buildspec.yml`
   embedded verbatim), then a stack update (§ 2).
 
 ## Checks
