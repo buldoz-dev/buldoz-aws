@@ -74,8 +74,11 @@ delete_steps:
 tags:  # whole-set API: tag/untag read, merge and put the full set
   replace: {op: PutBucketTagging, params: {Bucket: $id.BucketName, Tagging: {TagSet: $tags_kv}}}
   clear: {op: DeleteBucketTagging, params: *bucket}
-list:  # ListBuckets is account-wide: keep the instance's region (when the endpoint reports it)
-  call: {op: ListBuckets, items: Buckets}
+# ListBuckets is account-wide. Real AWS returns BucketRegion only when the request has a
+# parameter (nightly 12-15: without one every bucket of every region was read); BucketRegion
+# filters server-side there. Floci 2.6.0 ignores it and always reports BucketRegion: `where`.
+list:
+  call: {op: ListBuckets, params: {BucketRegion: $instance.region}, items: Buckets}
   where: "$!(item.BucketRegion) || item.BucketRegion == instance.region"
   identifier: {BucketName: $item.Name}
   created_at: $epoch(item.CreationDate)

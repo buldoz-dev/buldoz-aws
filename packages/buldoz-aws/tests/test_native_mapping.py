@@ -365,6 +365,26 @@ def test_optional_sub_resources_read_as_unset_but_a_gone_bucket_is_not_found(aws
     assert raised.value.code == "NoSuchBucket"
 
 
+def test_list_asks_for_the_instance_region_and_skips_other_regions(aws):
+    """Real AWS answers ``BucketRegion`` (and filters) only when ListBuckets has a
+    parameter; an endpoint that ignores it still has its buckets filtered by region."""
+    ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
+    s3 = aws.stub("s3")
+    s3.add_response("list_buckets", {"Buckets": [{"Name": "here", "BucketRegion": "eu-west-3"},
+                                                 {"Name": "there", "BucketRegion": "us-east-1"}]},
+                    {"BucketRegion": "eu-west-3"})
+    b = {"Bucket": "here"}
+    s3.add_response("head_bucket", {}, b)
+    s3.add_client_error("get_bucket_tagging", "NoSuchTagSet", http_status_code=404)
+    s3.add_client_error("get_public_access_block", "NoSuchPublicAccessBlockConfiguration", http_status_code=404)
+    s3.add_client_error("get_bucket_encryption", "ServerSideEncryptionConfigurationNotFoundError",
+                        http_status_code=404)
+    s3.add_response("get_bucket_versioning", {}, b)
+    s3.add_client_error("get_bucket_ownership_controls", "OwnershipControlsNotFoundError", http_status_code=404)
+    s3.add_client_error("get_object_lock_configuration", "ObjectLockConfigurationNotFoundError", http_status_code=404)
+    assert [f.identifier for f in driver.list_all(ctx)] == [{"BucketName": "here"}]
+
+
 def test_create_sends_location_and_tags_in_the_configuration(aws):
     ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
     aws.stub("s3").add_response("create_bucket", {}, {
