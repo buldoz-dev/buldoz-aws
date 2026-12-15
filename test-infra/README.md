@@ -8,7 +8,7 @@ Two layers:
 
 | Path | What | Changed by |
 |---|---|---|
-| `bootstrap.cfn.yaml` | CloudFormation stack `buldoz-bootstrap`: state bucket, **ceiling** (permissions boundary), read-only user `buldoz-bootstrap-reader`, deploy role + CodeBuild project `buldoz-bootstrap-deploy` + its log group, the GitHub App secret (empty), the budget: only what the automation must not change itself | the account owner, by hand, rarely |
+| `bootstrap.cfn.yaml` | CloudFormation stack `buldoz-bootstrap`: state bucket, **ceiling** (permissions boundary), read-only role `buldoz-bootstrap-reader`, deploy role + CodeBuild project `buldoz-bootstrap-deploy` + its log group, the GitHub App secret (empty), the budget: only what the automation must not change itself | the account owner, by hand, rarely |
 | `main.py`, `policies.py`, `buldoz.toml` | Buldoz stack `test-infra`: runner role (bounded by the ceiling) + policy, CodeBuild project `buldoz-nightly-aws` + log group, the nightly schedule `buldoz-nightly-deploy` + its role (the only one the ceiling lets start the deploy) | a merge to `main`; applied every night by the deploy job |
 | `deploy/buildspec.yml` | the deploy job: token → checkout → `deploy.py` (embedded in the template: a test keeps them equal) | with the template |
 | `deploy/deploy.py` | init the store (first run) → plan → refuse deletes/replaces → apply → GitHub status → start the nightly | a merge to `main` |
@@ -110,30 +110,32 @@ global.
 
 ## 2c. Read-only access for your tools (once)
 
-The stack creates the IAM user `buldoz-bootstrap-reader` (`ReadOnlyAccess`,
-`SignInLocalDevelopmentAccess`, secret values denied), with no password and
-no key. Root gives it console access and an MFA device by hand; the CLI then
-gets short-lived credentials from a browser sign-in (`aws login`), nothing
-long-lived on disk.
+Root signs in with `aws login` (AWS CLI ≥ 2.32; root needs no extra
+permission) only to obtain a session; the tools then work through the role
+`buldoz-bootstrap-reader` (`ReadOnlyAccess`, secret values denied; output
+`ReaderRoleArn`), so they can read but change nothing. No IAM user, no access
+key, nothing long-lived on disk (project accounts don't offer IAM users a
+console sign-in anyway).
 
-1. [IAM → Users → `buldoz-bootstrap-reader`](https://us-east-1.console.aws.amazon.com/iam/home#/users/details/buldoz-bootstrap-reader?section=security_credentials)
-   → *Security credentials*:
-   - *Console access* → **Enable** → custom password (from your password
-     manager), *User must create a new password* unticked → *Enable*;
-   - *Multi-factor authentication (MFA)* → **Assign MFA device** → a passkey
-     or security key (the YubiKey) → register it.
-2. AWS CLI ≥ 2.32 (`aws login`); a distribution package may be older: the
-   official installer can go to `~/.local` without sudo.
-3. `~/.aws/config`:
+1. `~/.aws/config`:
 
    ```ini
+   [profile buldoz-root]
+   region = eu-north-1
+
    [profile buldoz-test]
+   role_arn = arn:aws:iam::<account id>:role/buldoz-bootstrap-reader
+   source_profile = buldoz-root
    region = eu-north-1
    ```
 
-4. `aws login --profile buldoz-test`: the browser opens; sign in with the
-   account id, `buldoz-bootstrap-reader`, the password and the YubiKey. Check
-   with `aws sts get-caller-identity --profile buldoz-test`.
+2. `aws login --profile buldoz-root`: the browser opens; sign in as root
+   (email, password, MFA).
+3. Use `--profile buldoz-test` for everything; check with
+   `aws sts get-caller-identity --profile buldoz-test` (an
+   `assumed-role/buldoz-bootstrap-reader/…` ARN).
+4. `aws logout --profile buldoz-root` when done: the root session is the one
+   thing on disk that could change the account.
 
 ## 3. GitHub App (once)
 

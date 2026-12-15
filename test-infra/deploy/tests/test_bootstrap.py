@@ -267,14 +267,15 @@ def test_outputs(template):
         template["Outputs"])
 
 
-def test_the_reader_user_reads_and_holds_no_credential(template):
+def test_the_reader_role_only_reads(template):
     resources = template["Resources"]
-    user = resources["ReaderUser"]["Properties"]
-    assert user["UserName"] == "buldoz-bootstrap-reader"
-    assert "LoginProfile" not in user  # console access is enabled by root, by hand
-    assert not any(r["Type"] in {"AWS::IAM::AccessKey", "AWS::IAM::LoginProfile"} for r in resources.values())
-    assert sorted(sub(arn).rsplit("/", 1)[1] for arn in user["ManagedPolicyArns"]) == [
-        "ReadOnlyAccess", "SignInLocalDevelopmentAccess"]
-    (policy,) = user["Policies"]
+    assert not any(r["Type"] in {"AWS::IAM::User", "AWS::IAM::AccessKey", "AWS::IAM::LoginProfile"}
+                   for r in resources.values())
+    role = resources["ReaderRole"]["Properties"]
+    assert role["RoleName"] == "buldoz-bootstrap-reader"  # under both hands-off denies
+    (trust,) = role["AssumeRolePolicyDocument"]["Statement"]
+    assert sub(trust["Principal"]["AWS"]).endswith(":root") and trust["Action"] == "sts:AssumeRole"
+    assert [sub(arn).rsplit("/", 1)[1] for arn in role["ManagedPolicyArns"]] == ["ReadOnlyAccess"]
+    (policy,) = role["Policies"]
     (deny,) = policy["PolicyDocument"]["Statement"]
     assert deny["Effect"] == "Deny" and "secretsmanager:GetSecretValue" in deny["Action"]

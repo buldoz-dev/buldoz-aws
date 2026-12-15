@@ -400,17 +400,26 @@ Resources:
       Name: buldoz-bootstrap/github-app
       Description: 'GitHub App of buldoz-dev, JSON {"app_id", "installation_id", "private_key"}; value set by hand'
 
-  # ---- Read-only access for the owner's tools (`aws login`, AWS CLI >= 2.32), so
-  # logs, state and leftovers can be read without root. No access key and no
-  # console password in here: root enables console access and assigns the MFA
-  # device by hand (README § 2c), so the template holds no secret.
-  ReaderUser:
-    Type: AWS::IAM::User
+  # ---- Read-only access for the owner's tools: root signs in with `aws login`
+  # (AWS CLI >= 2.32) only to obtain a session, and the tools work through this
+  # role (profile role_arn + source_profile, README § 2c), so they can read logs,
+  # state and leftovers but change nothing. Trust: principals of this account; the
+  # ceiling and the deploy role both deny every action on role/buldoz-bootstrap-*,
+  # so in practice only root assumes it.
+  ReaderRole:
+    Type: AWS::IAM::Role
     Properties:
-      UserName: buldoz-bootstrap-reader
+      RoleName: buldoz-bootstrap-reader
+      Description: Read-only access for the owner's tools (assumed from a root aws login session)
+      MaxSessionDuration: 14400
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"}
+            Action: sts:AssumeRole
       ManagedPolicyArns:
         - !Sub arn:${AWS::Partition}:iam::aws:policy/ReadOnlyAccess
-        - !Sub arn:${AWS::Partition}:iam::aws:policy/SignInLocalDevelopmentAccess
       Policies:
         - PolicyName: no-secret-values
           PolicyDocument:
@@ -433,9 +442,9 @@ Outputs:
     Value: !Ref Ceiling
   DeployProject:
     Value: !Ref DeployProject
-  ReaderUser:
-    Description: Read-only IAM user for aws login (README § 2c)
-    Value: !Ref ReaderUser
+  ReaderRoleArn:
+    Description: Read-only role for the owner's tools (README § 2c)
+    Value: !GetAtt ReaderRole.Arn
   GitHubAppSecretArn:
     Value: !Ref GitHubAppSecret
   GitHubAppSecretName:
