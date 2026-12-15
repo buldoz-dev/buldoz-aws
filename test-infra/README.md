@@ -8,16 +8,18 @@ Two layers:
 
 | Path | What | Changed by |
 |---|---|---|
-| `bootstrap.cfn.yaml` | CloudFormation stack `buldoz-bootstrap`: state bucket, **ceiling** (permissions boundary), deploy role + CodeBuild project `buldoz-bootstrap-deploy` + its log group, the nightly schedule, the GitHub App secret (empty), the budget | the account owner, by hand, rarely |
-| `main.py`, `policies.py`, `buldoz.toml` | Buldoz stack `test-infra`: runner role (bounded by the ceiling) + policy, CodeBuild project `buldoz-nightly-aws` + log group | a merge to `main`; applied every night by the deploy job |
+| `bootstrap.cfn.yaml` | CloudFormation stack `buldoz-bootstrap`: state bucket, **ceiling** (permissions boundary), deploy role + CodeBuild project `buldoz-bootstrap-deploy` + its log group, the GitHub App secret (empty), the budget: only what the automation must not change itself | the account owner, by hand, rarely |
+| `main.py`, `policies.py`, `buldoz.toml` | Buldoz stack `test-infra`: runner role (bounded by the ceiling) + policy, CodeBuild project `buldoz-nightly-aws` + log group, the nightly schedule `buldoz-nightly-deploy` + its role (the only one the ceiling lets start the deploy) | a merge to `main`; applied every night by the deploy job |
 | `deploy/buildspec.yml` | the deploy job: token → checkout → `deploy.py` (embedded in the template: a test keeps them equal) | with the template |
 | `deploy/deploy.py` | init the store (first run) → plan → refuse deletes/replaces → apply → GitHub status → start the nightly | a merge to `main` |
 | `nightly/buildspec.yml` | the nightly job: token → checkout → tests → sweep → report | a merge to `main` |
 | `nightly/sweep.py`, `nightly/report.py` | cleanup by ownership tags; status `nightly-aws` + one issue per failure streak | a merge to `main` |
 
-Every night: the schedule starts `buldoz-bootstrap-deploy`, which applies
-`test-infra` from `main` and, if that worked, starts `buldoz-nightly-aws` on
-the same commit.
+Every night: the schedule `buldoz-nightly-deploy` (02:30 Europe/Paris, set
+in `buldoz.toml` as `schedule` / `schedule_timezone`) starts
+`buldoz-bootstrap-deploy`, which applies `test-infra` from `main` and, if that
+worked, starts `buldoz-nightly-aws` on the same commit. The schedule belongs
+to `test-infra`, so the very first deploy is started by hand (§ 5).
 
 The owner signs in as **root** (no SSO, no IAM user), so everything below is
 done in the AWS console; nothing needs credentials on the laptop, nor
@@ -55,8 +57,6 @@ From your local buldoz-aws checkout (the template is never published):
 3. *Specify stack details*: stack name **`buldoz-bootstrap`**. Parameters:
    - *BudgetEmail*: the address for the budget alerts (required);
    - *BudgetUsd*: `20` (proposal) — monthly budget of the account;
-   - *ScheduleExpression* `cron(30 2 * * ? *)` and *ScheduleTimezone*
-     `Europe/Paris`: when the nightly deploy + run starts;
    - *GitHubOwner* `buldoz-dev`, *ProviderRepo* `buldoz-aws`, *EngineRepo*
      `buldoz`: keep;
    - *BuildArch* `x86`: keep (proposal; `arm` is cheaper where CodeBuild
@@ -142,7 +142,7 @@ aws cloudformation update-termination-protection --region eu-north-1 \
 
 1. Open [CodeBuild → `buldoz-bootstrap-deploy` (eu-north-1)](https://eu-north-1.console.aws.amazon.com/codesuite/codebuild/projects/buldoz-bootstrap-deploy/history?region=eu-north-1)
    → **Start build** (top right).
-2. The first build creates everything in `test-infra` (`applied: 4 create`)
+2. The first build creates everything in `test-infra` (`applied: 7 create`, including the schedule that starts every later deploy)
    and ends with `nightly started: buldoz-nightly-aws:1`.
 
 A plan that deletes or replaces something is refused (proposal). When that is
@@ -178,8 +178,10 @@ change in `main.py` first.
   The ceiling caps whatever the runner policy says, and every role the
   runner or the tests create must carry it as boundary (the ceiling refuses
   any other `CreateRole`), so no new role escapes it.
+- The schedule's time: `schedule` / `schedule_timezone` in `buldoz.toml`,
+  merged to `main`.
 - The deploy flow (`deploy/buildspec.yml`), the ceiling, the deploy role, the
-  schedule, the budget: `bootstrap.cfn.yaml` (keep `deploy/buildspec.yml`
+  budget: `bootstrap.cfn.yaml` (keep `deploy/buildspec.yml`
   embedded verbatim), then a stack update (§ 2).
 
 ## Checks

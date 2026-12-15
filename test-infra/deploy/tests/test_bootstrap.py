@@ -117,8 +117,7 @@ def test_state_bucket(template):
 def test_every_bootstrap_name_carries_the_prefix(template):
     names = {
         "StateBucket": "BucketName", "Ceiling": "ManagedPolicyName", "DeployRole": "RoleName",
-        "DeployLogs": "LogGroupName", "DeployProject": "Name", "SchedulerRole": "RoleName",
-        "DeploySchedule": "Name", "GitHubAppSecret": "Name"}
+        "DeployLogs": "LogGroupName", "DeployProject": "Name", "GitHubAppSecret": "Name"}
     for logical, key in names.items():
         name = sub(template["Resources"][logical]["Properties"][key])
         assert name.lstrip("/").removeprefix("buldoz/").startswith("buldoz-bootstrap"), (logical, name)
@@ -184,10 +183,21 @@ def test_the_ceiling_cannot_be_changed_by_what_it_bounds(template, ceiling):
 
 def test_ceiling_keeps_the_bootstrap_out_of_reach(ceiling):
     hands_off = ceiling["HandsOffTheBootstrap"]
-    assert hands_off["NotAction"] == ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
+    assert hands_off["NotAction"] == ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret",
+                                      "codebuild:StartBuild"]
     assert _bootstrap_resources(hands_off) == {
         "cloudformation", "s3", "iam", "codebuild", "logs", "scheduler", "secretsmanager", "budgets"}
     assert all("buldoz-bootstrap" in sub(r) or "${AWS::StackName}" in sub(r) for r in hands_off["Resource"])
+
+
+def test_only_test_infras_scheduler_role_starts_the_deploy(template, ceiling):
+    deny = ceiling["OnlyTheScheduleStartsTheDeploy"]
+    assert deny["Effect"] == "Deny" and deny["Action"] == "codebuild:StartBuild"
+    assert sub(deny["Resource"]).endswith(":project/buldoz-bootstrap-*")
+    (principal,) = deny["Condition"]["ArnNotEquals"]["aws:PrincipalArn"].values()
+    assert principal.endswith(":role/buldoz-test/buldoz-nightly-scheduler")
+    assert not any(r["Type"] == "AWS::Scheduler::Schedule" for r in template["Resources"].values())
+    assert not {"ScheduleExpression", "ScheduleTimezone"} & set(template["Parameters"])
 
 
 def test_deploy_creates_roles_only_with_the_ceiling(deploy):

@@ -81,3 +81,11 @@ def test_roles_the_tests_create_carry_the_ceiling():
     bounded = {s["Sid"]: s for s in doc()["Statement"]}["TestRolesBounded"]
     assert bounded["Effect"] == "Deny" and bounded["Action"] == "iam:CreateRole"
     assert bounded["Condition"] == {"StringNotEquals": {"iam:PermissionsBoundary": CEILING}}
+
+
+def test_the_scheduler_only_starts_the_deploy():
+    document = policies.scheduler_policy(account="123456789012", region="eu-north-1")
+    (statement,) = document["Statement"]
+    assert statement["Effect"] == "Allow" and statement["Action"] == "codebuild:StartBuild"
+    assert statement["Resource"] == "arn:aws:codebuild:eu-north-1:123456789012:project/buldoz-bootstrap-deploy"
+    assert policies.SCHEDULER_ROLE.startswith(policies.INFRA + "-")  # under the runner's hands-off deny

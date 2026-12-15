@@ -3,17 +3,25 @@ each new family of AWS types under test, applied every night by the bootstrap's
 deploy project (bootstrap.cfn.yaml, deploy/) before the run itself.
 
     bootstrap (CloudFormation, by hand)        test-infra (this program, by the deploy job)
-    schedule ─▶ deploy project ─ bdz apply ──▶ runner role (/buldoz-test/, bounded by the ceiling)
-                    │                          runner policy (policies.py)
-                    └─ StartBuild ───────────▶ nightly project (nightly/buildspec.yml) + log group
+                                               schedule + its role (02:30) ─┐
+    deploy project ◀──────── StartBuild ────────────────────────────────────┘
+        │ bdz apply ─────────────────────────▶ runner role (/buldoz-test/, bounded by the ceiling)
+        │                                      runner policy (policies.py)
+        └─ StartBuild ───────────────────────▶ nightly project (nightly/buildspec.yml) + log group
+
+The first deploy is started by hand (README § 5): it creates the schedule,
+which starts every later one.
 
 Config, all text (BULDOZ_CONFIG_*, set by the deploy project from the bootstrap):
 ``aws:account``, ``aws:region`` (the account's region), ``build_arch``
 (``x86`` | ``arm``, default x86), ``ceiling_arn`` (the
-permissions boundary), ``github_app_secret_arn``. Store: ``BULDOZ_STORE`` =
+permissions boundary), ``github_app_secret_arn``; optional ``schedule``
+(default ``cron(30 2 * * ? *)``) and ``schedule_timezone`` (default
+``Europe/Paris``), set in buldoz.toml. Store: ``BULDOZ_STORE`` =
 the bootstrap's StoreUrl output.
 """
 
+import json
 from pathlib import Path
 
 import policies
@@ -71,6 +79,30 @@ project = aws.codebuild.Project(
                                            {"name": "BULDOZ_TEST_ROLE_BOUNDARY", "value": ceiling}]},
     logs_config={"cloud_watch_logs": {"status": "ENABLED", "group_name": logs.log_group_name}},
 )
+
+# ---- the nightly trigger: starts the bootstrap's deploy job, which applies this
+# stack and then starts the nightly run. The ceiling lets only this role start the
+# deploy (bootstrap.cfn.yaml, OnlyTheScheduleStartsTheDeploy).
+schedule_name = f"{name}-deploy"
+scheduler = aws.iam.Role(
+    "scheduler", role_name=policies.SCHEDULER_ROLE, path=policies.ROLE_PATH, permissions_boundary=ceiling,
+    assume_role_policy_document=policies.trust(
+        "scheduler.amazonaws.com", account,
+        # Scheduler sets the schedule GROUP as source (its docs: never a schedule's ARN)
+        source_arn=f"arn:aws:scheduler:{region}:{account}:schedule-group/default"),
+    description="starts the nightly deploy of test-infra (EventBridge Scheduler)")
+aws.iam.ManagedPolicy("scheduler-policy", managed_policy_name=policies.SCHEDULER_ROLE, path=policies.ROLE_PATH,
+                      description="start the bootstrap's deploy job; see test-infra/policies.py",
+                      policy_document=policies.scheduler_policy(account=account, region=region),
+                      roles=[scheduler.role_name])
+aws.scheduler.Schedule(
+    "deploy", name=schedule_name,
+    description="nightly deploy of test-infra, then the real-AWS run of buldoz-aws",
+    schedule_expression=config.get("schedule") or "cron(30 2 * * ? *)",
+    schedule_expression_timezone=config.get("schedule_timezone") or "Europe/Paris",
+    flexible_time_window={"mode": "FLEXIBLE", "maximum_window_in_minutes": 30},
+    target={"arn": "arn:aws:scheduler:::aws-sdk:codebuild:startBuild", "role_arn": scheduler.arn,
+            "input": json.dumps({"ProjectName": policies.DEPLOY_PROJECT})})
 
 export("project", project_name)
 export("runner_role", runner.arn)

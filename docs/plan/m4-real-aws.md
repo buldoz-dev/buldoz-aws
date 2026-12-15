@@ -23,7 +23,8 @@ secret on the laptop):
 ```
 bootstrap.cfn.yaml — CloudFormation stack buldoz-bootstrap, by hand in the console, rarely
   state bucket · ceiling (permissions boundary) · deploy role · GitHub App secret (empty) · budget
-  EventBridge Scheduler (02:30 Europe/Paris) ──StartBuild──▶ CodeBuild buldoz-bootstrap-deploy
+  CodeBuild buldoz-bootstrap-deploy ◀──StartBuild── schedule buldoz-nightly-deploy (test-infra, 02:30
+                                     Europe/Paris; the first deploy by hand)
     role buldoz-bootstrap-deploy
     1. GitHub App key → installation token (contents:read); clone buldoz-aws main + buldoz at BULDOZ_REV
     2. deploy.py: bdz state init (first run) → bdz plan --out → guard → bdz apply <plan file>
@@ -34,6 +35,8 @@ bootstrap.cfn.yaml — CloudFormation stack buldoz-bootstrap, by hand in the con
 test-infra/ — Buldoz stack test-infra, applied by step 2
   runner role /buldoz-test/buldoz-nightly-runner (boundary: the ceiling) + policy (policies.py)
   CodeBuild buldoz-nightly-aws (nightly/buildspec.yml) + log group
+  schedule buldoz-nightly-deploy + role /buldoz-test/buldoz-nightly-scheduler (boundary: the ceiling,
+    which denies StartBuild of the deploy project to every other principal)
     1. token → clone buldoz-aws at PROVIDER_REF + buldoz at BULDOZ_REV; uv sync --locked
     2. pytest conformance/aws with BULDOZ_TEST_REAL_AWS=1   → results.xml
     3. sweep.py: rebuild + destroy every test stack still tagged → sweep.json
@@ -239,14 +242,18 @@ reduced to its state bucket, which deletes the rest.
   capability, termination protection) completes; every resource is created
   with its properties (bucket encryption/versioning/public-access block and
   policy, ceiling, roles and trust, project with its environment and the
-  buildspec byte for byte, schedule, log group retention, secret) except the
+  buildspec byte for byte, log group retention, secret) except the
   budget, which Floci stubs; Floci ignores `Rules` (an eu-north-1 stack is
   not refused) and puts `{}` in the secret CloudFormation creates without a
   value (real AWS: no version). Then `deploy.py --no-report` with the
   outputs as config, on the bucket the stack created: first run `state init`
   + `applied: 4 create` (runner under `/buldoz-test/` with the ceiling as
   boundary and its project-bound trust, policy at
-  `policy/buldoz-test/buldoz-nightly-runner`, project, log group), second run
+  `policy/buldoz-test/buldoz-nightly-runner`, project, log group); since the
+  schedule moved into test-infra (12-15, ARM machines): `applied: 7 create`, the
+  schedule `buldoz-nightly-deploy` targeting the deploy project through
+  `role/buldoz-test/buldoz-nightly-scheduler` (ceiling as boundary, trust on
+  `schedule-group/default`), second run
   `no changes`, `StartBuild` of the nightly with `PROVIDER_REF`; a renamed
   log group is refused by the guard (`replace.create logs; replace.delete
   logs`), a changed runner path by `plan.protected`. IAM policies are not
@@ -259,7 +266,7 @@ To check against the price list before relying on it:
 
 | Item | Estimate / month |
 |---|---|
-| CodeBuild general1.small (x86 by default, `BuildArch`; ARM not confirmed in eu-north-1), ~20 min nightly + ~3 min deploy × 30 nights | ~700 min × ~$0.005 ≈ **$3.5** (ARM ≈ $2.4), partly free tier |
+| CodeBuild general1.small (`BuildArch`; ARM listed for eu-north-1: $0.00365/min there vs $0.005 x86, public price list 12-15), ~20 min nightly + ~3 min deploy × 30 nights | ~700 min × ~$0.005 ≈ **$3.5** (ARM ≈ $2.4), partly free tier |
 | Resources under test (VPC, SG, SQS, IAM: free; S3: cents), minutes each | < $0.10 |
 | Secrets Manager, 1 secret | $0.40 |
 | CloudWatch Logs (30-day retention, a few MB per night) | < $0.10 |
