@@ -63,8 +63,20 @@ class FakeBdz:
 
 
 def run(bdz, s3=None, **kwargs):
+    kwargs.setdefault("bundle", lambda: Path("/bundle"))
     return deploy.deploy(bdz=["bdz"], s3=s3 or FakeS3(3), store_url=STORE, run=bdz, log=lambda _: None,
                          **kwargs)
+
+
+def test_the_bundle_is_built_first_and_a_failed_build_stops_the_deploy():
+    def broken():
+        raise RuntimeError("the registry build gives sha256:x, the report records sha256:y")
+
+    bdz = FakeBdz([("create", "runner")])
+    with pytest.raises(deploy.DeployFailed) as failed:
+        run(bdz, bundle=broken)
+    assert failed.value.stage == "bundle" and "sha256:y" in failed.value.message
+    assert bdz.commands == []  # nothing ran: no init, no plan
 
 
 def test_first_run_initialises_the_store_with_the_fixed_id():
