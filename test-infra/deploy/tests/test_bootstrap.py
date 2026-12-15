@@ -121,7 +121,9 @@ def test_every_bootstrap_name_carries_the_prefix(template):
     for logical, key in names.items():
         name = sub(template["Resources"][logical]["Properties"][key])
         assert name.lstrip("/").removeprefix("buldoz/").startswith("buldoz-bootstrap"), (logical, name)
-    assert template["Resources"]["CostBudget"]["Properties"]["Budget"]["BudgetName"].startswith("buldoz-bootstrap")
+    # No AWS::Budgets::Budget: not a CloudFormation type in every region (refused in
+    # eu-north-1, 12-15); the budget is made by hand (README § 2b), under the same prefix.
+    assert not any(r["Type"].startswith("AWS::Budgets::") for r in template["Resources"].values())
 
 
 def test_the_secret_value_is_never_managed(template):
@@ -263,3 +265,17 @@ def test_deploy_project_feeds_the_program(template):
 def test_outputs(template):
     assert {"StateBucket", "StoreUrl", "CeilingArn", "DeployProject", "GitHubAppSecretArn"} <= set(
         template["Outputs"])
+
+
+def test_the_reader_role_only_reads(template):
+    resources = template["Resources"]
+    assert not any(r["Type"] in {"AWS::IAM::User", "AWS::IAM::AccessKey", "AWS::IAM::LoginProfile"}
+                   for r in resources.values())
+    role = resources["ReaderRole"]["Properties"]
+    assert role["RoleName"] == "buldoz-bootstrap-reader"  # under both hands-off denies
+    (trust,) = role["AssumeRolePolicyDocument"]["Statement"]
+    assert sub(trust["Principal"]["AWS"]).endswith(":root") and trust["Action"] == "sts:AssumeRole"
+    assert [sub(arn).rsplit("/", 1)[1] for arn in role["ManagedPolicyArns"]] == ["ReadOnlyAccess"]
+    (policy,) = role["Policies"]
+    (deny,) = policy["PolicyDocument"]["Statement"]
+    assert deny["Effect"] == "Deny" and "secretsmanager:GetSecretValue" in deny["Action"]

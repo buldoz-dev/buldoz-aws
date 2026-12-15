@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   buldoz-aws test account bootstrap (test-infra/README.md): state bucket, ceiling
   (permissions boundary), deploy role + CodeBuild project, GitHub App secret
-  (empty), cost budget. Deployed by hand, rarely; everything
+  (empty). Deployed by hand, rarely; everything
   else is the Buldoz stack test-infra, applied by the deploy project.
 
 # Names are fixed: every bootstrap resource starts with "buldoz-bootstrap" so the
@@ -13,21 +13,10 @@ Description: >-
 Metadata:
   AWS::CloudFormation::Interface:
     ParameterGroups:
-      - Label: {default: Cost guard}
-        Parameters: [BudgetEmail, BudgetUsd]
       - Label: {default: GitHub}
         Parameters: [GitHubOwner, ProviderRepo, EngineRepo]
 
 Parameters:
-  BudgetEmail:
-    Type: String
-    Description: Address receiving the budget alerts (80 % actual, 100 % forecast).
-    AllowedPattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
-  BudgetUsd:
-    Type: Number
-    Default: 20
-    MinValue: 1
-    Description: Monthly cost budget of the account, USD (proposal 20).
   GitHubOwner:
     Type: String
     Default: buldoz-dev
@@ -161,6 +150,7 @@ Resources:
               - !Sub arn:${AWS::Partition}:s3:::buldoz-bootstrap-*
               - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/buldoz-bootstrap-*
               - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/buldoz-bootstrap-*
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:user/buldoz-bootstrap-*
               - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/buldoz-bootstrap-*
               - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/buldoz/buldoz-bootstrap-*
               - !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/*/buldoz-bootstrap-*
@@ -276,7 +266,8 @@ Resources:
                          iam:CreateUser, iam:CreateAccessKey]
                 Resource: "*"
               # The bootstrap is used, never changed: itself, the ceiling, the deploy
-              # project, the bucket and its policy, the secret and its policy, the budget.
+              # project, the bucket and its policy, the secret and its policy, the budget
+              # (created by hand in the console: README § 2b).
               - Sid: HandsOffTheBootstrap
                 Effect: Deny
                 NotAction: [s3:GetObject, s3:PutObject, s3:DeleteObject, s3:ListBucket,
@@ -289,6 +280,7 @@ Resources:
                   - !Sub arn:${AWS::Partition}:s3:::buldoz-bootstrap-*
                   - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/buldoz-bootstrap-*
                   - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/buldoz-bootstrap-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:user/buldoz-bootstrap-*
                   - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/buldoz-bootstrap-*
                   - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/buldoz/buldoz-bootstrap-*
                   - !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/*/buldoz-bootstrap-*
@@ -408,22 +400,37 @@ Resources:
       Name: buldoz-bootstrap/github-app
       Description: 'GitHub App of buldoz-dev, JSON {"app_id", "installation_id", "private_key"}; value set by hand'
 
-  # ---- Cost guard: mail at 80 % of the month's actual spend and at 100 % forecast.
-  CostBudget:
-    Type: AWS::Budgets::Budget
+  # ---- Read-only access for the owner's tools: root signs in with `aws login`
+  # (AWS CLI >= 2.32) only to obtain a session, and the tools work through this
+  # role (profile role_arn + source_profile, README § 2c), so they can read logs,
+  # state and leftovers but change nothing. Trust: principals of this account; the
+  # ceiling and the deploy role both deny every action on role/buldoz-bootstrap-*,
+  # so in practice only root assumes it.
+  ReaderRole:
+    Type: AWS::IAM::Role
     Properties:
-      Budget:
-        BudgetName: buldoz-bootstrap-cost
-        BudgetType: COST
-        TimeUnit: MONTHLY
-        BudgetLimit: {Amount: !Ref BudgetUsd, Unit: USD}
-      NotificationsWithSubscribers:
-        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80,
-                         ThresholdType: PERCENTAGE}
-          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref BudgetEmail}]
-        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100,
-                         ThresholdType: PERCENTAGE}
-          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref BudgetEmail}]
+      RoleName: buldoz-bootstrap-reader
+      Description: Read-only access for the owner's tools (assumed from a root aws login session)
+      MaxSessionDuration: 14400
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/ReadOnlyAccess
+      Policies:
+        - PolicyName: no-secret-values
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # ReadOnlyAccess already leaves these out; the deny keeps it so.
+              - Sid: NoSecretValues
+                Effect: Deny
+                Action: [secretsmanager:GetSecretValue, ssm:GetParameter, ssm:GetParameters,
+                         ssm:GetParametersByPath]
+                Resource: "*"
 
 Outputs:
   StateBucket:
@@ -435,6 +442,9 @@ Outputs:
     Value: !Ref Ceiling
   DeployProject:
     Value: !Ref DeployProject
+  ReaderRoleArn:
+    Description: Read-only role for the owner's tools (README § 2c)
+    Value: !GetAtt ReaderRole.Arn
   GitHubAppSecretArn:
     Value: !Ref GitHubAppSecret
   GitHubAppSecretName:

@@ -22,7 +22,8 @@ secret on the laptop):
 
 ```
 bootstrap.cfn.yaml — CloudFormation stack buldoz-bootstrap, by hand in the console, rarely
-  state bucket · ceiling (permissions boundary) · deploy role · GitHub App secret (empty) · budget
+  state bucket · ceiling (permissions boundary) · deploy role · GitHub App secret (empty)
+console, by hand: budget buldoz-bootstrap-cost (AWS::Budgets::Budget is refused by CloudFormation in eu-north-1)
   CodeBuild buldoz-bootstrap-deploy ◀──StartBuild── schedule buldoz-nightly-deploy (test-infra, 02:30
                                      Europe/Paris; the first deploy by hand)
     role buldoz-bootstrap-deploy
@@ -184,8 +185,8 @@ Trust policies are bound to the account (`aws:SourceAccount`) and, for the
 deploy and runner roles, to their CodeBuild project (`aws:SourceArn`). The
 GitHub tokens are narrowed per use (`contents:read` for the checkout;
 `statuses`+`issues` on buldoz-aws only for the reports), never on a command
-line or in a log. The account id and the budget address are template
-parameters or pseudo parameters, never committed.
+line or in a log. The account id is a pseudo parameter and the budget address
+lives only in the console budget: neither is committed.
 
 ## Bootstrap and deploy
 
@@ -273,12 +274,13 @@ To check against the price list before relying on it:
 | Scheduler, Budgets (2 free), S3 state | ~$0 |
 | **Total** | **~$3** |
 
-◆ Budget cap: template parameter `BudgetUsd`, default **20 USD**; e-mail at 80 % actual and
+◆ Budget cap: **20 USD**, made by hand in the console (README § 2b; CloudFormation refuses
+`AWS::Budgets::Budget` in eu-north-1); the console template mails at 85 % and 100 % actual and
 100 % forecast.
 
 ## Proposals (◆)
 
-1. Budget cap 20 USD (template parameter `BudgetUsd`).
+1. Budget cap 20 USD (console, README § 2b).
 2. Sweep failures and leftovers make the night red.
 3. Floci-only tests skipped on real AWS (list above; `test_role_boundary`
    joins it: the runner may not create the boundary policies).
