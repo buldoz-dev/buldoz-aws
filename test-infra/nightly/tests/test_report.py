@@ -177,6 +177,17 @@ def test_sweep_leftovers_turn_a_passing_night_red(tmp_path):
     assert "arn:aws:sqs:eu-west-1:1:jobs" in gh.issues[outcome["issue"]]["body"]
 
 
+def test_sweep_listing_errors_turn_a_passing_night_red(tmp_path):
+    path = sweep_file(tmp_path)
+    data = json.loads(path.read_text())
+    data["errors"] = [{"call": "iam:ListRoleTags", "resource": "worker-bdzt1", "code": "AccessDenied", "message": "no"}]
+    path.write_text(json.dumps(data))
+    gh = FakeGitHub()
+    outcome = run(gh, tmp_path, sweep=path)
+    assert not outcome["green"] and "sweep: 1 failure(s)" in outcome["summary"]
+    assert "listing: iam:ListRoleTags worker-bdzt1: AccessDenied" in gh.issues[outcome["issue"]]["body"]
+
+
 def test_long_listings_are_cut(tmp_path):
     gh = FakeGitHub()
     outcome = run(gh, tmp_path, failures=report.MAX_LISTED + 5)

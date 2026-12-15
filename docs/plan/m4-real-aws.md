@@ -101,12 +101,14 @@ swept yet).
 
 ## Sweep
 
-`sweep.py` lists the tagging API (and IAM roles under `/buldoz-test/`, which
-the tagging API does not cover) for `buldoz:managed-by=buldoznightlytests22222222`, groups by
+`sweep.py` lists the tagging API (and IAM roles under `/buldoz-test/` but
+test-infra's own `buldoz-nightly-*`, which the tagging API does not cover) for
+`buldoz:managed-by=buldoznightlytests22222222`, groups by
 `buldoz:stack`, and for each stack writes a throwaway project declaring only
 the AWS backend, runs `bdz state init --store-id buldoznightlytests22222222`,
 `bdz state rebuild`, `bdz apply --destroy --yes`, then lists again. What is
-still there is reported as left over. The sweep is Buldoz's own
+still there is reported as left over; a call that fails while listing is
+recorded (`errors`, a red night) and the sweep goes on. The sweep is Buldoz's own
 ownership-and-rebuild model used for cleanup: a leftover means a delete or a
 rebuild bug. Tested on Floci (`test-infra/nightly/tests/test_sweep.py`).
 

@@ -54,6 +54,40 @@ def test_discover_groups_by_stack_across_pages_and_iam():
     assert tagging.calls[0]["TagFilters"] == [{"Key": "buldoz:managed-by", "Values": [STORE]}]
 
 
+def test_discover_records_a_denied_call_and_goes_on():
+    """12-15 night: one AccessDenied (the runner's own role) crashed the sweep.
+    test-infra's roles are skipped; any other failed call is recorded, the rest found."""
+    from botocore.exceptions import ClientError
+
+    class DenyingIam(FakeIam):
+        def list_role_tags(self, RoleName):  # noqa: N803
+            assert not RoleName.startswith("buldoz-nightly-"), "test-infra's roles are not read"
+            if RoleName == "w2":
+                raise ClientError({"Error": {"Code": "AccessDenied", "Message": "denied"}}, "ListRoleTags")
+            return super().list_role_tags(RoleName)
+
+    class FailingTagging:
+        def get_resources(self, **kwargs):
+            raise ClientError({"Error": {"Code": "ThrottlingException", "Message": "slow"}}, "GetResources")
+
+    iam = DenyingIam([{"RoleName": "buldoz-nightly-runner", "Arn": "arn:role/r"},
+                      {"RoleName": "w1", "Arn": "arn:role/w1"}, {"RoleName": "w2", "Arn": "arn:role/w2"}],
+                     {"w1": {"buldoz:managed-by": STORE, "buldoz:stack": "net-b"}})
+    errors = []
+    assert sweep.discover(FailingTagging(), iam, STORE, errors) == {"net-b": ["arn:role/w1"]}
+    assert [(e["call"], e["resource"], e["code"]) for e in errors] == [
+        ("tag:GetResources", "", "ThrottlingException"), ("iam:ListRoleTags", "w2", "AccessDenied")]
+
+
+def test_a_stack_whose_command_cannot_run_fails_alone(tmp_path):
+    def run(command, cwd):
+        raise sweep.subprocess.TimeoutExpired(command, 1800)
+
+    out = sweep.sweep_stack("net-x", store_id=STORE, account="000000000000", region="eu-west-3", bundle="/b",
+                            bdz=["bdz"], workdir=tmp_path, run=run)
+    assert out["failed_at"] == "init" and "TimeoutExpired" in out["steps"]["init"]["stderr"]
+
+
 def test_sweep_stops_a_stack_at_the_first_failed_step(tmp_path):
     class Proc:
         def __init__(self, code):
