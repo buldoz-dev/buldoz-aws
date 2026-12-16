@@ -254,6 +254,13 @@ Archive of 2026-12-14 (eu-west-1, sha256 `238c1379…abaff3`, 1,808 schemas):
    answers `by_owner` from the Resource Groups Tagging API
    (`GetResources` filtered on the store marker: one paged call for every
    service, ARNs of our objects only), then reads those objects.
+   **Done (12-16)** as the engine's `owned_types` (05, ◆ proposal, engine
+   71c39d4): `buldoz_aws/tagindex.py` maps the ARNs `GetResources` returns to
+   type groups (the IAM prefix of each schema's tagging permissions) and
+   declares complete every regional type GetResources documents; the engine
+   lists only those types plus the uncovered ones (IAM, Auto Scaling, global
+   services), concurrently. Floci, network.py: 1,027 listings / ~60 s → 73 /
+   ~12 s. Off by default on an emulator (`BULDOZ_AWS_OWNED_TYPES`).
 3. **Retry of a FAILED operation.** A Cloud Control operation that FAILED
    with a retryable class (`Throttling`, `NetworkFailure`…) is retried by the
    engine by polling the same token again, which answers FAILED again (M3

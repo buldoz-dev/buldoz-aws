@@ -24,7 +24,9 @@ The bundle (~1,700 types, tens of MB) is **not** checked in: it is built
 into ``src/buldoz_aws/bundle`` (gitignored, shipped in the wheel). The build
 is deterministic; ``registry/aws/generated-report.json`` (checked in) records
 its root, the counts and every skipped type with its reasons, and a test
-fails when a build gives anything else.
+fails when a build gives anything else. The build also writes the tag index
+table (``src/buldoz_aws/tag_index.json``, checked in and shipped: the ARN
+namespaces of the tagged types, tagindex.py), checked the same way.
 """
 
 from __future__ import annotations
@@ -38,6 +40,8 @@ from typing import Any
 
 from buldoz_registry.build import BuildResult, cfn_layer, load_layer
 from buldoz_registry.build import build as build_layers
+
+from .. import tagindex
 
 HERE = Path(__file__).resolve().parent
 BUNDLE = HERE.parent / "bundle"
@@ -97,13 +101,25 @@ def report_of(built: BuildResult, bundle_dir: Path | None = None) -> dict[str, A
     return out
 
 
-def build(out: Path = BUNDLE, report: Path | None = REPORT) -> str:
-    """Write the bundle into ``out`` (replaced) and, unless ``report`` is None, the report."""
+def tag_table_of(built: BuildResult) -> dict[str, Any]:
+    """The tag index table of a build (tagindex.py: ARN namespaces of the tagged types)."""
+    return tagindex.derive(built.entries.values(), UPSTREAM, ARCHIVE)
+
+
+def _write_json(path: Path, value: Any) -> None:
+    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", "utf-8")
+
+
+def build(out: Path = BUNDLE, report: Path | None = REPORT, table: Path | None = tagindex.TABLE) -> str:
+    """Write the bundle into ``out`` (replaced) and, unless None, the report and
+    the tag index table (both checked in)."""
     if out.exists():
         shutil.rmtree(out)
     built = result(out)
     if report is not None:
-        report.write_text(json.dumps(report_of(built, out), indent=2, sort_keys=True) + "\n", "utf-8")
+        _write_json(report, report_of(built, out))
+    if table is not None:
+        _write_json(table, tag_table_of(built))
     return built.root
 
 
@@ -122,7 +138,7 @@ def ensure(out: Path = BUNDLE, report: Path | None = None) -> Path:
         return out
     with tempfile.TemporaryDirectory(prefix="buldoz-aws-bundle-", dir=out.parent) as tmp:
         built = Path(tmp) / "bundle"
-        root = build(built, report=report)
+        root = build(built, report=report, table=None)
         if root != expected_root():
             raise RuntimeError(f"the registry build gives {root}, the report records {expected_root()}: run "
                                "`uv run python -m buldoz_aws.registry.build` and review the report diff")
@@ -138,10 +154,14 @@ def main(argv: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory() as tmp:
             built = result(Path(tmp) / "bundle")
             got = report_of(built, Path(tmp) / "bundle")
+            table = tag_table_of(built)
         want = json.loads(REPORT.read_text("utf-8"))
         if got != want:
             print(f"registry build differs from {REPORT.relative_to(REPO)}: root {got['root']} "
                   f"(recorded {want.get('root')})", file=sys.stderr)
+            return 1
+        if table != json.loads(tagindex.TABLE.read_text("utf-8")):
+            print(f"tag index table differs from {tagindex.TABLE.relative_to(REPO)}", file=sys.stderr)
             return 1
         print(got["root"])
         return 0
