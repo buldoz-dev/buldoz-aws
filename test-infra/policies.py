@@ -7,12 +7,12 @@ ceiling) may:
 
 - create, change and delete the types under test, in the test region only;
 - for name-scoped services, only names carrying the test prefix (``bdzt``);
-- create roles only under ``/buldoz-test/`` and only with the ceiling as
-  permissions boundary (the ceiling itself denies any other ``CreateRole``:
-  bounded roles create bounded roles), and today never give a role any
-  permission: no policy attach/put, no boundary change, no policy creation,
-  no ``iam:PassRole``, no ``sts:AssumeRole``. When tests need some of these,
-  the roles they create stay capped by the ceiling;
+- create roles and managed policies only under ``/buldoz-test/`` (roles only
+  with the ceiling as permissions boundary: the ceiling itself denies any other
+  ``CreateRole``, so bounded roles create bounded roles), attach only those
+  policies, pass those roles only to CodeBuild and Scheduler; no boundary
+  change, no users or keys, no ``sts:AssumeRole``. Whatever permissions a test
+  role gets, the ceiling caps it;
 - read every object of the types it lists (roles, buckets' configuration,
   topics, keys): finding the owned ones reads them all, and one unreadable
   object makes the list incomplete (``--strict`` refuses, rebuild and the
@@ -67,22 +67,63 @@ TOPICS_UNDER_TEST = [
 # Reads a list makes on every object of a type to find the owned ones (by_owner:
 # observe, `state rebuild`, the sweep). A read it may not make leaves the list
 # incomplete, so the engine's `--strict` refuses and a rebuild misses the type:
-# every role, bucket and topic of the account (region) must be readable.
+# every object of the listed types must be readable (READS, BUCKET_READS).
 BUCKET_READS = [  # mappings/AWS/S3/Bucket.yaml `read` (HeadBucket needs s3:ListBucket)
     "s3:ListBucket", "s3:GetBucketTagging", "s3:GetBucketPublicAccessBlock", "s3:GetEncryptionConfiguration",
     "s3:GetBucketVersioning", "s3:GetBucketOwnershipControls", "s3:GetBucketObjectLockConfiguration",
 ]
-TEST_ROLE_ACTIONS = [
-    "iam:CreateRole", "iam:DeleteRole", "iam:GetRole", "iam:UpdateRole", "iam:UpdateRoleDescription",
-    "iam:UpdateAssumeRolePolicy", "iam:TagRole", "iam:UntagRole", "iam:ListRoleTags",
-    "iam:ListAttachedRolePolicies", "iam:ListRolePolicies", "iam:ListInstanceProfilesForRole",
+# Every read a list makes on the objects of the types it lists, account- or
+# region-wide (Get/List/Describe/View only); INFRA_READS: the M4 types'.
+READS = [
+    "sts:GetCallerIdentity", "tag:GetResources", "ec2:Describe*", "sqs:ListQueues", "s3:ListAllMyBuckets",
+    "kms:ListKeys", "sns:ListTopics", "sns:GetTopicAttributes", "sns:ListTagsForResource",
+    "iam:ListRoles", "iam:GetRole", "iam:ListRoleTags",
 ]
-ESCALATION = [
-    "iam:AttachRolePolicy", "iam:PutRolePolicy", "iam:PutRolePermissionsBoundary",
-    "iam:DeleteRolePermissionsBoundary", "iam:CreatePolicy", "iam:CreatePolicyVersion",
-    "iam:SetDefaultPolicyVersion", "iam:CreateUser", "iam:CreateAccessKey", "iam:CreateLoginProfile",
-    "iam:UpdateLoginProfile", "iam:AttachUserPolicy", "iam:PutUserPolicy", "iam:AttachGroupPolicy",
-    "iam:PutGroupPolicy", "iam:AddUserToGroup", "iam:PassRole", "sts:AssumeRole",
+INFRA_READS = [
+    "iam:ListPolicies", "iam:GetPolicy", "iam:GetPolicyVersion", "iam:ListPolicyTags", "iam:ListEntitiesForPolicy",
+    "logs:DescribeLogGroups", "logs:ListTagsForResource", "secretsmanager:ListSecrets", "codebuild:ListProjects",
+    "codebuild:BatchGetProjects", "scheduler:ListSchedules", "scheduler:GetSchedule", "budgets:ViewBudget",
+    "budgets:ListTagsForResource",
+]
+# Roles and managed policies under ROLE_PATH: what the IAM types under test do,
+# AWS::IAM::ManagedPolicy included (create, version, attach to a test role).
+TEST_ROLE_ACTIONS = [
+    "iam:CreateRole", "iam:DeleteRole", "iam:UpdateRole", "iam:UpdateRoleDescription", "iam:UpdateAssumeRolePolicy",
+    "iam:TagRole", "iam:UntagRole", "iam:ListAttachedRolePolicies", "iam:ListRolePolicies",
+    "iam:ListInstanceProfilesForRole",
+]
+TEST_ROLE_POLICY_ACTIONS = [  # permissions of a test role (runner_infra_policy)
+    "iam:AttachRolePolicy", "iam:DetachRolePolicy", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:GetRolePolicy",
+]
+TEST_POLICY_ACTIONS = [
+    "iam:CreatePolicy", "iam:DeletePolicy", "iam:CreatePolicyVersion", "iam:DeletePolicyVersion",
+    "iam:SetDefaultPolicyVersion", "iam:ListPolicyVersions", "iam:TagPolicy", "iam:UntagPolicy",
+]
+# Granted under ROLE_PATH only (TestIam*), denied anywhere else (NoIamWritesElsewhere):
+# a role or policy the tests create may carry permissions, the ceiling caps them all.
+TEST_PATH_ONLY = [
+    "iam:AttachRolePolicy", "iam:DetachRolePolicy", "iam:PutRolePolicy", "iam:DeleteRolePolicy",
+    "iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:DeletePolicy", "iam:DeletePolicyVersion",
+    "iam:SetDefaultPolicyVersion", "iam:PassRole",
+]
+PASSED_TO = ["codebuild.amazonaws.com", "scheduler.amazonaws.com"]  # the infra types' roles (test_infra_types)
+# M4 infrastructure types (test_infra_types), on names carrying the prefix
+# (runner_infra_policy: one managed policy holds 6144 characters at most).
+LOG_GROUPS_UNDER_TEST = [
+    "logs:CreateLogGroup", "logs:DeleteLogGroup", "logs:PutRetentionPolicy", "logs:DeleteRetentionPolicy",
+    "logs:TagResource", "logs:UntagResource", "logs:TagLogGroup", "logs:UntagLogGroup", "logs:ListTagsLogGroup",
+]
+SECRETS_UNDER_TEST = [  # containers only: never a secret value (no Get/PutSecretValue)
+    "secretsmanager:CreateSecret", "secretsmanager:UpdateSecret", "secretsmanager:DeleteSecret",
+    "secretsmanager:DescribeSecret", "secretsmanager:TagResource", "secretsmanager:UntagResource",
+]
+PROJECTS_UNDER_TEST = ["codebuild:CreateProject", "codebuild:UpdateProject", "codebuild:DeleteProject"]
+SCHEDULES_UNDER_TEST = ["scheduler:CreateSchedule", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule"]
+BUDGETS_UNDER_TEST = ["budgets:ModifyBudget", "budgets:TagResource", "budgets:UntagResource"]
+ESCALATION = [  # denied everywhere, test path included
+    "iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary", "iam:CreateUser", "iam:CreateAccessKey",
+    "iam:CreateLoginProfile", "iam:UpdateLoginProfile", "iam:AttachUserPolicy", "iam:PutUserPolicy",
+    "iam:AttachGroupPolicy", "iam:PutGroupPolicy", "iam:AddUserToGroup", "sts:AssumeRole",
 ]
 
 
@@ -92,15 +133,12 @@ def _in_region(region: str) -> dict[str, Any]:
 
 def runner_policy(*, account: str, region: str, secret_arn: str, log_group: str,
                   ceiling_arn: str) -> dict[str, Any]:
+    role = f"arn:aws:iam::{account}:role{ROLE_PATH}*"
     return {
         "Version": "2012-10-17",
         "Statement": [
-            {"Sid": "Read", "Effect": "Allow", "Resource": "*",
-             "Action": ["sts:GetCallerIdentity", "tag:GetResources", "ec2:Describe*", "iam:ListRoles", "iam:GetRole",
-                        "iam:ListRoleTags", "sqs:ListQueues", "s3:ListAllMyBuckets", "kms:ListKeys", "sns:ListTopics"]},
+            {"Sid": "Read", "Effect": "Allow", "Resource": "*", "Action": READS},
             {"Sid": "ListedBucketsRead", "Effect": "Allow", "Action": BUCKET_READS, "Resource": "arn:aws:s3:::*"},
-            {"Sid": "ListedTopicsRead", "Effect": "Allow", "Resource": f"arn:aws:sns:{region}:{account}:*",
-             "Action": ["sns:GetTopicAttributes", "sns:ListTagsForResource"]},
             {"Sid": "Ec2UnderTest", "Effect": "Allow", "Resource": "*", "Action": EC2_TYPES_UNDER_TEST,
              "Condition": _in_region(region)},
             {"Sid": "CloudControl", "Effect": "Allow", "Resource": "*", "Action": CLOUD_CONTROL,
@@ -113,8 +151,7 @@ def runner_policy(*, account: str, region: str, secret_arn: str, log_group: str,
              "Resource": f"arn:aws:sqs:{region}:{account}:*{PREFIX}*"},
             {"Sid": "BucketsUnderTest", "Effect": "Allow", "Action": "s3:*",
              "Resource": [f"arn:aws:s3:::*{PREFIX}*", f"arn:aws:s3:::*{PREFIX}*/*"]},
-            {"Sid": "RolesUnderTest", "Effect": "Allow", "Action": TEST_ROLE_ACTIONS,
-             "Resource": f"arn:aws:iam::{account}:role{ROLE_PATH}*"},
+            {"Sid": "RolesUnderTest", "Effect": "Allow", "Action": TEST_ROLE_ACTIONS, "Resource": role},
             {"Sid": "GitHubApp", "Effect": "Allow", "Action": "secretsmanager:GetSecretValue",
              "Resource": secret_arn},  # the bootstrap's output, random suffix included
             {"Sid": "OwnLogs", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
@@ -130,6 +167,42 @@ def runner_policy(*, account: str, region: str, secret_arn: str, log_group: str,
             {"Sid": "HandsOffTheInfrastructure", "Effect": "Deny", "NotAction": ["iam:Get*", "iam:List*"],
              "Resource": [f"arn:aws:iam::{account}:role{ROLE_PATH}{INFRA}-*",
                           f"arn:aws:iam::{account}:policy{ROLE_PATH}{INFRA}-*"]},
+        ],
+    }
+
+
+def runner_infra_policy(*, account: str, region: str) -> dict[str, Any]:
+    """The runner's second document: the M4 infrastructure types and the managed
+    policies, attachments and role passing they need, under the test path only."""
+    role = f"arn:aws:iam::{account}:role{ROLE_PATH}*"
+    policy = f"arn:aws:iam::{account}:policy{ROLE_PATH}*"
+    return {
+        "Version": "2012-10-17",
+        "Statement": [
+            {"Sid": "InfraRead", "Effect": "Allow", "Resource": "*", "Action": INFRA_READS},
+            {"Sid": "LogGroupsUnderTest", "Effect": "Allow", "Action": LOG_GROUPS_UNDER_TEST,
+             "Resource": f"arn:aws:logs:{region}:{account}:log-group:*{PREFIX}*"},
+            {"Sid": "SecretsUnderTest", "Effect": "Allow", "Action": SECRETS_UNDER_TEST,
+             "Resource": f"arn:aws:secretsmanager:{region}:{account}:secret:*{PREFIX}*"},
+            {"Sid": "ProjectsUnderTest", "Effect": "Allow", "Action": PROJECTS_UNDER_TEST,
+             "Resource": f"arn:aws:codebuild:{region}:{account}:project/*{PREFIX}*"},
+            {"Sid": "SchedulesUnderTest", "Effect": "Allow", "Action": SCHEDULES_UNDER_TEST,
+             "Resource": f"arn:aws:scheduler:{region}:{account}:schedule/default/*{PREFIX}*"},
+            {"Sid": "BudgetsUnderTest", "Effect": "Allow", "Action": BUDGETS_UNDER_TEST,
+             "Resource": f"arn:aws:budgets::{account}:budget/*{PREFIX}*"},
+            {"Sid": "TestIamRolePolicies", "Effect": "Allow", "Action": TEST_ROLE_POLICY_ACTIONS, "Resource": role},
+            {"Sid": "TestIamPolicies", "Effect": "Allow", "Action": TEST_POLICY_ACTIONS, "Resource": policy},
+            {"Sid": "TestIamPassRole", "Effect": "Allow", "Action": "iam:PassRole", "Resource": role,
+             "Condition": {"StringEquals": {"iam:PassedToService": PASSED_TO}}},
+            {"Sid": "NoIamWritesElsewhere", "Effect": "Deny", "Action": TEST_PATH_ONLY, "NotResource": [role, policy]},
+            # a test role gets the tests' own policies only (not AdministratorAccess)
+            {"Sid": "AttachTestPoliciesOnly", "Effect": "Deny", "Resource": "*",
+             "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
+             "Condition": {"ArnNotLike": {"iam:PolicyARN": policy}}},
+            # nor test-infra's (the runner's own document on a role it may pass)
+            {"Sid": "AttachNoInfrastructurePolicy", "Effect": "Deny", "Resource": "*",
+             "Action": "iam:AttachRolePolicy",
+             "Condition": {"ArnLike": {"iam:PolicyARN": f"arn:aws:iam::{account}:policy{ROLE_PATH}{INFRA}-*"}}},
         ],
     }
 

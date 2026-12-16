@@ -185,7 +185,7 @@ console sign-in anyway).
 
 1. Open [CodeBuild → `buldoz-bootstrap-deploy` (eu-north-1)](https://eu-north-1.console.aws.amazon.com/codesuite/codebuild/projects/buldoz-bootstrap-deploy/history?region=eu-north-1)
    → **Start build** (top right).
-2. The first build creates everything in `test-infra` (`applied: 7 create`, including the schedule that starts every later deploy)
+2. The first build creates everything in `test-infra` (`applied: 8 create`, including the schedule that starts every later deploy)
    and ends with `nightly started: buldoz-nightly-aws:1`.
 
 A plan that deletes or replaces something is refused (proposal). When that is

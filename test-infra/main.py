@@ -61,6 +61,10 @@ aws.iam.ManagedPolicy("runner-policy", managed_policy_name=f"{name}-runner", pat
                                                              secret_arn=secret_arn, log_group=log_group_name,
                                                              ceiling_arn=ceiling),
                       roles=[runner.role_name])
+aws.iam.ManagedPolicy("runner-infra-policy", managed_policy_name=f"{name}-runner-infra", path=policies.ROLE_PATH,
+                      description="what the nightly tests may do (M4 types, test IAM); see test-infra/policies.py",
+                      policy_document=policies.runner_infra_policy(account=account, region=region),
+                      roles=[runner.role_name])
 
 project = aws.codebuild.Project(
     "nightly",
