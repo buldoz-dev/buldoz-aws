@@ -13,6 +13,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
+
 from buldoz_aws.provider import BUNDLE
 from buldoz_aws.registry import build as aws_build
 from buldoz_aws.types import DRIVERS
@@ -155,6 +157,7 @@ def test_stubs_for_every_type(tmp_path):
     assert "class Function(" in lam
 
 
+@pytest.mark.timing
 def test_import_budget_with_the_full_bundle():
     """`import buldoz` + the aws provider module + one class: < 60 ms (12 § A1
     budget) with ~1,700 types: only the index is read, one entry per class used."""

@@ -54,6 +54,7 @@ testpaths = ["packages/buldoz-aws/tests", "packages/buldoz-faultproxy/tests", "c
              "test-infra/deploy/tests"]
 addopts = "-ra"
 # pytest-xdist (CI: -n 4 --dist loadgroup): tests sharing a costly fixture carry one group
-markers = ["xdist_group(name): run on the same xdist worker as the other tests of the group (--dist loadgroup)"]
+markers = ["xdist_group(name): run on the same xdist worker as the other tests of the group (--dist loadgroup)",
+           "timing: measures wall-clock time; CI runs these alone, after the parallel run (-m timing)"]
 # test-infra scripts are plain files, not packages (test-infra/README.md)
 pythonpath = ["test-infra", "test-infra/nightly", "test-infra/deploy"]

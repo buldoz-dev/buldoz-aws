@@ -60,4 +60,7 @@ jobs:
       # 4 workers (pytest-xdist; the runner has 2 vCPUs, most tests wait on Floci);
       # loadgroup keeps the tests of one xdist_group (a shared provider) on one worker.
       - working-directory: buldoz-aws
-        run: uv run pytest -n 4 --dist loadgroup --durations=15
+        run: uv run pytest -n 4 --dist loadgroup --durations=15 -m "not timing"
+      # Wall-clock budgets, alone on the runner (4 parallel workers distort them).
+      - working-directory: buldoz-aws
+        run: uv run pytest -m timing
