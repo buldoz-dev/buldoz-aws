@@ -36,6 +36,7 @@ dev = [
     "buldoz-faultproxy",
     "pytest>=8.3",
     "hypothesis>=6.120",
+    "pytest-xdist>=3.6",
 ]
 
 [tool.ruff]
@@ -52,5 +53,7 @@ known-first-party = ["buldoz", "buldoz_core", "buldoz_engine", "buldoz_store", "
 testpaths = ["packages/buldoz-aws/tests", "packages/buldoz-faultproxy/tests", "conformance", "test-infra/nightly/tests",
              "test-infra/deploy/tests"]
 addopts = "-ra"
+# pytest-xdist (CI: -n 4 --dist loadgroup): tests sharing a costly fixture carry one group
+markers = ["xdist_group(name): run on the same xdist worker as the other tests of the group (--dist loadgroup)"]
 # test-infra scripts are plain files, not packages (test-infra/README.md)
 pythonpath = ["test-infra", "test-infra/nightly", "test-infra/deploy"]

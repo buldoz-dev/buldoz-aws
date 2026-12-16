@@ -14,7 +14,7 @@ import pytest
 import adapter
 from buldoz_plugin.contract_kit import CHECKS, PLAIN_CHECKS, Kit, PlainKit, Sample
 
-from .conftest import ACCOUNT, NAME_PREFIX, REGION, AwsDriver, botocore_client, finished
+from .conftest import ACCOUNT, NAME_PREFIX, REGION, AwsDriver, botocore_client, finished, tfplugin_group
 from .test_contract_kit import NO_TYPE_IN_SLICE, _name
 
 PROGRAM = "drafted.py"
@@ -42,11 +42,12 @@ def test_cf02_extension_mode(check, provider):
     check(Kit(provider.channel, DraftedDriver()))
 
 
+@tfplugin_group("msgpack")
 @pytest.mark.parametrize("check", PLAIN_CHECKS, ids=[_name(c) for c in PLAIN_CHECKS])
-def test_cf02_plain_mode(check, provider):
+def test_cf02_plain_mode(check, plain_provider):
     if _name(check) in NO_TYPE_IN_SLICE:
         pytest.skip(NO_TYPE_IN_SLICE[_name(check)])
-    check(PlainKit(provider.channel, DraftedDriver(), encoding="msgpack"))
+    check(PlainKit(plain_provider("msgpack").channel, DraftedDriver(), encoding="msgpack"))
 
 
 def kinds(result) -> dict[str, str]:

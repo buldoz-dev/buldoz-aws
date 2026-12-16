@@ -12,6 +12,8 @@ import pytest
 from buldoz_plugin.contract_kit import CHECKS, PLAIN_CHECKS, Kit, PlainKit
 from buldoz_plugin.gen.tfplugin6 import tfplugin6_pb2, tfplugin6_pb2_grpc
 
+from .conftest import tfplugin_group
+
 NO_TYPE_IN_SLICE = {
     "tag_after_create": "every M2 type tags on create (no late_tag type)",
     "lro": "native AWS calls of the slice are synchronous (LROs: M3, Cloud Control)",
@@ -31,20 +33,21 @@ def test_cf02_extension_mode(check, provider, driver):
     check(Kit(provider.channel, driver))
 
 
-@pytest.mark.parametrize("encoding", ["json", "msgpack"])
+@pytest.mark.parametrize("encoding", [pytest.param(e, marks=tfplugin_group(e)) for e in ("json", "msgpack")])
 @pytest.mark.parametrize("check", PLAIN_CHECKS, ids=[_name(c) for c in PLAIN_CHECKS])
-def test_cf02_plain_mode(check, encoding, provider, driver):
+def test_cf02_plain_mode(check, encoding, plain_provider, driver):
     if _name(check) in NO_TYPE_IN_SLICE:
         pytest.skip(NO_TYPE_IN_SLICE[_name(check)])
-    check(PlainKit(provider.channel, driver, encoding=encoding))
+    check(PlainKit(plain_provider(encoding).channel, driver, encoding=encoding))
 
 
-def test_tfplugin6_lists_the_types(provider):
+@tfplugin_group("json")
+def test_tfplugin6_lists_the_types(plain_provider):
     """Every type of the bundle: the native ones and the Cloud Control tier."""
     from buldoz_aws.provider import BUNDLE, tf_name
     from buldoz_core.registry import Bundle
 
-    stub = tfplugin6_pb2_grpc.ProviderStub(provider.channel)
+    stub = tfplugin6_pb2_grpc.ProviderStub(plain_provider("json").channel)
     names = sorted(r.type_name for r in stub.GetMetadata(tfplugin6_pb2.GetMetadata.Request()).resources)
     assert names == sorted(tf_name(t) for t in Bundle.open(BUNDLE).index)
     assert len(set(names)) == len(names)  # no two types share a Terraform name
