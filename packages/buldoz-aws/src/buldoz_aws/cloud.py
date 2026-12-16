@@ -414,9 +414,19 @@ class AwsCloud:
         """Keys of ``patch`` whose value differs from the current object (``None``
         compares as the registry default; tags compare as maps). A create-only
         change is refused: the planner replaces instead (03 § replace). A nested
-        create-only path (``/Budget/BudgetName``) refuses only when that path changed."""
+        create-only path (``/Budget/BudgetName``) refuses only when that path changed.
+
+        ``None`` for a provider-computed property without a registry default is
+        the provider's own value: left alone, never reset. The engine never
+        sends it (a property removed without a default stops being managed, 03
+        § three-way diff); a plain-mode plan marks such properties unknown on
+        every update, and the kit passes what it observed as "applied". Resetting
+        there sent a needless ``PutKeyPolicy`` with KMS's default policy (12-16
+        night: the runner may not change key policies, policies.py)."""
         out = {}
         for key, value in patch.items():
+            if value is None and key in ctx.spec.provider_computed and ctx.spec.meta(key).get("default") is None:
+                continue
             want = value if value is not None else ctx.spec.meta(key).get("default")
             have = current.properties.get(key)
             if want == have or (want is None and have in (None, [], {})):

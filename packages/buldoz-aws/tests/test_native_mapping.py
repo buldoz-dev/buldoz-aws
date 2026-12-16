@@ -533,3 +533,77 @@ def test_key_read_skips_rotation_for_asymmetric_keys_and_decodes_the_policy(aws)
     assert found.properties["KeyPolicy"] == {"Version": "2012-10-17"}
     assert found.properties["EnableKeyRotation"] is False  # not asked: asymmetric keys do not rotate
     assert found.properties["Tags"] == [{"Key": "team", "Value": "x"}]
+
+
+def _key_read(kms, **metadata) -> None:
+    kms.add_response("describe_key", _key_metadata(**metadata), {"KeyId": KEY})
+    kms.add_response("get_key_policy", {"Policy": json.dumps(DEFAULT_KEY_POLICY)},
+                     {"KeyId": KEY, "PolicyName": "default"})
+    kms.add_response("get_key_rotation_status", {"KeyRotationEnabled": False}, {"KeyId": KEY})
+    kms.add_response("list_resource_tags", {"Tags": []}, {"KeyId": KEY})
+
+
+DEFAULT_KEY_POLICY = {"Version": "2012-10-17", "Id": "key-default", "Statement": [{
+    "Sid": "Enable IAM User Permissions", "Effect": "Allow", "Principal": {"AWS": "arn:aws:iam::123456789012:root"},
+    "Action": "kms:*", "Resource": "*"}]}
+
+
+def test_an_update_leaving_out_the_key_policy_never_puts_one(aws, monkeypatch):
+    """12-16 night: the contract kit's update (its prior = what it observed, so
+    every property not desired came as null) sent PutKeyPolicy with KMS's
+    default policy, which the runner may not call. A provider-computed property
+    without a default left out is the provider's value: never reset."""
+    from buldoz_aws.cloud import AwsCloud
+
+    cloud = AwsCloud(REGISTRY)
+    monkeypatch.setattr(cloud, "clients", lambda instance, credentials=None: aws)
+    kms = aws.stub("kms")
+    _key_read(kms, Description="old")
+    kms.add_response("update_key_description", {}, {"KeyId": KEY, "Description": "new"})
+    _key_read(kms, Description="new")
+    done = cloud.op_update(INSTANCE, "aws:AWS::KMS::Key", {"KeyId": KEY},
+                           {"Description": "new", "KeyPolicy": None, "Enabled": None, "EnableKeyRotation": None})
+    assert done["done"]["properties"]["Description"] == "new"
+
+
+def test_a_key_policy_removed_still_resets_through_its_cleared_value(aws):
+    """The driver's own reset path (a patch explicitly back to KMS's default
+    policy) is unchanged: only an unasked null is left alone."""
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    kms.add_response("put_key_policy", {}, {"KeyId": KEY, "PolicyName": "default",
+                                            "Policy": json.dumps(DEFAULT_KEY_POLICY, separators=(",", ":"))})
+    driver.update(ctx, {"KeyId": KEY}, {"KeyPolicy": None},
+                  Found({"KeyId": KEY}, {"KeyPolicy": {"Version": "2012-10-17", "Statement": []}}))
+
+
+def test_a_budget_notification_read_without_threshold_type_is_percentage(aws):
+    """12-16 night: real AWS returns no ThresholdType for PERCENTAGE (Terraform's
+    provider fills it the same way), so the create-only notifications never
+    matched what was sent and drift became a replace."""
+    from buldoz_aws.types import DRIVERS
+
+    driver = DRIVERS["aws:AWS::Budgets::Budget"]
+    ctx = Ctx(aws, INSTANCE, REGISTRY.get("aws:AWS::Budgets::Budget"))
+    budgets = aws.stub("budgets")
+    account = INSTANCE["account"]
+    budgets.add_response("describe_budget", {"Budget": {
+        "BudgetName": "nightly", "BudgetType": "COST", "TimeUnit": "MONTHLY",
+        "BudgetLimit": {"Amount": "20.0", "Unit": "USD"}}}, {"AccountId": account, "BudgetName": "nightly"})
+    sent = {"NotificationType": "ACTUAL", "ComparisonOperator": "GREATER_THAN", "Threshold": 80.0}
+    absolute = {**sent, "Threshold": 100.0, "ThresholdType": "ABSOLUTE_VALUE"}
+    budgets.add_response("describe_notifications_for_budget", {"Notifications": [
+        {**sent, "NotificationState": "OK"}, absolute]}, {"AccountId": account, "BudgetName": "nightly"})
+    for notification in ({**sent, "NotificationState": "OK"}, absolute):
+        budgets.add_response("describe_subscribers_for_notification", {"Subscribers": [
+            {"SubscriptionType": "EMAIL", "Address": "nightly@example.com"}]},
+            {"AccountId": account, "BudgetName": "nightly", "Notification": notification})
+    budgets.add_response("list_tags_for_resource", {"ResourceTags": []},
+                         {"ResourceARN": f"arn:aws:budgets::{account}:budget/nightly"})
+    found = driver.read(ctx, {"Id": "nightly"})
+    subscribers = [{"SubscriptionType": "EMAIL", "Address": "nightly@example.com"}]
+    assert found.properties["NotificationsWithSubscribers"] == [
+        {"Notification": {"NotificationType": "ACTUAL", "ComparisonOperator": "GREATER_THAN", "Threshold": 80,
+                          "ThresholdType": "PERCENTAGE"}, "Subscribers": subscribers},
+        {"Notification": {"NotificationType": "ACTUAL", "ComparisonOperator": "GREATER_THAN", "Threshold": 100,
+                          "ThresholdType": "ABSOLUTE_VALUE"}, "Subscribers": subscribers}]

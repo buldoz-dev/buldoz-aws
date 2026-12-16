@@ -30,7 +30,9 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -158,6 +160,27 @@ def botocore_client(service: str, region: str = REGION) -> Any:
     return session.create_client(service, region_name=region, endpoint_url=ENDPOINT, config=config)
 
 
+def eventually(read: Callable[[], Any], want: Any, *, timeout: float = 120.0, agree: int = 3) -> Any:
+    """``read()`` until it returns ``want`` ``agree`` times in a row (or ``timeout``
+    seconds pass); returns the last value, for the test to assert on.
+
+    AWS reads are eventually consistent and may flap between fresh and stale
+    replicas: SQS documents up to 60 s for an attribute change (15 min for
+    MessageRetentionPeriod), KMS "typically seconds, sometimes minutes" (12-16
+    night: the engine's read-back saw the revert, the test's own read right
+    after did not). Several agreeing reads in a row, as Terraform's AWS
+    provider waits for SQS attributes. Floci answers at once: no pause there."""
+    pause = 1.0 if TARGET == "aws" else 0.0
+    deadline = time.monotonic() + timeout
+    streak, value = 0, None
+    while True:
+        value = read()
+        streak = streak + 1 if value == want else 0
+        if streak >= agree or time.monotonic() > deadline:
+            return value
+        time.sleep(pause)
+
+
 def finished(result: dict[str, Any]) -> dict[str, Any]:
     """``result`` of a run that finished; else the assertion says why: the run's
     message, or its outcomes that are not done (a failed apply has no message)."""
@@ -175,6 +198,11 @@ class AwsDriver:
     config = INSTANCE
     # real AWS: the nightly's store id, so the sweep finds what a failed check left behind
     store_id = REAL_STORE_ID if TARGET == "aws" else "kitstore01"
+    # How long searches may miss a new object (contract kit, buldoz_plugin.contract_kit):
+    # on the 12-16 night ListQueues (+ ListQueueTags) still missed a queue right after
+    # CreateQueue (recover by tags not_found, ListResource []); undocumented, so the
+    # registry's observe.lag of the SQS queue (PT1M) plus margin. Floci lists at once.
+    lag_s = 90.0 if TARGET == "aws" else 0.0
 
     def __init__(self) -> None:
         self.suffix = uuid.uuid4().hex[:6]
