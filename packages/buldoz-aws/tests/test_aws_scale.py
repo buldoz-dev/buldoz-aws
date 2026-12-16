@@ -7,9 +7,13 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
+
+import pytest
 
 from buldoz_aws.provider import BUNDLE
 from buldoz_aws.registry import build as aws_build
@@ -26,8 +30,14 @@ def _report() -> dict:
 
 def test_build_reproduces_the_report():
     """A clean build over every type passes the registry checks and gives the
-    root, counts and skipped reasons checked in (reproducible builds)."""
-    assert aws_build.main(["--check"]) == 0
+    root, counts and skipped reasons checked in (reproducible builds). The
+    session's own build when it made one (a fresh checkout, CI: conftest.py),
+    else a build in a temporary directory."""
+    session_report = os.environ.get("BULDOZ_AWS_SESSION_BUILD_REPORT")
+    if session_report:
+        assert json.loads(Path(session_report).read_text("utf-8")) == _report()
+    else:
+        assert aws_build.main(["--check"]) == 0
 
 
 def test_counts_and_skipped_reasons():
@@ -147,6 +157,7 @@ def test_stubs_for_every_type(tmp_path):
     assert "class Function(" in lam
 
 
+@pytest.mark.timing
 def test_import_budget_with_the_full_bundle():
     """`import buldoz` + the aws provider module + one class: < 60 ms (12 § A1
     budget) with ~1,700 types: only the index is read, one entry per class used."""

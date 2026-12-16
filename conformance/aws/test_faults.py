@@ -149,10 +149,15 @@ def test_connection_cut_after_create_no_duplicate(fault_engine, what, api, actio
 # -- create succeeded, tagging failed ----------------------------------------------------------
 
 
-@pytest.fixture
-def late_tag_bundle(tmp_path) -> Path:
+# xdist (--dist loadgroup): both users of the bundle on one worker, built once
+LATE_TAG = pytest.mark.xdist_group("late-tag-bundle")
+
+
+@pytest.fixture(scope="session")
+def late_tag_bundle(tmp_path_factory) -> Path:
     """The AWS bundle with SQS as a create-then-tag type (no ``tag_on_create``),
-    like AWS APIs that cannot tag in the create call."""
+    like AWS APIs that cannot tag in the create call. Built once per session
+    (~1,700 entries rewritten): the tests only read it."""
     from buldoz_core.registry import write_bundle
 
     index = json.loads((BUNDLE / "index.json").read_text("utf-8"))
@@ -162,13 +167,14 @@ def late_tag_bundle(tmp_path) -> Path:
         if type_name == "aws:AWS::SQS::Queue":
             entry["ownership"]["tag_on_create"] = False
         entries.append(entry)
-    out = tmp_path / "late-tag-bundle"
+    out = tmp_path_factory.mktemp("late-tag") / "bundle"
     write_bundle(out, ns="aws", version="m3-late-tag", entries=entries,
                  vectors=json.loads((BUNDLE / "normalizers" / "vectors.json").read_text("utf-8")),
                  provenance=json.loads((BUNDLE / "provenance.json").read_text("utf-8")))
     return out
 
 
+@LATE_TAG
 def test_cut_between_create_and_tag_transient(fault_engine, late_tag_bundle):
     """CreateQueue succeeds, the TagQueue that follows is cut: the retry finds
     the untagged queue by its natural key, tags it — one queue, owned."""
@@ -186,6 +192,7 @@ def test_cut_between_create_and_tag_transient(fault_engine, late_tag_bundle):
     _destroy(fe)
 
 
+@LATE_TAG
 def test_cut_between_create_and_tag_persistent(fault_engine, late_tag_bundle):
     """TagQueue keeps failing (AccessDenied, never retried): the engine keeps
     the created queue in its row (03 § Create-then-tag) instead of leaking it;

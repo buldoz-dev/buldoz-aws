@@ -40,7 +40,7 @@ pinned in `BULDOZ_REV`; bump that file to move to a newer engine.
 ```sh
 podman run -d --name buldoz-floci -p 127.0.0.1:19566:4566 docker.io/floci/floci:2.6.0
 uv sync
-BULDOZ_TEST_FLOCI_ENDPOINT=http://127.0.0.1:19566 uv run pytest
+BULDOZ_TEST_FLOCI_ENDPOINT=http://127.0.0.1:19566 uv run pytest -n 4 --dist loadgroup -m "not timing" && uv run pytest -m timing   # as CI; or serial: plain `uv run pytest`
 uvx ruff check .
 uv run python -m buldoz_aws.registry.build           # rebuild the bundle + report after registry changes
 uv run python -m buldoz_aws.registry.build --check   # does a clean build give the recorded report?

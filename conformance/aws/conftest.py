@@ -217,16 +217,57 @@ class AwsDriver:
         return "aws_caller_identity"
 
 
+class _Launched:
+    """The AWS provider launched like the engine does: go-plugin handshake, AutoMTLS."""
+
+    def __init__(self) -> None:
+        self.socket_dir = tempfile.mkdtemp(prefix="tap-", dir="/tmp")
+        os.chmod(self.socket_dir, 0o700)
+        self.client = launch([sys.executable, "-m", "buldoz_aws.provider"], env=aws_env(), auto_mtls=True,
+                             socket_dir=self.socket_dir)
+
+    def stop(self) -> None:
+        self.client.shutdown()
+        shutil.rmtree(self.socket_dir, ignore_errors=True)
+
+
 @pytest.fixture
 def provider():
-    """The AWS provider launched like the engine does: go-plugin handshake, AutoMTLS."""
-    socket_dir = tempfile.mkdtemp(prefix="tap-", dir="/tmp")
-    os.chmod(socket_dir, 0o700)
-    client = launch([sys.executable, "-m", "buldoz_aws.provider"], env=aws_env(), auto_mtls=True,
-                    socket_dir=socket_dir)
-    yield client
-    client.shutdown()
-    shutil.rmtree(socket_dir, ignore_errors=True)
+    """A provider process of its own (extension surface: starts in the time it reads the bundle index)."""
+    launched = _Launched()
+    yield launched.client
+    launched.stop()
+
+
+# xdist (--dist loadgroup): every test using ``plain_provider(encoding)`` carries this
+# group, so one worker runs them all and starts each encoding's provider once.
+def tfplugin_group(encoding: str) -> pytest.MarkDecorator:
+    return pytest.mark.xdist_group(f"tfplugin-{encoding}")
+
+
+@pytest.fixture(scope="session")
+def plain_provider():
+    """``plain_provider(encoding)``: a provider process shared by the tfplugin6
+    (plain) tests of one wire encoding. Its first GetMetadata,
+    GetProviderSchema or GetResourceIdentitySchemas verifies every entry of the
+    bundle (~1,700: digest + entry schema, buldoz_fake), ~9 s of CPU that a
+    process per test paid again each time. Sharing keeps the tests apart: every
+    check configures the provider itself (same config), names carry a suffix of
+    the test's driver; one process per encoding because a provider that has seen
+    msgpack answers value-less requests in msgpack. Relaunched if it died."""
+    running: dict[str, _Launched] = {}
+
+    def get(encoding: str) -> Any:
+        launched = running.get(encoding)
+        if launched is None or launched.client.process.poll() is not None:
+            if launched is not None:
+                launched.stop()
+            launched = running[encoding] = _Launched()
+        return launched.client
+
+    yield get
+    for launched in running.values():
+        launched.stop()
 
 
 @pytest.fixture

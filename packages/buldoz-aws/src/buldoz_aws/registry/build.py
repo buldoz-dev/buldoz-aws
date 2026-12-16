@@ -111,15 +111,18 @@ def expected_root() -> str:
     return json.loads(REPORT.read_text("utf-8"))["root"]
 
 
-def ensure(out: Path = BUNDLE) -> Path:
+def ensure(out: Path = BUNDLE, report: Path | None = None) -> Path:
     """The bundle at ``out``, built first when missing or not the one the
-    report records (a fresh checkout, an engine or registry change)."""
+    report records (a fresh checkout, an engine or registry change). When it
+    builds and ``report`` is given, the report of that build is written there
+    (the test session checks it against the checked-in one instead of building
+    a second time: conftest.py, test_aws_scale.py)."""
     manifest = out / "manifest.json"
     if manifest.is_file() and json.loads(manifest.read_text("utf-8")).get("root") == expected_root():
         return out
     with tempfile.TemporaryDirectory(prefix="buldoz-aws-bundle-", dir=out.parent) as tmp:
         built = Path(tmp) / "bundle"
-        root = build(built, report=None)
+        root = build(built, report=report)
         if root != expected_root():
             raise RuntimeError(f"the registry build gives {root}, the report records {expected_root()}: run "
                                "`uv run python -m buldoz_aws.registry.build` and review the report diff")

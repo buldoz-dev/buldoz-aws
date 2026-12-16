@@ -179,7 +179,9 @@ class FaultProxy:
         return f"http://{host}:{port}"
 
     def start(self) -> FaultProxy:
-        self._thread = threading.Thread(target=self._server.serve_forever, name="faultproxy", daemon=True)
+        # poll_interval: how long stop() may wait for the serving loop to notice (default 0.5 s)
+        self._thread = threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.05},
+                                        name="faultproxy", daemon=True)
         self._thread.start()
         return self
 
@@ -322,6 +324,11 @@ class FaultProxy:
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
             server_version = "buldoz-faultproxy"
+            # TCP_NODELAY: an answer goes out as two writes (headers, then body); with
+            # Nagle on, the body waits for the client's delayed ACK of the headers,
+            # ~40 ms on every keep-alive request (a listing of a few hundred queues:
+            # tens of seconds). Real endpoints add no such delay.
+            disable_nagle_algorithm = True
 
             def log_message(self, fmt: str, *args: Any) -> None:  # quiet
                 return
