@@ -188,6 +188,27 @@ def test_sweep_listing_errors_turn_a_passing_night_red(tmp_path):
     assert "listing: iam:ListRoleTags worker-bdzt1: AccessDenied" in gh.issues[outcome["issue"]]["body"]
 
 
+def test_stacks_the_sweep_budget_did_not_reach_are_listed_not_red(tmp_path):
+    """12-16: the sweep ran into the build's timeout. Stacks it had no time for
+    (or that it cut) are tomorrow's sweep, not a provider bug."""
+    path = sweep_file(tmp_path)
+    data = json.loads(path.read_text())
+    data["stacks"] = [{"stack": "net-bdzt1"}, {"stack": "net-bdzt2", "failed_at": "rebuild", "budget_spent": True}]
+    data["pending"] = {"net-bdzt2": ["arn:k1"], "net-bdzt3": ["arn:k2", "arn:q3"]}
+    path.write_text(json.dumps(data))
+    gh = FakeGitHub()
+    outcome = run(gh, tmp_path, sweep=path)
+    assert outcome["green"], outcome
+    assert outcome["summary"] == "3 passed, 0 failed, 0 skipped; sweep: 2 stack(s) left to the next sweep (time budget)"
+    assert gh.statuses[-1]["state"] == "success" and "2 stack(s) left" in gh.statuses[-1]["description"]
+
+    red = run(gh, tmp_path, failures=1, sweep=path)
+    body = gh.issues[red["issue"]]["body"]
+    assert "Not swept: the sweep's time budget was spent" in body
+    assert "`net-bdzt2 (1 object)`" in body and "`net-bdzt3 (2 objects)`" in body
+    assert "Sweep failures" not in body  # a stack cut by the budget is not a sweep failure
+
+
 def test_long_listings_are_cut(tmp_path):
     gh = FakeGitHub()
     outcome = run(gh, tmp_path, failures=report.MAX_LISTED + 5)

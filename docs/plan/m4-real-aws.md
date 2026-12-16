@@ -116,6 +116,18 @@ recorded (`errors`, a red night) and the sweep goes on. The sweep is Buldoz's ow
 ownership-and-rebuild model used for cleanup: a leftover means a delete or a
 rebuild bug. Tested on Floci (`test-infra/nightly/tests/test_sweep.py`).
 
+Time budget (12-16): each stack costs a rebuild (~3 min on real AWS); a red
+night leaves many, and that night the sweep ran into the build's timeout (45
+min then), so report.py never ran. The nightly project's timeout is now 90
+min (`main.py`, `NIGHTLY_TIMEOUT_MINUTES`, also passed to the build as
+`BULDOZ_NIGHTLY_TIMEOUT_MINUTES`), and the sweep spends at most until 5 min
+before it (`--budget-seconds`, default from `CODEBUILD_START_TIME` and that
+timeout, 30 min outside CodeBuild): no stack is started after that, a running
+stack's commands are cut at it, and those stacks are reported as `pending`
+in sweep.json, listed by report.py but not red (the next night's sweep picks
+them up). A faster sweep (one owned-types query instead of a rebuild per
+stack) waits on the engine's tag index.
+
 ## Reporting
 
 `report.py` (unit-tested against a fake GitHub API):
@@ -128,7 +140,8 @@ rebuild bug. Tested on Floci (`test-infra/nightly/tests/test_sweep.py`).
   on the next green one.
 
 A red night is a failed or errored test, no results (the suite crashed), or
-◆ a sweep that failed or left objects behind. A run that fails before the
+◆ a sweep that failed or left objects behind; stacks its time budget did not
+reach are listed, not red. A run that fails before the
 checkout (secret unreadable, GitHub down) reports nothing on GitHub; the
 CodeBuild build is red in the console ◆ (an EventBridge rule on failed builds
 → issue can come later).

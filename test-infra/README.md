@@ -215,6 +215,10 @@ them): the same override with `BULDOZ_NIGHTLY_FORCE` = `1`.
 - An open issue **"Nightly real-AWS run failing"** (label `nightly-aws`) while
   deploys or nights are red: one per failure streak, a comment per red run,
   closed by the next green night.
+- The sweep stops starting stacks 5 minutes before the build's 90-minute
+  timeout, so the report always runs: stacks it had no time for show as
+  "left to the next sweep (time budget)" in the status and the issue, and
+  the next night's sweep takes them.
 - A build that fails before its checkout (secret empty or wrong, GitHub
   down) reports nothing on GitHub: it is red in the CodeBuild history only.
 - The budget (§ 2b) mails its recipients at 85 % and 100 % of the month's

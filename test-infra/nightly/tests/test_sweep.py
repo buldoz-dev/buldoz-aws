@@ -3,6 +3,7 @@ of a stack a test left behind."""
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import shutil
@@ -80,7 +81,7 @@ def test_discover_records_a_denied_call_and_goes_on():
 
 
 def test_a_stack_whose_command_cannot_run_fails_alone(tmp_path):
-    def run(command, cwd):
+    def run(command, cwd, timeout):
         raise sweep.subprocess.TimeoutExpired(command, 1800)
 
     out = sweep.sweep_stack("net-x", store_id=STORE, account="000000000000", region="eu-west-3", bundle="/b",
@@ -95,7 +96,7 @@ def test_sweep_stops_a_stack_at_the_first_failed_step(tmp_path):
 
     seen = []
 
-    def run(command, cwd):
+    def run(command, cwd, timeout):
         seen.append(command[1:4])
         return Proc(1 if "rebuild" in command else 0)
 
@@ -104,6 +105,97 @@ def test_sweep_stops_a_stack_at_the_first_failed_step(tmp_path):
     assert out["failed_at"] == "rebuild" and "destroy" not in out["steps"]
     toml = (tmp_path / "net-x" / "buldoz.toml").read_text()
     assert 'stack = "net-x"' in toml and '"aws:account" = "000000000000"' in toml
+
+
+class Clock:
+    """A fake monotonic clock: each bdz command takes ``per_command`` seconds."""
+
+    def __init__(self, per_command: float):
+        self.now, self.per_command = 1000.0, per_command
+        self.timeouts: list[tuple[str, str, float]] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def run(self, command, cwd, timeout):
+        step = command[2] if command[1] == "--json" else command[1]
+        self.timeouts.append((cwd.name, step, timeout))
+        if self.per_command > timeout:
+            self.now += timeout
+            raise sweep.subprocess.TimeoutExpired(command, timeout)
+        self.now += self.per_command
+
+        class Proc:
+            returncode, stdout, stderr = 0, "", ""
+        return Proc()
+
+
+def _stacks(n):
+    tagging = FakeTagging({"": {"ResourceTagMappingList": [_item(f"arn:k{i}", f"net-{i}") for i in range(n)]}})
+    return tagging, FakeIam([], {})
+
+
+def test_the_budget_stops_starting_stacks_and_lists_them_pending(tmp_path):
+    """12-16 night: ~3 min per stack ran the sweep into CodeBuild's timeout and
+    report.py never ran. Spent budget: no new stack, the rest is `pending`."""
+    clock = Clock(per_command=60)  # a stack = 3 commands = 180 s
+    tagging, iam = _stacks(4)
+    report = sweep.sweep(tagging=tagging, iam=iam, store_id=STORE, account="000000000000", region="eu-west-3",
+                         bundle="/b", bdz=["bdz"], run=clock.run, workdir=tmp_path, budget=400, clock=clock)
+    # net-0 and net-1 done (360 s); net-2 starts with 40 s left and its first command is cut there
+    assert [s["stack"] for s in report["stacks"]] == ["net-0", "net-1", "net-2"]
+    assert not any("failed_at" in s for s in report["stacks"][:2])
+    assert report["stacks"][2]["failed_at"] == "init" and report["stacks"][2]["budget_spent"]
+    assert clock.timeouts[-1] == ("net-2", "state", 40.0)
+    assert clock.now == 1400.0  # the budget, to the second: nothing runs past it
+    # the fake tagging API still lists everything: what the swept stacks hold is "left", the rest pending
+    assert report["pending"] == {"net-2": ["arn:k2"], "net-3": ["arn:k3"]}
+    assert report["left"] == {"net-0": ["arn:k0"], "net-1": ["arn:k1"]}
+    assert report["budget_seconds"] == 400
+
+
+def test_a_stack_started_late_never_runs_a_command_past_the_budget(tmp_path):
+    clock = Clock(per_command=10)
+    tagging, iam = _stacks(1)
+    report = sweep.sweep(tagging=tagging, iam=iam, store_id=STORE, account="000000000000", region="eu-west-3",
+                         bundle="/b", bdz=["bdz"], run=clock.run, workdir=tmp_path, budget=15, clock=clock)
+    [stack] = report["stacks"]
+    assert stack["failed_at"] == "rebuild" and stack["budget_spent"]
+    assert [t[2] for t in clock.timeouts] == [15.0, 5.0]
+    assert list(report["pending"]) == ["net-0"]
+
+
+def test_without_a_budget_every_stack_is_swept(tmp_path):
+    clock = Clock(per_command=600)
+    tagging, iam = _stacks(3)
+    report = sweep.sweep(tagging=tagging, iam=iam, store_id=STORE, account="000000000000", region="eu-west-3",
+                         bundle="/b", bdz=["bdz"], run=clock.run, workdir=tmp_path, clock=clock)
+    assert len(report["stacks"]) == 3 and report["pending"] == {}
+    assert {t[2] for t in clock.timeouts} == {sweep.STACK_TIMEOUT}
+
+
+def test_default_budget_ends_a_reserve_before_the_build_timeout():
+    started = 1_000_000.0
+    env = {"CODEBUILD_START_TIME": str(int(started * 1000)), "BULDOZ_NIGHTLY_TIMEOUT_MINUTES": "90"}
+    # tests took 25 min: 90 - 25 - 5 (reserve) = 60 min left for the sweep
+    assert sweep.default_budget(env, started + 25 * 60) == 60 * 60
+    assert sweep.default_budget(env, started + 89 * 60) == 0  # past the reserve: sweep nothing
+    assert sweep.default_budget({}, started) == sweep.DEFAULT_BUDGET  # outside CodeBuild
+    assert sweep.default_budget({"CODEBUILD_START_TIME": "x", "BULDOZ_NIGHTLY_TIMEOUT_MINUTES": "90"}, 0) \
+        == sweep.DEFAULT_BUDGET
+
+
+def test_main_reports_pending_stacks_without_failing(tmp_path, monkeypatch):
+    clock = Clock(per_command=60)
+    tagging, iam = _stacks(2)
+    monkeypatch.setattr(sweep, "_clients", lambda region: (tagging, iam))
+    monkeypatch.setattr(sweep, "_run", clock.run)
+    out = tmp_path / "sweep.json"
+    code = sweep.main(["--account", "000000000000", "--region", "eu-west-3", "--bundle", "/b",
+                       "--budget-seconds", "0", "--out", str(out)])
+    data = json.loads(out.read_text())
+    assert data["stacks"] == [] and sorted(data["pending"]) == ["net-0", "net-1"]
+    assert code == 0  # pending is the next night's sweep, not a failure
 
 
 FLOCI = os.environ.get("BULDOZ_TEST_FLOCI_ENDPOINT", "")

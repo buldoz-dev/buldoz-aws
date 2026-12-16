@@ -10,8 +10,15 @@
 #
 # Set by the project: BULDOZ_TEST_AWS_ACCOUNT, BULDOZ_TEST_AWS_REGION,
 # GITHUB_APP_SECRET (the secret's ARN), BULDOZ_TEST_ROLE_BOUNDARY (the ceiling,
-# boundary of every role the tests create); by the deploy job's StartBuild:
-# PROVIDER_REF. Credentials: the project's role (buldoz-nightly-runner).
+# boundary of every role the tests create), BULDOZ_NIGHTLY_TIMEOUT_MINUTES (the
+# project's timeout); by the deploy job's StartBuild: PROVIDER_REF. Credentials:
+# the project's role (buldoz-nightly-runner).
+#
+# report.py runs in post_build, which CodeBuild runs after a failed build phase
+# too, but not after a timed-out build (12-16: the sweep ran into the timeout,
+# nothing was reported). sweep.py therefore stops starting stacks 5 minutes
+# before the project's timeout (CODEBUILD_START_TIME + BULDOZ_NIGHTLY_TIMEOUT_MINUTES):
+# the rest is reported as pending, for the next night.
 version: 0.2
 
 env:

@@ -17,9 +17,19 @@ over (a provider bug worth an issue). A call that fails while listing (an
 AccessDenied) is recorded in ``errors`` and the sweep goes on with what it
 found. Output: a JSON report on stdout or ``--out``, read by report.py.
 
+Time budget: each stack takes a rebuild (~3 min on real AWS), and the build
+must still have time for report.py (12-16: the sweep ran into CodeBuild's
+timeout, nothing was reported). Once ``--budget-seconds`` are spent no stack
+is started: those left are reported as ``pending`` (the next night's sweep
+picks them up), and a running stack's commands are cut at the budget.
+Default: until ``RESERVE`` seconds before the build's timeout
+(``CODEBUILD_START_TIME`` + ``BULDOZ_NIGHTLY_TIMEOUT_MINUTES``, both set in
+CodeBuild), else ``DEFAULT_BUDGET``.
+
 Usage::
 
-    python sweep.py --account 123456789012 --region eu-north-1 [--bdz bdz] [--out sweep.json]
+    python sweep.py --account 123456789012 --region eu-north-1 [--bdz bdz] [--out sweep.json] \
+        [--budget-seconds N]
 
 Uses the ambient AWS credentials (and ``AWS_ENDPOINT_URL`` when set: Floci).
 """
@@ -32,7 +42,8 @@ import os
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterable
+import time
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +53,9 @@ ROLE_PATH = "/buldoz-test/"
 # test-infra's own roles share the path; they are never a test stack (and the
 # runner may only read them: policies.py, HandsOffTheInfrastructure)
 INFRA_ROLES = "buldoz-nightly-"
+STACK_TIMEOUT = 1800.0  # one bdz command of one stack, at most
+RESERVE = 300.0  # left for report.py (and the build's own teardown) before the build's timeout
+DEFAULT_BUDGET = 1800.0  # outside CodeBuild, or without its timeout
 
 PROGRAM = '''from buldoz import Config
 from buldoz.providers import aws
@@ -130,16 +144,32 @@ def discover(tagging: Any, iam: Any, store_id: str,
     return {stack: sorted(arns) for stack, arns in sorted(found.items())}
 
 
-Runner = Callable[[list[str], Path], subprocess.CompletedProcess]
+# (command, cwd, timeout in seconds) -> the finished process
+Runner = Callable[[list[str], Path, float], subprocess.CompletedProcess]
+Clock = Callable[[], float]
 
 
-def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess:
-    return subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=1800)
+def _run(command: list[str], cwd: Path, timeout: float) -> subprocess.CompletedProcess:
+    return subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+
+
+def default_budget(env: Mapping[str, str], now: float) -> float:
+    """Seconds the sweep may spend: until ``RESERVE`` before the CodeBuild
+    build's timeout when the build says when it started and how long it may
+    run, else ``DEFAULT_BUDGET``. Never negative."""
+    try:
+        started = float(env["CODEBUILD_START_TIME"]) / 1000  # epoch milliseconds
+        timeout = float(env["BULDOZ_NIGHTLY_TIMEOUT_MINUTES"]) * 60
+    except (KeyError, ValueError):
+        return DEFAULT_BUDGET
+    return max(0.0, started + timeout - RESERVE - now)
 
 
 def sweep_stack(stack: str, *, store_id: str, account: str, region: str, bundle: str, bdz: list[str],
-                workdir: Path, run: Runner = _run) -> dict[str, Any]:
-    """Rebuild ``stack`` from its markers into a throwaway store, then destroy it."""
+                workdir: Path, run: Runner = _run, deadline: float | None = None,
+                clock: Clock = time.monotonic) -> dict[str, Any]:
+    """Rebuild ``stack`` from its markers into a throwaway store, then destroy it.
+    ``deadline`` (on ``clock``): no command runs past it (a cut command fails the stack)."""
     root = workdir / stack
     root.mkdir(parents=True)
     (root / "main.py").write_text(PROGRAM, "utf-8")
@@ -150,11 +180,16 @@ def sweep_stack(stack: str, *, store_id: str, account: str, region: str, bundle:
              ("destroy", [*bdz, "--json", "apply", "--destroy", "--yes"])]
     out: dict[str, Any] = {"stack": stack, "steps": {}}
     for name, command in steps:
+        timeout = STACK_TIMEOUT if deadline is None else min(STACK_TIMEOUT, deadline - clock())
         try:
-            proc = run(command, root)
+            if timeout <= 0:
+                raise subprocess.TimeoutExpired(command, 0)  # the budget is spent: not even started
+            proc = run(command, root, timeout)
         except (OSError, subprocess.SubprocessError) as exc:  # a timeout, no bdz: this stack only
             out["steps"][name] = {"exit": None, "stdout": "", "stderr": f"{type(exc).__name__}: {exc}"[-2000:]}
             out["failed_at"] = name
+            if isinstance(exc, subprocess.TimeoutExpired) and timeout < STACK_TIMEOUT:
+                out["budget_spent"] = True  # cut by the sweep's budget, not by the stack: pending
             break
         out["steps"][name] = {"exit": proc.returncode, "stdout": (proc.stdout or "")[-2000:],
                               "stderr": (proc.stderr or "")[-2000:]}
@@ -165,16 +200,31 @@ def sweep_stack(stack: str, *, store_id: str, account: str, region: str, bundle:
 
 
 def sweep(*, tagging: Any, iam: Any, store_id: str, account: str, region: str, bundle: str, bdz: list[str],
-          run: Runner = _run, workdir: Path | None = None) -> dict[str, Any]:
+          run: Runner = _run, workdir: Path | None = None, budget: float | None = None,
+          clock: Clock = time.monotonic) -> dict[str, Any]:
+    """Discover, sweep each stack while ``budget`` seconds (None: no limit) are
+    not spent, list again. ``pending``: what the stacks the budget did not
+    reach (or cut) still hold; ``left``: what the swept stacks still hold."""
+    deadline = None if budget is None else clock() + budget
     errors: list[dict[str, str]] = []
     found = discover(tagging, iam, store_id, errors)
-    report: dict[str, Any] = {"store_id": store_id, "found": found, "stacks": [], "errors": errors}
+    report: dict[str, Any] = {"store_id": store_id, "found": found, "stacks": [], "errors": errors,
+                              "budget_seconds": budget}
+    pending: list[str] = []
     with tempfile.TemporaryDirectory(prefix="bdz-sweep-") as tmp:
         base = workdir or Path(tmp)
         for stack in found:
+            if deadline is not None and clock() >= deadline:
+                pending.append(stack)
+                continue
             report["stacks"].append(sweep_stack(stack, store_id=store_id, account=account, region=region,
-                                                bundle=bundle, bdz=bdz, workdir=base, run=run))
-    report["left"] = discover(tagging, iam, store_id, errors) if found else {}
+                                                bundle=bundle, bdz=bdz, workdir=base, run=run, deadline=deadline,
+                                                clock=clock))
+            if report["stacks"][-1].get("budget_spent"):
+                pending.append(stack)
+    remaining = discover(tagging, iam, store_id, errors) if found else {}
+    report["pending"] = {stack: arns for stack, arns in remaining.items() if stack in pending}
+    report["left"] = {stack: arns for stack, arns in remaining.items() if stack not in pending}
     return report
 
 
@@ -194,7 +244,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bdz", default="bdz", help="the bdz command (split on spaces)")
     parser.add_argument("--bundle", help="AWS registry bundle (default: the installed buldoz_aws one)")
     parser.add_argument("--out", help="write the JSON report here (default stdout)")
+    parser.add_argument("--budget-seconds", type=float,
+                        help=f"stop starting stacks after this long (default: {RESERVE:.0f} s before the CodeBuild "
+                             f"build's timeout, else {DEFAULT_BUDGET:.0f} s)")
     args = parser.parse_args(argv)
+    budget = args.budget_seconds if args.budget_seconds is not None else default_budget(os.environ, time.time())
     bundle = args.bundle
     if not bundle:
         from buldoz_aws.provider import BUNDLE
@@ -202,13 +256,14 @@ def main(argv: list[str] | None = None) -> int:
         bundle = str(BUNDLE)
     tagging, iam = _clients(args.region)
     report = sweep(tagging=tagging, iam=iam, store_id=args.store_id, account=args.account, region=args.region,
-                   bundle=bundle, bdz=args.bdz.split())
+                   bundle=bundle, bdz=args.bdz.split(), budget=budget)
     text = json.dumps(report, indent=2, sort_keys=True)
     if args.out:
         Path(args.out).write_text(text + "\n", "utf-8")
     else:
         print(text)
-    failed = report["errors"] or any("failed_at" in s for s in report["stacks"])
+    # pending stacks (time budget) are not a failure: the next night sweeps them
+    failed = report["errors"] or any("failed_at" in s and not s.get("budget_spent") for s in report["stacks"])
     return 0 if not report["left"] and not failed else 1
 
 
