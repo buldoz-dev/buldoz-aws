@@ -37,14 +37,20 @@ from botocore.config import Config
 from buldoz_fake.client import CloudError
 from buldoz_fake.registry import FakeRegistry, TypeSpec
 
-from . import cloudcontrol, generic
+from . import cloudcontrol, generic, tagindex
 from .errors import cloud_error, from_botocore
-from .generic import CloudControlDriver
+from .generic import READ_CONCURRENCY, CloudControlDriver
 from .types import DRIVERS
 from .types.base import Ctx, Driver, Found
 
 MARKER_PREFIXES = ("buldoz:", "buldoz-")
 _READ_AFTER_WRITE_TRIES = 6  # eventual consistency right after a create (≈3 s in total)
+# HTTP connections per client: the engine runs up to `max_inflight` listings at once
+# (provider.py Describe), a Cloud Control listing up to READ_CONCURRENCY reads; with
+# botocore's default (10) the extra calls wait for, then discard, connections.
+MAX_INFLIGHT = 16
+POOL_CONNECTIONS = MAX_INFLIGHT * READ_CONCURRENCY
+_TAG_INDEX_RETRY_AFTER = 1.0  # the Tagging API's ThrottledException carries no wait
 
 
 def local_type(type_name: str) -> str:
@@ -116,12 +122,16 @@ def _at(value: Any, path: list[Any]) -> Any:
 class Clients:
     """botocore clients for one instance (region) and one credential set, created lazily."""
 
-    def __init__(self, session: botocore.session.Session, region: str, credentials: dict[str, Any] | None):
+    def __init__(self, session: botocore.session.Session, region: str, credentials: dict[str, Any] | None,
+                 session_lock: threading.Lock | None = None):
         self._session = session
         self._region = region
         self._credentials = credentials or {}
         self._clients: dict[str, Any] = {}
         self._lock = threading.Lock()
+        # botocore sessions are not thread-safe (clients are): every Clients of one
+        # AwsCloud shares its session, so client creation is serialized across them
+        self._session_lock = session_lock or threading.Lock()
 
     def get(self, service: str) -> Any:
         with self._lock:
@@ -130,7 +140,7 @@ class Clients:
                 endpoint = os.environ.get("AWS_ENDPOINT_URL")
                 config = Config(
                     retries={"total_max_attempts": 1},  # the engine retries (05 § error taxonomy, AIMD)
-                    connect_timeout=10, read_timeout=60,
+                    connect_timeout=10, read_timeout=60, max_pool_connections=POOL_CONNECTIONS,
                     s3={"addressing_style": "path"} if endpoint else None,
                 )
                 keys = {}
@@ -139,8 +149,9 @@ class Clients:
                             "aws_secret_access_key": self._credentials.get("secret_access_key"),
                             "aws_session_token": self._credentials.get("session_token")}
                 region = "us-east-1" if service in ("iam", "budgets") else self._region  # global APIs
-                client = self._clients[service] = _Guarded(self._session.create_client(
-                    service, region_name=region, config=config, **keys))
+                with self._session_lock:
+                    raw = self._session.create_client(service, region_name=region, config=config, **keys)
+                client = self._clients[service] = _Guarded(raw)
             return client
 
 
@@ -155,6 +166,9 @@ class AwsCloud:
         self._lock = threading.Lock()
         self._local = threading.local()  # credential set of the operation running on this thread
         self._generic: dict[str, CloudControlDriver] = {}  # generic drivers, built per type on first use
+        self._session_lock = threading.Lock()  # botocore sessions are not thread-safe (Clients.get)
+        # owned_types (tagindex.py): "aws", trusted namespaces, or None (capability off)
+        self.owned_types_mode = tagindex.mode()
 
     # -- plumbing ------------------------------------------------------------------
 
@@ -186,7 +200,7 @@ class AwsCloud:
             clients = self._clients.get(key)
             if clients is None:
                 clients = self._clients[key] = Clients(self._session, instance.get("region") or "us-east-1",
-                                                       self._credentials.get(credentials))
+                                                       self._credentials.get(credentials), self._session_lock)
             return clients
 
     def _spec(self, type_name: str) -> TypeSpec:
@@ -240,7 +254,7 @@ class AwsCloud:
     # -- operations ----------------------------------------------------------------
 
     def op_config(self, instance: dict[str, Any] | None = None) -> dict[str, Any]:
-        return {"extension": True, "profile": "aws"}
+        return {"extension": True, "profile": "aws", "owned_types": self.owned_types_mode is not None}
 
     def op_whoami(self, credentials: dict[str, Any] | None = None) -> dict[str, Any]:
         credentials = credentials or {}
@@ -517,6 +531,41 @@ class AwsCloud:
             raise
         return self._cc_progress(ctx, event, lro["op"], lro["identifier"], markers=lro["markers"],
                                  late_tags=lro["late_tags"])
+
+    def op_owned_types(self, instance: dict[str, Any], tags: dict[str, str]) -> dict[str, Any]:
+        """05 § owned_types (proposal): the types holding objects that carry every
+        ``tags`` pair (the encoded ownership markers), from one paged Tagging API
+        ``GetResources`` in the backend's region, and the types that answer is
+        complete for (tagindex.py). ``Invalid``/``NoTagIndex`` when switched off."""
+        coverage = self.owned_types_mode
+        if coverage is None:
+            raise cloud_error("Invalid", "NoTagIndex", f"the tag index is off here ({tagindex.MODE_ENV})")
+        index = tagindex.load()
+        tagging = self.clients(instance).get("resourcegroupstaggingapi")
+        found: set[str] = set()
+        unmapped: list[str] = []
+        try:
+            for page in tagging.get_paginator("get_resources").paginate(
+                    TagFilters=[{"Key": k, "Values": [v]} for k, v in sorted(tags.items())], ResourcesPerPage=100):
+                for item in page.get("ResourceTagMappingList") or []:
+                    have = {t["Key"]: t["Value"] for t in item.get("Tags") or []}
+                    if "Tags" in item and any(have.get(k) != v for k, v in tags.items()):
+                        continue  # filters are ANDed by AWS; an emulator answering more is filtered here
+                    types = index.types_of(item["ResourceARN"])
+                    if types is None:
+                        unmapped.append(item["ResourceARN"])
+                    else:
+                        found |= types
+        except CloudError as exc:
+            if exc.error_class == "Throttled" and not exc.retry_after:
+                raise cloud_error("Throttled", exc.code or "Throttled", exc.message or "",
+                                  retry_after=_TAG_INDEX_RETRY_AFTER) from exc
+            raise
+        if unmapped:
+            # an object of some type the table maps wrongly: no answer is complete
+            raise cloud_error("Fatal", "UnmappedArn", f"no registry type for {len(unmapped)} tagged ARN(s), e.g. "
+                              f"{', '.join(sorted(unmapped)[:3])} (buldoz_aws/tagindex.py)")
+        return {"types": sorted(found), "complete_for": index.complete_for(coverage)}
 
     def op_find_by_token(self, instance: dict[str, Any], type: str, client_token: str) -> dict[str, Any]:  # noqa: A002
         return {"items": []}  # no client-token type in this slice

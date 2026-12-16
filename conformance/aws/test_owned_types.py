@@ -1,0 +1,46 @@
+"""`state rebuild` through the Tagging API index (engine 05 § owned_types, ◆
+proposal; buldoz_aws/tagindex.py): one `GetResources` names the types holding
+the stack's objects, the owner sweep lists those and the types the index does
+not cover (IAM, global services…) instead of every type.
+
+Floci 2.6 serves `GetResources` for the types of network.py except IAM (which
+AWS does not index either), so the provider is told to trust its index like
+AWS's (`BULDOZ_AWS_OWNED_TYPES=aws`); by default it keeps the capability off
+on an emulator, and the rebuild lists every type (test_rebuild_credentials.py).
+Measured on Floci (12-16, network.py): 1,027 listings / ~60 s without the
+index, 73 listings / ~12 s with it, same rows."""
+
+from __future__ import annotations
+
+import os
+
+import adapter
+from aws.conftest import aws_env, finished
+from buldoz_aws.tagindex import MODE_ENV
+
+ADDRESSES = {"vpc", "subnet", "web", "https", "jobs", "worker", "data"}
+
+
+def test_rebuild_lists_only_the_types_the_index_names(aws_engine):
+    finished(aws_engine.run())
+    before = {a: r["pid"] for a, r in aws_engine.state().items()}
+    store_id = adapter.store_meta(aws_engine.store_path)["store_id"]
+    try:
+        aws_engine.providers["aws"]["env"] = {**aws_env(), MODE_ENV: "aws"}
+        os.remove(aws_engine.store_path)
+        report = aws_engine.rebuild(store_id=store_id)
+        assert report["status"] == "rebuilt", report
+        # the same rows as the type-by-type sweep: IAM (not indexed) still found by listing
+        assert {r["address"] for r in report["rows"]} == ADDRESSES, report
+        assert not report["conflicts"] and not report["vanished"], report
+        # (Floci answers `partial` for the many types its Cloud Control does not list)
+        assert {a: r["pid"] for a, r in aws_engine.state().items()} == before
+        backend = report["search"]["backends"]["aws.default"]
+        assert backend["owner_index"] == "used", report["search"]
+        assert backend["listed"] < backend["eligible"] / 5, report["search"]
+        assert report["search"]["requests"] == backend["listed"] + report["search"]["retries"]
+        finished(aws_engine.run(strict=True))
+        assert aws_engine.run()["actions"] == []
+    finally:
+        aws_engine.providers["aws"]["env"] = aws_env()
+        finished(aws_engine.run(case="empty"))

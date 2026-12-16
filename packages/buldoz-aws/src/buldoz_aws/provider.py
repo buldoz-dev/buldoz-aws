@@ -35,7 +35,7 @@ from buldoz_plugin.gen.buldoz.v1 import extension_pb2_grpc as pb_grpc
 from buldoz_plugin.gen.tfplugin6 import tfplugin6_pb2_grpc
 from buldoz_plugin.goplugin import serve
 
-from .cloud import AwsCloud, identifier_from_pid, pid_for
+from .cloud import MAX_INFLIGHT, AwsCloud, identifier_from_pid, pid_for
 from .types import DRIVERS
 
 BUNDLE = Path(__file__).resolve().parent / "bundle"
@@ -44,6 +44,11 @@ REGISTRY_ENV = "BULDOZ_AWS_REGISTRY"
 # Starting rates per op family (requests/s); the engine's AIMD limiter adapts
 # on Throttled (05 § concurrency). Conservative against default account quotas.
 # Cloud Control types share one family: its API quotas are per account and region.
+# Rebuild's owner sweep counts one by-owner listing as one request of the type's
+# observe family, though a Cloud Control listing pages ListResources and reads up
+# to READ_CONCURRENCY objects at once (generic.py): 20/s is a start the AIMD
+# limiter halves on Throttled; with the tag index (tagindex.py) a sweep makes
+# tens of listings, not ~1,000.
 RATES = {"ec2:mutate": 20.0, "ec2:read": 50.0, "iam:mutate": 10.0, "iam:read": 20.0,
          "sqs:mutate": 50.0, "sqs:read": 100.0, "s3:mutate": 20.0, "s3:read": 50.0,
          "cloudcontrol:mutate": 5.0, "cloudcontrol:read": 20.0}
@@ -123,11 +128,12 @@ class Extension(FakeExtension):
             }),
             identity_config=["partition", "account", "region"],
             types={name: pb.TypeInfo(registry_entry_hash=h) for name, h in sorted(self._index.items())},
+            # owned_types: the Tagging API index (tagindex.py), off on an emulator by default
             capabilities=pb.Capabilities(events=False, lro=True, unowned_since=True, put_secret=True,
-                                         sink_schemes=["ssm"]),
+                                         sink_schemes=["ssm"], owned_types=self._aws.owned_types_mode is not None),
             ownership_codec=self._codec(None),
             pid_format="aws/<partition>/<account>/<region|->/<type>/<url-encoded primary values, keys sorted, joined by |>",
-            concurrency=pb.Concurrency(max_inflight=16, rates_per_second=RATES, op_family=families),
+            concurrency=pb.Concurrency(max_inflight=MAX_INFLIGHT, rates_per_second=RATES, op_family=families),
         )
 
     def _apply(self, spec: TypeSpec, instance: dict[str, Any], request, cloud: _Cloud) -> pb.OperationResult:

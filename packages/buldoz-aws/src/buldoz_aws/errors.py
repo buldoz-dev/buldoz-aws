@@ -30,6 +30,7 @@ EXACT: dict[str, str] = {
     "Throttling": "Throttled", "ThrottlingException": "Throttled", "RequestLimitExceeded": "Throttled",
     "TooManyRequestsException": "Throttled", "SlowDown": "Throttled", "RequestThrottled": "Throttled",
     "RequestThrottledException": "Throttled", "ProvisionedThroughputExceededException": "Throttled",
+    "ThrottledException": "Throttled",  # Resource Groups Tagging API
     # not found
     "NoSuchEntity": "NotFound", "NoSuchBucket": "NotFound", "NotFound": "NotFound", "404": "NotFound",
     "AWS.SimpleQueueService.NonExistentQueue": "NotFound", "QueueDoesNotExist": "NotFound",
@@ -71,6 +72,9 @@ EXACT: dict[str, str] = {
     "InternalError": "Transient", "InternalFailure": "Transient", "ServiceUnavailable": "Transient",
     "ServiceFailure": "Transient", "Unavailable": "Transient", "RequestTimeout": "Transient",
     "RequestTimeoutException": "Transient", "InternalServerError": "Transient",
+    # Resource Groups Tagging API (GetResources): an expired token restarts the listing
+    "InternalServiceException": "Transient", "PaginationTokenExpiredException": "Transient",
+    "InvalidParameterException": "Invalid",
     # Cloud Control API (M3); failures of the operation itself come as ProgressEvent.ErrorCode (cloudcontrol.py)
     "UnsupportedActionException": "Invalid", "TypeNotFoundException": "Invalid", "PrivateTypeException": "Invalid",
     "InvalidRequestException": "Invalid", "ClientTokenConflictException": "Invalid",
