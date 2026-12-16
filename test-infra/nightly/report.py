@@ -7,7 +7,9 @@ the real-AWS run on GitHub.
   red night, a comment per red night after that, a comment and closed by the
   next green one. A red night = a failed or errored test, no test results at
   all (the suite crashed), or a sweep that failed or left objects behind
-  **(proposal)**: leftovers are a provider bug.
+  **(proposal)**: leftovers are a provider bug. Stacks the sweep's time
+  budget did not reach (``pending``) are listed, not red: the next night's
+  sweep picks them up.
 
 GitHub access is a GitHub App owned by buldoz-dev. Its id, installation id and
 private key are one JSON secret in Secrets Manager
@@ -197,12 +199,17 @@ def sweep_results(path: Path | None) -> dict[str, Any]:
     if not path.is_file():
         return {"ran": False, "error": f"no sweep report ({path.name} missing)"}
     report = json.loads(path.read_text())
-    failed = [f"{s['stack']}: {s['failed_at']}" for s in report.get("stacks", []) if s.get("failed_at")]
+    failed = [f"{s['stack']}: {s['failed_at']}" for s in report.get("stacks", [])
+              if s.get("failed_at") and not s.get("budget_spent")]
     # calls that failed while listing (sweep.py goes on without them): what they hid is unswept
     failed += [f"listing: {e['call']} {e.get('resource') or ''}: {e['code']}".replace("  ", " ")
                for e in report.get("errors") or []]
     left = [arn for arns in (report.get("left") or {}).values() for arn in arns]
-    return {"ran": True, "found": sorted(report.get("found") or {}), "failed": failed, "left": left}
+    # not reached (or cut) by the sweep's time budget: tomorrow's sweep, not a bug
+    pending = [f"{stack} ({len(arns)} object{'s' if len(arns) != 1 else ''})"
+               for stack, arns in sorted((report.get("pending") or {}).items())]
+    return {"ran": True, "found": sorted(report.get("found") or {}), "failed": failed, "left": left,
+            "pending": pending}
 
 
 def verdict(tests: dict[str, Any], sweep: dict[str, Any]) -> tuple[bool, str]:
@@ -213,8 +220,12 @@ def verdict(tests: dict[str, Any], sweep: dict[str, Any]) -> tuple[bool, str]:
     summary = f"{passed} passed, {bad} failed, {tests['skipped']} skipped"
     if sweep.get("error"):
         return False, f"{summary}; {sweep['error']}"
+    pending = sweep.get("pending") or []
+    later = f", {len(pending)} stack(s) left to the next sweep (time budget)" if pending else ""
     if sweep.get("failed") or sweep.get("left"):
-        return False, f"{summary}; sweep: {len(sweep['failed'])} failure(s), {len(sweep['left'])} left over"
+        return False, f"{summary}; sweep: {len(sweep['failed'])} failure(s), {len(sweep['left'])} left over{later}"
+    if pending:
+        summary += f"; sweep:{later.removeprefix(',')}"
     return bad == 0, summary
 
 
@@ -233,6 +244,8 @@ def details(*, sha: str, engine: str, url: str | None, summary: str, tests: dict
     text += _listing("Failed tests", tests.get("failed") or [])
     text += _listing("Sweep failures", sweep.get("failed") or [])
     text += _listing("Left over after the sweep (a provider bug: deletion missed them)", sweep.get("left") or [])
+    text += _listing("Not swept: the sweep's time budget was spent (the next night's sweep picks them up)",
+                     sweep.get("pending") or [])
     return text
 
 
