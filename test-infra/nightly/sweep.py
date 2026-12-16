@@ -153,13 +153,20 @@ def _run(command: list[str], cwd: Path, timeout: float) -> subprocess.CompletedP
     return subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout)
 
 
+# 12-16: the project said 60 minutes, yet both nightly builds ran with a 45-minute
+# timeout (batch-get-builds: timeoutInMinutes 45) and timed out at 2,695 s. Cause
+# unknown; until a build shows the project's value, the budget never assumes more.
+OBSERVED_TIMEOUT_MINUTES = 45.0
+
+
 def default_budget(env: Mapping[str, str], now: float) -> float:
     """Seconds the sweep may spend: until ``RESERVE`` before the CodeBuild
-    build's timeout when the build says when it started and how long it may
-    run, else ``DEFAULT_BUDGET``. Never negative."""
+    build's timeout (the project's, capped at ``OBSERVED_TIMEOUT_MINUTES``)
+    when the build says when it started and how long it may run, else
+    ``DEFAULT_BUDGET``. Never negative."""
     try:
         started = float(env["CODEBUILD_START_TIME"]) / 1000  # epoch milliseconds
-        timeout = float(env["BULDOZ_NIGHTLY_TIMEOUT_MINUTES"]) * 60
+        timeout = min(float(env["BULDOZ_NIGHTLY_TIMEOUT_MINUTES"]), OBSERVED_TIMEOUT_MINUTES) * 60
     except (KeyError, ValueError):
         return DEFAULT_BUDGET
     return max(0.0, started + timeout - RESERVE - now)

@@ -177,9 +177,9 @@ def test_without_a_budget_every_stack_is_swept(tmp_path):
 def test_default_budget_ends_a_reserve_before_the_build_timeout():
     started = 1_000_000.0
     env = {"CODEBUILD_START_TIME": str(int(started * 1000)), "BULDOZ_NIGHTLY_TIMEOUT_MINUTES": "90"}
-    # tests took 25 min: 90 - 25 - 5 (reserve) = 60 min left for the sweep
-    assert sweep.default_budget(env, started + 25 * 60) == 60 * 60
-    assert sweep.default_budget(env, started + 89 * 60) == 0  # past the reserve: sweep nothing
+    # tests took 25 min: min(90, 45) - 25 - 5 (reserve) = 15 min left for the sweep
+    assert sweep.default_budget(env, started + 25 * 60) == 15 * 60
+    assert sweep.default_budget(env, started + 41 * 60) == 0  # past the reserve: sweep nothing
     assert sweep.default_budget({}, started) == sweep.DEFAULT_BUDGET  # outside CodeBuild
     assert sweep.default_budget({"CODEBUILD_START_TIME": "x", "BULDOZ_NIGHTLY_TIMEOUT_MINUTES": "90"}, 0) \
         == sweep.DEFAULT_BUDGET
