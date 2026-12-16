@@ -59,6 +59,10 @@ observe:
   - unowned_since
   tag_filter: client
   page_size: 1000
+  # KMS is eventually consistent: a change "typically" shows "within seconds", sometimes
+  # minutes (KMS developer guide, eventual consistency); on the 12-16 night a revert to
+  # Enabled read back Disabled right after (engine EN-45).
+  lag: PT1M
 api_calls:
   observe:
   - kms:ListKeys

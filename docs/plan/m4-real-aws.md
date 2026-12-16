@@ -315,6 +315,25 @@ To check against the price list before relying on it:
 `AWS::Budgets::Budget` in eu-north-1); the console template mails at 85 % and 100 % actual and
 100 % forecast.
 
+## Findings of the second night (12-16)
+
+Ten failures, none a missing permission to grant; each behaviour the engine
+must handle went into the engine's fake provider with an engine test
+(buldoz branch `fix/fake-aws-lags`; `BULDOZ_REV` moves to it once merged):
+
+| Failure | Cause | Fix |
+|---|---|---|
+| Kit: recover by tags `not_found`, `ListResource` `[]` right after `CreateQueue` | `ListQueues` + `ListQueueTags` (searches) miss a new queue for a while; `GetQueueAttributes` by URL sees it | registry `observe.lag: PT1M` on the queue: the executor and recover search again for that long before resending a create or abandoning it (engine EN-44, fake `list_lag`); the kit waits `AwsDriver.lag_s` (90 s on real AWS) before concluding (engine CF-02) |
+| `test_drift_reverted_and_strict`: VisibilityTimeout 99 after the revert | `SetQueueAttributes` shows "up to 60 seconds" later (15 min for `MessageRetentionPeriod`); the engine's read-back had the fresh value (no perpetual-diff warning in the log), the test's own read right after did not | the test reads until 3 agreeing reads (`eventually`, 120 s); the engine reads a write back again when it differs on a type with `observe.lag`, keeping the fresh observation (EN-45, fake `lag results`) |
+| Budget lifecycle/drift/rebuild: `NotificationsWithSubscribers` never matches, drift `replace.delete` | `DescribeNotificationsForBudget` leaves `ThresholdType` out when it is `PERCENTAGE` (Terraform's AWS provider fills it the same way) | the Budget read fills `PERCENTAGE`; registry nested default `/NotificationsWithSubscribers/*/Notification/ThresholdType` (engine RG-10: nested defaults on both sides of the diff and the post-apply check) |
+| KMS `update_and_delete`, `lifecycle`: `kms:PutKeyPolicy` AccessDenied | not the policy: an update leaving the key policy out (provider-computed, no default) reset it to the mapping's default policy, a `PutKeyPolicy` nobody asked for | `_changes` skips an absent provider-computed property without a default; the runner keeps no `PutKeyPolicy` (a key policy can open a key to other accounts), the ceiling is unchanged |
+| KMS `test_drift_reverted`: key still disabled after the revert | KMS is eventually consistent (seconds, sometimes minutes); the read-back saw `Enabled` true (no warning), the test's read did not | the test reads eventually; registry `observe.lag: PT1M` on the key (EN-45) |
+
+What only a real night confirms: how long `ListQueues` lags (90 s assumed,
+undocumented), that the SQS and KMS reads settle within the test's 120 s,
+that a budget created with `PERCENTAGE` plans empty, and that no
+`PutKeyPolicy` is sent any more (CloudTrail, or the absence of AccessDenied).
+
 ## Proposals (◆)
 
 1. Budget cap 20 USD (console, README § 2b).
