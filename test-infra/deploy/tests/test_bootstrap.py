@@ -185,8 +185,15 @@ def test_the_ceiling_cannot_be_changed_by_what_it_bounds(template, ceiling):
 
 def test_ceiling_keeps_the_bootstrap_out_of_reach(ceiling):
     hands_off = ceiling["HandsOffTheBootstrap"]
-    assert hands_off["NotAction"] == ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret",
-                                      "codebuild:StartBuild"]
+    allowed = hands_off["NotAction"]
+    assert allowed[:3] == ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret", "codebuild:StartBuild"]
+    # then only the reads listing a type makes on each object (bucket configuration,
+    # never its objects): no write, no object read, no secret value but the App key's
+    reads = allowed[3:]
+    assert all(a.split(":")[1].startswith(("Get", "List", "View", "BatchGet")) for a in reads), reads
+    assert not {"s3:GetObject", "s3:GetObjectVersion", "s3:GetBucketPolicy", "s3:GetBucketAcl"} & set(reads)
+    assert {"s3:ListBucket", "s3:GetBucketTagging", "iam:GetRole", "iam:ListRoleTags",
+            "codebuild:BatchGetProjects", "budgets:ViewBudget"} <= set(reads)
     assert _bootstrap_resources(hands_off) == {
         "cloudformation", "s3", "iam", "codebuild", "logs", "scheduler", "secretsmanager", "budgets"}
     assert all("buldoz-bootstrap" in sub(r) or "${AWS::StackName}" in sub(r) for r in hands_off["Resource"])

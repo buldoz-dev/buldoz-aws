@@ -141,10 +141,23 @@ Resources:
           # Hands off the bootstrap (this stack and its resources, by name prefix:
           # the ceiling itself is policy/buldoz-bootstrap-ceiling, so no new version,
           # default version or deletion), except reading the GitHub App key, which
-          # the nightly report needs.
+          # the nightly report needs, and the reads a list makes on every object of
+          # its type to find the owned ones (one unreadable object leaves the list
+          # incomplete: --strict refuses, rebuild and the sweep miss the type; night
+          # of 12-15). Configuration only: the bucket's objects stay out of reach.
           - Sid: HandsOffTheBootstrap
             Effect: Deny
-            NotAction: [secretsmanager:GetSecretValue, secretsmanager:DescribeSecret, codebuild:StartBuild]
+            NotAction: [secretsmanager:GetSecretValue, secretsmanager:DescribeSecret, codebuild:StartBuild,
+                        # AWS::S3::Bucket read (HeadBucket is s3:ListBucket)
+                        s3:ListBucket, s3:GetBucketTagging, s3:GetBucketPublicAccessBlock,
+                        s3:GetEncryptionConfiguration, s3:GetBucketVersioning, s3:GetBucketOwnershipControls,
+                        s3:GetBucketObjectLockConfiguration,
+                        # AWS::IAM::Role and AWS::IAM::ManagedPolicy reads
+                        iam:GetRole, iam:ListRoleTags, iam:GetPolicy, iam:GetPolicyVersion, iam:ListPolicyTags,
+                        iam:ListEntitiesForPolicy,
+                        # CodeBuild project, log group, schedule, budget reads
+                        codebuild:BatchGetProjects, logs:ListTagsForResource, scheduler:GetSchedule,
+                        budgets:ViewBudget, budgets:ListTagsForResource]
             Resource:
               - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AWS::StackName}/*
               - !Sub arn:${AWS::Partition}:s3:::buldoz-bootstrap-*
