@@ -8,6 +8,7 @@ import json
 import shlex
 import shutil
 import subprocess
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import deploy
@@ -131,6 +132,7 @@ class FakeGitHub:
     def __init__(self, open_issue=None):
         self.statuses, self.issues, self.comments = [], [], []
         self.open_issue = open_issue
+        self.commit_statuses = []
 
     def __call__(self, method, url, headers, body):
         path = url.split(f"/repos/{REPO}", 1)[1]
@@ -138,6 +140,8 @@ class FakeGitHub:
         if method == "POST" and path.startswith("/statuses/"):
             self.statuses.append({"sha": path.rsplit("/", 1)[1], **data})
             return 201, data
+        if method == "GET" and path.startswith("/commits/"):
+            return 200, self.commit_statuses
         if method == "GET" and path.startswith("/issues"):
             return 200, [self.open_issue] if self.open_issue else []
         if method == "POST" and path == "/issues":
@@ -189,6 +193,71 @@ def test_the_nightly_starts_on_the_deployed_commit():
     assert deploy.start_nightly(codebuild, "buldoz-nightly-aws", SHA) == "buldoz-nightly-aws:12"
     assert codebuild.kwargs == {"projectName": "buldoz-nightly-aws", "environmentVariablesOverride": [
         {"name": "PROVIDER_REF", "value": SHA, "type": "PLAINTEXT"}]}
+
+
+NOW = datetime(2026, 12, 16, 3, 0, tzinfo=UTC)
+
+
+def _status(context, state, days):
+    return {"context": context, "state": state,
+            "created_at": (NOW - timedelta(days=days)).isoformat().replace("+00:00", "Z")}
+
+
+@pytest.mark.parametrize("statuses,skipped", [
+    ([], False),                                                          # never tested
+    ([_status("nightly-aws", "success", 1)], True),                       # green yesterday
+    ([_status("deploy-test-infra", "success", 0), _status("nightly-aws", "success", 6.9)], True),
+    ([_status("nightly-aws", "success", 7)], False),                      # the weekly rerun
+    ([_status("nightly-aws", "failure", 1), _status("nightly-aws", "success", 2)], False),  # latest red
+    ([_status("deploy-test-infra", "success", 0)], False),               # deployed, never tested
+])
+def test_the_nightly_is_skipped_only_on_a_recent_green_commit(statuses, skipped):
+    gh = FakeGitHub()
+    gh.commit_statuses = statuses
+    reason = deploy.nightly_skip(report.GitHub("t", REPO, transport=gh), SHA, now=NOW)
+    assert (reason is not None) == skipped
+    if skipped:
+        assert reason.startswith("nightly skipped: already green")
+
+
+def _main(monkeypatch, gh, *, force=False):
+    started = []
+    monkeypatch.setenv("BULDOZ_STORE", "s3://bucket/test-infra?region=eu-north-1")
+    if force:
+        monkeypatch.setenv("BULDOZ_NIGHTLY_FORCE", "1")
+    monkeypatch.setattr(deploy, "deploy", lambda **_: {"ok": True, "summary": "applied: no changes"})
+    monkeypatch.setattr(deploy, "_client", lambda *_: object())
+    monkeypatch.setattr(report, "app_from_secret", lambda *_: {})
+    monkeypatch.setattr(report, "installation_token", lambda *_, **__: "t")
+    real = report.GitHub
+    monkeypatch.setattr(report, "GitHub", lambda token, repo: real(token, repo, transport=gh))
+    monkeypatch.setattr(deploy, "start_nightly", lambda *_: started.append(1) or "buldoz-nightly-aws:1")
+    code = deploy.main(["--sha", SHA, "--engine", ENGINE, "--secret-id", "s"])
+    return code, started
+
+
+def test_a_skipped_nightly_is_said_in_the_deploy_status(monkeypatch, capsys):
+    gh = FakeGitHub()
+    gh.commit_statuses = [{"context": "nightly-aws", "state": "success",
+                           "created_at": datetime.now(UTC).isoformat()}]
+    code, started = _main(monkeypatch, gh)
+    assert code == 0 and started == []
+    assert "nightly skipped: already green" in gh.statuses[0]["description"]
+    assert "nightly skipped" in capsys.readouterr().out
+
+
+def test_force_runs_the_nightly_on_a_green_commit(monkeypatch):
+    gh = FakeGitHub()
+    gh.commit_statuses = [{"context": "nightly-aws", "state": "success",
+                           "created_at": datetime.now(UTC).isoformat()}]
+    code, started = _main(monkeypatch, gh, force=True)
+    assert code == 0 and started == [1]
+    assert "skipped" not in gh.statuses[0]["description"]
+
+
+def test_a_new_commit_runs_the_nightly(monkeypatch):
+    code, started = _main(monkeypatch, FakeGitHub())
+    assert code == 0 and started == [1]
 
 
 def test_a_local_store_is_refused(monkeypatch, capsys):

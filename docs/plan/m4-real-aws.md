@@ -31,7 +31,8 @@ console, by hand: budget buldoz-bootstrap-cost (AWS::Budgets::Budget is refused 
     2. deploy.py: bdz state init (first run) → bdz plan --out → guard → bdz apply <plan file>
        of the Buldoz stack test-infra (store s3://<bucket>/test-infra)
     3. status deploy-test-infra on the commit (+ the streak issue on failure)
-    4. StartBuild buldoz-nightly-aws with PROVIDER_REF = that commit
+    4. StartBuild buldoz-nightly-aws with PROVIDER_REF = that commit, unless its latest
+       nightly-aws status is green and < 7 days old (BULDOZ_NIGHTLY_FORCE=1 overrides)
 
 test-infra/ — Buldoz stack test-infra, applied by step 2
   runner role /buldoz-test/buldoz-nightly-runner (boundary: the ceiling) + policy (policies.py)
