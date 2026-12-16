@@ -18,7 +18,10 @@ Two layers:
 Every night: the schedule `buldoz-nightly-deploy` (02:30 Europe/Paris, set
 in `buldoz.toml` as `schedule` / `schedule_timezone`) starts
 `buldoz-bootstrap-deploy`, which applies `test-infra` from `main` and, if that
-worked, starts `buldoz-nightly-aws` on the same commit. The schedule belongs
+worked, starts `buldoz-nightly-aws` on the same commit, unless that commit
+already has a green `nightly-aws` status less than 7 days old (nothing moved on
+`main`: the night only re-applies `test-infra`, and the deploy status says
+`nightly skipped: already green …`). The schedule belongs
 to `test-infra`, so the very first deploy is started by hand (§ 5).
 
 The owner signs in as **root** (no SSO, no IAM user), so everything below is
@@ -193,6 +196,9 @@ intended: *Start build* ▸ **Start build with overrides** → *Environment
 variables override* → add `BULDOZ_DEPLOY_ALLOW_DESTRUCTIVE` = `1` → *Start
 build*. The runner role is also `protect`-ed: deleting or replacing it needs a
 change in `main.py` first.
+
+To run the tests on a commit that is already green (the deploy would skip
+them): the same override with `BULDOZ_NIGHTLY_FORCE` = `1`.
 
 ## 6. What to check
 

@@ -17,7 +17,10 @@ Runs in the bootstrap's deploy project (bootstrap.cfn.yaml: project and role
    failure also goes in the nightly's failure-streak issue (report.py), and
    the nightly is not started **(proposal)**;
 6. ``codebuild:StartBuild`` of the nightly project on the same commit
-   (``PROVIDER_REF``).
+   (``PROVIDER_REF``), unless that commit's latest ``nightly-aws`` status is
+   green and less than a week old (``RERUN_AFTER``): nothing moved on main,
+   so the night only re-applies test-infra; the weekly rerun still catches
+   AWS-side changes. ``BULDOZ_NIGHTLY_FORCE=1`` runs it anyway.
 
 Usage::
 
@@ -25,7 +28,8 @@ Usage::
                      [--no-report] [--no-nightly]
 
 Environment: ``BULDOZ_STORE`` and ``BULDOZ_CONFIG_*`` (read by bdz),
-``GITHUB_APP_SECRET``, ``PROVIDER_REPO``, ``CODEBUILD_BUILD_URL``; the ambient
+``GITHUB_APP_SECRET``, ``PROVIDER_REPO``, ``CODEBUILD_BUILD_URL``,
+``BULDOZ_NIGHTLY_FORCE``; the ambient
 AWS credentials (``AWS_ENDPOINT_URL`` when set: Floci).
 """
 
@@ -39,6 +43,7 @@ import sys
 import tempfile
 from collections import Counter
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -54,6 +59,8 @@ CONTEXT = "deploy-test-infra"
 DESTRUCTIVE = ("delete", "replace.create", "replace.delete", "release")
 ALLOW_DESTRUCTIVE = "BULDOZ_DEPLOY_ALLOW_DESTRUCTIVE"
 TAIL = 3000  # characters of a failed command's stderr kept
+RERUN_AFTER = timedelta(days=7)  # a green commit is tested again after this
+FORCE_NIGHTLY = "BULDOZ_NIGHTLY_FORCE"
 
 Runner = Callable[[list[str], Path], subprocess.CompletedProcess]
 
@@ -177,6 +184,29 @@ def publish(gh: report.GitHub, *, sha: str, engine: str, url: str | None, outcom
     return {"action": action, "issue": issue}
 
 
+def last_green_nightly(gh: report.GitHub, sha: str) -> datetime | None:
+    """When ``sha``'s latest ``nightly-aws`` status was set, if it is green.
+
+    GitHub lists a commit's statuses newest first; only the latest of the
+    context counts (a red night after a green one means test again)."""
+    for status in gh.call("GET", f"/commits/{sha}/statuses?per_page=100") or []:
+        if status.get("context") == report.CONTEXT:
+            if status.get("state") != "success":
+                return None
+            return datetime.fromisoformat(status["created_at"].replace("Z", "+00:00"))
+    return None
+
+
+def nightly_skip(gh: report.GitHub, sha: str, *, now: datetime) -> str | None:
+    """Why the nightly is not needed on ``sha``, or None to run it."""
+    green = last_green_nightly(gh, sha)
+    if green is None or now - green >= RERUN_AFTER:
+        return None
+    age = now - green
+    ago = f"{age.days}d" if age.days else f"{age.seconds // 3600}h"
+    return f"nightly skipped: already green {ago} ago"
+
+
 def start_nightly(codebuild: Any, project: str, sha: str) -> str:
     build = codebuild.start_build(projectName=project, environmentVariablesOverride=[
         {"name": "PROVIDER_REF", "value": sha, "type": "PLAINTEXT"}])["build"]
@@ -217,16 +247,32 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({k: v for k, v in outcome.items() if k != "outcomes"}, default=str))
 
     code = 0 if outcome["ok"] else 1
+    gh = None
     if not args.no_report:
         try:
             app = report.app_from_secret(args.secret_id, region)
             token = report.installation_token(app, repository=args.repo.split("/")[1])
-            print(json.dumps(publish(report.GitHub(token, args.repo), sha=args.sha, engine=args.engine,
-                                     url=args.url, outcome=outcome)))
+            gh = report.GitHub(token, args.repo)
         except Exception as exc:  # noqa: BLE001 - the deploy result stands; the build goes red
             print(f"GitHub report failed: {exc}", file=sys.stderr)
             code = 1
-    if outcome["ok"] and not args.no_nightly:
+    skip = None
+    if outcome["ok"] and not args.no_nightly and gh and os.environ.get(FORCE_NIGHTLY) != "1":
+        try:
+            skip = nightly_skip(gh, args.sha, now=datetime.now(UTC))
+        except Exception as exc:  # noqa: BLE001 - when in doubt, test
+            print(f"nightly status unknown, running it: {exc}", file=sys.stderr)
+    if skip:
+        outcome["summary"] = f"{outcome['summary']}; {skip}"
+    if gh:
+        try:
+            print(json.dumps(publish(gh, sha=args.sha, engine=args.engine, url=args.url, outcome=outcome)))
+        except Exception as exc:  # noqa: BLE001
+            print(f"GitHub report failed: {exc}", file=sys.stderr)
+            code = 1
+    if skip:
+        print(skip)
+    elif outcome["ok"] and not args.no_nightly:
         print(f"nightly started: {start_nightly(_client('codebuild', region), args.nightly, args.sha)}")
     return code
 
