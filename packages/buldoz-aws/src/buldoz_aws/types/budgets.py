@@ -17,6 +17,7 @@ from .base import Ctx, Driver, Found, Identifier, Props, paginate, tag_list
 
 _BUDGET = ("BudgetName", "BudgetType", "TimeUnit")
 _NOTIFICATION = ("NotificationType", "ComparisonOperator", "Threshold", "ThresholdType")
+DEFAULT_THRESHOLD_TYPE = "PERCENTAGE"  # what Budgets applies when a notification has none
 
 
 def _number(value: Any) -> int | float:
@@ -70,6 +71,13 @@ class Budget(Driver):
                                         AccountId=account, BudgetName=name, Notification=notification))
             item = {k: notification[k] for k in _NOTIFICATION if notification.get(k) is not None}
             item["Threshold"] = _number(item["Threshold"])
+            # Real AWS leaves PERCENTAGE out of what it returns (12-16 night: sent
+            # PERCENTAGE, read back without ThresholdType), so every plan showed a
+            # change of this create-only property: the budget was replaced. The
+            # effective value is read back; the registry's nested default
+            # (/NotificationsWithSubscribers/*/Notification/ThresholdType) covers a
+            # program that leaves it out.
+            item.setdefault("ThresholdType", DEFAULT_THRESHOLD_TYPE)
             notifications.append({"Notification": item, "Subscribers": [
                 {"SubscriptionType": s["SubscriptionType"], "Address": s["Address"]} for s in subscribers]})
         tags = budgets.list_tags_for_resource(ResourceARN=self._arn(ctx, name)).get("ResourceTags") or []

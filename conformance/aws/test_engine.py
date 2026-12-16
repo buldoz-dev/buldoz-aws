@@ -4,7 +4,7 @@ types of conformance/fixtures/aws/network.py."""
 
 from __future__ import annotations
 
-from .conftest import ACCOUNT, ROLE_PATH, botocore_client, finished
+from .conftest import ACCOUNT, ROLE_PATH, botocore_client, eventually, finished
 
 
 def kinds(result) -> dict[str, str]:
@@ -54,6 +54,12 @@ def test_drift_reverted_and_strict(aws_engine):
         ec2.authorize_security_group_ingress(GroupId=group_id, IpPermissions=[{  # extra rule, exclusive collection
             "IpProtocol": "tcp", "FromPort": 8080, "ToPort": 8080, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}])
 
+        def visibility() -> str:
+            return sqs.get_queue_attributes(QueueUrl=queue_url, AttributeNames=["VisibilityTimeout"])[
+                "Attributes"]["VisibilityTimeout"]
+
+        assert eventually(visibility, "99") == "99"  # the drift is visible before the engine looks
+
         strict = aws_engine.run(strict=True)
         assert strict["status"] == "strict", strict
         assert strict["summary"]["strict_findings"]
@@ -66,8 +72,8 @@ def test_drift_reverted_and_strict(aws_engine):
         assert len(extra) == 1, reverted["actions"]  # the out-of-band rule, nothing else
         assert all(o["status"] == "done" for o in reverted["outcomes"].values()), reverted["outcomes"]
 
-        assert sqs.get_queue_attributes(QueueUrl=queue_url, AttributeNames=["VisibilityTimeout"])[
-            "Attributes"]["VisibilityTimeout"] == "30"
+        # SetQueueAttributes takes up to 60 s to reach every reader (12-16 night: read 99 right after)
+        assert eventually(visibility, "30") == "30"
         tags = {t["Key"]: t["Value"] for t in ec2.describe_vpcs(VpcIds=[vpc_id])["Vpcs"][0]["Tags"]}
         assert tags["cost-center"] == "42" and tags["buldoz:address"] == "vpc"
         rules = ec2.describe_security_group_rules(Filters=[{"Name": "group-id", "Values": [group_id]}])

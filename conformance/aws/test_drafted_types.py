@@ -14,7 +14,16 @@ import pytest
 import adapter
 from buldoz_plugin.contract_kit import CHECKS, PLAIN_CHECKS, Kit, PlainKit, Sample
 
-from .conftest import ACCOUNT, NAME_PREFIX, REGION, AwsDriver, botocore_client, finished, tfplugin_group
+from .conftest import (
+    ACCOUNT,
+    NAME_PREFIX,
+    REGION,
+    AwsDriver,
+    botocore_client,
+    eventually,
+    finished,
+    tfplugin_group,
+)
 from .test_contract_kit import NO_TYPE_IN_SLICE, _name
 
 PROGRAM = "drafted.py"
@@ -101,6 +110,11 @@ def test_drift_reverted(aws_engine):
         kms.disable_key(KeyId=key_id)
         kms.tag_resource(KeyId=key_id, Tags=[{"TagKey": "cost-center", "TagValue": "42"}])  # foreign tag
 
+        def enabled() -> bool:
+            return kms.describe_key(KeyId=key_id)["KeyMetadata"]["Enabled"]
+
+        assert eventually(enabled, False) is False  # the drift is visible before the engine looks
+
         strict = run(aws_engine, strict=True)
         assert strict["status"] == "strict", strict
         reverted = run(aws_engine)
@@ -110,7 +124,9 @@ def test_drift_reverted(aws_engine):
         assert attrs["DisplayName"] == "Events"
         tags = {t["Key"]: t["Value"] for t in sns.list_tags_for_resource(ResourceArn=_topic_arn(r))["Tags"]}
         assert tags["buldoz:address"] == "events"
-        assert kms.describe_key(KeyId=key_id)["KeyMetadata"]["Enabled"] is True
+        # KMS is eventually consistent (12-16 night: the engine's read-back after EnableKey saw the
+        # key enabled, no perpetual-diff suspect; the test's DescribeKey right after did not)
+        assert eventually(enabled, True) is True
         key_tags = {t["TagKey"]: t["TagValue"] for t in kms.list_resource_tags(KeyId=key_id)["Tags"]}
         assert key_tags["cost-center"] == "42" and key_tags["team"] == "drafted"
         assert run(aws_engine)["actions"] == []
