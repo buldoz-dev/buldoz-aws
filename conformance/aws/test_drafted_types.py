@@ -1,5 +1,5 @@
 """Types drafted as native mappings from the CloudFormation handlers
-(docs/plan/m2-native-mapping.md), on Floci: the contract kit with them in the
+(docs/plan/m2-native-mapping.md), on Floci and real AWS: the contract kit with them in the
 kit's roles (KMS key: provider-assigned identity; SNS topic: derived identity),
 then the engine through conformance/fixtures/aws/drafted.py — create → empty
 plan → update → empty plan → destroy, drift reverted, rebuild after losing the
@@ -14,7 +14,7 @@ import pytest
 import adapter
 from buldoz_plugin.contract_kit import CHECKS, PLAIN_CHECKS, Kit, PlainKit, Sample
 
-from .conftest import ACCOUNT, REGION, AwsDriver, botocore_client, finished
+from .conftest import ACCOUNT, NAME_PREFIX, REGION, AwsDriver, botocore_client, finished
 from .test_contract_kit import NO_TYPE_IN_SLICE, _name
 
 PROGRAM = "drafted.py"
@@ -25,12 +25,12 @@ class DraftedDriver(AwsDriver):
     """The kit's roles played by the drafted types (composite: still the S3 bucket)."""
 
     def samples(self) -> dict[str, Sample]:
-        run = self.suffix
+        run = f"{NAME_PREFIX}kit-{self.suffix}"
         return {
-            "tagged": Sample("aws:AWS::KMS::Key", lambda s: {"Description": f"kit-{run}-{s}"},
-                             update={"Description": f"kit-{run}-updated"},
+            "tagged": Sample("aws:AWS::KMS::Key", lambda s: {"Description": f"{run}-{s}"},
+                             update={"Description": f"{run}-updated"},
                              replace={"KeySpec": "HMAC_256", "KeyUsage": "GENERATE_VERIFY_MAC"}),
-            "derived": Sample("aws:AWS::SNS::Topic", lambda s: {"TopicName": f"kit-{run}-{s}"}),
+            "derived": Sample("aws:AWS::SNS::Topic", lambda s: {"TopicName": f"{run}-{s}"}),
             "composite": super().samples()["composite"],
         }
 

@@ -1,10 +1,14 @@
-"""The generic Cloud Control tier on Floci (docs/plan/m2-cloudcontrol-generic.md):
-the real engine drives the provider with ``api: {"*": "cloudcontrol"}``, so
-SQS queues and VPCs (types with native drivers) are created, read, observed
-and deleted through Cloud Control only. The fault proxy is used as a
-recorder: every AWS call is logged, none is altered.
+"""The generic Cloud Control tier (docs/plan/m2-cloudcontrol-generic.md): the
+real engine drives the provider with ``api: {"*": "cloudcontrol"}``, so SQS
+queues and VPCs (types with native drivers) are created, read, observed and
+deleted through Cloud Control only.
 
-Floci 2.6.0 limits what can run here (real AWS: nightly suite):
+On Floci the fault proxy is used as a recorder (every AWS call is logged, none
+is altered), which proves no native call is made; those tests are Floci-only
+(conftest.FLOCI_ONLY). ``test_queue_through_cloud_control`` needs no proxy and
+runs on both targets, with the update on real AWS only.
+
+Floci 2.6.0 limits what can run here:
 
 - Cloud Control creates and deletes SQS Queue, EC2 VPC and IAM Role only,
   and has no ``UpdateResource``;
@@ -20,7 +24,7 @@ import pytest
 
 import adapter
 
-from .conftest import FaultEngine, botocore_client
+from .conftest import TARGET, FaultEngine, botocore_client, finished
 from .test_faults import _converged, _destroy, _queues, _vpcs_of
 
 CC = {"api": "cloudcontrol"}
@@ -58,6 +62,31 @@ def test_queue_lifecycle_through_cloud_control(fault_engine):
     _destroy(fe, **CC)
     assert "DeleteResource" in _actions(fe, since) and not NATIVE_SQS & set(_actions(fe, since))
     assert _queues(f"jobs-{fe.run_id}") == []
+
+
+def test_queue_through_cloud_control(aws_engine):
+    """Create → empty plan → (real AWS: update → empty plan) → destroy through
+    Cloud Control, without the proxy; the queue carries the ownership markers."""
+    sqs = botocore_client("sqs")
+    run = lambda **kw: aws_engine.run(program="faults.py", **CC, **kw)  # noqa: E731
+    try:
+        finished(run(what="queue"))
+        url = aws_engine.state()["jobs"]["observed"]["QueueUrl"]  # ListQueues lags on real AWS
+        tags = sqs.list_queue_tags(QueueUrl=url).get("Tags") or {}
+        assert tags.get("buldoz:address") == "jobs" and tags.get("buldoz:stack") == aws_engine.stack, tags
+        assert run(what="queue", plan_only=True)["actions"] == []
+        if TARGET == "aws":  # Floci 2.6.0: no UpdateResource
+            updated = finished(run(what="queue", visibility=60))
+            assert [a["kind"] for a in updated["actions"]] == ["update"], updated["actions"]
+            attrs = sqs.get_queue_attributes(QueueUrl=url, AttributeNames=["VisibilityTimeout"])["Attributes"]
+            assert attrs["VisibilityTimeout"] == "60"
+            assert run(what="queue", visibility=60, plan_only=True)["actions"] == []
+        finished(run(what="none"))
+        assert aws_engine.state() == {}
+        if TARGET != "aws":  # real AWS lists a deleted queue for up to 60 s
+            assert _queues(f"jobs-{aws_engine.run_id}") == []
+    finally:
+        finished(run(what="none"))
 
 
 def test_vpc_lifecycle_and_rebuild_through_list_resources(fault_engine, tmp_path):
@@ -99,14 +128,16 @@ def _vpc_exists(vpc_id: str) -> bool:
 
 
 @pytest.mark.skip(reason="Floci 2.6.0 has no Cloud Control UpdateResource (UnsupportedOperation for every "
-                         "type); the update path is covered by Stubber unit tests and the real-AWS nightly suite")
+                         "type); the update path is covered by Stubber unit tests and, on real AWS, by "
+                         "test_queue_through_cloud_control")
 def test_update_through_cloud_control(fault_engine):
     raise AssertionError("not reachable")
 
 
 @pytest.mark.skip(reason="Floci 2.6.0's GetResource for AWS::IAM::Role returns Arn/RoleName/Path only (no tags, "
                          "no AssumeRolePolicyDocument): the create would be refused as not ours and every plan would "
-                         "show drift; real-AWS nightly suite")
+                         "show drift (no real-AWS test either: the role would need the ceiling as boundary, which "
+                         "this fixture does not set)")
 def test_role_lifecycle_through_cloud_control(fault_engine):
     raise AssertionError("not reachable")
 

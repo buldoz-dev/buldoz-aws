@@ -1,4 +1,4 @@
-"""M4 infrastructure types on Floci (docs/plan/m4-infra-types.md): the engine
+"""M4 infrastructure types on Floci and real AWS (docs/plan/m4-infra-types.md): the engine
 drives IAM managed policies, log groups, CodeBuild projects, schedules,
 secret containers and budgets through conformance/fixtures/aws/infra.py."""
 
@@ -8,7 +8,7 @@ import os
 
 import adapter
 
-from .conftest import ACCOUNT, botocore_client, finished
+from .conftest import ACCOUNT, ROLE_PATH, botocore_client, finished
 
 PROGRAM = "infra.py"
 ADDRESSES = {"runner", "runner-policy", "build-logs", "nightly", "trigger", "app-key", "budget"}
@@ -29,43 +29,46 @@ def budget(run_id: str) -> dict:
 
 def test_lifecycle_create_noop_update_destroy(aws_engine):
     r = aws_engine.run_id
-    created = run(aws_engine)
-    finished(created)
-    assert kinds(created) == dict.fromkeys(ADDRESSES, "create")
-    assert all(o["status"] == "done" for o in created["outcomes"].values()), created["outcomes"]
-    assert run(aws_engine)["actions"] == []  # nothing changed: empty plan
+    try:
+        created = run(aws_engine)
+        finished(created)
+        assert kinds(created) == dict.fromkeys(ADDRESSES, "create")
+        assert all(o["status"] == "done" for o in created["outcomes"].values()), created["outcomes"]
+        assert run(aws_engine)["actions"] == []  # nothing changed: empty plan
 
-    updated = run(aws_engine, case="update")
-    finished(updated)
-    assert kinds(updated) == dict.fromkeys(
-        ["runner-policy", "build-logs", "nightly", "trigger", "app-key", "budget"], "update")
-    assert run(aws_engine, case="update")["actions"] == []
+        updated = run(aws_engine, case="update")
+        finished(updated)
+        assert kinds(updated) == dict.fromkeys(
+            ["runner-policy", "build-logs", "nightly", "trigger", "app-key", "budget"], "update")
+        assert run(aws_engine, case="update")["actions"] == []
 
-    state = aws_engine.state()
-    iam = botocore_client("iam")
-    arn = state["runner-policy"]["observed"]["PolicyArn"]
-    assert arn == f"arn:aws:iam::{ACCOUNT}:policy/runner-{r}"
-    policy = iam.get_policy(PolicyArn=arn)["Policy"]
-    doc = iam.get_policy_version(PolicyArn=arn, VersionId=policy["DefaultVersionId"])["PolicyVersion"]["Document"]
-    assert "codebuild:StartBuild" in doc["Statement"][0]["Action"]
-    attached = iam.list_entities_for_policy(PolicyArn=arn, EntityFilter="Role")["PolicyRoles"]
-    assert [a["RoleName"] for a in attached] == [f"runner-{r}"]
-    groups = botocore_client("logs").describe_log_groups(logGroupNamePrefix=f"/buldoz/nightly-{r}")["logGroups"]
-    assert groups[0]["retentionInDays"] == 30
-    project = botocore_client("codebuild").batch_get_projects(names=[f"nightly-{r}"])["projects"][0]
-    assert project["timeoutInMinutes"] == 45
-    assert project["logsConfig"]["cloudWatchLogs"]["groupName"] == f"/buldoz/nightly-{r}"
-    assert botocore_client("scheduler").get_schedule(Name=f"nightly-{r}")["State"] == "DISABLED"
-    secret = botocore_client("secretsmanager").describe_secret(SecretId=state["app-key"]["observed"]["Id"])
-    assert secret["Description"].endswith(" v2")
-    assert "VersionIdsToStages" not in secret or not secret["VersionIdsToStages"]  # no value managed
-    assert float(budget(r)["BudgetLimit"]["Amount"]) == 30
+        state = aws_engine.state()
+        iam = botocore_client("iam")
+        arn = state["runner-policy"]["observed"]["PolicyArn"]
+        assert arn == f"arn:aws:iam::{ACCOUNT}:policy{ROLE_PATH}runner-{r}"
+        policy = iam.get_policy(PolicyArn=arn)["Policy"]
+        doc = iam.get_policy_version(PolicyArn=arn, VersionId=policy["DefaultVersionId"])["PolicyVersion"]["Document"]
+        assert "codebuild:StartBuild" in doc["Statement"][0]["Action"]
+        attached = iam.list_entities_for_policy(PolicyArn=arn, EntityFilter="Role")["PolicyRoles"]
+        assert [a["RoleName"] for a in attached] == [f"runner-{r}"]
+        groups = botocore_client("logs").describe_log_groups(logGroupNamePrefix=f"/buldoz/nightly-{r}")["logGroups"]
+        assert groups[0]["retentionInDays"] == 30
+        project = botocore_client("codebuild").batch_get_projects(names=[f"nightly-{r}"])["projects"][0]
+        assert project["timeoutInMinutes"] == 45
+        assert project["logsConfig"]["cloudWatchLogs"]["groupName"] == f"/buldoz/nightly-{r}"
+        assert botocore_client("scheduler").get_schedule(Name=f"nightly-{r}")["State"] == "DISABLED"
+        secret = botocore_client("secretsmanager").describe_secret(SecretId=state["app-key"]["observed"]["Id"])
+        assert secret["Description"].endswith(" v2")
+        assert "VersionIdsToStages" not in secret or not secret["VersionIdsToStages"]  # no value managed
+        assert float(budget(r)["BudgetLimit"]["Amount"]) == 30
 
-    destroyed = run(aws_engine, case="empty")
-    finished(destroyed)
-    assert set(kinds(destroyed).values()) == {"delete"} and set(kinds(destroyed)) == ADDRESSES
-    assert run(aws_engine, case="empty")["actions"] == []
-    assert aws_engine.state() == {}
+        destroyed = run(aws_engine, case="empty")
+        finished(destroyed)
+        assert set(kinds(destroyed).values()) == {"delete"} and set(kinds(destroyed)) == ADDRESSES
+        assert run(aws_engine, case="empty")["actions"] == []
+        assert aws_engine.state() == {}
+    finally:  # a no-op once destroyed; else nothing is left for the sweep (the schedule has no tags)
+        finished(run(aws_engine, case="empty"))
 
 
 def test_drift_reverted(aws_engine):

@@ -91,16 +91,16 @@ session exits with code 4). With no switch, every test is skipped.
 On real AWS, names carry the `bdzt` prefix, roles live under `/buldoz-test/`,
 stacks are suffixed with the run id, and every object carries
 `buldoz:managed-by=buldoznightlytests22222222`, so the sweep finds whatever a crashed test
-left. Floci-only tests are skipped on real AWS ◆ (`FLOCI_ONLY` in the
+left. The contract kit's objects carry the same marker there (its samples the
+prefix too). Floci-only tests are skipped on real AWS ◆ (`FLOCI_ONLY` in the
 conftest, each with its reason): fault injection and the Cloud Control
-recordings (the proxy fronts Floci only), the account-mismatch and
+recordings (the proxy fronts Floci only; a queue through Cloud Control without
+the proxy runs on both, its update on real AWS only), the account-mismatch and
 per-phase-identity tests (Floci's per-key accounts; one real account here),
 error mapping and secrets inventory (they create raw objects without
-ownership markers, which the sweep could not find), the contract kit, the
-drafted types' included (some checks leave objects in kit stores, not swept
-yet), and the M4 infrastructure types (a managed policy created and
-attached, a role passed to CodeBuild and Scheduler: the runner's
-`NoEscalation`).
+ownership markers, which the sweep could not find), and the role boundary
+test (it sets boundaries other than the ceiling, which the runner may never
+do).
 
 ## Sweep
 
@@ -143,7 +143,10 @@ outside `/buldoz-test/`; users, access keys, login profiles; removing a
 boundary or setting another one; **creating a role without the ceiling as
 boundary**; everything on the bootstrap's resources (name prefix
 `buldoz-bootstrap`, the stack itself, so the ceiling's own versions and
-deletion too) but reading the GitHub App secret.
+deletion too) but reading the GitHub App secret and the configuration reads
+a list makes on every object of its type (bucket configuration, role and
+policy, project, log group tags, schedule, budget; never the bucket's objects
+or policy): one unreadable object leaves the list incomplete (night of 12-15).
 
 **The deploy role** (inline policy in the template): reads (IAM, CodeBuild,
 Logs, Scheduler listings, `sts:GetCallerIdentity`); `iam:CreateRole` /
@@ -159,22 +162,31 @@ deploy project, the bucket or its policy, the secret or its policy, the
 budget). It is not bounded by the ceiling ◆: it needs the state bucket, which
 the ceiling closes; its own document is root-reviewed in the template.
 
-**The runner's policy** (`test-infra/policies.py`, unit-tested), inside the
-ceiling:
+**The runner's policies** (`test-infra/policies.py`, unit-tested; two
+managed policies, `buldoz-nightly-runner` and `buldoz-nightly-runner-infra`:
+one holds 6144 characters at most), inside the ceiling:
 
 - the types under test only: EC2 VPC/subnet/security group/rules, KMS keys
   (no name to scope by; no key policy change, no use of the keys) and Cloud
   Control conditioned on `aws:RequestedRegion` = the test region; SQS, SNS
   and S3 on names containing `bdzt`; IAM roles under `/buldoz-test/` only;
+- the M4 infrastructure types on names containing `bdzt`: log groups,
+  secret containers (never a value: no `Get`/`PutSecretValue`), CodeBuild
+  projects (no `StartBuild`), schedules, budgets; managed policies and
+  role policies under `/buldoz-test/` only, attached only to roles there and
+  only if they are under `/buldoz-test/` but not test-infra's own
+  (`iam:PolicyARN`), `iam:PassRole` of those roles to CodeBuild and Scheduler
+  only (`iam:PassedToService`);
 - reads of every object of the listed types (roles, buckets' configuration,
   topics, keys): finding the owned objects (observe `by_owner`, `state
   rebuild`, the sweep) reads them all, and one denied read makes the list
   incomplete: `--strict` refuses the run, rebuild misses the type (first
   night, 12-15);
-- **no escalation**: explicit denies on attaching/putting policies, policy
-  creation or versions, permissions-boundary changes, users/keys/logins,
-  `iam:PassRole`, `sts:AssumeRole` (these will loosen as tests need roles
-  with policies, `PassRole` for Lambda or CodeBuild);
+- **no escalation**: explicit denies on permissions-boundary changes,
+  users/keys/logins and their policies, `sts:AssumeRole`; every IAM write
+  and `iam:PassRole` outside `/buldoz-test/` (the ceiling denies them too);
+  attaching a policy from outside `/buldoz-test/` (AWS managed ones such as
+  `AdministratorAccess` included) or test-infra's own;
 - **every role the tests create carries the ceiling**: `TestRolesBounded`
   denies `CreateRole` otherwise (repeating the ceiling's `EveryNewRoleBounded`),
   and in real-AWS mode the conformance fixtures set `PermissionsBoundary` from
@@ -294,7 +306,7 @@ To check against the price list before relying on it:
 1. Budget cap 20 USD (console, README § 2b).
 2. Sweep failures and leftovers make the night red.
 3. Floci-only tests skipped on real AWS (list above; `test_role_boundary`
-   joins it: the runner may not create the boundary policies).
+   joins it: the runner may not set a boundary other than the ceiling).
 4. The ceiling propagates itself (`CreateRole` only with it as boundary);
    the tests' roles carry it through `BULDOZ_TEST_ROLE_BOUNDARY`.
 5. EC2 bounded by region; tag conditions after the first real nights.
