@@ -256,11 +256,16 @@ class FaultProxy:
                         return rule
             return None
 
-    def _record(self, **entry: Any) -> None:
+    def _record(self, **entry: Any) -> dict[str, Any]:
         with self._lock:
             entry["seq"] = len(self._log) + 1
             entry["at"] = time.time()
             self._log.append(entry)
+            return entry
+
+    def _amend(self, entry: dict[str, Any], **changes: Any) -> None:
+        with self._lock:
+            entry.update(changes)
 
     # -- serving -------------------------------------------------------------------
 
@@ -403,6 +408,9 @@ class FaultProxy:
                 if info.service == "cloudcontrolapi":
                     entry["request_token"] = info.json_body().get("RequestToken", "")
                     entry["client_token"] = info.json_body().get("ClientToken", "")
+                # recorded before the answer goes out: a client that has its answer
+                # finds its call in the log (with TCP_NODELAY the answer can come first)
+                recorded: dict[str, Any] | None = None
                 try:
                     if kind == "delay":
                         time.sleep(float(fault.get("seconds", 1.0)))
@@ -411,6 +419,7 @@ class FaultProxy:
                         rule.released.wait()
                     if kind == "reset" and not fault.get("forward"):
                         entry["status"] = "reset"
+                        recorded = proxy._record(**entry)
                         self._reset()
                         return
                     if kind == "error" and not fault.get("forward"):
@@ -418,6 +427,7 @@ class FaultProxy:
                         code = fault.get("code") or _DEFAULT_CODES[info.protocol].get(status, "InternalError")
                         headers, data = proxy._error_body(info, status, code, fault.get("message", "injected"))
                         entry["status"] = status
+                        recorded = proxy._record(**entry)
                         self._send(status, headers, data)
                         return
                     status, headers, data = proxy._forward(self.command, self.path, self.headers, body)
@@ -435,6 +445,7 @@ class FaultProxy:
                         rule.released.wait()
                     if kind == "reset":  # forward: the upstream applied it, the answer is lost
                         entry["status"] = "reset"
+                        recorded = proxy._record(**entry)
                         self._reset()
                         return
                     if kind == "error":  # forward: applied upstream, error to the client
@@ -442,12 +453,16 @@ class FaultProxy:
                         code = fault.get("code") or _DEFAULT_CODES[info.protocol].get(status, "InternalError")
                         headers, data = proxy._error_body(info, status, code, fault.get("message", "injected"))
                     entry["status"] = status
+                    recorded = proxy._record(**entry)
                     self._send(status, headers, data)
                 except (BrokenPipeError, ConnectionResetError):
                     entry["status"] = "client_gone"
                     self.close_connection = True
+                    if recorded is not None:
+                        proxy._amend(recorded, status="client_gone")
                 finally:
-                    proxy._record(**entry)
+                    if recorded is None:
+                        proxy._record(**entry)
 
             do_GET = do_POST = do_PUT = do_DELETE = do_HEAD = do_PATCH = _proxy  # noqa: N815
 
