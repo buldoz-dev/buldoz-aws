@@ -13,8 +13,9 @@ For each stack found:
 3. ``bdz apply --destroy --yes``: everything rebuilt is deleted.
 
 Then the markers are listed again: what is still there is reported as left
-over (a provider bug worth an issue). Output: a JSON report on stdout or
-``--out``, read by report.py.
+over (a provider bug worth an issue). A call that fails while listing (an
+AccessDenied) is recorded in ``errors`` and the sweep goes on with what it
+found. Output: a JSON report on stdout or ``--out``, read by report.py.
 
 Usage::
 
@@ -38,6 +39,9 @@ from typing import Any
 MANAGED_BY = "buldoz:managed-by"
 STACK = "buldoz:stack"
 ROLE_PATH = "/buldoz-test/"
+# test-infra's own roles share the path; they are never a test stack (and the
+# runner may only read them: policies.py, HandsOffTheInfrastructure)
+INFRA_ROLES = "buldoz-nightly-"
 
 PROGRAM = '''from buldoz import Config
 from buldoz.providers import aws
@@ -70,17 +74,29 @@ def _tags(raw: Iterable[dict[str, str]]) -> dict[str, str]:
     return {t["Key"]: t["Value"] for t in raw}
 
 
-def discover(tagging: Any, iam: Any, store_id: str) -> dict[str, list[str]]:
+def _error(errors: list[dict[str, str]], call: str, exc: Exception, resource: str = "") -> None:
+    code = getattr(exc, "response", {}).get("Error", {}).get("Code") or type(exc).__name__
+    errors.append({"call": call, "resource": resource, "code": code, "message": str(exc)[:500]})
+
+
+def discover(tagging: Any, iam: Any, store_id: str,
+             errors: list[dict[str, str]] | None = None) -> dict[str, list[str]]:
     """``{stack: [arn, …]}`` of every object marked as managed by ``store_id``:
     regional objects through the Resource Groups Tagging API, IAM roles (global,
-    not in the regional API) under the test role path."""
+    not in the regional API) under the test role path. A failed call is
+    appended to ``errors`` (a list that ends early, a role skipped), never raised."""
+    errors = [] if errors is None else errors
     found: dict[str, list[str]] = {}
     token = ""
     while True:
         kwargs: dict[str, Any] = {"TagFilters": [{"Key": MANAGED_BY, "Values": [store_id]}]}
         if token:
             kwargs["PaginationToken"] = token
-        page = tagging.get_resources(**kwargs)
+        try:
+            page = tagging.get_resources(**kwargs)
+        except Exception as exc:  # noqa: BLE001 - recorded, the rest still swept
+            _error(errors, "tag:GetResources", exc)
+            break
         for item in page.get("ResourceTagMappingList", []):
             stack = _tags(item.get("Tags", [])).get(STACK)
             if stack:
@@ -93,9 +109,19 @@ def discover(tagging: Any, iam: Any, store_id: str) -> dict[str, list[str]]:
         kwargs = {"PathPrefix": ROLE_PATH}
         if marker:
             kwargs["Marker"] = marker
-        page = iam.list_roles(**kwargs)
+        try:
+            page = iam.list_roles(**kwargs)
+        except Exception as exc:  # noqa: BLE001
+            _error(errors, "iam:ListRoles", exc)
+            break
         for role in page.get("Roles", []):
-            tags = _tags(iam.list_role_tags(RoleName=role["RoleName"]).get("Tags", []))
+            if role["RoleName"].startswith(INFRA_ROLES):
+                continue
+            try:
+                tags = _tags(iam.list_role_tags(RoleName=role["RoleName"]).get("Tags", []))
+            except Exception as exc:  # noqa: BLE001
+                _error(errors, "iam:ListRoleTags", exc, role["RoleName"])
+                continue
             if tags.get(MANAGED_BY) == store_id and tags.get(STACK):
                 found.setdefault(tags[STACK], []).append(role["Arn"])
         marker = page.get("Marker") or ""
@@ -124,7 +150,12 @@ def sweep_stack(stack: str, *, store_id: str, account: str, region: str, bundle:
              ("destroy", [*bdz, "--json", "apply", "--destroy", "--yes"])]
     out: dict[str, Any] = {"stack": stack, "steps": {}}
     for name, command in steps:
-        proc = run(command, root)
+        try:
+            proc = run(command, root)
+        except (OSError, subprocess.SubprocessError) as exc:  # a timeout, no bdz: this stack only
+            out["steps"][name] = {"exit": None, "stdout": "", "stderr": f"{type(exc).__name__}: {exc}"[-2000:]}
+            out["failed_at"] = name
+            break
         out["steps"][name] = {"exit": proc.returncode, "stdout": (proc.stdout or "")[-2000:],
                               "stderr": (proc.stderr or "")[-2000:]}
         if proc.returncode not in (0, 2):  # 2: changes planned/applied (--detailed-exitcode style)
@@ -135,14 +166,15 @@ def sweep_stack(stack: str, *, store_id: str, account: str, region: str, bundle:
 
 def sweep(*, tagging: Any, iam: Any, store_id: str, account: str, region: str, bundle: str, bdz: list[str],
           run: Runner = _run, workdir: Path | None = None) -> dict[str, Any]:
-    found = discover(tagging, iam, store_id)
-    report: dict[str, Any] = {"store_id": store_id, "found": found, "stacks": []}
+    errors: list[dict[str, str]] = []
+    found = discover(tagging, iam, store_id, errors)
+    report: dict[str, Any] = {"store_id": store_id, "found": found, "stacks": [], "errors": errors}
     with tempfile.TemporaryDirectory(prefix="bdz-sweep-") as tmp:
         base = workdir or Path(tmp)
         for stack in found:
             report["stacks"].append(sweep_stack(stack, store_id=store_id, account=account, region=region,
                                                 bundle=bundle, bdz=bdz, workdir=base, run=run))
-    report["left"] = discover(tagging, iam, store_id) if found else {}
+    report["left"] = discover(tagging, iam, store_id, errors) if found else {}
     return report
 
 
@@ -176,7 +208,8 @@ def main(argv: list[str] | None = None) -> int:
         Path(args.out).write_text(text + "\n", "utf-8")
     else:
         print(text)
-    return 0 if not report["left"] and not any("failed_at" in s for s in report["stacks"]) else 1
+    failed = report["errors"] or any("failed_at" in s for s in report["stacks"])
+    return 0 if not report["left"] and not failed else 1
 
 
 if __name__ == "__main__":

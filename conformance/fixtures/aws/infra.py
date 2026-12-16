@@ -17,11 +17,12 @@ if case != "empty":
         "Effect": "Allow", "Action": "sts:AssumeRole",
         "Principal": {"Service": ["codebuild.amazonaws.com", "scheduler.amazonaws.com"]}}]}
     boundary = config.get("role_boundary")  # the ceiling on real AWS (conformance/aws/conftest.py)
-    role = aws.iam.Role("runner", role_name=f"runner-{run}", path=config.get("role_path") or "/",
+    path = config.get("role_path") or "/"  # real AWS: the runner writes IAM under /buldoz-test/ only
+    role = aws.iam.Role("runner", role_name=f"runner-{run}", path=path,
                         assume_role_policy_document=trust,
                         **({"permissions_boundary": boundary} if boundary else {}))
     actions = ["logs:CreateLogStream", "logs:PutLogEvents"] + (["codebuild:StartBuild"] if update else [])
-    aws.iam.ManagedPolicy("runner-policy", managed_policy_name=f"runner-{run}", roles=[role.role_name],
+    aws.iam.ManagedPolicy("runner-policy", managed_policy_name=f"runner-{run}", path=path, roles=[role.role_name],
                           policy_document={"Version": "2012-10-17", "Statement": [
                               {"Effect": "Allow", "Action": actions, "Resource": "*"}]})
     logs = aws.logs.LogGroup("build-logs", log_group_name=f"/buldoz/nightly-{run}",

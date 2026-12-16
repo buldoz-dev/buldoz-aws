@@ -10,9 +10,16 @@ CEILING = f"arn:aws:iam::{ACCOUNT}:policy/buldoz-bootstrap-ceiling"
 SECRET = f"arn:aws:secretsmanager:{REGION}:{ACCOUNT}:secret:buldoz-bootstrap/github-app-AbC123"
 
 
+def docs():
+    """The runner's two managed policies (one holds 6144 characters at most)."""
+    return [policies.runner_policy(account=ACCOUNT, region=REGION, secret_arn=SECRET,
+                                   log_group="/buldoz/buldoz-nightly", ceiling_arn=CEILING),
+            policies.runner_infra_policy(account=ACCOUNT, region=REGION)]
+
+
 def doc():
-    return policies.runner_policy(account=ACCOUNT, region=REGION, secret_arn=SECRET, log_group="/buldoz/buldoz-nightly",
-                                  ceiling_arn=CEILING)
+    """Both documents as one: IAM evaluates the union of a role's policies."""
+    return {"Version": "2012-10-17", "Statement": [s for d in docs() for s in d["Statement"]]}
 
 
 def statements(effect):
@@ -20,23 +27,62 @@ def statements(effect):
 
 
 def actions(statement):
-    a = statement["Action"]
+    a = statement.get("Action", [])  # a NotAction statement names no action
     return [a] if isinstance(a, str) else a
 
 
-def test_document_is_valid_json_under_the_size_limit():
-    text = json.dumps(doc(), separators=(",", ":"))
-    assert len(text) < 6144  # managed policy limit (characters, whitespace excluded)
+def resources(statement):
+    r = statement.get("Resource", [])
+    return [r] if isinstance(r, str) else r
+
+
+def test_documents_are_valid_json_under_the_size_limit():
+    for document in docs():
+        text = json.dumps(document, separators=(",", ":"))
+        assert len(text) < 6144  # managed policy limit (characters, whitespace excluded)
     assert len({s["Sid"] for s in doc()["Statement"]}) == len(doc()["Statement"])
 
 
-def test_no_allow_grants_escalation_or_wildcard_iam():
+IAM_WRITE = ("iam:Create", "iam:Delete", "iam:Put", "iam:Attach", "iam:Detach", "iam:Update", "iam:Tag",
+             "iam:Untag", "iam:Set", "iam:PassRole")
+
+
+def test_no_allow_grants_escalation_and_iam_writes_stay_under_the_test_path():
     allowed = {a for s in statements("Allow") for a in actions(s)}
     assert not allowed & set(policies.ESCALATION)
-    assert not any(a in ("*", "iam:*") or a.startswith(("iam:Attach", "iam:Put", "iam:Create")) and a != "iam:CreateRole"
-                   for a in allowed)
+    assert not any(a in ("*", "iam:*") or a.endswith(":*") and a.startswith(("iam:", "sts:")) for a in allowed)
+    for s in statements("Allow"):
+        if any(a.startswith(IAM_WRITE) for a in actions(s)):
+            assert all(r.startswith((f"arn:aws:iam::{ACCOUNT}:role/buldoz-test/",
+                                     f"arn:aws:iam::{ACCOUNT}:policy/buldoz-test/")) for r in resources(s)), s["Sid"]
     denied = {a for s in statements("Deny") for a in actions(s)}
     assert set(policies.ESCALATION) <= denied
+    assert {"iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary", "iam:CreateUser",
+            "iam:CreateAccessKey", "sts:AssumeRole"} <= set(policies.ESCALATION)
+
+
+def test_test_roles_get_permissions_from_test_policies_only():
+    by_sid = {s["Sid"]: s for s in doc()["Statement"]}
+    elsewhere = by_sid["NoIamWritesElsewhere"]
+    assert set(elsewhere["Action"]) == set(policies.TEST_PATH_ONLY)
+    assert elsewhere["NotResource"] == [f"arn:aws:iam::{ACCOUNT}:role/buldoz-test/*",
+                                        f"arn:aws:iam::{ACCOUNT}:policy/buldoz-test/*"]
+    assert by_sid["AttachTestPoliciesOnly"]["Condition"] == {
+        "ArnNotLike": {"iam:PolicyARN": f"arn:aws:iam::{ACCOUNT}:policy/buldoz-test/*"}}
+    assert by_sid["AttachNoInfrastructurePolicy"]["Condition"] == {
+        "ArnLike": {"iam:PolicyARN": f"arn:aws:iam::{ACCOUNT}:policy/buldoz-test/buldoz-nightly-*"}}
+    assert by_sid["TestIamPassRole"]["Condition"] == {"StringEquals": {"iam:PassedToService": [
+        "codebuild.amazonaws.com", "scheduler.amazonaws.com"]}}
+
+
+def test_infra_types_only_on_prefixed_names_and_never_a_secret_value():
+    by_sid = {s["Sid"]: s for s in doc()["Statement"]}
+    for sid in ("LogGroupsUnderTest", "SecretsUnderTest", "ProjectsUnderTest", "SchedulesUnderTest",
+                "BudgetsUnderTest", "TopicsUnderTest"):
+        assert resources(by_sid[sid])[0].endswith("*bdzt*"), sid
+    allowed = {a for s in statements("Allow") for a in actions(s)}
+    assert "secretsmanager:PutSecretValue" not in allowed
+    assert {s["Resource"] for s in statements("Allow") if "secretsmanager:GetSecretValue" in actions(s)} == {SECRET}
 
 
 def test_roles_only_under_the_test_path_and_names_under_the_prefix():
@@ -51,7 +97,8 @@ def test_roles_only_under_the_test_path_and_names_under_the_prefix():
 def test_every_wildcard_resource_allow_is_read_only_or_region_bound():
     for s in statements("Allow"):
         if s["Resource"] == "*" and "Condition" not in s:
-            assert all(a.split(":")[1].startswith(("Get", "List", "Describe")) for a in actions(s)), s["Sid"]
+            assert all(a.split(":")[1].startswith(("Get", "List", "Describe", "View", "BatchGet"))
+                       for a in actions(s)), s["Sid"]
 
 
 def test_trust_is_bound_to_the_account():
@@ -65,10 +112,35 @@ def test_the_runner_cannot_touch_its_own_role_and_policy():
     deny names it there."""
     by_sid = {s["Sid"]: s for s in doc()["Statement"]}
     hands_off = by_sid["HandsOffTheInfrastructure"]
-    assert hands_off["Action"] == "iam:*"
+    # everything but reads: listing roles (rebuild, the sweep) reads the runner's too
+    assert "Action" not in hands_off and hands_off["NotAction"] == ["iam:Get*", "iam:List*"]
     assert hands_off["Resource"] == [f"arn:aws:iam::{ACCOUNT}:role/buldoz-test/buldoz-nightly-*",
                                      f"arn:aws:iam::{ACCOUNT}:policy/buldoz-test/buldoz-nightly-*"]
     assert by_sid["GitHubApp"]["Resource"] == SECRET
+
+
+def test_listed_types_are_readable_whole():
+    """A list reads every object of its type (by_owner): roles and policies
+    anywhere, every bucket's configuration, topics, keys, log groups, projects,
+    schedules and budgets, reads only."""
+    by_sid = {s["Sid"]: s for s in doc()["Statement"]}
+    assert {"iam:ListRoles", "iam:GetRole", "iam:ListRoleTags", "kms:ListKeys", "sns:ListTopics",
+            "sns:GetTopicAttributes"} <= set(by_sid["Read"]["Action"])
+    assert {"iam:GetPolicy", "logs:ListTagsForResource", "codebuild:BatchGetProjects", "scheduler:GetSchedule",
+            "budgets:ViewBudget"} <= set(by_sid["InfraRead"]["Action"])
+    assert by_sid["ListedBucketsRead"]["Resource"] == "arn:aws:s3:::*"
+    assert all(a.startswith(("s3:Get", "s3:List")) for a in by_sid["ListedBucketsRead"]["Action"])
+
+
+def test_keys_and_topics_under_test_cannot_be_shared():
+    """KMS keys are bounded by region (no name), topics by the prefix; neither
+    resource policy can be opened to other accounts."""
+    by_sid = {s["Sid"]: s for s in doc()["Statement"]}
+    assert by_sid["KeysUnderTest"]["Condition"] == {"StringEquals": {"aws:RequestedRegion": REGION}}
+    assert by_sid["TopicsUnderTest"]["Resource"] == f"arn:aws:sns:{REGION}:{ACCOUNT}:*bdzt*"
+    allowed = {a for s in statements("Allow") for a in actions(s)}
+    assert not allowed & {"kms:PutKeyPolicy", "kms:CreateGrant", "kms:Decrypt", "kms:Encrypt", "sns:AddPermission",
+                          "kms:*", "sns:*"}
 
 
 def test_trust_can_name_one_source():

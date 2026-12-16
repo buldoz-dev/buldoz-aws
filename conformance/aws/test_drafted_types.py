@@ -1,5 +1,5 @@
 """Types drafted as native mappings from the CloudFormation handlers
-(docs/plan/m2-native-mapping.md), on Floci: the contract kit with them in the
+(docs/plan/m2-native-mapping.md), on Floci and real AWS: the contract kit with them in the
 kit's roles (KMS key: provider-assigned identity; SNS topic: derived identity),
 then the engine through conformance/fixtures/aws/drafted.py — create → empty
 plan → update → empty plan → destroy, drift reverted, rebuild after losing the
@@ -14,7 +14,7 @@ import pytest
 import adapter
 from buldoz_plugin.contract_kit import CHECKS, PLAIN_CHECKS, Kit, PlainKit, Sample
 
-from .conftest import ACCOUNT, REGION, AwsDriver, botocore_client
+from .conftest import ACCOUNT, NAME_PREFIX, REGION, AwsDriver, botocore_client, finished
 from .test_contract_kit import NO_TYPE_IN_SLICE, _name
 
 PROGRAM = "drafted.py"
@@ -25,12 +25,12 @@ class DraftedDriver(AwsDriver):
     """The kit's roles played by the drafted types (composite: still the S3 bucket)."""
 
     def samples(self) -> dict[str, Sample]:
-        run = self.suffix
+        run = f"{NAME_PREFIX}kit-{self.suffix}"
         return {
-            "tagged": Sample("aws:AWS::KMS::Key", lambda s: {"Description": f"kit-{run}-{s}"},
-                             update={"Description": f"kit-{run}-updated"},
+            "tagged": Sample("aws:AWS::KMS::Key", lambda s: {"Description": f"{run}-{s}"},
+                             update={"Description": f"{run}-updated"},
                              replace={"KeySpec": "HMAC_256", "KeyUsage": "GENERATE_VERIFY_MAC"}),
-            "derived": Sample("aws:AWS::SNS::Topic", lambda s: {"TopicName": f"kit-{run}-{s}"}),
+            "derived": Sample("aws:AWS::SNS::Topic", lambda s: {"TopicName": f"{run}-{s}"}),
             "composite": super().samples()["composite"],
         }
 
@@ -64,12 +64,12 @@ def _topic_arn(run_id: str) -> str:
 def test_lifecycle_create_noop_update_destroy(aws_engine):
     r = aws_engine.run_id
     created = run(aws_engine)
-    assert created["status"] == "finished", created["message"]
+    finished(created)
     assert kinds(created) == dict.fromkeys(ADDRESSES, "create")
     assert run(aws_engine)["actions"] == []
 
     updated = run(aws_engine, case="update")
-    assert updated["status"] == "finished", updated["message"]
+    finished(updated)
     assert kinds(updated) == dict.fromkeys(ADDRESSES, "update")
     assert run(aws_engine, case="update")["actions"] == []
 
@@ -82,7 +82,7 @@ def test_lifecycle_create_noop_update_destroy(aws_engine):
     assert attrs["KmsMasterKeyId"] == key_id
 
     destroyed = run(aws_engine, case="empty")
-    assert destroyed["status"] == "finished", destroyed["message"]
+    finished(destroyed)
     assert set(kinds(destroyed).values()) == {"delete"} and set(kinds(destroyed)) == ADDRESSES
     assert run(aws_engine, case="empty")["actions"] == []
     assert aws_engine.state() == {}
@@ -92,7 +92,7 @@ def test_lifecycle_create_noop_update_destroy(aws_engine):
 def test_drift_reverted(aws_engine):
     r = aws_engine.run_id
     try:
-        assert run(aws_engine)["status"] == "finished"
+        finished(run(aws_engine))
         key_id = aws_engine.state()["key"]["observed"]["KeyId"]
         sns, kms = botocore_client("sns"), botocore_client("kms")
         sns.set_topic_attributes(TopicArn=_topic_arn(r), AttributeName="DisplayName", AttributeValue="drifted")
@@ -114,13 +114,13 @@ def test_drift_reverted(aws_engine):
         assert key_tags["cost-center"] == "42" and key_tags["team"] == "drafted"
         assert run(aws_engine)["actions"] == []
     finally:
-        assert run(aws_engine, case="empty")["status"] == "finished"
+        finished(run(aws_engine, case="empty"))
 
 
 def test_rebuild_after_losing_the_store(aws_engine):
     """RB-01/02: the topic and the key come back through their ownership markers."""
     try:
-        assert run(aws_engine)["status"] == "finished"
+        finished(run(aws_engine))
         before = {a: row["pid"] for a, row in aws_engine.state().items()}
         store_id = adapter.store_meta(aws_engine.store_path)["store_id"]
         os.remove(aws_engine.store_path)
@@ -129,7 +129,7 @@ def test_rebuild_after_losing_the_store(aws_engine):
         assert {row["address"] for row in report["rows"]} == ADDRESSES, report
         assert not report["conflicts"] and not report["vanished"], report
         assert {a: row["pid"] for a, row in aws_engine.state().items()} == before
-        assert run(aws_engine, strict=True)["status"] == "finished"
+        finished(run(aws_engine, strict=True))
         assert run(aws_engine)["actions"] == []
     finally:
-        assert run(aws_engine, case="empty")["status"] == "finished"
+        finished(run(aws_engine, case="empty"))

@@ -198,6 +198,9 @@ def sweep_results(path: Path | None) -> dict[str, Any]:
         return {"ran": False, "error": f"no sweep report ({path.name} missing)"}
     report = json.loads(path.read_text())
     failed = [f"{s['stack']}: {s['failed_at']}" for s in report.get("stacks", []) if s.get("failed_at")]
+    # calls that failed while listing (sweep.py goes on without them): what they hid is unswept
+    failed += [f"listing: {e['call']} {e.get('resource') or ''}: {e['code']}".replace("  ", " ")
+               for e in report.get("errors") or []]
     left = [arn for arns in (report.get("left") or {}).values() for arn in arns]
     return {"ran": True, "found": sorted(report.get("found") or {}), "failed": failed, "left": left}
 
@@ -211,7 +214,7 @@ def verdict(tests: dict[str, Any], sweep: dict[str, Any]) -> tuple[bool, str]:
     if sweep.get("error"):
         return False, f"{summary}; {sweep['error']}"
     if sweep.get("failed") or sweep.get("left"):
-        return False, f"{summary}; sweep: {len(sweep['failed'])} stack(s) failed, {len(sweep['left'])} left over"
+        return False, f"{summary}; sweep: {len(sweep['failed'])} failure(s), {len(sweep['left'])} left over"
     return bad == 0, summary
 
 

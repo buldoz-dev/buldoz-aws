@@ -1,4 +1,4 @@
-"""CF-02 (07 § G) against the native AWS provider on Floci, extension and plain modes.
+"""CF-02 (07 § G) against the native AWS provider on Floci and real AWS, extension and plain modes.
 
 Checks for roles this slice has no type for are skipped, each with its reason:
 no AWS type of the slice lacks tag-on-create (``late_tag``), runs a long
