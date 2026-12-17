@@ -345,8 +345,45 @@ Trust policies are bound to the account (`aws:SourceAccount`) and, for the
 deploy and runner roles, to their CodeBuild project (`aws:SourceArn`). The
 GitHub tokens are narrowed per use (`contents:read` for the checkout;
 `statuses`+`issues` on buldoz-aws only for the reports), never on a command
-line or in a log. The account id is a pseudo parameter and the budget address
+line or in a log. The checkout token leaves git's configuration and is revoked
+(`DELETE /installation/token`) as soon as the three repositories are fetched,
+before any of their code runs; the report token is minted in `post_build`
+only. The account id is a pseudo parameter and the budget address
 lives only in the console budget: neither is committed.
+
+### ◆ Token vending: the runner without the App key
+
+Today the runner holds `secretsmanager:GetSecretValue` on the App key for the
+whole build, and the tests run as the runner: a test (or a dependency it
+imports) could read the key and mint any token the App's installation allows.
+Proposed:
+
+- A Lambda function `buldoz-bootstrap-github-token` in the bootstrap (so the
+  ceiling's `HandsOffTheBootstrap` covers it once `function:buldoz-bootstrap-*`
+  joins its resources), with its own role, the only principal besides the
+  deploy role allowed `GetSecretValue` on the key (the ceiling's
+  `OnlyTheRunner` then names that role instead of the runner).
+- Invoked by the runner alone: the function's resource policy names the
+  runner role, and the ceiling denies `lambda:InvokeFunction` on it to any
+  other bounded principal.
+- Request `{"purpose": "checkout" | "report", "build": $CODEBUILD_BUILD_ID}`.
+  The function checks that the build is IN_PROGRESS in project
+  `buldoz-nightly-aws` (`codebuild:BatchGetBuilds`) and hands out a token
+  narrowed by purpose, never by the caller's choice:
+  - `checkout`: `contents:read` on the three repositories;
+  - `report`: `statuses:write` and `issues:write` on buldoz-aws.
+
+  One token per purpose and build: a conditional write in a small DynamoDB
+  table, or the build's tags. Each call is logged (purpose, build, token
+  expiry; never the token).
+- The runner loses `GetSecretValue`. The buildspec and report.py call
+  `aws lambda invoke` instead of signing a JWT, and the openssl code leaves
+  the nightly buildspec. The deploy project keeps its own path (unbounded,
+  root-reviewed).
+
+What remains: during its build, a test can still obtain one report token,
+which can write statuses and issues on buldoz-aws for at most an hour. It can
+no longer obtain the key, nor any other repository or permission.
 
 ## Bootstrap and deploy
 

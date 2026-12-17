@@ -50,7 +50,6 @@ phases:
         # The token rides in git's config of this throwaway container, never on a command line.
         git config --global http.https://github.com/.extraheader \
           "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$token" | base64 -w0)"
-        unset token
         git clone -q --depth 1 "https://github.com/$PROVIDER_REPO.git" buldoz-aws
         rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)
         git init -q buldoz
@@ -61,6 +60,12 @@ phases:
         git init -q buldoz-python
         git -C buldoz-python fetch -q --depth 1 "https://github.com/$PYTHON_REPO.git" "$python_rev"
         git -C buldoz-python checkout -q FETCH_HEAD
+        # the checkout is done: the token leaves git's config and is revoked before any of
+        # the code it fetched runs (deploy.py mints its own for the report)
+        git config --global --unset-all http.https://github.com/.extraheader
+        printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -o /dev/null -X DELETE -H @- \
+          https://api.github.com/installation/token || echo "checkout token not revoked (expires within the hour)"
+        unset token
         printf 'PROVIDER_SHA=%s\nENGINE_SHA=%s\n' "$(git -C buldoz-aws rev-parse HEAD)" "$rev" > env
         cd buldoz-aws && uv sync --locked
 
