@@ -35,7 +35,10 @@ read:
     FunctionName: $m.FunctionArn
     EventSourceArn: $m.EventSourceArn
     BatchSize: $m.BatchSize
-    Enabled: "$contains(['Enabled', 'Enabling', 'Creating'], m.State)"
+    # Enabled / Enabling and Disabled / Disabling say it; Creating / Updating do not (a mapping
+    # created or updated disabled goes through them too): unknown, left out rather than read as
+    # false (the registry default, true, stands in until it settles)
+    Enabled: "$when(contains(['Enabled', 'Enabling', 'Disabled', 'Disabling'], m.State), contains(['Enabled', 'Enabling'], m.State))"
     MaximumBatchingWindowInSeconds: $m.MaximumBatchingWindowInSeconds
     FunctionResponseTypes: $nonempty(m.FunctionResponseTypes)
     StartingPosition: $m.StartingPosition

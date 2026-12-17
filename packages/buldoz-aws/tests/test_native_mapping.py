@@ -1053,6 +1053,19 @@ def test_event_source_mapping_being_deleted_or_malformed_reads_as_gone(aws):
         assert raised.value.error_class == "NotFound"
 
 
+@pytest.mark.parametrize(("state", "enabled"), [
+    ("Enabled", True), ("Enabling", True), ("Disabled", False), ("Disabling", False),
+    ("Creating", None), ("Updating", None),  # either way: not known, so no drift either way
+])
+def test_event_source_mapping_reads_enabled_only_from_states_that_say_it(aws, state, enabled):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::EventSourceMapping")
+    lam = aws.stub("lambda")
+    lam.add_response("get_event_source_mapping", {"UUID": ESM, "State": state}, {"UUID": ESM})
+    lam.add_response("list_tags", {"Tags": {}}, {
+        "Resource": f"arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:{ESM}"})
+    assert driver.read(ctx, {"Id": ESM}).properties.get("Enabled") is enabled
+
+
 def test_bad_waits_are_refused():
     good = yaml.safe_load((MAPPINGS / "AWS/Lambda/Function.yaml").read_text())
     wait = good["create"]["call"]["wait"]
