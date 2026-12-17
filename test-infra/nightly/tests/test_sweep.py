@@ -198,6 +198,99 @@ def test_main_reports_pending_stacks_without_failing(tmp_path, monkeypatch):
     assert code == 0  # pending is the next night's sweep, not a failure
 
 
+# --------------------------------------------------------------------------- conflicts, objects being deleted
+
+KEY = "arn:aws:kms:eu-north-1:000000000000:key/"
+PID = "aws/aws/000000000000/eu-north-1/AWS::KMS::Key/"
+
+
+def test_conflicts_are_deleted_through_the_provider_after_the_destroy(tmp_path):
+    """12-17 night: the kit's two-objects-one-address stacks (identify_recover,
+    kit-import, kit-plan) were rebuilt into conflicts, no row, and the destroy
+    deleted nothing. Their pids are deleted directly once the destroy ran; a
+    failed delete fails the stack and the others are still deleted."""
+    report = {"event": "rebuild", "status": "rebuilt", "rows": [], "conflicts": [
+        {"address": "imp", "type": "aws:AWS::KMS::Key", "pids": [PID + "k1", PID + "k2"]},
+        {"address": "rec-a", "type": "aws:AWS::KMS::Key", "pids": [PID + "k3"]}]}
+    seen = []
+
+    class Proc:
+        def __init__(self, stdout=""):
+            self.returncode, self.stdout, self.stderr = 0, stdout, ""
+
+    def run(command, cwd, timeout):
+        seen.append(command[2] if command[1] == "--json" else command[1])
+        if "rebuild" in command:
+            return Proc(json.dumps(report) + "\n" + json.dumps({"event": "exit", "code": 0}) + "\n")
+        return Proc()
+
+    def delete(pid):
+        seen.append(pid.rsplit("/", 1)[1])
+        if pid.endswith("k2"):
+            raise RuntimeError("denied")
+        return "gone" if pid.endswith("k3") else "deleted"
+
+    out = sweep.sweep_stack("kit-import", store_id=STORE, account="000000000000", region="eu-north-1",
+                            bundle="/b", bdz=["bdz"], workdir=tmp_path, run=run, delete=delete)
+    assert seen == ["state", "state", "apply", "k1", "k2", "k3"]  # init, rebuild, destroy, then the conflicts
+    assert out["direct"] == {PID + "k1": "deleted", PID + "k2": "RuntimeError: denied", PID + "k3": "gone"}
+    assert out["failed_at"] == "conflicts"
+
+
+def test_objects_being_deleted_are_neither_swept_nor_left_over(tmp_path):
+    """12-17 night: 18 KMS keys pending deletion (tags kept for 7 days) were
+    reported left over. A stack holding only such objects is not swept; what
+    is being deleted after the sweep is `deleting`, not `left`."""
+    pending, live = KEY + "pending", KEY + "live"
+    tagging = FakeTagging({"": {"ResourceTagMappingList": [
+        _item(pending, "kit-upd"), _item(KEY + "pending2", "kit-a"), _item(live, "kit-a")]}})
+    clock = Clock(per_command=1)
+    asked = []
+
+    def deleting(errors):
+        return lambda arn: asked.append(arn) or "pending" in arn
+
+    report = sweep.sweep(tagging=tagging, iam=FakeIam([], {}), store_id=STORE, account="000000000000",
+                         region="eu-north-1", bundle="/b", bdz=["bdz"], run=clock.run, workdir=tmp_path,
+                         clock=clock, deleting=deleting)
+    assert [s["stack"] for s in report["stacks"]] == ["kit-a"]
+    assert report["found"] == {"kit-a": [live]}
+    assert report["deleting"] == {"kit-a": [KEY + "pending2"], "kit-upd": [pending]}
+    assert report["left"] == {"kit-a": [live]}  # the fake tagging API still lists it: a real leftover
+    assert asked.count(pending) == 2  # asked again after the sweep
+
+
+class FakeKms:
+    def __init__(self, states):
+        self.states = states
+
+    def describe_key(self, KeyId):  # noqa: N803 - botocore names
+        from botocore.exceptions import ClientError
+
+        state = self.states[KeyId]
+        if state in ("NotFoundException", "AccessDeniedException"):
+            raise ClientError({"Error": {"Code": state, "Message": state}}, "DescribeKey")
+        return {"KeyMetadata": {"KeyState": state}}
+
+
+class FakeSecrets:
+    def describe_secret(self, SecretId):  # noqa: N803
+        return {"DeletedDate": "2026-12-17"} if SecretId.endswith("old") else {}
+
+
+def test_being_deleted_reads_the_kms_key_state_and_the_secret_deletion_date():
+    kms = FakeKms({KEY + "a": "PendingDeletion", KEY + "b": "Enabled", KEY + "c": "NotFoundException",
+                   KEY + "d": "AccessDeniedException", KEY + "e": "PendingReplicaDeletion"})
+    clients = {"kms": kms, "secretsmanager": FakeSecrets()}
+    errors = []
+    check = sweep.being_deleted(clients.__getitem__, errors)
+    secret = "arn:aws:secretsmanager:eu-north-1:000000000000:secret:"
+    assert [check(KEY + k) for k in "abcde"] == [True, False, True, False, True]
+    assert check(secret + "old") and not check(secret + "new")
+    assert not check("arn:aws:sqs:eu-north-1:000000000000:q")  # deleted at once: never asked
+    assert [(e["call"], e["code"]) for e in errors] == [("kms:Describe", "AccessDeniedException")]
+
+
 FLOCI = os.environ.get("BULDOZ_TEST_FLOCI_ENDPOINT", "")
 
 
@@ -235,15 +328,26 @@ def test_sweep_destroys_a_left_over_stack_on_floci(tmp_path, monkeypatch):
     assert created["status"] == "finished", created["message"]  # a test that never cleaned up
 
     session = botocore.session.Session()
+    # an impostor queue with the markers of `jobs`: two objects, one address (the kit's
+    # identify_recover does that on purpose): a conflict, no row, deleted directly
+    sqs = session.create_client("sqs", region_name="eu-west-3")
+    jobs = sqs.get_queue_url(QueueName=f"jobs-{run_id}")["QueueUrl"]
+    impostor = sqs.create_queue(QueueName=f"jobs2-{run_id}",
+                                tags=sqs.list_queue_tags(QueueUrl=jobs)["Tags"])["QueueUrl"]
     tagging = session.create_client("resourcegroupstaggingapi", region_name="eu-west-3")
     iam = session.create_client("iam", region_name="eu-west-3")
     bdz = str(Path(sys.executable).with_name("bdz"))
     report = sweep.sweep(tagging=tagging, iam=iam, store_id=store_id, account="000000000000", region="eu-west-3",
-                         bundle=str(BUNDLE), bdz=[bdz], workdir=tmp_path / "sweep")
+                         bundle=str(BUNDLE), bdz=[bdz], workdir=tmp_path / "sweep",
+                         delete=sweep.provider_delete(str(BUNDLE), "eu-west-3"))
     assert list(report["found"]) == [stack], report
-    assert len(report["found"][stack]) >= 6  # vpc, subnet, sg, queue, role, bucket (the rule rides on the group)
+    assert len(report["found"][stack]) >= 7  # vpc, subnet, sg, 2 queues, role, bucket (the rule rides on the group)
     assert not any("failed_at" in s for s in report["stacks"]), report["stacks"]
+    [swept] = report["stacks"]
+    assert sorted(swept["direct"].values()) == ["deleted", "deleted"], swept
+    assert {pid.rsplit("%2F", 1)[1] for pid in swept["direct"]} == {f"jobs-{run_id}", f"jobs2-{run_id}"}
     assert report["left"] == {}, report["left"]
+    assert impostor not in sqs.list_queues(QueueNamePrefix=f"jobs2-{run_id}").get("QueueUrls", [])
 
 
 def test_the_sweep_leaves_time_for_the_janitor(tmp_path, monkeypatch):

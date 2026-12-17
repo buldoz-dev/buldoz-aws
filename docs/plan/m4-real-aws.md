@@ -117,6 +117,16 @@ recorded (`errors`, a red night) and the sweep goes on. The sweep is Buldoz's ow
 ownership-and-rebuild model used for cleanup: a leftover means a delete or a
 rebuild bug. Tested on Floci (`test-infra/nightly/tests/test_sweep.py`).
 
+Two cases a rebuild + destroy cannot remove (night of 12-17): two objects
+claiming one address are a conflict rebuild never resolves (engine RB-03) —
+the kit makes them on purpose (`identify_recover`) and by reusing the stacks
+`kit-plan`/`kit-import` night after night — so the sweep deletes the pids of
+the rebuild's conflicts directly, through the provider's own delete (KMS:
+`ScheduleKeyDeletion`), after the destroy (`direct` in sweep.json); an object
+already being deleted (a KMS key pending deletion keeps its tags for 7 days,
+a secret scheduled for deletion) is neither swept again nor left over
+(`deleting`).
+
 Time budget (12-16): each stack costs a rebuild (~3 min on real AWS); a red
 night leaves many, and that night the sweep ran into the build's timeout (45
 min then), so report.py never ran. The nightly project's timeout is now 90
@@ -429,6 +439,28 @@ What only a real night confirms: how long `ListQueues` lags (90 s assumed,
 undocumented), that the SQS and KMS reads settle within the test's 120 s,
 that a budget created with `PERCENTAGE` plans empty, and that no
 `PutKeyPolicy` is sent any more (CloudTrail, or the absence of AccessDenied).
+
+## Findings of the third night (12-17)
+
+47 passed, 5 failed; the sweep deleted nothing and reported 37 objects left.
+
+| Finding | Cause (proved) | Fix |
+|---|---|---|
+| Kit `identify_recover`: recover by `pid_expected` → `THROTTLED`; plain `lifecycle` (json, msgpack): `list: Throttled: RequestThrottled` | real SQS throttling (`RequestThrottled`) while the kit polled for the list lag; the engine retries `Throttled`, the kit, playing the engine, did not | engine (`fix/nightly-3-engine`): both kits ask a throttled answer again after `retry_after`, else a growing pause, up to 60 s; never a plain `ApplyResourceChange` (no client token); error-class checks see injected classes as they come (CF-02, fake test) |
+| `test_rebuild_lists_only_the_types_the_index_names`, `test_rebuild_from_tags_after_losing_the_store`: every row but `jobs` | the queue was created seconds before the rebuild (CloudTrail `CreateQueue` 02:06:26 / 02:07:10, failures by 02:07:49); `ListQueues` lags `CreateQueue`, and both the owner listing and the natural-key lookup (by_natural_key listed every queue) went through it | mapping `lookup`: SQS `by_natural_key` through `GetQueueUrl` + read (checked read-only on the test account); rebuild with the IR then finds `jobs` by name |
+| Sweep: 9 kit objects (3 SQS, 3 S3, 3 SNS) and 9 enabled KMS keys kept | conflicts: `kit-import`, `kit-plan` (fixed stacks) and each `identify_recover` stack hold several objects per address; rebuild never resolves a conflict, so no row and nothing to destroy (reproduced read-only: `bdz state rebuild` of `kit-import` → one conflict of 6 pids, 0 rows) | the sweep deletes the conflicts' pids through the provider |
+| Sweep: 18 KMS keys reported left over | `PendingDeletion` keys keep their tags (7-day window) | `deleting`, not `left`; such stacks are not swept again |
+| Sweep: VPC `vpc-02caac6d45d4a73c1` kept since 12-15 | the drift test of the first night (killed by the timeout) removed its `buldoz:address` tag; rebuild skipped every owned object without an address marker; no dependency (only its default SG and main route table), and CloudTrail shows no `DeleteVpc` ever tried | engine: such an object is rebuilt `owned, address unknown` (or placed by its natural key with the IR), RB-14; the sweep's destroy then deletes it (needs `BULDOZ_REV` past that engine change) |
+
+The build timeout: every nightly build so far ran with `timeoutInMinutes`
+45 although the project said 60, then 90. CloudTrail: the deploy job's
+`StartBuild` carries only `environmentVariablesOverride` (no
+`timeoutInMinutesOverride`), its response already says 45, the project's
+`UpdateProject` (90) came 4 s before; the deploy project's own builds get its
+30. Nothing in deploy.py, the buildspecs or the template sets 45, and the
+account's CodeBuild quotas show nothing either (build timeout 2160, default):
+CodeBuild applies a 45-minute cap to this project's builds for a reason not
+visible to the reader role. `OBSERVED_TIMEOUT_MINUTES` stays 45.
 
 ## Proposals (◆)
 
