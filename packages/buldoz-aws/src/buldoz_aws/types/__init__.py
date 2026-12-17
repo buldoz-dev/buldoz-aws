@@ -9,14 +9,11 @@ A type may not have both.
 from __future__ import annotations
 
 from .base import Driver
-from .codebuild import Project
 from .ec2 import SecurityGroup, SecurityGroupIngress, Subnet, Vpc
 from .iam import Role
 
 HAND_WRITTEN: dict[str, Driver] = {d.type_name: d for d in (
     Vpc(), Subnet(), SecurityGroup(), SecurityGroupIngress(), Role(),
-    # M4 infrastructure types (docs/plan/m4-infra-types.md)
-    Project(),
 )}
 
 

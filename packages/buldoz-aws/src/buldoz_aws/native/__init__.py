@@ -59,6 +59,11 @@ def _walk_calls(doc: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return found
 
 
+def _list_items(doc: Mapping[str, Any]) -> list[str]:
+    items = (doc.get("list") or {}).get("items")
+    return [items] if items else []
+
+
 def check(doc: Mapping[str, Any], source: str = "") -> None:
     """Schema, format version, codecs, hooks and every expression compile."""
     errors = sorted(jsonschema.Draft202012Validator(schema()).iter_errors(doc), key=lambda e: list(e.path))
@@ -74,6 +79,8 @@ def check(doc: Mapping[str, Any], source: str = "") -> None:
             raise MappingError(f"{source}: unknown hook {call['hook']!r}")
         if "items" in call:
             compile_expr(call["items"])
+    for items in _list_items(doc):
+        compile_expr(items)
     for expression in expressions_in({k: v for k, v in doc.items() if k != "codecs"}):
         try:
             compile_expr(expression)

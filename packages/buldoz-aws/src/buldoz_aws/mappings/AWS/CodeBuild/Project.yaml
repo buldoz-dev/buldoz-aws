@@ -1,0 +1,101 @@
+# AWS::CodeBuild::Project: identity Name (derived). The registry speaks CloudFormation's
+# PascalCase, the API camelCase; the served subset converts both ways
+# (docs/plan/m4-infra-types.md). Projects have no tag call of their own: UpdateProject's
+# tags replace the whole list (a whole-set tag API).
+format: 1
+type: aws:AWS::CodeBuild::Project
+service: codebuild
+create:
+  call:
+    op: CreateProject
+    params:
+      name: $props.Name
+      description: $props.Description
+      serviceRole: $props.ServiceRole
+      timeoutInMinutes: $props.TimeoutInMinutes
+      queuedTimeoutInMinutes: $props.QueuedTimeoutInMinutes
+      sourceVersion: $props.SourceVersion
+      source: {type: $props.Source.Type, location: $props.Source.Location, buildspec: $props.Source.BuildSpec,
+               gitCloneDepth: $props.Source.GitCloneDepth}
+      artifacts: {type: $props.Artifacts.Type}
+      environment:
+        type: $props.Environment.Type
+        image: $props.Environment.Image
+        computeType: $props.Environment.ComputeType
+        privilegedMode: $props.Environment.PrivilegedMode
+        environmentVariables: "$compact(props.Environment.EnvironmentVariables[].{name: Name, value: Value, type: Type})"
+      logsConfig: {cloudWatchLogs: {status: $props.LogsConfig.CloudWatchLogs.Status,
+                                    groupName: $props.LogsConfig.CloudWatchLogs.GroupName,
+                                    streamName: $props.LogsConfig.CloudWatchLogs.StreamName}}
+      tags: "$nonempty(kv_list(tags, 'key', 'value'))"
+  identifier: {Name: $props.Name}
+read:
+  calls:
+    - op: BatchGetProjects
+      params: {names: [$id.Name]}
+      items: projects
+      match: {name: $id.Name}
+      not_found: ResourceNotFoundException
+      as: p
+  identifier: {Name: $p.name}
+  properties:
+    Name: $nonempty(p.name)
+    Description: $nonempty(p.description)
+    ServiceRole: $nonempty(p.serviceRole)
+    TimeoutInMinutes: $p.timeoutInMinutes
+    QueuedTimeoutInMinutes: $p.queuedTimeoutInMinutes
+    SourceVersion: $nonempty(p.sourceVersion)
+    Source: {Type: $p.source.type, Location: $p.source.location, BuildSpec: $p.source.buildspec,
+             GitCloneDepth: $p.source.gitCloneDepth}
+    Artifacts: {Type: $p.artifacts.type}
+    Environment:
+      Type: $p.environment.type
+      Image: $p.environment.image
+      ComputeType: $p.environment.computeType
+      PrivilegedMode: $p.environment.privilegedMode
+      # PLAINTEXT is the API's default type: read back without it, as programs write it
+      EnvironmentVariables: >-
+        $nonempty(compact(p.environment.environmentVariables[].{Name: name, Value: value,
+        Type: type != 'PLAINTEXT' && type || null}))
+    LogsConfig: {CloudWatchLogs: {Status: $p.logsConfig.cloudWatchLogs.status,
+                                  GroupName: $p.logsConfig.cloudWatchLogs.groupName,
+                                  StreamName: $p.logsConfig.cloudWatchLogs.streamName}}
+    Tags: "$tag_list(kv_map(p.tags, 'key', 'value'))"
+    Arn: $p.arn
+  created_at: $epoch(p.created)
+update:
+  # one UpdateProject with the changed properties only; back to no value: the registry
+  # default, else "" (clears) or the API's default logs configuration
+  - covers: [Description, ServiceRole, TimeoutInMinutes, QueuedTimeoutInMinutes, SourceVersion, Source, Artifacts,
+             Environment, LogsConfig]
+    cleared: {Description: "", SourceVersion: "", LogsConfig: {CloudWatchLogs: {Status: ENABLED}}}
+    call:
+      op: UpdateProject
+      params:
+        name: $id.Name
+        description: $patch.Description
+        serviceRole: $patch.ServiceRole
+        timeoutInMinutes: $patch.TimeoutInMinutes
+        queuedTimeoutInMinutes: $patch.QueuedTimeoutInMinutes
+        sourceVersion: $patch.SourceVersion
+        source: {type: $patch.Source.Type, location: $patch.Source.Location, buildspec: $patch.Source.BuildSpec,
+                 gitCloneDepth: $patch.Source.GitCloneDepth}
+        artifacts: {type: $patch.Artifacts.Type}
+        environment:
+          type: $patch.Environment.Type
+          image: $patch.Environment.Image
+          computeType: $patch.Environment.ComputeType
+          privilegedMode: $patch.Environment.PrivilegedMode
+          environmentVariables: "$compact(patch.Environment.EnvironmentVariables[].{name: Name, value: Value, type: Type})"
+        logsConfig: {cloudWatchLogs: {status: $patch.LogsConfig.CloudWatchLogs.Status,
+                                      groupName: $patch.LogsConfig.CloudWatchLogs.GroupName,
+                                      streamName: $patch.LogsConfig.CloudWatchLogs.StreamName}}
+delete: {op: DeleteProject, params: {name: $id.Name}}
+tags:
+  replace: {op: UpdateProject, params: {name: $id.Name, tags: "$kv_list(tags, 'key', 'value')"}}
+  clear: {op: UpdateProject, params: {name: $id.Name, tags: []}}
+list:  # ListProjects pages hold at most 100 names, what BatchGetProjects takes
+  call: {for_each: {op: ListProjects, items: projects}, batch: true,
+         op: BatchGetProjects, params: {names: $items}, items: projects}
+  items: "[].out[]"
+  as: p

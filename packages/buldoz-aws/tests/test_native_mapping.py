@@ -630,6 +630,50 @@ def test_number_and_truncate():
     assert search("truncate(t, `4`)", {"t": "abcdef"}) == "abcd" and search("truncate(t, `4`)", {}) is None
 
 
+def test_codebuild_project_update_and_read(aws):
+    """One UpdateProject with the changed properties only: back to no value is the
+    registry default (TimeoutInMinutes 60), "" (Description) or the API's default
+    logs configuration; environment variables read back without the default PLAINTEXT."""
+    ctx, driver = ctx_for(aws, "aws:AWS::CodeBuild::Project")
+    codebuild = aws.stub("codebuild")
+    codebuild.add_response("update_project", {}, {
+        "name": "nightly", "description": "", "timeoutInMinutes": 60,
+        "logsConfig": {"cloudWatchLogs": {"status": "ENABLED"}},
+        "environment": {"type": "ARM_CONTAINER", "image": "img", "computeType": "BUILD_GENERAL1_SMALL",
+                        "privilegedMode": False, "environmentVariables": [{"name": "STAGE", "value": "x"}]}})
+    driver.update(ctx, {"Name": "nightly"}, {"Description": None, "TimeoutInMinutes": None, "LogsConfig": None,
+                                             "Environment": {"Type": "ARM_CONTAINER", "Image": "img",
+                                                             "ComputeType": "BUILD_GENERAL1_SMALL",
+                                                             "PrivilegedMode": False,
+                                                             "EnvironmentVariables": [{"Name": "STAGE", "Value": "x"}]}},
+                  Found({"Name": "nightly"}, {}))
+    arn = "arn:aws:codebuild:eu-west-3:123456789012:project/nightly"
+    codebuild.add_response("batch_get_projects", {"projects": [{
+        "name": "nightly", "arn": arn, "description": "", "timeoutInMinutes": 60,
+        "environment": {"type": "ARM_CONTAINER", "image": "img", "computeType": "BUILD_GENERAL1_SMALL",
+                        "environmentVariables": [{"name": "A", "value": "1", "type": "PLAINTEXT"},
+                                                 {"name": "B", "value": "s", "type": "SECRETS_MANAGER"}]},
+        "logsConfig": {"cloudWatchLogs": {"status": "ENABLED"}, "s3Logs": {"status": "DISABLED"}},
+        "tags": [{"key": "z", "value": "1"}, {"key": "a", "value": "2"}]}]}, {"names": ["nightly"]})
+    props = driver.read(ctx, {"Name": "nightly"}).properties
+    assert props == {"Name": "nightly", "TimeoutInMinutes": 60, "Arn": arn,
+                     "Environment": {"Type": "ARM_CONTAINER", "Image": "img", "ComputeType": "BUILD_GENERAL1_SMALL",
+                                     "EnvironmentVariables": [{"Name": "A", "Value": "1"},
+                                                              {"Name": "B", "Value": "s", "Type": "SECRETS_MANAGER"}]},
+                     "LogsConfig": {"CloudWatchLogs": {"Status": "ENABLED"}},
+                     "Tags": [{"Key": "a", "Value": "2"}, {"Key": "z", "Value": "1"}]}
+
+
+def test_codebuild_projects_are_listed_a_page_per_batch(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::CodeBuild::Project")
+    codebuild = aws.stub("codebuild")
+    codebuild.add_response("list_projects", {"projects": ["p-a", "p-b"]}, {})
+    codebuild.add_response("batch_get_projects", {"projects": [{"name": "p-a", "arn": "arn:a"},
+                                                               {"name": "p-b", "arn": "arn:b"}]},
+                           {"names": ["p-a", "p-b"]})
+    assert [f.identifier for f in driver.list_all(ctx)] == [{"Name": "p-a"}, {"Name": "p-b"}]
+
+
 # --------------------------------------------------------------------------- Lambda: waits, inline zip, conflicts
 
 FN = "worker"

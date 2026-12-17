@@ -310,7 +310,10 @@ class MappedDriver(Driver):
             yield from super().list_all(ctx)
             return
         env = self._env(ctx)
-        for item in self.call(ctx, spec["call"], env) or []:
+        result = self.call(ctx, spec["call"], env)
+        if "items" in spec:  # the items inside the call's result (a batched for_each: "[].out[]")
+            result = search(spec["items"], result)
+        for item in result or []:
             scope = {**env, "item": item}
             if "where" in spec and not _truthy(evaluate(spec["where"], scope)):
                 continue
