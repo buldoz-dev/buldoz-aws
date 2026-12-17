@@ -144,7 +144,8 @@ console sign-in anyway).
 ## 3. GitHub App (once)
 
 1. [buldoz-dev → Settings → Developer settings → GitHub Apps → New GitHub App](https://github.com/organizations/buldoz-dev/settings/apps/new):
-   - *GitHub App name* `buldoz-nightly`; *Homepage URL*
+   - *GitHub App name* `buldoz-ci` (named `buldoz-nightly` until 12-17: a
+     rename changes neither its id nor its installation); *Homepage URL*
      `https://github.com/buldoz-dev/buldoz-aws`;
    - *Webhook*: untick **Active**;
    - *Repository permissions*: **Contents: Read-only**, **Commit statuses:

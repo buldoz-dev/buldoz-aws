@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 API = "https://api.github.com"
+USER_AGENT = "buldoz-ci"  # the GitHub App's name (README § 3; buldoz-nightly until 12-17)
 CONTEXT = "nightly-aws"
 LABEL = "nightly-aws"
 TITLE = "Nightly real-AWS run failing"
@@ -100,7 +101,7 @@ def installation_token(app: dict[str, Any], *, repository: str, transport: Trans
     scope = json.dumps({"repositories": [repository], "permissions": REPORT_PERMISSIONS}).encode()
     status, body = transport("POST", f"{api}/app/installations/{app['installation_id']}/access_tokens",
                              {"Authorization": f"Bearer {jwt}", "Accept": "application/vnd.github+json",
-                              "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "buldoz-nightly",
+                              "X-GitHub-Api-Version": "2022-11-28", "User-Agent": USER_AGENT,
                               "Content-Type": "application/json"}, scope)
     if status != 201 or not isinstance(body, dict) or "token" not in body:
         message = body.get("message") if isinstance(body, dict) else body
@@ -138,7 +139,7 @@ class GitHub:
 
     def call(self, method: str, path: str, body: Any = None, ok: tuple[int, ...] = (200, 201)) -> Any:
         headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
-                   "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "buldoz-nightly"}
+                   "X-GitHub-Api-Version": "2022-11-28", "User-Agent": USER_AGENT}
         data = None
         if body is not None:
             headers["Content-Type"] = "application/json"
