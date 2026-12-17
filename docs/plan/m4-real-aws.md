@@ -142,7 +142,9 @@ before it (`--budget-seconds`, default from `CODEBUILD_START_TIME` and that
 timeout, 30 min outside CodeBuild; 15 min since the janitor, 12-17): no stack is started after that, a running
 stack's commands are cut at it, and those stacks are reported as `pending`
 in sweep.json, listed by report.py but not red (the next night's sweep picks
-them up). A faster sweep (one owned-types query instead of a rebuild per
+them up). Not `success` either: the commit status is `pending`. The deploy
+skips the nightly for a week after a `success` on the same commit, which left
+such stacks a week (code review of 12-17); after a `pending` the next night runs. A faster sweep (one owned-types query instead of a rebuild per
 stack) waits on the engine's tag index.
 
 ## Cleanup layers

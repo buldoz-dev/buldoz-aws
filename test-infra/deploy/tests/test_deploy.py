@@ -211,6 +211,8 @@ def _status(context, state, days):
     ([_status("deploy-test-infra", "success", 0), _status("nightly-aws", "success", 6.9)], True),
     ([_status("nightly-aws", "success", 7)], False),                      # the weekly rerun
     ([_status("nightly-aws", "failure", 1), _status("nightly-aws", "success", 2)], False),  # latest red
+    # tests green but the cleanup cut by the time budget (report.py: pending): the next night runs
+    ([_status("nightly-aws", "pending", 1), _status("nightly-aws", "success", 2)], False),
     ([_status("deploy-test-infra", "success", 0)], False),               # deployed, never tested
 ])
 def test_the_nightly_is_skipped_only_on_a_recent_green_commit(statuses, skipped):
