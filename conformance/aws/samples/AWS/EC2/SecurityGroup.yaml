@@ -1,0 +1,19 @@
+# Only the tags change in place (through the tag API, not an update call).
+type: aws:AWS::EC2::SecurityGroup
+roles: [tagged]
+needs:
+  vpc: {sample: aws:AWS::EC2::VPC}
+sample: {GroupName: "{name}", GroupDescription: web tier, VpcId: "{vpc.VpcId}"}
+update: {Tags: [{Key: tier, Value: web}]}
+replace: {GroupName: "{name}-r"}
+drift:
+  - calls:  # the ownership marker removed
+      - {service: ec2, op: DeleteTags, params: {Resources: ["{id.Id}"], Tags: [{Key: "buldoz:address"}]}}
+verify:
+  create:
+    - call: {service: ec2, op: DescribeSecurityGroups, params: {GroupIds: ["{id.Id}"]}}
+      expect: {"SecurityGroups[0].Tags[?Key=='buldoz:stack'].Value | [0]": "{stack}", "SecurityGroups[0].Tags[?Key=='buldoz:address'].Value | [0]": subject}
+skip:
+  checks:
+    update_and_delete: "only Tags change in place; the kit compares an update's values with the read, whose Tags carry the ownership markers too"
+    plain_lifecycle: "only Tags change in place; the kit compares an update's values with the read, whose Tags carry the ownership markers too"

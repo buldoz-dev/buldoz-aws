@@ -7,10 +7,14 @@ from __future__ import annotations
 import json
 import uuid
 
+import pytest
+
 from buldoz_provider.gen.buldoz.v1 import extension_pb2 as pb
 from buldoz_provider.gen.buldoz.v1 import extension_pb2_grpc as pb_grpc
 
 from .conftest import INSTANCE, botocore_client
+
+pytestmark = pytest.mark.account_wide  # the inventory lists the account's unmanaged secrets
 
 BACKEND = pb.BackendConfig(backend_id="aws.paris", config=pb.JsonValue(json=json.dumps(INSTANCE).encode()))
 

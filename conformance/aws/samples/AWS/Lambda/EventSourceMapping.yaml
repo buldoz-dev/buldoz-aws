@@ -1,0 +1,29 @@
+# Provider-assigned identity (the UUID), found by its tags; one mapping per (queue, function):
+# the kit gets a queue per object it creates.
+type: aws:AWS::Lambda::EventSourceMapping
+roles:
+  # no BatchSize for the kit: provider-computed, which plain mode drops at create
+  # (docs/plan/m2-lambda.md § Engine gaps)
+  tagged: {BatchSize: null}
+needs:
+  function: {sample: aws:AWS::Lambda::Function}
+  queue: {sample: aws:AWS::SQS::Queue, per_sample: true}
+  other: {sample: aws:AWS::SQS::Queue}
+sample: {FunctionName: "{function.Arn}", EventSourceArn: "{queue.Arn}", BatchSize: 5}
+update: {BatchSize: 7, Enabled: false}
+replace: {EventSourceArn: "{other.Arn}"}
+drift:
+  - calls: [{service: lambda, op: UpdateEventSourceMapping, params: {UUID: "{id.Id}", BatchSize: 9}}]
+    verify:
+      - call: {service: lambda, op: GetEventSourceMapping, params: {UUID: "{id.Id}"}}
+        expect: {BatchSize: 5}
+  - calls:  # the mapping and its function deleted: both created again
+      - {service: lambda, op: DeleteEventSourceMapping, params: {UUID: "{id.Id}"}}
+      - {service: lambda, op: DeleteFunction, params: {FunctionName: "{function.FunctionName}"}}
+    expect: {function: create, subject: create}
+verify:
+  update:
+    - call: {service: lambda, op: GetEventSourceMapping, params: {UUID: "{id.Id}"}}
+      expect: {BatchSize: 7, State: Disabled}
+skip:
+  real_aws: the nightly runner may not manage Lambda functions yet

@@ -6,8 +6,12 @@ from __future__ import annotations
 
 import os
 
+import pytest
+
 import adapter
 from aws.conftest import ACCOUNT, finished
+
+pytestmark = pytest.mark.quota("vpc")  # network.py: a VPC (conftest.py § parallel runs)
 
 ADDRESSES = {"vpc", "subnet", "web", "https", "jobs", "worker", "data"}
 
@@ -17,6 +21,7 @@ def static(key: str) -> dict:
     return {"source": "static", "credentials": {"access_key_id": key, "secret_access_key": "floci"}}
 
 
+@pytest.mark.account_wide  # the owner sweep lists every type of the bundle
 def test_rebuild_from_tags_after_losing_the_store(aws_engine):
     """RB-01/02 on AWS: every object found again through its ownership tags
     (the tagless ingress rule through its group, RB-06); the next plan is empty."""

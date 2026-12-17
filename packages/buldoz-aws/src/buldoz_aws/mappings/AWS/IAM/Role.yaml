@@ -1,0 +1,56 @@
+# AWS::IAM::Role: global (IAM answers in us-east-1), identity RoleName (derived).
+# PermissionsBoundary (a managed policy ARN) is set by CreateRole, changed by
+# Put/DeleteRolePermissionsBoundary, read by GetRole only (ListRoles leaves it out, so
+# listing reads each role). Policy documents come back URL-encoded (iam_json); the
+# registry normalizes them with iam_policy@1. AWS::IAM::ManagedPolicy attaches itself
+# (its Roles); a role's own attachments and inline policies are not served yet.
+format: 1
+type: aws:AWS::IAM::Role
+service: iam
+codecs: {AssumeRolePolicyDocument: iam_json}
+create:
+  call:
+    op: CreateRole
+    params: {RoleName: $props.RoleName, AssumeRolePolicyDocument: $wire.AssumeRolePolicyDocument,
+             Description: $props.Description, MaxSessionDuration: $props.MaxSessionDuration, Path: $props.Path,
+             PermissionsBoundary: $props.PermissionsBoundary, Tags: $tags_kv}
+  identifier: {RoleName: $props.RoleName}
+read:
+  calls:
+    - {op: GetRole, params: {RoleName: $id.RoleName}, as: r}
+    - {op: ListRoleTags, params: {RoleName: $id.RoleName}, items: Tags, as: tags}
+  identifier: {RoleName: $r.Role.RoleName}
+  properties:
+    RoleName: $r.Role.RoleName
+    Arn: $r.Role.Arn
+    RoleId: $r.Role.RoleId
+    Path: "$r.Role.Path || '/'"
+    AssumeRolePolicyDocument: $r.Role.AssumeRolePolicyDocument
+    MaxSessionDuration: "$r.Role.MaxSessionDuration || `3600`"
+    Description: $nonempty(r.Role.Description)
+    PermissionsBoundary: $nonempty(r.Role.PermissionsBoundary.PermissionsBoundaryArn)
+    Tags: $tag_list(tags)
+  created_at: $epoch(r.Role.CreateDate)
+update:
+  - covers: [AssumeRolePolicyDocument]
+    call: {op: UpdateAssumeRolePolicy, params: {RoleName: $id.RoleName, PolicyDocument: $wire.AssumeRolePolicyDocument}}
+  - covers: [Description, MaxSessionDuration]  # one UpdateRole; MaxSessionDuration back: its default
+    cleared: {Description: ""}  # "" clears
+    call:
+      op: UpdateRole
+      params: {RoleName: $id.RoleName, Description: $patch.Description, MaxSessionDuration: $patch.MaxSessionDuration}
+      # Floci 2.6.0 answers without the empty <UpdateRoleResult/>: botocore's parser fails
+      # after the change was applied (docs/plan/m2-aws.md § Floci findings); the read-back
+      # that follows every update verifies the effect
+      optional: [KeyError]
+  - covers: [PermissionsBoundary]
+    call: {op: PutRolePermissionsBoundary, params: {RoleName: $id.RoleName, PermissionsBoundary: $props.PermissionsBoundary}}
+    unset: {op: DeleteRolePermissionsBoundary, params: {RoleName: $id.RoleName}}
+delete: {op: DeleteRole, params: {RoleName: $id.RoleName}}
+tags:
+  tag: {op: TagRole, params: {RoleName: $id.RoleName, Tags: $tags_kv}}
+  untag: {op: UntagRole, params: {RoleName: $id.RoleName, TagKeys: $keys}}
+list:
+  call: {op: ListRoles, items: Roles}
+  where: "$!starts_with(item.Path || '/', '/aws-service-role/')"  # service-linked roles belong to AWS
+  identifier: {RoleName: $item.RoleName}

@@ -1,0 +1,80 @@
+# AWS::EC2::SecurityGroupIngress: tagless (ownership parent_exclusive), one rule of its
+# group's exclusive ingress collection, found by children_of (the group's rules).
+# Identity the SecurityGroupRuleId AuthorizeSecurityGroupIngress returns; only the
+# description changes in place (ModifySecurityGroupRules takes the whole rule).
+format: 1
+type: aws:AWS::EC2::SecurityGroupIngress
+service: ec2
+create:
+  call:
+    op: AuthorizeSecurityGroupIngress
+    params:
+      GroupId: $props.GroupId
+      IpPermissions:
+        - IpProtocol: $to_string(props.IpProtocol)
+          FromPort: $props.FromPort
+          ToPort: $props.ToPort
+          IpRanges: "$when(props.CidrIp, [compact({CidrIp: props.CidrIp, Description: nonempty(props.Description)})])"
+          Ipv6Ranges: "$when(props.CidrIpv6, [compact({CidrIpv6: props.CidrIpv6, Description: nonempty(props.Description)})])"
+          UserIdGroupPairs: >-
+            $when(props.SourceSecurityGroupId,
+            [compact({GroupId: props.SourceSecurityGroupId, Description: nonempty(props.Description)})])
+          PrefixListIds: >-
+            $when(props.SourcePrefixListId,
+            [compact({PrefixListId: props.SourcePrefixListId, Description: nonempty(props.Description)})])
+    # one permission with two sources (IPv4 and IPv6…) gives two rules: this type is one
+    fail:
+      if: "$length(out.SecurityGroupRules || `[]`) != `1`"
+      class: Fatal
+      code: UnexpectedRules
+      message: "authorize returned ${length(out.SecurityGroupRules || `[]`)} rules, expected 1"
+  identifier: {Id: "$out.SecurityGroupRules[0].SecurityGroupRuleId"}
+x-rule: &rule
+  op: DescribeSecurityGroupRules
+  params: {SecurityGroupRuleIds: [$id.Id]}
+  items: SecurityGroupRules
+  match: {SecurityGroupRuleId: $id.Id, IsEgress: false}
+  not_found: InvalidSecurityGroupRuleId.NotFound
+  as: rule
+read:
+  calls: [*rule]
+  identifier: {Id: $rule.SecurityGroupRuleId}
+  properties:
+    Id: $rule.SecurityGroupRuleId
+    GroupId: $rule.GroupId
+    IpProtocol: $rule.IpProtocol
+    # all-traffic rules carry ports -1/-1: CloudFormation omits them
+    FromPort: "$when(rule.IpProtocol != '-1', rule.FromPort)"
+    ToPort: "$when(rule.IpProtocol != '-1', rule.ToPort)"
+    CidrIp: $nonempty(rule.CidrIpv4)
+    CidrIpv6: $nonempty(rule.CidrIpv6)
+    SourcePrefixListId: $nonempty(rule.PrefixListId)
+    SourceSecurityGroupId: $nonempty(rule.ReferencedGroupInfo.GroupId)
+    Description: $nonempty(rule.Description)
+update:
+  - covers: [Description]
+    call:
+      op: ModifySecurityGroupRules
+      params:
+        GroupId: $current.GroupId
+        SecurityGroupRules:
+          - SecurityGroupRuleId: $id.Id
+            SecurityGroupRule:
+              IpProtocol: $props.IpProtocol
+              FromPort: $props.FromPort
+              ToPort: $props.ToPort
+              CidrIpv4: $nonempty(props.CidrIp)
+              CidrIpv6: $nonempty(props.CidrIpv6)
+              PrefixListId: $nonempty(props.SourcePrefixListId)
+              ReferencedGroupId: $nonempty(props.SourceSecurityGroupId)
+              Description: "$props.Description || ''"
+delete:  # the group is the rule's: read it first
+  - *rule
+  - {op: RevokeSecurityGroupIngress, params: {GroupId: $rule.GroupId, SecurityGroupRuleIds: [$id.Id]}}
+list:
+  call: {op: DescribeSecurityGroupRules, items: SecurityGroupRules}
+  where: $!(item.IsEgress)
+  as: rule
+  params:
+    by_ids: {Filters: [{Name: security-group-rule-id, Values: "$ids[].Id"}]}
+    children_of: {Filters: [{Name: group-id, Values: [$parent_id]}]}

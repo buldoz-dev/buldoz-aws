@@ -1,0 +1,49 @@
+# AWS::EC2::Subnet: provider-assigned SubnetId, tags on create, server-side tag filters
+# (as VPC.yaml). MapPublicIpOnLaunch is set after create; default subnets are AWS's.
+format: 1
+type: aws:AWS::EC2::Subnet
+service: ec2
+create:
+  call:
+    op: CreateSubnet
+    params:
+      VpcId: $props.VpcId
+      CidrBlock: $props.CidrBlock
+      AvailabilityZone: $nonempty(props.AvailabilityZone)
+      TagSpecifications: "$when(tags, [{ResourceType: 'subnet', Tags: tags_kv}])"
+    wait:
+      call: {op: DescribeSubnets, params: {SubnetIds: [$out.Subnet.SubnetId]}}
+      until: "$poll.Subnets[0].State == 'available'"
+  identifier: {SubnetId: $out.Subnet.SubnetId}
+read:
+  calls:
+    - op: DescribeSubnets
+      params: {SubnetIds: [$id.SubnetId]}
+      items: Subnets
+      match: {SubnetId: $id.SubnetId}
+      absent_if: $sn.DefaultForAz
+      not_found: InvalidSubnetID.NotFound
+      as: sn
+  identifier: {SubnetId: $sn.SubnetId}
+  properties:
+    SubnetId: $sn.SubnetId
+    VpcId: $sn.VpcId
+    CidrBlock: $sn.CidrBlock
+    AvailabilityZone: $sn.AvailabilityZone
+    MapPublicIpOnLaunch: $to_bool(sn.MapPublicIpOnLaunch)
+    Tags: $tag_list(sn.Tags)
+update:
+  - covers: [MapPublicIpOnLaunch]
+    after_create: true
+    call: {op: ModifySubnetAttribute, params: {SubnetId: $id.SubnetId, MapPublicIpOnLaunch: {Value: $to_bool(props.MapPublicIpOnLaunch)}}}
+delete: {op: DeleteSubnet, params: {SubnetId: $id.SubnetId}}
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.SubnetId], Tags: $tags_kv}}
+  untag: {op: DeleteTags, params: {Resources: [$id.SubnetId], Tags: "$keys[].{Key: @}"}}
+list:
+  call: {op: DescribeSubnets, items: Subnets}
+  where: $!(item.DefaultForAz)
+  as: sn
+  params:
+    by_ids: {Filters: [{Name: subnet-id, Values: "$ids[].SubnetId"}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}

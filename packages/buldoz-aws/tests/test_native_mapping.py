@@ -609,6 +609,140 @@ def test_a_budget_notification_read_without_threshold_type_is_percentage(aws):
                           "ThresholdType": "ABSOLUTE_VALUE"}, "Subscribers": subscribers}]
 
 
+def test_a_nested_natural_key_compares_inside_the_property():
+    """by_natural_key sends the key's top-level property whole (the desired Budget);
+    the mapping's natural_key compares the name only, not a drifted limit."""
+    from buldoz_aws.types import DRIVERS
+
+    driver = DRIVERS["aws:AWS::Budgets::Budget"]
+    found = Found({"Id": "nightly"}, {"Budget": {"BudgetName": "nightly", "BudgetLimit": {"Amount": 500}}})
+    assert driver.matches(found, {"Budget": {"BudgetName": "nightly", "BudgetLimit": {"Amount": 20}}})
+    assert not driver.matches(found, {"Budget": {"BudgetName": "other"}})
+    assert not driver.matches(found, {"Budget": {}})  # no name: no match
+
+
+def test_number_and_truncate():
+    from buldoz_aws.native.expr import search
+
+    assert search("[number(a), number(b), number(c), number(d)]", {"a": "20.0", "b": "20.5", "c": 3, "d": None}) == [
+        20, 20.5, 3, None]
+    assert isinstance(search("number(a)", {"a": "20.0"}), int)
+    assert search("truncate(t, `4`)", {"t": "abcdef"}) == "abcd" and search("truncate(t, `4`)", {}) is None
+
+
+def test_codebuild_project_update_and_read(aws):
+    """One UpdateProject with the changed properties only: back to no value is the
+    registry default (TimeoutInMinutes 60), "" (Description) or the API's default
+    logs configuration; environment variables read back without the default PLAINTEXT."""
+    ctx, driver = ctx_for(aws, "aws:AWS::CodeBuild::Project")
+    codebuild = aws.stub("codebuild")
+    codebuild.add_response("update_project", {}, {
+        "name": "nightly", "description": "", "timeoutInMinutes": 60,
+        "logsConfig": {"cloudWatchLogs": {"status": "ENABLED"}},
+        "environment": {"type": "ARM_CONTAINER", "image": "img", "computeType": "BUILD_GENERAL1_SMALL",
+                        "privilegedMode": False, "environmentVariables": [{"name": "STAGE", "value": "x"}]}})
+    driver.update(ctx, {"Name": "nightly"}, {"Description": None, "TimeoutInMinutes": None, "LogsConfig": None,
+                                             "Environment": {"Type": "ARM_CONTAINER", "Image": "img",
+                                                             "ComputeType": "BUILD_GENERAL1_SMALL",
+                                                             "PrivilegedMode": False,
+                                                             "EnvironmentVariables": [{"Name": "STAGE", "Value": "x"}]}},
+                  Found({"Name": "nightly"}, {}))
+    arn = "arn:aws:codebuild:eu-west-3:123456789012:project/nightly"
+    codebuild.add_response("batch_get_projects", {"projects": [{
+        "name": "nightly", "arn": arn, "description": "", "timeoutInMinutes": 60,
+        "environment": {"type": "ARM_CONTAINER", "image": "img", "computeType": "BUILD_GENERAL1_SMALL",
+                        "environmentVariables": [{"name": "A", "value": "1", "type": "PLAINTEXT"},
+                                                 {"name": "B", "value": "s", "type": "SECRETS_MANAGER"}]},
+        "logsConfig": {"cloudWatchLogs": {"status": "ENABLED"}, "s3Logs": {"status": "DISABLED"}},
+        "tags": [{"key": "z", "value": "1"}, {"key": "a", "value": "2"}]}]}, {"names": ["nightly"]})
+    props = driver.read(ctx, {"Name": "nightly"}).properties
+    assert props == {"Name": "nightly", "TimeoutInMinutes": 60, "Arn": arn,
+                     "Environment": {"Type": "ARM_CONTAINER", "Image": "img", "ComputeType": "BUILD_GENERAL1_SMALL",
+                                     "EnvironmentVariables": [{"Name": "A", "Value": "1"},
+                                                              {"Name": "B", "Value": "s", "Type": "SECRETS_MANAGER"}]},
+                     "LogsConfig": {"CloudWatchLogs": {"Status": "ENABLED"}},
+                     "Tags": [{"Key": "a", "Value": "2"}, {"Key": "z", "Value": "1"}]}
+
+
+def test_codebuild_projects_are_listed_a_page_per_batch(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::CodeBuild::Project")
+    codebuild = aws.stub("codebuild")
+    codebuild.add_response("list_projects", {"projects": ["p-a", "p-b"]}, {})
+    codebuild.add_response("batch_get_projects", {"projects": [{"name": "p-a", "arn": "arn:a"},
+                                                               {"name": "p-b", "arn": "arn:b"}]},
+                           {"names": ["p-a", "p-b"]})
+    assert [f.identifier for f in driver.list_all(ctx)] == [{"Name": "p-a"}, {"Name": "p-b"}]
+
+
+def test_role_update_back_to_no_value(aws):
+    """Description back to none is "" (clears), MaxSessionDuration its default, a
+    removed boundary DeleteRolePermissionsBoundary; the trust policy as JSON."""
+    ctx, driver = ctx_for(aws, "aws:AWS::IAM::Role")
+    iam = aws.stub("iam")
+    trust = {"Version": "2012-10-17", "Statement": []}
+    iam.add_response("update_assume_role_policy", {}, {"RoleName": "w", "PolicyDocument": json.dumps(trust)})
+    iam.add_response("update_role", {}, {"RoleName": "w", "Description": "", "MaxSessionDuration": 3600})
+    iam.add_response("delete_role_permissions_boundary", {}, {"RoleName": "w"})
+    driver.update(ctx, {"RoleName": "w"}, {"AssumeRolePolicyDocument": trust, "Description": None,
+                                           "MaxSessionDuration": None, "PermissionsBoundary": None},
+                  Found({"RoleName": "w"}, {"Description": "x", "PermissionsBoundary": "arn:aws:iam::1:policy/c"}))
+
+
+# --------------------------------------------------------------------------- EC2: server-side selectors
+
+VPC = "vpc-0123456789abcdef0"
+
+
+def test_ec2_owner_search_filters_on_the_server_and_skips_the_default_vpc(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::EC2::VPC")
+    ec2 = aws.stub("ec2")
+    ec2.add_response("describe_vpcs", {"Vpcs": [
+        {"VpcId": VPC, "CidrBlock": "10.0.0.0/16", "IsDefault": False, "Tags": [{"Key": "buldoz:stack", "Value": "app"}]},
+        {"VpcId": "vpc-0000000000000000d", "CidrBlock": "172.31.0.0/16", "IsDefault": True}]},
+        {"Filters": [{"Name": "tag:buldoz:address", "Values": ["vpc"]}, {"Name": "tag:buldoz:stack", "Values": ["app"]}]})
+    ec2.add_response("describe_vpc_attribute", {"EnableDnsSupport": {"Value": True}},
+                     {"VpcId": VPC, "Attribute": "enableDnsSupport"})
+    ec2.add_response("describe_vpc_attribute", {"EnableDnsHostnames": {"Value": False}},
+                     {"VpcId": VPC, "Attribute": "enableDnsHostnames"})
+    (found,) = driver.list_tagged(ctx, {"buldoz:stack": "app", "buldoz:address": "vpc"})
+    assert found.identifier == {"VpcId": VPC}
+    assert found.properties == {"VpcId": VPC, "CidrBlock": "10.0.0.0/16", "InstanceTenancy": "default",
+                                "EnableDnsSupport": True, "EnableDnsHostnames": False,
+                                "Tags": [{"Key": "buldoz:stack", "Value": "app"}]}
+
+
+def test_ec2_by_ids_is_one_describe_absent_ids_do_not_come_back(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::EC2::Subnet")
+    ec2 = aws.stub("ec2")
+    ec2.add_response("describe_subnets", {"Subnets": [
+        {"SubnetId": "subnet-1", "VpcId": VPC, "CidrBlock": "10.0.1.0/24", "AvailabilityZone": "eu-west-3a"}]},
+        {"Filters": [{"Name": "subnet-id", "Values": ["subnet-1", "subnet-2"]}]})
+    found, absent = driver.read_many(ctx, [{"SubnetId": "subnet-1"}, {"SubnetId": "subnet-2"}])
+    assert [f.properties["MapPublicIpOnLaunch"] for f in found] == [False]
+    assert absent == [{"SubnetId": "subnet-2"}]
+
+
+def test_ingress_children_and_a_create_answering_two_rules(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::EC2::SecurityGroupIngress")
+    ec2 = aws.stub("ec2")
+    ec2.add_response("describe_security_group_rules", {"SecurityGroupRules": [
+        {"SecurityGroupRuleId": "sgr-1", "GroupId": "sg-1", "IsEgress": False, "IpProtocol": "-1",
+         "FromPort": -1, "ToPort": -1, "CidrIpv4": "10.0.0.0/8"},
+        {"SecurityGroupRuleId": "sgr-2", "GroupId": "sg-1", "IsEgress": True, "IpProtocol": "-1"}]},
+        {"Filters": [{"Name": "group-id", "Values": ["sg-1"]}]})
+    (rule,) = driver.children(ctx, "sg-1")
+    assert rule.properties == {"Id": "sgr-1", "GroupId": "sg-1", "IpProtocol": "-1", "CidrIp": "10.0.0.0/8"}
+    ec2.add_response("authorize_security_group_ingress", {"Return": True, "SecurityGroupRules": [
+        {"SecurityGroupRuleId": "sgr-3"}, {"SecurityGroupRuleId": "sgr-4"}]}, {
+        "GroupId": "sg-1", "IpPermissions": [{"IpProtocol": "tcp", "FromPort": 443, "ToPort": 443,
+                                              "IpRanges": [{"CidrIp": "10.0.0.0/8", "Description": "https"}],
+                                              "Ipv6Ranges": [{"CidrIpv6": "::/0", "Description": "https"}]}]})
+    with pytest.raises(CloudError) as raised:
+        driver.create(ctx, {"GroupId": "sg-1", "IpProtocol": "tcp", "FromPort": 443, "ToPort": 443,
+                            "CidrIp": "10.0.0.0/8", "CidrIpv6": "::/0", "Description": "https"}, None, None)
+    assert (raised.value.error_class, raised.value.code) == ("Fatal", "UnexpectedRules")
+
+
 # --------------------------------------------------------------------------- Lambda: waits, inline zip, conflicts
 
 FN = "worker"

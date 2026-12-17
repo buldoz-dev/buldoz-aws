@@ -1,0 +1,16 @@
+type: aws:AWS::EC2::Subnet
+roles: [tagged]
+needs:
+  vpc: {sample: aws:AWS::EC2::VPC, per_sample: true}  # the kit's second object takes the same CIDR
+sample: {VpcId: "{vpc.VpcId}", CidrBlock: 10.42.1.0/24, MapPublicIpOnLaunch: false}
+update: {MapPublicIpOnLaunch: true}
+replace: {CidrBlock: 10.42.2.0/24}
+drift:
+  - calls: [{service: ec2, op: ModifySubnetAttribute, params: {SubnetId: "{id.SubnetId}", MapPublicIpOnLaunch: {Value: true}}}]
+verify:
+  create:
+    - call: {service: ec2, op: DescribeSubnets, params: {SubnetIds: ["{id.SubnetId}"]}}
+      expect: {"Subnets[0].Tags[?Key=='buldoz:stack'].Value | [0]": "{stack}", "Subnets[0].Tags[?Key=='buldoz:address'].Value | [0]": subject}
+  update:
+    - call: {service: ec2, op: DescribeSubnets, params: {SubnetIds: ["{id.SubnetId}"]}}
+      expect: {"Subnets[0].MapPublicIpOnLaunch": true}

@@ -1,0 +1,22 @@
+type: aws:AWS::EC2::VPC
+roles: [tagged]
+sample: {CidrBlock: 10.42.0.0/16, EnableDnsHostnames: false, Tags: [{Key: team, Value: net}]}
+update: {EnableDnsHostnames: true}
+replace: {CidrBlock: 10.43.0.0/16}
+drift:
+  - calls:  # an attribute changed, a foreign tag added, the ownership marker removed
+      - {service: ec2, op: ModifyVpcAttribute, params: {VpcId: "{id.VpcId}", EnableDnsHostnames: {Value: true}}}
+      - {service: ec2, op: CreateTags, params: {Resources: ["{id.VpcId}"], Tags: [{Key: cost-center, Value: "42"}]}}
+      - {service: ec2, op: DeleteTags, params: {Resources: ["{id.VpcId}"], Tags: [{Key: "buldoz:address"}]}}
+    verify:
+      - call: {service: ec2, op: DescribeVpcs, params: {VpcIds: ["{id.VpcId}"]}}
+        expect: {"Vpcs[0].Tags[?Key=='cost-center'].Value | [0]": "42", "Vpcs[0].Tags[?Key=='buldoz:address'].Value | [0]": subject}
+      - call: {service: ec2, op: DescribeVpcAttribute, params: {VpcId: "{id.VpcId}", Attribute: enableDnsHostnames}}
+        expect: {EnableDnsHostnames.Value: false}
+verify:
+  create:
+    - call: {service: ec2, op: DescribeVpcs, params: {VpcIds: ["{id.VpcId}"]}}
+      expect: {"Vpcs[0].Tags[?Key=='buldoz:stack'].Value | [0]": "{stack}", "Vpcs[0].Tags[?Key=='buldoz:address'].Value | [0]": subject}
+  update:
+    - call: {service: ec2, op: DescribeVpcAttribute, params: {VpcId: "{id.VpcId}", Attribute: enableDnsHostnames}}
+      expect: {EnableDnsHostnames.Value: true}

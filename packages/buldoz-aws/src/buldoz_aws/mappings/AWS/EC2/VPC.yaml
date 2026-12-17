@@ -1,0 +1,56 @@
+# AWS::EC2::VPC: provider-assigned VpcId, tags on create (TagSpecifications), found by
+# server-side tag filters, tags changed with CreateTags/DeleteTags. CreateVpc takes no
+# ClientToken: a create lost before its state row is found again by its ownership tags
+# (03 § recover). The DNS attributes are set after create, one per call; the default VPC
+# is never ours.
+format: 1
+type: aws:AWS::EC2::VPC
+service: ec2
+create:
+  call:
+    op: CreateVpc
+    params:
+      CidrBlock: $props.CidrBlock
+      InstanceTenancy: $nonempty(props.InstanceTenancy)
+      TagSpecifications: "$when(tags, [{ResourceType: 'vpc', Tags: tags_kv}])"
+    wait:  # the attributes are set on an available VPC
+      call: {op: DescribeVpcs, params: {VpcIds: [$out.Vpc.VpcId]}}
+      until: "$poll.Vpcs[0].State == 'available'"
+  identifier: {VpcId: $out.Vpc.VpcId}
+read:
+  calls:
+    - op: DescribeVpcs
+      params: {VpcIds: [$id.VpcId]}
+      items: Vpcs
+      match: {VpcId: $id.VpcId}
+      absent_if: $vpc.IsDefault
+      not_found: InvalidVpcID.NotFound
+      as: vpc
+    - {op: DescribeVpcAttribute, params: {VpcId: $vpc.VpcId, Attribute: enableDnsSupport}, as: support}
+    - {op: DescribeVpcAttribute, params: {VpcId: $vpc.VpcId, Attribute: enableDnsHostnames}, as: hostnames}
+  identifier: {VpcId: $vpc.VpcId}
+  properties:
+    VpcId: $vpc.VpcId
+    CidrBlock: $vpc.CidrBlock
+    InstanceTenancy: "$vpc.InstanceTenancy || 'default'"
+    EnableDnsSupport: $support.EnableDnsSupport.Value
+    EnableDnsHostnames: $hostnames.EnableDnsHostnames.Value
+    Tags: $tag_list(vpc.Tags)
+update:  # in this order: hostnames need DNS support
+  - covers: [EnableDnsSupport]
+    after_create: true
+    call: {op: ModifyVpcAttribute, params: {VpcId: $id.VpcId, EnableDnsSupport: {Value: $to_bool(props.EnableDnsSupport)}}}
+  - covers: [EnableDnsHostnames]
+    after_create: true
+    call: {op: ModifyVpcAttribute, params: {VpcId: $id.VpcId, EnableDnsHostnames: {Value: $to_bool(props.EnableDnsHostnames)}}}
+delete: {op: DeleteVpc, params: {VpcId: $id.VpcId}}
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.VpcId], Tags: $tags_kv}}
+  untag: {op: DeleteTags, params: {Resources: [$id.VpcId], Tags: "$keys[].{Key: @}"}}
+list:
+  call: {op: DescribeVpcs, items: Vpcs}
+  where: $!(item.IsDefault)
+  as: vpc
+  params:  # one describe for by_ids; tag filters for by_owner (observe.tag_filter: server)
+    by_ids: {Filters: [{Name: vpc-id, Values: "$ids[].VpcId"}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}

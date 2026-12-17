@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://buldoz.dev/schemas/aws-test-samples-1.json",
+  "title": "Per-type test samples of the AWS matrix (conformance/aws/test_matrix.py)",
+  "description": "One file per type, at samples/AWS/<Service>/<Type>.yaml. Values are registry-shaped properties (the CloudFormation names). Strings may carry placeholders, see conformance/aws/matrix.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "required": [
+    "type",
+    "sample"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "pattern": "^aws:AWS::[A-Za-z0-9]+::[A-Za-z0-9]+$"
+    },
+    "roles": {
+      "description": "Contract-kit roles the type plays; as a map, role -> properties laid over `sample` for that role (null removes one).",
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/role"
+          },
+          "uniqueItems": true
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/role"
+          },
+          "additionalProperties": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      ]
+    },
+    "sample": {
+      "$ref": "#/$defs/props"
+    },
+    "update": {
+      "$ref": "#/$defs/props",
+      "description": "laid over `sample`: an in-place change"
+    },
+    "replace": {
+      "$ref": "#/$defs/props",
+      "description": "laid over `sample`: a change forcing replacement"
+    },
+    "write_only": {
+      "type": "string",
+      "description": "a write-only property `sample` sets (kit role secret)"
+    },
+    "generated": {
+      "type": "string",
+      "description": "a generated sensitive attribute (kit role secret)"
+    },
+    "needs": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*$",
+        "not": {
+          "enum": [
+            "name",
+            "account",
+            "region",
+            "partition",
+            "role_path",
+            "boundary",
+            "id",
+            "props"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sample"
+        ],
+        "properties": {
+          "sample": {
+            "type": "string",
+            "pattern": "^aws:AWS::[A-Za-z0-9]+::[A-Za-z0-9]+$",
+            "description": "the type whose samples file gives the object (its `sample`, with its own needs)"
+          },
+          "with": {
+            "$ref": "#/$defs/props",
+            "description": "laid over that sample"
+          },
+          "per_sample": {
+            "type": "boolean",
+            "description": "contract kit: one per object the kit creates (else one per test)"
+          }
+        }
+      }
+    },
+    "drift": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "calls"
+        ],
+        "properties": {
+          "calls": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/call"
+            }
+          },
+          "expect": {
+            "description": "the action the next run plans: for the object (a kind), or by address (`subject`, or a need's key)",
+            "oneOf": [
+              {
+                "$ref": "#/$defs/kind"
+              },
+              {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": {
+                  "$ref": "#/$defs/kind"
+                }
+              }
+            ],
+            "default": "revert"
+          },
+          "verify": {
+            "$ref": "#/$defs/checks",
+            "description": "checked once the drift is reverted"
+          },
+          "refresh": {
+            "enum": [
+              "auto",
+              "full"
+            ],
+            "default": "auto",
+            "description": "the refresh the runs use; full where auto serves a fresh cached row (a tagless type without list API, 09 § Freshness)"
+          }
+        }
+      }
+    },
+    "verify": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "the API's own view, after a stage of the engine lifecycle",
+      "properties": {
+        "create": {
+          "$ref": "#/$defs/checks",
+          "description": "after create"
+        },
+        "update": {
+          "$ref": "#/$defs/checks",
+          "description": "after the update"
+        },
+        "back": {
+          "$ref": "#/$defs/checks",
+          "description": "back to the sample after the update"
+        },
+        "replace": {
+          "$ref": "#/$defs/checks",
+          "description": "after the replace"
+        }
+      }
+    },
+    "skip": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "floci": {
+          "type": "string"
+        },
+        "real_aws": {
+          "type": "string"
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "role": {
+      "enum": [
+        "tagged",
+        "derived",
+        "late_tag",
+        "lro",
+        "secret",
+        "composite"
+      ]
+    },
+    "props": {
+      "type": "object"
+    },
+    "call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "service",
+        "op"
+      ],
+      "properties": {
+        "service": {
+          "type": "string"
+        },
+        "op": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]+$",
+          "description": "botocore operation name"
+        },
+        "params": {
+          "type": "object"
+        },
+        "region": {
+          "type": "string"
+        }
+      }
+    },
+    "kind": {
+      "enum": [
+        "revert",
+        "create",
+        "update",
+        "delete"
+      ]
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "call",
+          "expect"
+        ],
+        "properties": {
+          "call": {
+            "$ref": "#/$defs/call"
+          },
+          "expect": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "JMESPath over the response -> wanted value"
+          },
+          "as": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "description": "the response's name for the next checks' placeholders ({<as>.<path>})"
+          }
+        }
+      }
+    }
+  }
+}

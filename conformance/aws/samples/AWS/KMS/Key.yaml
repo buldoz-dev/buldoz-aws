@@ -1,0 +1,21 @@
+# Provider-assigned identity (KeyId), found by its tags; pending deletion reads as gone.
+type: aws:AWS::KMS::Key
+roles: [tagged]
+sample: {Description: "{name}", Enabled: true, Tags: [{Key: team, Value: matrix}]}
+update: {Description: "{name} v2", EnableKeyRotation: true}
+replace: {KeySpec: HMAC_256, KeyUsage: GENERATE_VERIFY_MAC}
+drift:
+  - calls:  # disabled, and a foreign tag added: reverted, the foreign tag kept
+      - {service: kms, op: DisableKey, params: {KeyId: "{id.KeyId}"}}
+      - {service: kms, op: TagResource, params: {KeyId: "{id.KeyId}", Tags: [{TagKey: cost-center, TagValue: "42"}]}}
+    verify:
+      - call: {service: kms, op: DescribeKey, params: {KeyId: "{id.KeyId}"}}
+        expect: {KeyMetadata.Enabled: true}
+      - call: {service: kms, op: ListResourceTags, params: {KeyId: "{id.KeyId}"}}
+        expect: {"Tags[?TagKey=='cost-center'].TagValue | [0]": "42", "Tags[?TagKey=='team'].TagValue | [0]": matrix}
+verify:
+  update:
+    - call: {service: kms, op: DescribeKey, params: {KeyId: "{id.KeyId}"}}
+      expect: {KeyMetadata.Description: "{name} v2"}
+    - call: {service: kms, op: GetKeyRotationStatus, params: {KeyId: "{id.KeyId}"}}
+      expect: {KeyRotationEnabled: true}

@@ -14,9 +14,14 @@ from __future__ import annotations
 
 import os
 
+import pytest
+
 import adapter
 from aws.conftest import aws_env, finished
 from buldoz_aws.tagindex import MODE_ENV
+
+# network.py: a VPC; the Tagging API index of the whole account (conftest.py § parallel runs)
+pytestmark = [pytest.mark.quota("vpc"), pytest.mark.account_wide]
 
 ADDRESSES = {"vpc", "subnet", "web", "https", "jobs", "worker", "data"}
 

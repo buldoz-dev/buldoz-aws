@@ -1,0 +1,53 @@
+# Code is write-only (inline source, zipped by the mapping); every write waits for the
+# function to settle. docs/plan/m2-lambda.md
+type: aws:AWS::Lambda::Function
+roles: [tagged, derived, secret]
+write_only: Code
+needs:
+  role: {sample: aws:AWS::IAM::Role}
+sample:
+  FunctionName: "{name}"
+  Role: "{role.Arn}"
+  Runtime: python3.12
+  Handler: index.handler
+  Code: {ZipFile: "def handler(event, context):\n    return {'ok': True}\n"}
+  MemorySize: 128
+  Description: worker
+  Environment: {Variables: {STAGE: test, LEVEL: info}}
+  Tags: [{Key: team, Value: lambda}]
+# ◆ real AWS: new accounts keep too little unreserved concurrency to reserve 2 (the old
+# test_lambda.py left ReservedConcurrentExecutions out there): a real_aws overlay, once Lambda runs there
+update:  # back to the sample afterwards: reserved concurrency removed is DeleteFunctionConcurrency
+  Code: {ZipFile: "def handler(event, context):\n    return {'ok': True, 'version': 2}\n"}
+  MemorySize: 256
+  Environment: {Variables: {STAGE: test, LEVEL: debug}}
+  ReservedConcurrentExecutions: 2
+replace: {FunctionName: "{name}-r"}
+drift:
+  - calls:
+      - {service: lambda, op: UpdateFunctionConfiguration, params: {FunctionName: "{id.FunctionName}", MemorySize: 512,
+                                                                    Environment: {Variables: {STAGE: prod}}}}
+    verify:
+      - call: {service: lambda, op: GetFunctionConfiguration, params: {FunctionName: "{id.FunctionName}"}}
+        expect: {MemorySize: 128, Environment.Variables: {STAGE: test, LEVEL: info}}
+  - calls: [{service: lambda, op: DeleteFunction, params: {FunctionName: "{id.FunctionName}"}}]
+    expect: create
+verify:
+  update:
+    - call: {service: lambda, op: GetFunction, params: {FunctionName: "{id.FunctionName}"}}
+      expect:
+        Configuration.MemorySize: 256
+        Configuration.Environment.Variables: {STAGE: test, LEVEL: debug}
+        Configuration.Role: "{role.Arn}"
+        Configuration.CodeSha256: AHat+bs9/jXQk7ICvQUSxBLtnGIVucM2TEPR4NPQgJo=  # the update's source, zipped
+        Concurrency.ReservedConcurrentExecutions: 2
+        Tags.team: lambda
+  back:  # reserved concurrency removed (DeleteFunctionConcurrency), the sample's code again
+    - call: {service: lambda, op: GetFunction, params: {FunctionName: "{id.FunctionName}"}}
+      expect:
+        Configuration.CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+        Concurrency.ReservedConcurrentExecutions: null
+skip:
+  # until the runner's policy grants Lambda on prefixed names and iam:PassRole to
+  # lambda.amazonaws.com (test-infra/policies.py; docs/plan/m2-lambda.md § Real AWS)
+  real_aws: the nightly runner may not manage Lambda functions yet

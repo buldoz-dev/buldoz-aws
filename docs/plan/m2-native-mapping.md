@@ -139,6 +139,7 @@ inline Lambda package, a deterministic zip), `sha256_base64`. JMESPath traps: li
 | `errors` | AWS code → 05 class, over errors.py's table, for every call of the type |
 | `gone` | codes meaning *the object itself* is gone (vs. an unset sub-resource) |
 | `let` | named values over `id` (e.g. a log group ARN built from its name) |
+| `natural_key` | `by_natural_key`: expressions over the properties compared between the key and an object; for a nested key (`$Budget.BudgetName`: the engine sends the top-level property whole). Default: the key's top-level values |
 | `create` | the create call(s) and the identifier |
 | `read` | read calls, identifier, property assembly |
 | `update` | ordered update entries |
@@ -156,7 +157,7 @@ One call (or a list, run in order) is a map:
 | `op` | API operation, botocore model name (`CreateQueue`) |
 | `service` | another service than the type's |
 | `params` | value of the request |
-| `as` | bind the result under this name for later calls / assembly |
+| `as` | bind the result under this name for later calls / assembly (`for_each`: `[{item, out}]`, one per item; `{items, out}` per page with `batch`) |
 | `items` | JMESPath on each page: paginate (when the op can) and concatenate |
 | `page_size` | pagination page size |
 | `match` | pick the first item whose fields equal these values, else NotFound (`ListPolicies` by name) |
@@ -168,6 +169,7 @@ One call (or a list, run in order) is a map:
 | `when` | run only when truthy (`EnableKey` only when `Enabled`) |
 | `hook` + `args` | a named Python hook instead of an API call |
 | `for_each` + `batch` | `{op, params, items}` list call; then this call once per item (`item`) or, with `batch`, once per page (`items`) |
+| `fail` | `{if, class, code, message}`: fail the call when `if` (over `out`) holds, an answer the type cannot take (an ingress permission that gave two rules) |
 
 ### `create`
 
@@ -271,9 +273,14 @@ Either `identifier` (each item gives an identifier, then a full `read`;
 NotFound between list and read skips the item) or `as` (seed mode: each item
 *is* the result of the read call bound under that name, the other read calls
 run: `DescribeLogGroups` items are log groups). `where` filters items
-(S3: the bucket's region), `created_at` overrides. Tag selectors filter on the
-read tags (`observe.tag_filter: client`); server-side tag filters are not in
-format 1 (see below).
+(S3: the bucket's region), `created_at` overrides, `items` picks the items
+inside the call's result (a batched `for_each`: `"[].out[]"`, CodeBuild's
+`ListProjects` page → one `BatchGetProjects`). Tag selectors filter on the
+read tags (`observe.tag_filter: client`) unless `params` serves them on the
+server: `params.<selector>` are params added to the list call for `by_ids`
+(context `ids`: one describe for a set of ids, absent ones just don't come
+back), `by_owner` (`tags`: EC2 `tag:<key>` filters, `observe.tag_filter:
+server`) and `children_of` (`parent_id`: a group's rules).
 
 ## Errors
 
@@ -330,7 +337,7 @@ Control's (LRO tokens, M3).
 |---|---|
 | `tests/test_native_mapping.py` (provider, no network) | the schema is valid JSON Schema; every mapping file validates and its path matches its type; mapping ↔ registry ↔ botocore agreement; each type served exactly once; bad mappings refused (unknown codec, hook, bad expression, format); interpreter constructs on botocore `Stubber` (exact params, in order): pack/omit, returns_existing, decode, update with default/cleared/unset, per_property, add/remove with retry, hooks, for_each batch, optional vs gone, whole-set tags, composite steps, call/type error tables, `plan_identifier`, when-ordered calls |
 | existing provider + conformance tests | unchanged, against the mapped types (the proof the port kept behaviour) |
-| `conformance/aws/test_drafted_types.py` (Floci) | the contract kit (extension + plain tfplugin6) with the drafted types in the kit's roles; engine lifecycle create → empty plan → update → empty plan → destroy; drift reverted (incl. a removed ownership marker and a foreign tag kept); rebuild after losing the store |
+| `conformance/aws/test_matrix.py` over `conformance/aws/samples/AWS/<Service>/<Type>.yaml` (Floci, real AWS) | per type, as data: the contract kit (extension + plain tfplugin6) with the type in the roles its samples name; engine lifecycle create → empty plan → update → back → replace → drift reverted → rebuild after losing the store → destroy, with API-side checks after each stage. A new mapping adds its samples file (the matrix fails on a native type without one) |
 
 ## Results of this slice
 
@@ -372,7 +379,9 @@ Drafting workflow (what it took, per type):
    overrides with their bases), rebuild the bundle.
 4. Write the mapping: the handler gives the call order, the reset values and
    the error meanings; the botocore model gives parameter shapes.
-5. Run the mapping/registry agreement test, then the drafted conformance file.
+5. Write the samples file (`conformance/aws/samples/AWS/<Service>/<Type>.yaml`), run the
+   mapping/registry agreement test, then the matrix for the type (`BULDOZ_MATRIX=full
+   pytest conformance/aws/test_matrix.py -k <Service>.<Type>`).
 
 The mapping itself was the short part (well under an hour each); the curated
 overlay and the conformance run took most of the time, as for a hand-written
@@ -391,14 +400,29 @@ property whose provider default depends on the account (KMS `KeyPolicy`:
 
 No hook. Details, Floci findings and engine gaps: [m2-lambda.md](m2-lambda.md).
 
-### Not ported, and what format 1 lacks
+### Ported with the per-type matrix (branch `m2/test-matrix`)
 
-| Type | Why it stays in Python |
-|---|---|
-| `EC2::VPC`, `EC2::Subnet`, `EC2::SecurityGroup` | one `Describe*` per *set* of ids with a filter (`read_many`: absent ids just don't come back, while `VpcIds=[…]` fails as a whole), server-side tag filters for `list_tagged` (`observe.tag_filter: server`), "skip the default VPC/group" rules, `TagSpecifications` with a resource type. *(proposal)* `read_many: {call, filter}` and `list_tagged: {filters}` sections, `skip_if` on list items |
-| `EC2::SecurityGroupIngress` | `children` (the `children_of` selector: rules of a group), the create response must contain exactly one rule, read-back shape conversion (IpPermission ↔ SecurityGroupRule) with conditional nesting, delete needs a read first. *(proposal)* `children: {call}` section; the shape conversion is a hook |
-| `IAM::Role` | fits the format except a Floci workaround (`_update_role` tolerates botocore's `KeyError` on Floci's empty `UpdateRole` response, after the change applied): would be a hook or a per-call `tolerate`; left for a later slice |
-| `CodeBuild::Project`, `Scheduler::Schedule`, `Budgets::Budget` | not attempted in this slice (Budget overrides `matches` and builds its ARN from the account; CodeBuild's whole-object update API fits `replace`-style entries) |
+Every type served natively is now a mapping; `HAND_WRITTEN` is empty (kept as
+the escape hatch). Each port was checked by the matrix
+(`conformance/aws/test_matrix.py`, samples in `conformance/aws/samples/`), and
+the test-infra program (CodeBuild, Scheduler, Budgets, IAM roles and policies)
+applied on Floci with the hand-written drivers then planned with the
+mappings: no action.
+
+| Type | Python before | Mapping after | Format 1 additions it needed |
+|---|---|---|---|
+| `Budgets::Budget` | 118 (budgets.py) | 67 | `natural_key`, `for_each` results (`as`), `number()` |
+| `Scheduler::Schedule` | 71 (scheduler.py) | 46 | `truncate()` (the 64-character client token) |
+| `CodeBuild::Project` | 153 (codebuild.py) | 101 | `list.items` (batched list) |
+| `IAM::Role` | 122 (iam.py) | 56 | none (Floci's `UpdateRole` answer: `optional: [KeyError]`) |
+| `EC2::VPC`, `Subnet`, `SecurityGroup`, `SecurityGroupIngress` | 307 (ec2.py) | 56 + 49 + 43 + 80 | `list.params` (`by_ids`, `by_owner`, `children_of` on the server), `fail`; creates `wait` for `available` |
+| **total** | **771** | **498**, no hook | |
+
+Differences, all inside what the tests pin: a budget's identity (`Id`, from
+its name) is known at plan, as for every mapped derived type; a VPC's DNS
+attributes and a subnet's `MapPublicIpOnLaunch` are set after create
+whenever the program sets them (the Python skipped a value equal to the
+default); VPCs and subnets are waited `available` before those calls.
 
 Known small differences, all inside what the tests pin:
 
@@ -413,8 +437,8 @@ Known small differences, all inside what the tests pin:
 2. `Identify PLAN` from `create.identifier` when it needs no create response.
 3. `wait` construct for eventual consistency and status polling (done, format 1,
    with Lambda: m2-lambda.md).
-4. `read_many`, `list_tagged` (server filters), `children`, `skip_if` to bring
-   the EC2 types in; then port Role (with a hook) and the rest.
+4. Done: `list.params` (server-side `by_ids`, `by_owner`, `children_of`),
+   `where` for the default VPC/group, `fail`; every native type is a mapping.
 5. Hooks small and reusable; anything bigger stays a hand-written driver.
 6. Drafting from CloudFormation handlers only from Apache-2.0 repositories,
    recorded in `mappings/SOURCES.md` (repo, commit, files, licence).

@@ -1,0 +1,20 @@
+type: aws:AWS::SQS::Queue
+roles: [tagged]
+sample: {QueueName: "{name}", VisibilityTimeout: 30, Tags: [{Key: team, Value: matrix}]}
+update: {VisibilityTimeout: 60, MessageRetentionPeriod: 3600}
+replace: {QueueName: "{name}-r"}
+drift:
+  - calls:
+      - {service: sqs, op: SetQueueAttributes, params: {QueueUrl: "{id.QueueUrl}", Attributes: {VisibilityTimeout: "99"}}}
+    verify:  # SetQueueAttributes takes up to 60 s to reach every reader (until() asks again)
+      - call: {service: sqs, op: GetQueueAttributes, params: {QueueUrl: "{id.QueueUrl}", AttributeNames: [VisibilityTimeout]}}
+        expect: {Attributes.VisibilityTimeout: "30"}
+  - calls: [{service: sqs, op: DeleteQueue, params: {QueueUrl: "{id.QueueUrl}"}}]  # deleted: created again
+    expect: create
+verify:
+  create:  # the ownership markers, as the API shows them
+    - call: {service: sqs, op: ListQueueTags, params: {QueueUrl: "{id.QueueUrl}"}}
+      expect: {"Tags.\"buldoz:stack\"": "{stack}", "Tags.\"buldoz:address\"": subject, Tags.team: matrix}
+  update:
+    - call: {service: sqs, op: GetQueueAttributes, params: {QueueUrl: "{id.QueueUrl}", AttributeNames: [All]}}
+      expect: {Attributes.VisibilityTimeout: "60", Attributes.MessageRetentionPeriod: "3600"}

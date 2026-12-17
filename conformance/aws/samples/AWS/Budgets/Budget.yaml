@@ -1,0 +1,35 @@
+# Global (us-east-1); tags in ResourceTags; the natural key is nested (Budget.BudgetName);
+# notifications are create-only.
+type: aws:AWS::Budgets::Budget
+roles: [tagged, derived]  # identity Id = the name: known at plan (MappedDriver.plan_identifier)
+sample:
+  Budget: {BudgetName: "{name}", BudgetType: COST, TimeUnit: MONTHLY, BudgetLimit: {Amount: 20, Unit: USD}}
+  NotificationsWithSubscribers:
+    - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE}
+      Subscribers: [{SubscriptionType: EMAIL, Address: nightly@example.com}]
+update: {Budget: {BudgetLimit: {Amount: 30}}}
+replace: {Budget: {BudgetName: "{name}-r"}}
+drift:
+  - calls:
+      - service: budgets
+        region: us-east-1
+        op: UpdateBudget
+        params: {AccountId: "{account}", NewBudget: {BudgetName: "{id.Id}", BudgetType: COST, TimeUnit: MONTHLY,
+                                                     BudgetLimit: {Amount: "500", Unit: USD}}}
+    verify:
+      - call: {service: budgets, region: us-east-1, op: DescribeBudget, params: {AccountId: "{account}", BudgetName: "{id.Id}"}}
+        expect: {"to_number(Budget.BudgetLimit.Amount)": 20}
+verify:
+  create:
+    - call: {service: budgets, region: us-east-1, op: ListTagsForResource,
+             params: {ResourceARN: "arn:aws:budgets::{account}:budget/{id.Id}"}}
+      expect: {"ResourceTags[?Key=='buldoz:stack'].Value | [0]": "{stack}",
+               "ResourceTags[?Key=='buldoz:address'].Value | [0]": subject}
+  update:
+    - call: {service: budgets, region: us-east-1, op: DescribeBudget, params: {AccountId: "{account}", BudgetName: "{id.Id}"}}
+      expect: {"to_number(Budget.BudgetLimit.Amount)": 30}
+skip:
+  checks:
+    # ◆ plain mode marks the whole top-level attribute RequiresReplace for a nested create-only
+    # path: the amount changed replaces the budget (tfplugin6 can name the nested path)
+    plain_lifecycle: "plain mode: Budget.BudgetName (nested create-only) makes any change of Budget a replace"

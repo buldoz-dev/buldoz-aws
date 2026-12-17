@@ -1,0 +1,28 @@
+# Tagless (ownership natural_key), default group; UpdateSchedule replaces the whole definition.
+type: aws:AWS::Scheduler::Schedule
+roles: [derived]
+needs:
+  role: {sample: aws:AWS::IAM::Role}
+  queue: {sample: aws:AWS::SQS::Queue}
+sample:
+  Name: "{name}"
+  ScheduleExpression: "cron(0 3 * * ? *)"
+  FlexibleTimeWindow: {Mode: "OFF"}
+  State: ENABLED  # set: no default, so an unset State is not managed (a drift to DISABLED would stay)
+  Target: {Arn: "{queue.Arn}", RoleArn: "{role.Arn}", Input: "{}"}
+update: {State: DISABLED, Description: nightly}
+replace: {Name: "{name}-r"}
+drift:
+  - calls:
+      - service: scheduler
+        op: UpdateSchedule
+        params: {Name: "{id.Name}", ScheduleExpression: "{props.ScheduleExpression}", FlexibleTimeWindow: {Mode: "OFF"},
+                 Target: {Arn: "{props.Target.Arn}", RoleArn: "{props.Target.RoleArn}"}, State: DISABLED}
+    refresh: full  # tagless: no owner list, `auto` serves the fresh cached row (09 § Freshness)
+    verify:
+      - call: {service: scheduler, op: GetSchedule, params: {Name: "{id.Name}"}}
+        expect: {State: ENABLED}
+verify:
+  update:
+    - call: {service: scheduler, op: GetSchedule, params: {Name: "{id.Name}"}}
+      expect: {State: DISABLED, Description: nightly}

@@ -1,0 +1,26 @@
+# Names under the test prefix, the role path and (real AWS) the ceiling as permissions
+# boundary: all the nightly runner may create (conformance/aws/conftest.py).
+type: aws:AWS::IAM::Role
+roles: [tagged, derived]
+sample:
+  RoleName: "{name}"
+  Path: "{role_path}"
+  PermissionsBoundary: "{boundary}"
+  Description: worker
+  AssumeRolePolicyDocument:
+    Version: "2012-10-17"
+    Statement: [{Effect: Allow, Action: "sts:AssumeRole", Principal: {Service: [lambda.amazonaws.com,
+                codebuild.amazonaws.com, scheduler.amazonaws.com]}}]
+update: {Description: worker v2, MaxSessionDuration: 7200}
+replace: {RoleName: "{name}-r"}
+drift:
+  - calls:  # the ownership marker removed
+      - {service: iam, op: UntagRole, params: {RoleName: "{id.RoleName}", TagKeys: ["buldoz:address"]}}
+verify:
+  create:
+    - call: {service: iam, op: ListRoleTags, params: {RoleName: "{id.RoleName}"}}
+      expect: {"Tags[?Key=='buldoz:stack'].Value | [0]": "{stack}", "Tags[?Key=='buldoz:address'].Value | [0]": subject}
+  update:
+    - call: {service: iam, op: GetRole, params: {RoleName: "{id.RoleName}"}}
+      expect: {Role.Description: worker v2, Role.MaxSessionDuration: 7200,
+               Role.Arn: "arn:aws:iam::{account}:role{role_path}{name}"}

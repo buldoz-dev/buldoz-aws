@@ -1,0 +1,30 @@
+# Tagless (ownership natural_key), no list API (observe.bulk false): read from the
+# function's policy.
+type: aws:AWS::Lambda::Permission
+roles: [derived]
+needs:
+  function: {sample: aws:AWS::Lambda::Function}
+sample: {FunctionName: "{function.FunctionName}", Id: "{name}", Action: "lambda:InvokeFunction",
+         Principal: events.amazonaws.com, SourceAccount: "{account}"}
+replace: {Id: "{name}-r"}
+drift:
+  - calls:  # removed behind our back: created again
+      - {service: lambda, op: RemovePermission, params: {FunctionName: "{props.FunctionName}", StatementId: "{id.Id}"}}
+    expect: create
+    refresh: full  # no list API (observe.bulk false): `auto` serves the cached row until max_age
+    verify:
+      - call: {service: lambda, op: GetPolicy, params: {FunctionName: "{props.FunctionName}"}}
+        expect: {"length(json_decode(Policy).Statement)": 1}
+  - calls:  # the function deleted, its policy with it: both created again (no list API: refresh full)
+      - {service: lambda, op: DeleteFunction, params: {FunctionName: "{props.FunctionName}"}}
+    expect: {function: create, subject: create}
+    refresh: full
+verify:
+  create:
+    - call: {service: lambda, op: GetPolicy, params: {FunctionName: "{props.FunctionName}"}}
+      expect:
+        "json_decode(Policy).Statement[0].Sid": "{id.Id}"
+        "json_decode(Policy).Statement[0].Principal": {Service: events.amazonaws.com}
+        "json_decode(Policy).Statement[0].Condition.StringEquals.\"AWS:SourceAccount\"": "{account}"
+skip:
+  real_aws: the nightly runner may not manage Lambda functions yet

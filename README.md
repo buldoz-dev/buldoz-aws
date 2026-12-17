@@ -4,20 +4,21 @@ Native AWS provider for [Buldoz](https://github.com/buldoz-dev/buldoz), on
 botocore: the `buldoz.v1` extension plus plain tfplugin6, driven by the AWS
 registry bundle (CloudFormation schemas + curated overlays). Every
 CloudFormation type Cloud Control can provision is served: natively when
-the provider has native code for it (a mapping or a hand-written driver, 18
+the provider has native code for it (a declarative mapping, 18
 types), by the generic Cloud Control tier otherwise (~1,700 types;
 `docs/plan/m2-cloudcontrol-generic.md`).
 
 | Path | What |
 |---|---|
 | `packages/buldoz-aws` | the provider (native drivers, generic Cloud Control tier) |
-| `packages/buldoz-aws/src/buldoz_aws/mappings` | declarative native mappings, one YAML per type, run by one interpreter ([docs/plan/m2-native-mapping.md](docs/plan/m2-native-mapping.md)); types that don't fit stay in `types/*.py` |
+| `packages/buldoz-aws/src/buldoz_aws/mappings` | declarative native mappings, one YAML per type, run by one interpreter ([docs/plan/m2-native-mapping.md](docs/plan/m2-native-mapping.md)); a type that doesn't fit would get a hand-written driver in `types/` (none today) |
 | `packages/buldoz-faultproxy` | fault-injection HTTP proxy for AWS-compatible endpoints |
 | `registry/upstream/cloudformation` | CloudFormation schemas pinned for the natively implemented types (`SOURCES.json`) |
 | `registry/upstream/cloudformation-archive` | the whole CloudFormation schema archive, verbatim (`SOURCES.json`) |
 | `registry/aws/generated-report.json` | root, counts and skipped types of the registry build (checked; the bundle is not) |
 | `registry/aws/curated` | curated overlays (ownership, composites, normalizers) |
 | `conformance/aws` | the full AWS suite, on Floci (or real AWS: `BULDOZ_TEST_REAL_AWS=1`): contract kit, engine lifecycle, drift, rebuild, credentials, secrets, Cloud Control, faults |
+| `conformance/aws/samples` | per-type test data, one YAML per type (`AWS/<Service>/<Type>.yaml`, format in `conformance/aws/matrix.py`): the matrix (`test_matrix.py`) runs the contract kit and the engine lifecycle over each; a natively served type needs one. `BULDOZ_MATRIX=full\|changed\|smoke` picks how much (default `changed`: types touched vs `origin/main` whole, smoke for the rest) |
 | `test-infra` | the nightly run on real AWS (CodeBuild, reported on GitHub): a CloudFormation bootstrap + a Buldoz stack the bootstrap's deploy job applies: [test-infra/README.md](test-infra/README.md) |
 | `docs/plan` | M2 (native provider, native mappings, generic Cloud Control tier), M3 (Cloud Control, fault proxy), M4 (real AWS) plans |
 

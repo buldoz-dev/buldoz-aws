@@ -1,0 +1,17 @@
+type: aws:AWS::Logs::LogGroup
+roles: [tagged, derived]
+sample: {LogGroupName: "/buldoz/{name}", RetentionInDays: 14}
+update: {RetentionInDays: 30}
+replace: {LogGroupName: "/buldoz/{name}-r"}
+drift:
+  - calls: [{service: logs, op: PutRetentionPolicy, params: {logGroupName: "{id.LogGroupName}", retentionInDays: 1}}]
+    verify:
+      - call: {service: logs, op: DescribeLogGroups, params: {logGroupNamePrefix: "{id.LogGroupName}"}}
+        expect: {"logGroups[0].retentionInDays": 14}
+verify:
+  create:
+    - call: {service: logs, op: ListTagsLogGroup, params: {logGroupName: "{id.LogGroupName}"}}
+      expect: {"tags.\"buldoz:stack\"": "{stack}", "tags.\"buldoz:address\"": subject}
+  update:
+    - call: {service: logs, op: DescribeLogGroups, params: {logGroupNamePrefix: "{id.LogGroupName}"}}
+      expect: {"logGroups[0].retentionInDays": 30}
