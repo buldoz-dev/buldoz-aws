@@ -12,8 +12,10 @@ registry-shaped properties.
 from __future__ import annotations
 
 import json
+import threading
 import time
 from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from typing import Any
 
 from botocore import xform_name
@@ -26,6 +28,29 @@ from . import hooks
 from .expr import Packer, _empty, decode, encode, evaluate, kv_list, search, tag_pairs
 
 OWNER_PREFIX = "buldoz:"
+
+# The engine's deadline for the Apply this thread serves (engine 05 § apply,
+# Deadline): waits and busy retries stop before it rather than outlive the
+# call. Monotonic seconds; the margin leaves the answer time to arrive.
+_engine = threading.local()
+DEADLINE_MARGIN = 1.0
+
+
+@contextmanager
+def call_deadline(at: float | None) -> Iterator[None]:
+    """Run the calls of this thread under the engine's deadline ``at``
+    (``time.monotonic()`` seconds; None: no deadline)."""
+    previous = getattr(_engine, "at", None)
+    _engine.at = at
+    try:
+        yield
+    finally:
+        _engine.at = previous
+
+
+def _engine_deadline() -> float | None:
+    at = getattr(_engine, "at", None)
+    return None if at is None else at - DEADLINE_MARGIN
 
 
 def _calls(spec: Any) -> list[dict[str, Any]]:
@@ -143,10 +168,15 @@ class MappedDriver(Driver):
         """``wait``: poll ``call`` (bound as ``poll``; a NotFound binds ``null``) until
         ``until`` holds — the first poll at once, then backing off from ``delay`` to
         ``max_delay``. ``fail_if`` holding fails with ``fail_class`` (default Invalid),
-        ``code`` and ``message``; no answer within ``timeout`` seconds is
-        ``OperationInProgress`` (05: retryable, the engine tries the operation again)."""
+        ``code`` and ``message``; no answer within ``timeout`` seconds, or before the
+        engine's deadline (``call_deadline``), is ``OperationInProgress`` (05: the
+        object may exist, not yet settled; the engine retries or looks for it)."""
         timeout = float(spec.get("timeout", 300))
         deadline = time.monotonic() + timeout
+        engine = _engine_deadline()
+        cut = engine is not None and engine < deadline
+        if cut:
+            deadline = engine
         delay, max_delay = float(spec.get("delay", 1)), float(spec.get("max_delay", 5))
         while True:
             try:
@@ -162,8 +192,9 @@ class MappedDriver(Driver):
             if _truthy(evaluate(spec["until"], scope)):
                 return
             if time.monotonic() + delay > deadline:
+                when = "at the engine's deadline" if cut else f"after {timeout:g} s"
                 raise cloud_error("OperationInProgress", "WaitTimeout",
-                                  f"{self.type_name}: {spec['until']} still false after {timeout:g} s")
+                                  f"{self.type_name}: {spec['until']} still false {when}")
             time.sleep(delay)
             delay = min(delay * 2, max_delay)
 
@@ -179,7 +210,9 @@ class MappedDriver(Driver):
                     result = self._invoke(ctx, spec, params)
                     break
                 except CloudError as exc:
-                    if exc.error_class not in retry["classes"] or attempt == attempts - 1:
+                    engine = _engine_deadline()
+                    if exc.error_class not in retry["classes"] or attempt == attempts - 1 or (
+                            engine is not None and time.monotonic() + delay > engine):
                         raise
                 time.sleep(delay)
                 delay = min(delay * 2, float(retry.get("max_delay", 8)))

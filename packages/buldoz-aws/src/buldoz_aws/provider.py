@@ -16,9 +16,11 @@ Control tier (generic.py). See docs/plan/m2-aws.md, m2-cloudcontrol-generic.md.
 from __future__ import annotations
 
 import dataclasses
+import datetime as dt
 import json
 import os
 import sys
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -37,6 +39,7 @@ from buldoz_provider.registry import Registry, TypeSpec
 from buldoz_provider.tags import tag_map
 
 from .cloud import MAX_INFLIGHT, AwsCloud, identifier_from_pid, pid_for
+from .native.driver import call_deadline
 from .types import DRIVERS
 
 BUNDLE = Path(__file__).resolve().parent / "bundle"
@@ -53,6 +56,15 @@ REGISTRY_ENV = "BULDOZ_AWS_REGISTRY"
 RATES = {"ec2:mutate": 20.0, "ec2:read": 50.0, "iam:mutate": 10.0, "iam:read": 20.0,
          "sqs:mutate": 50.0, "sqs:read": 100.0, "s3:mutate": 20.0, "s3:read": 50.0,
          "cloudcontrol:mutate": 5.0, "cloudcontrol:read": 20.0}
+
+
+def request_deadline(request: Any) -> float | None:
+    """The request's ``deadline`` (a wall-clock Timestamp) as ``time.monotonic()``
+    seconds, None when the engine sent none."""
+    if not request.HasField("deadline"):
+        return None
+    left = (request.deadline.ToDatetime(tzinfo=dt.UTC) - dt.datetime.now(dt.UTC)).total_seconds()
+    return time.monotonic() + left
 
 
 def tf_name(type_name: str) -> str:
@@ -132,6 +144,12 @@ class Extension(RegistryExtension):
             pid_format="aws/<partition>/<account>/<region|->/<type>/<url-encoded primary values, keys sorted, joined by |>",
             concurrency=pb.Concurrency(max_inflight=MAX_INFLIGHT, rates_per_second=RATES, op_family=families),
         )
+
+    def Apply(self, request, context):  # noqa: N802
+        """The SDK's, under the engine's deadline (05 § apply): a mapping's wait
+        stops at it instead of outliving the engine's call."""
+        with call_deadline(request_deadline(request)):
+            return super().Apply(request, context)
 
     def _apply(self, spec: TypeSpec, instance: dict[str, Any], request, cloud: CloudSession) -> pb.OperationResult:
         """The SDK's, except for tagged types of the Cloud Control tier:

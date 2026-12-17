@@ -832,6 +832,49 @@ def test_a_wait_that_never_settles_is_operation_in_progress(aws, monkeypatch):
     assert (raised.value.error_class, raised.value.code) == ("OperationInProgress", "WaitTimeout")
 
 
+def test_a_wait_stops_before_the_engines_deadline(aws, monkeypatch):
+    """Engine 05 § apply (Deadline): the engine sends the action's deadline; a
+    wait (300 s for a function) stops before it rather than outlive the call."""
+    from buldoz_aws.native.driver import call_deadline
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    clock = iter(range(0, 100, 2))
+    monkeypatch.setattr("buldoz_aws.native.driver.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("buldoz_aws.native.driver.time.sleep", lambda s: None)
+    lam = aws.stub("lambda")
+    lam.add_response("create_function", _config(State="Pending"))
+    for _ in range(2):
+        lam.add_response("get_function_configuration", _config(State="Pending"), {"FunctionName": FN})
+    with call_deadline(5.0), pytest.raises(CloudError) as raised:
+        driver.create(ctx, {"FunctionName": FN, "Role": ROLE, "Code": {"S3Bucket": "bkt", "S3Key": "k"}}, None, None)
+    assert (raised.value.error_class, raised.value.code) == ("OperationInProgress", "WaitTimeout")
+    assert "engine's deadline" in raised.value.message
+
+
+def test_busy_retries_stop_before_the_engines_deadline(aws, no_sleep):
+    import time
+
+    from buldoz_aws.native.driver import call_deadline
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    lam = aws.stub("lambda")
+    lam.add_client_error("update_function_configuration", "ResourceConflictException", http_status_code=409,
+                         service_message="The operation cannot be performed at this time. An update is in progress")
+    with call_deadline(time.monotonic() + 1.5), pytest.raises(CloudError) as raised:
+        driver.update(ctx, {"FunctionName": FN}, {"MemorySize": 256}, Found({"FunctionName": FN}, {"MemorySize": 128}))
+    assert raised.value.error_class == "OperationInProgress"
+    assert no_sleep == []  # one call: a retry would end after the deadline
+
+
+def test_the_apply_deadline_is_read_from_the_request():
+    import time
+
+    from buldoz_aws.provider import request_deadline
+    from buldoz_provider.gen.buldoz.v1 import extension_pb2 as pb
+    request = pb.ApplyRequest()
+    assert request_deadline(request) is None
+    request.deadline.FromDatetime(dt.datetime.now(dt.UTC).replace(tzinfo=None) + dt.timedelta(seconds=60))
+    assert 55 < request_deadline(request) - time.monotonic() <= 60
+
+
 def test_function_update_sends_configuration_then_skips_unchanged_inline_code(aws, no_sleep):
     """Code is write-only, so it is in every update patch; the inline source zips to
     the deployed CodeSha256: no UpdateFunctionCode. Cleared values: "" and no variables."""
