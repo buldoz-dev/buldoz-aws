@@ -1,0 +1,93 @@
+# AWS::Lambda::Function: identity FunctionName (derived). Zip packages only: Code.ZipFile
+# (source text, zipped deterministically as index.py / index.js like CloudFormation) or an S3
+# object. Code is write-only: an update carrying inline code that zips to the deployed
+# CodeSha256 skips UpdateFunctionCode; S3 code is redeployed with every update (AWS cannot
+# say which object runs). Every write waits for the function to settle (State Pending →
+# Active, LastUpdateStatus InProgress → Successful): real AWS refuses a second change while
+# one is in progress (ResourceConflictException, OperationInProgress). docs/plan/m2-lambda.md
+format: 1
+type: aws:AWS::Lambda::Function
+service: lambda
+x-settled: &settled  # after a configuration or code update
+  call: {op: GetFunctionConfiguration, params: {FunctionName: $id.FunctionName}}
+  until: "$poll && poll.LastUpdateStatus != 'InProgress'"
+  fail_if: "$poll.LastUpdateStatus == 'Failed'"
+  code: $poll.LastUpdateStatusReasonCode
+  message: $poll.LastUpdateStatusReason
+x-busy: &busy {classes: [OperationInProgress], attempts: 8, delay: 1}  # a change made out of band still settling
+let:
+  arn: "arn:${instance.partition}:lambda:${instance.region}:${instance.account}:function:${id.FunctionName}"
+create:
+  call:
+    op: CreateFunction
+    params:
+      FunctionName: $props.FunctionName
+      Role: $props.Role
+      Runtime: $props.Runtime
+      Handler: $props.Handler
+      Code: {ZipFile: "$inline_zip(props.Runtime, props.Code.ZipFile)", S3Bucket: $props.Code.S3Bucket, S3Key: $props.Code.S3Key,
+             S3ObjectVersion: $props.Code.S3ObjectVersion}
+      MemorySize: $props.MemorySize
+      Timeout: $props.Timeout
+      Description: $props.Description
+      Environment: $props.Environment
+      Architectures: $props.Architectures
+      Tags: $tags
+    wait:
+      call: {op: GetFunctionConfiguration, params: {FunctionName: $props.FunctionName}}
+      until: "$poll && poll.State != 'Pending'"
+      fail_if: "$poll.State == 'Failed'"
+      code: $poll.StateReasonCode
+      message: $poll.StateReason
+  identifier: {FunctionName: $props.FunctionName}
+read:
+  calls:
+    - {op: GetFunction, params: {FunctionName: $id.FunctionName}, as: f}
+    - {op: ListTags, params: {Resource: $arn}, as: t}
+  identifier: {FunctionName: $f.Configuration.FunctionName}
+  properties:
+    FunctionName: $f.Configuration.FunctionName
+    Arn: $f.Configuration.FunctionArn
+    Role: $f.Configuration.Role
+    Runtime: $f.Configuration.Runtime
+    Handler: $f.Configuration.Handler
+    MemorySize: $f.Configuration.MemorySize
+    Timeout: $f.Configuration.Timeout
+    Description: $nonempty(f.Configuration.Description)
+    Environment: {Variables: $nonempty(f.Configuration.Environment.Variables)}  # no variables = no environment
+    Architectures: $f.Configuration.Architectures
+    ReservedConcurrentExecutions: $f.Concurrency.ReservedConcurrentExecutions
+    CodeSha256: $f.Configuration.CodeSha256
+    Tags: $tag_list(t.Tags)
+update:  # configuration, then code: two calls, each waited for
+  - covers: [Role, Runtime, Handler, MemorySize, Timeout, Description, Environment]
+    call:
+      op: UpdateFunctionConfiguration
+      params: {FunctionName: $id.FunctionName, Role: $patch.Role, Runtime: $patch.Runtime, Handler: $patch.Handler,
+               MemorySize: $patch.MemorySize, Timeout: $patch.Timeout, Description: $patch.Description,
+               Environment: $patch.Environment}
+      retry: *busy
+      wait: *settled
+    cleared: {Description: "", Environment: {Variables: {}}}
+  - covers: [Code, Architectures]
+    call:
+      op: UpdateFunctionCode
+      # inline code: only when it zips to another package, or the architecture changes
+      when: "$props.Code && (!(props.Code.ZipFile) || props.Architectures != current.Architectures || sha256_base64(inline_zip(props.Runtime, props.Code.ZipFile)) != current.CodeSha256)"
+      params: {FunctionName: $id.FunctionName, ZipFile: "$inline_zip(props.Runtime, props.Code.ZipFile)", S3Bucket: $props.Code.S3Bucket,
+               S3Key: $props.Code.S3Key, S3ObjectVersion: $props.Code.S3ObjectVersion,
+               Architectures: $props.Architectures}
+      retry: *busy
+      wait: *settled
+  - covers: [ReservedConcurrentExecutions]  # removing it needs its own call
+    after_create: true
+    call: {op: PutFunctionConcurrency, params: {FunctionName: $id.FunctionName,
+                                                ReservedConcurrentExecutions: $props.ReservedConcurrentExecutions}}
+    unset: {op: DeleteFunctionConcurrency, params: {FunctionName: $id.FunctionName}}
+delete: {op: DeleteFunction, params: {FunctionName: $id.FunctionName}}
+tags:
+  tag: {op: TagResource, params: {Resource: $arn, Tags: $tags}}
+  untag: {op: UntagResource, params: {Resource: $arn, TagKeys: $keys}}
+list:
+  call: {op: ListFunctions, items: Functions, page_size: 50}
+  identifier: {FunctionName: $item.FunctionName}

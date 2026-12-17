@@ -91,6 +91,11 @@ FLOCI_ONLY = {
         "records the calls through the fault proxy, which only fronts Floci (M3)",
     "test_generic.py::test_vpc_lifecycle_and_rebuild_through_list_resources":
         "records the calls through the fault proxy, which only fronts Floci (M3)",
+    "test_lambda.py::test_function_right_after_its_role_is_retried": "injects through the fault proxy (M3)",
+    "test_lambda.py::test_same_error_with_an_old_role_is_not_retried": "injects through the fault proxy (M3)",
+    # until the runner's policy grants Lambda on prefixed names and iam:PassRole to
+    # lambda.amazonaws.com (test-infra/policies.py; docs/plan/m2-lambda.md § Real AWS)
+    "test_lambda": "the nightly runner may not manage Lambda functions yet",
 }
 
 

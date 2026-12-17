@@ -1,6 +1,6 @@
 {
   "archive_sha256": "8d730a6305cb70a1f3de26a1d3363d89ed3a1ab812a69a88bd3f4c5693b655c5",
-  "description": "CloudFormation resource provider schemas vendored verbatim (unmodified bytes) as the input of the registry's generated layer (docs/plan/step16-registry-build.md). Licence: per upstream (AWS CloudFormation resource schemas). Files without their own `retrieved`/`archive_sha256` come from the archive named at the top level; the M4 infrastructure types (docs/plan/m4-infra-types.md) and the types drafted from mappings (docs/plan/m2-native-mapping.md) name theirs.",
+  "description": "CloudFormation resource provider schemas vendored verbatim (unmodified bytes) as the input of the registry's generated layer (docs/plan/step16-registry-build.md). Licence: per upstream (AWS CloudFormation resource schemas). Files without their own `retrieved`/`archive_sha256` come from the archive named at the top level; the M4 infrastructure types (docs/plan/m4-infra-types.md), the types drafted from mappings (docs/plan/m2-native-mapping.md) and the Lambda types (docs/plan/m2-lambda.md, taken from the vendored archive) name theirs.",
   "files": {
     "aws-budgets-budget.json": {
       "sha256": "b2e94f2eb5ef7233251f3bdabecc503599976f6e65b3c91b55cb96012877a68c",
@@ -45,6 +45,24 @@
       "typeName": "AWS::KMS::Key",
       "retrieved": "2026-12-14",
       "archive_sha256": "ad8c5c922c06719029cee5b864cf857b98e6ae629d973c8df86f5d2e112248a8"
+    },
+    "aws-lambda-eventsourcemapping.json": {
+      "sha256": "770e86ef9112a65e5e4b87e5f50cace1a8d4d7d50f9231f33f145be8fd33b4f6",
+      "typeName": "AWS::Lambda::EventSourceMapping",
+      "retrieved": "2026-12-14",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-lambda-function.json": {
+      "sha256": "4fab0e0b4d9a7f8864df806ad2c70a93ec6c35e7b70386a24355ee6ae1e581bb",
+      "typeName": "AWS::Lambda::Function",
+      "retrieved": "2026-12-14",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-lambda-permission.json": {
+      "sha256": "f1a55c4642ea8d8c17d0c130be4ceff0989434f0c22cc1576e327575f38d2925",
+      "typeName": "AWS::Lambda::Permission",
+      "retrieved": "2026-12-14",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
     },
     "aws-logs-loggroup.json": {
       "sha256": "51171a46ee70701c365b539b0e5cefd9b94cb95c6b2d2ab96722c7931e28d107",

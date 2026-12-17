@@ -1,0 +1,132 @@
+# Curated overlay for aws:AWS::Lambda::Permission on the generated CloudFormation layer (11 § Overlay files).
+# Native mapping: mappings/AWS/Lambda/Permission.yaml (docs/plan/m2-lambda.md).
+#
+# One statement of a function's resource policy; tagless. Ownership natural_key:
+# the statement id (`Id`, autonamed like a resource name) and the function name
+# make the identity, known at plan. Not parent_exclusive under the function: other
+# stacks and services legitimately add statements to a function's policy (an
+# EventBridge rule or an API granting itself invoke), which an exclusive
+# collection would delete as drift (docs/plan/m2-lambda.md § Ownership).
+type: aws:AWS::Lambda::Permission
+description: 'Native mapping (docs/plan/m2-lambda.md): one statement of a function''s resource-based policy. Unlike CloudFormation, the statement id (Id) is an input, autonamed when absent, so the identity is known at plan. InvokedViaFunctionUrl is not served.'
+schema:
+  type: object
+  additionalProperties: false
+  required:
+  - FunctionName
+  - Action
+  - Principal
+  properties:
+    FunctionName:
+      type: string
+      minLength: 1
+      maxLength: 140
+    Id:
+      description: the statement id (Sid); autonamed when absent
+      type: string
+      pattern: ^[a-zA-Z0-9._-]+$
+      minLength: 1
+      maxLength: 100
+    Action:
+      type: string
+      pattern: ^(lambda:[*]|lambda:[a-zA-Z]+|[*])$
+    Principal:
+      type: string
+      minLength: 1
+      maxLength: 256
+    SourceArn:
+      type: string
+      minLength: 12
+      maxLength: 1024
+    SourceAccount:
+      type: string
+      pattern: ^\d{12}$
+    PrincipalOrgID:
+      type: string
+      pattern: ^o-[a-z0-9]{10,32}$
+    FunctionUrlAuthType:
+      type: string
+      enum:
+      - AWS_IAM
+      - NONE
+    EventSourceToken:
+      type: string
+      pattern: ^[a-zA-Z0-9._\-]+$
+      maxLength: 256
+create_only:
+- - FunctionName
+- - Id
+- - Action
+- - Principal
+- - SourceArn
+- - SourceAccount
+- - PrincipalOrgID
+- - FunctionUrlAuthType
+- - EventSourceToken
+read_only: null
+identity:
+  primary:
+  - - FunctionName
+  - - Id
+  location: regional
+  assigned: derived
+  natural_key:
+  - - FunctionName
+  - - Id
+ownership:
+  strategy: natural_key
+  idempotency: natural_key
+observe:
+  bulk: false
+  read_operation: lambda:GetPolicy
+  selectors:
+  - by_ids
+  - by_natural_key
+  tag_filter: none
+api_calls:
+  observe:
+  - lambda:GetPolicy
+  read:
+  - lambda:GetPolicy
+  create:
+  - lambda:AddPermission
+  delete:
+  - lambda:RemovePermission
+timeouts:
+  create: PT2M
+  delete: PT2M
+properties:
+  /Id:
+    autoname:
+      charset: '[A-Za-z0-9_.-]'
+      case: any
+      max_len: 100
+      suffix_len: 7
+  /Principal:
+    normalize:  # an account id and its root ARN name the same principal (Lambda answers the ARN)
+    - iam_principal@1
+overrides:
+  description:
+    base: sha256:cebdc00097af81297e7d2bff79fef98e3849c028f2a1a97fe9903d4c476dd7f7
+    reason: reviewed for the native mapping (docs/plan/m2-lambda.md)
+  schema:
+    base: sha256:995ed4c27c4b0603481a6edb6c142af36c5ef2fff528ff4177f6f6ec901f4221
+    reason: the native mapping serves this subset; Id (the statement id) is an input here, not read-only
+  create_only:
+    base: sha256:5340c4e9ee08291cf188ba58873c97a474ce0423c6f95221abc18674e15c993e
+    reason: every property, Id included (a statement is replaced, never updated); InvokedViaFunctionUrl not served
+  read_only:
+    base: sha256:fa1636fa880aca5449a0b4edc5ffc93aa2e78a089c3b2b85ec9394423b4d2139
+    reason: Id is an input (autonamed) so the identity is known at plan
+  identity:
+    base: sha256:294c0172f14a0152ee3bed39ea4d3436d9a199f9966e1bc359ad40a72b08bd41
+    reason: the function and the statement id, both inputs (derived), are the natural key
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: tagless; owned by its natural key (AddPermission refuses an existing statement id)
+  observe:
+    base: sha256:4f39bb927f16c23ffb46ea1b22c086dd7487f519ca29a70056eac1b4b1003ae2
+    reason: no list API; found by reading its natural key
+  api_calls:
+    base: sha256:d0e98c509c5b349f1369abf9aa3790de097abc43aa30506b4626e19f2fe86c7f
+    reason: the calls the native mapping makes

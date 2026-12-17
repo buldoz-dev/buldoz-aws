@@ -123,6 +123,34 @@ def test_error_bodies_per_protocol(env):
     assert status == 503 and body.startswith(b"<Error><Code>SlowDown")
 
 
+def test_rest_json_lambda(env):
+    """Lambda speaks REST-JSON: the action comes from method + path, errors are JSON."""
+    _, proxy, fc = env
+    call(proxy, "lambda", method="POST", path="/2015-03-31/functions", body=b"{}")
+    call(proxy, "lambda", method="GET", path="/2015-03-31/functions/fn-a", body=b"")
+    call(proxy, "lambda", method="GET", path="/2015-03-31/functions/fn-a/configuration", body=b"")
+    call(proxy, "lambda", method="PUT", path="/2015-03-31/functions/fn-a/code", body=b"{}")
+    call(proxy, "lambda", method="POST", path="/2017-03-31/tags/arn%3Aaws%3Alambda", body=b"{}")
+    call(proxy, "lambda", method="GET", path="/2015-03-31/functions/?MaxItems=50", body=b"")
+    call(proxy, "lambda", method="POST", path="/2015-03-31/functions/fn-a/policy", body=b"{}")
+    call(proxy, "lambda", method="DELETE", path="/2015-03-31/functions/fn-a/policy/sid-1", body=b"")
+    call(proxy, "lambda", method="PUT", path="/2017-10-31/functions/fn-a/concurrency", body=b"{}")
+    call(proxy, "lambda", method="POST", path="/2015-03-31/event-source-mappings/", body=b"{}")
+    call(proxy, "lambda", method="PUT", path="/2015-03-31/event-source-mappings/0f1e", body=b"{}")
+    assert [e["action"] for e in fc.log()] == ["CreateFunction", "GetFunction", "GetFunctionConfiguration",
+                                              "UpdateFunctionCode", "TagResource", "ListFunctions",
+                                              "AddPermission", "RemovePermission", "PutFunctionConcurrency",
+                                              "CreateEventSourceMapping", "UpdateEventSourceMapping"]
+    fc.error(400, {"service": "lambda", "action": "CreateFunction"}, code="InvalidParameterValueException",
+             message="The role defined for the function cannot be assumed by Lambda.")
+    status, headers, body = call(proxy, "lambda", method="POST", path="/2015-03-31/functions", body=b"{}")
+    assert status == 400 and headers["x-amzn-ErrorType"] == "InvalidParameterValueException"
+    assert json.loads(body)["Message"].startswith("The role defined")
+    fc.error(429, {"service": "lambda"})
+    status, headers, _ = call(proxy, "lambda", method="GET", path="/2015-03-31/functions/fn-a", body=b"")
+    assert status == 429 and headers["x-amzn-ErrorType"] == "TooManyRequestsException"
+
+
 def test_s3_action_names(env):
     _, proxy, fc = env
     call(proxy, "s3", method="PUT", path="/b1", body=b"")

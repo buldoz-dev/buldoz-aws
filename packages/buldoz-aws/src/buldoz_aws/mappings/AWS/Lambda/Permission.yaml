@@ -1,0 +1,36 @@
+# AWS::Lambda::Permission: one statement (Sid = Id) of a function's resource policy.
+# Identity (FunctionName, Id), both inputs: tagless, owned by its natural key (the registry
+# overlay says why not parent_exclusive). Every property is create-only: no update calls.
+# Read back from GetPolicy: Lambda answers an account principal as its root ARN
+# (iam_principal@1 compares them) and keeps the conditions it adds per input. docs/plan/m2-lambda.md
+format: 1
+type: aws:AWS::Lambda::Permission
+service: lambda
+create:
+  call:
+    op: AddPermission
+    params: {FunctionName: $props.FunctionName, StatementId: $props.Id, Action: $props.Action,
+             Principal: $props.Principal, SourceArn: $props.SourceArn, SourceAccount: $props.SourceAccount,
+             PrincipalOrgID: $props.PrincipalOrgID, FunctionUrlAuthType: $props.FunctionUrlAuthType,
+             EventSourceToken: $props.EventSourceToken}
+  identifier: {FunctionName: $props.FunctionName, Id: $props.Id}
+read:
+  calls:
+    - op: GetPolicy  # no policy at all, or no function: ResourceNotFoundException
+      params: {FunctionName: $id.FunctionName}
+      items: json_decode(Policy).Statement
+      match: {Sid: $id.Id}
+      not_found: ResourceNotFoundException
+      as: s
+  identifier: {FunctionName: $id.FunctionName, Id: $s.Sid}
+  properties:
+    FunctionName: $id.FunctionName  # as given (name or ARN): the policy names the function's ARN
+    Id: $s.Sid
+    Action: $s.Action
+    Principal: $s.Principal.Service || s.Principal.AWS || s.Principal
+    SourceArn: $s.Condition.ArnLike."AWS:SourceArn"
+    SourceAccount: $s.Condition.StringEquals."AWS:SourceAccount"
+    PrincipalOrgID: $s.Condition.StringEquals."aws:PrincipalOrgID"
+    FunctionUrlAuthType: $s.Condition.StringEquals."lambda:FunctionUrlAuthType"
+    EventSourceToken: $s.Condition.StringEquals."lambda:EventSourceToken"
+delete: {op: RemovePermission, params: {FunctionName: $id.FunctionName, StatementId: $id.Id}}

@@ -136,7 +136,13 @@ def from_botocore(exc: BaseException) -> CloudError:
         status = int(exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") or 0)
         message = str(err.get("Message") or exc)
         extra = {"retry_after": RETRY_AFTER[code]} if code in RETRY_AFTER else {}
-        return cloud_error(classify(code, status), code or str(status), message, http_status=status,
+        error_class = classify(code, status)
+        if code == "ResourceConflictException" and "already exist" in message.lower():
+            # Lambda answers a duplicate CreateFunction, AddPermission (statement id) or
+            # CreateEventSourceMapping with the code it also uses for "an update is in
+            # progress" (retryable): only the message tells them apart.
+            error_class = "AlreadyExists"
+        return cloud_error(error_class, code or str(status), message, http_status=status,
                            request_id=exc.response.get("ResponseMetadata", {}).get("RequestId", ""), **extra)
     if isinstance(exc, (EndpointConnectionError, ConnectTimeoutError, ReadTimeoutError, ConnectionClosedError)):
         return cloud_error("Transient", type(exc).__name__, str(exc))

@@ -132,7 +132,39 @@ class MappedDriver(Driver):
                     for item in page:
                         self._once(ctx, spec, {**env, "item": item})
             return None
-        return self._once(ctx, spec, env)
+        result = self._once(ctx, spec, env)
+        if "wait" in spec:
+            scope = {**env, "out": result, **({spec["as"]: result} if "as" in spec else {})}
+            self._wait(ctx, spec["wait"], scope)
+        return result
+
+    def _wait(self, ctx: Ctx, spec: Mapping[str, Any], env: Mapping[str, Any]) -> None:
+        """``wait``: poll ``call`` (bound as ``poll``; a NotFound binds ``null``) until
+        ``until`` holds — the first poll at once, then backing off from ``delay`` to
+        ``max_delay``. ``fail_if`` holding fails with ``fail_class`` (default Invalid),
+        ``code`` and ``message``; no answer within ``timeout`` seconds is
+        ``OperationInProgress`` (05: retryable, the engine tries the operation again)."""
+        timeout = float(spec.get("timeout", 300))
+        deadline = time.monotonic() + timeout
+        delay, max_delay = float(spec.get("delay", 1)), float(spec.get("max_delay", 5))
+        while True:
+            try:
+                poll = self._once(ctx, spec["call"], env)
+            except CloudError as exc:
+                if exc.error_class != "NotFound":
+                    raise
+                poll = None
+            scope = {**env, "poll": poll}
+            if "fail_if" in spec and _truthy(evaluate(spec["fail_if"], scope)):
+                raise cloud_error(spec.get("fail_class") or "Invalid", evaluate(spec.get("code"), scope) or "WaitFailed",
+                                  evaluate(spec.get("message"), scope) or f"{self.type_name}: {spec['fail_if']}")
+            if _truthy(evaluate(spec["until"], scope)):
+                return
+            if time.monotonic() + delay > deadline:
+                raise cloud_error("OperationInProgress", "WaitTimeout",
+                                  f"{self.type_name}: {spec['until']} still false after {timeout:g} s")
+            time.sleep(delay)
+            delay = min(delay * 2, max_delay)
 
     def _once(self, ctx: Ctx, spec: Mapping[str, Any], env: Mapping[str, Any]) -> Any:
         params = evaluate(spec.get("params") or {}, env) or {}

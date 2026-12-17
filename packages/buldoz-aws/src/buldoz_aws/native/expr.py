@@ -21,9 +21,13 @@ named Python hook (hooks.py), never code in a mapping.
 
 from __future__ import annotations
 
+import base64
 import datetime as _dt
+import hashlib
+import io
 import json
 import re
+import zipfile
 from collections.abc import Callable, Mapping
 from functools import lru_cache
 from typing import Any
@@ -133,6 +137,39 @@ class _Functions(functions.Functions):
     @functions.signature({"types": []})
     def _func_compact(self, value):
         return compact(value)
+
+    @functions.signature({"types": ["string", "null"]}, {"types": ["string", "null"]})
+    def _func_inline_zip(self, runtime, source):
+        """CloudFormation's inline ``Code.ZipFile`` packaging: ``source`` as ``index.py``
+        (Python runtimes) or ``index.js`` (anything else: Node.js), in a deterministic
+        zip (bytes); ``null`` without source."""
+        if source is None:
+            return None
+        return zip_file("index.py" if (runtime or "").startswith("python") else "index.js", source)
+
+    @functions.signature({"types": []})
+    def _func_sha256_base64(self, value):
+        """base64 of the SHA-256 of bytes or a string (Lambda's ``CodeSha256``)."""
+        if value is None:
+            return None
+        data = value.encode("utf-8") if isinstance(value, str) else bytes(value)
+        return base64.b64encode(hashlib.sha256(data).digest()).decode("ascii")
+
+
+_ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)  # the earliest zip timestamp: fixed, so the same text gives the same bytes
+
+
+def zip_file(name: str, text: str) -> bytes:
+    """``text`` stored (not deflated: zlib versions differ) as ``name``, mode 0644,
+    a fixed timestamp: the same source always gives the same archive, so the same
+    ``CodeSha256`` (an unchanged inline function is never redeployed)."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
+        info = zipfile.ZipInfo(name, date_time=_ZIP_EPOCH)
+        info.external_attr = 0o100644 << 16
+        info.create_system = 3  # unix: the mode bits above are read
+        archive.writestr(info, text.encode("utf-8"))
+    return buffer.getvalue()
 
 
 def _json_or_none(value: Any) -> Any:

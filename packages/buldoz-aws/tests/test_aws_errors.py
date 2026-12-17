@@ -35,6 +35,11 @@ from buldoz_aws.errors import classify, from_botocore
     ("SomethingNew", 503, "Transient"),
     ("SomethingNew", 429, "Throttled"),
     ("SomethingNew", 400, "Fatal"),
+    ("ResourceNotFoundException", 404, "NotFound"),
+    ("ResourceAlreadyExistsException", 400, "AlreadyExists"),
+    ("InvalidParameterValueException", 400, "Invalid"),
+    ("TooManyRequestsException", 429, "Throttled"),
+    ("ResourceConflictException", 409, "OperationInProgress"),
 ])
 def test_classify(code, status, expected):
     assert classify(code, status) == expected
@@ -51,3 +56,17 @@ def test_client_error_keeps_raw_code_and_retry_after():
 
 def test_connection_errors_are_transient():
     assert from_botocore(EndpointConnectionError(endpoint_url="http://x")).error_class == "Transient"
+
+
+@pytest.mark.parametrize(("message", "expected"), [
+    ("Function already exist: worker", "AlreadyExists"),  # Floci's wording
+    ("Function already exists: worker", "AlreadyExists"),
+    ("The statement id (s3) provided already exists. Please specify a new statement id, or remove the "
+     "existing statement.", "AlreadyExists"),
+    ("The operation cannot be performed at this time. An update is in progress for resource: arn:…",
+     "OperationInProgress"),
+])
+def test_lambda_conflict_is_told_apart_by_its_message(message, expected):
+    exc = ClientError({"Error": {"Code": "ResourceConflictException", "Message": message},
+                       "ResponseMetadata": {"HTTPStatusCode": 409}}, "CreateFunction")
+    assert from_botocore(exc).error_class == expected

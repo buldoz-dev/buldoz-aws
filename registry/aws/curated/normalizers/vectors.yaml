@@ -73,6 +73,27 @@ normalizers:
       region: eu-west-3
     input: alias/app
     output: arn:aws:kms:eu-west-3:000000000000:alias/app
+  - args:  # a Lambda function name (event source mappings answer its ARN)
+      template: '''arn:'' + partition + '':lambda:'' + region + '':'' + account + '':function:'' + name'
+    ctx:
+      partition: aws
+      account: '000000000000'
+      region: eu-west-3
+    input: worker
+    output: arn:aws:lambda:eu-west-3:000000000000:function:worker
+  iam_principal@1:  # Lambda permissions: an account id is answered as its root ARN
+  - ctx:
+      partition: aws
+    input: '123456789012'
+    output: arn:aws:iam::123456789012:root
+  - ctx:
+      partition: aws
+    input: arn:aws:iam::123456789012:root
+    output: arn:aws:iam::123456789012:root
+  - ctx:
+      partition: aws
+    input: s3.amazonaws.com
+    output: s3.amazonaws.com
   cel:
   - ref: &id002
       cel: 'v == ''all'' ? ''-1'' : (v == ''6'' ? ''tcp'' : (v == ''17'' ? ''udp'' : (v == ''1'' ? ''icmp'' : v.lowerAscii())))'

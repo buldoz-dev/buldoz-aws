@@ -45,11 +45,13 @@ class FaultClient:
 
     # Shorthands ---------------------------------------------------------------
 
-    def error(self, status: int, match: dict[str, Any], *, code: str | None = None, times: int = 1,
-              forward: bool = False, skip: int = 0) -> int:
+    def error(self, status: int, match: dict[str, Any], *, code: str | None = None, message: str | None = None,
+              times: int = 1, forward: bool = False, skip: int = 0) -> int:
         fault: dict[str, Any] = {"kind": "error", "status": status, "forward": forward}
         if code:
             fault["code"] = code
+        if message:
+            fault["message"] = message
         return self.add(fault, match, times=times, skip=skip)
 
     def reset(self, match: dict[str, Any], *, forward: bool = False, times: int = 1, skip: int = 0) -> int:

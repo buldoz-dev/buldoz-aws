@@ -607,3 +607,262 @@ def test_a_budget_notification_read_without_threshold_type_is_percentage(aws):
                           "ThresholdType": "PERCENTAGE"}, "Subscribers": subscribers},
         {"Notification": {"NotificationType": "ACTUAL", "ComparisonOperator": "GREATER_THAN", "Threshold": 100,
                           "ThresholdType": "ABSOLUTE_VALUE"}, "Subscribers": subscribers}]
+
+
+# --------------------------------------------------------------------------- Lambda: waits, inline zip, conflicts
+
+FN = "worker"
+FN_ARN = f"arn:aws:lambda:eu-west-3:123456789012:function:{FN}"
+ROLE = "arn:aws:iam::123456789012:role/worker"
+SRC = "def handler(event, context):\n    return 1\n"
+
+
+def _config(**extra):
+    return {"FunctionName": FN, "FunctionArn": FN_ARN, "Role": ROLE, "Runtime": "python3.12",
+            "Handler": "index.handler", "MemorySize": 128, "Timeout": 3, "Architectures": ["x86_64"], **extra}
+
+
+def _sha(source: str) -> str:
+    import base64
+    import hashlib
+
+    from buldoz_aws.native.expr import zip_file
+    return base64.b64encode(hashlib.sha256(zip_file("index.py", source)).digest()).decode()
+
+
+@pytest.fixture
+def no_sleep(monkeypatch):
+    sleeps: list[float] = []
+    monkeypatch.setattr("buldoz_aws.native.driver.time.sleep", sleeps.append)
+    return sleeps
+
+
+def test_inline_zip_is_deterministic_and_named_by_runtime():
+    import io
+    import zipfile
+
+    from buldoz_aws.native.expr import search
+    one = search("inline_zip(r, s)", {"r": "python3.12", "s": SRC})
+    assert one == search("inline_zip(r, s)", {"r": "python3.13", "s": SRC})  # same bytes every time
+    assert zipfile.ZipFile(io.BytesIO(one)).namelist() == ["index.py"]
+    node = search("inline_zip(r, s)", {"r": "nodejs22.x", "s": "exports.handler = async () => 1;"})
+    assert zipfile.ZipFile(io.BytesIO(node)).namelist() == ["index.js"]
+    assert search("inline_zip(r, s)", {"r": "python3.12", "s": None}) is None
+    assert search("sha256_base64(inline_zip(r, s))", {"r": "python3.12", "s": SRC}) == _sha(SRC)
+
+
+def test_function_create_waits_until_active_then_reserves_concurrency(aws, no_sleep):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    lam = aws.stub("lambda")
+    from buldoz_aws.native.expr import zip_file
+    lam.add_response("create_function", _config(State="Pending"), {
+        "FunctionName": FN, "Role": ROLE, "Runtime": "python3.12", "Handler": "index.handler",
+        "Code": {"ZipFile": zip_file("index.py", SRC)}, "Environment": {"Variables": {"A": "1"}},
+        "Tags": {"team": "x"}})
+    lam.add_response("get_function_configuration", _config(State="Pending"), {"FunctionName": FN})
+    lam.add_response("get_function_configuration", _config(State="Active"), {"FunctionName": FN})
+    lam.add_response("put_function_concurrency", {"ReservedConcurrentExecutions": 0},
+                     {"FunctionName": FN, "ReservedConcurrentExecutions": 0})  # 0 is a value: throttle all
+    props = {"FunctionName": FN, "Role": ROLE, "Runtime": "python3.12", "Handler": "index.handler",
+             "Code": {"ZipFile": SRC}, "Environment": {"Variables": {"A": "1"}}, "ReservedConcurrentExecutions": 0}
+    assert driver.create(ctx, props, {"team": "x"}, None) == {"FunctionName": FN}
+    assert no_sleep == [1.0]  # first poll at once, then the back-off
+
+
+def test_function_failing_to_start_is_invalid_with_lambdas_reason(aws, no_sleep):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    lam = aws.stub("lambda")
+    lam.add_response("create_function", _config(State="Pending"))
+    lam.add_response("get_function_configuration", _config(
+        State="Failed", StateReasonCode="InvalidZipFileException", StateReason="bad zip"), {"FunctionName": FN})
+    with pytest.raises(CloudError) as raised:
+        driver.create(ctx, {"FunctionName": FN, "Role": ROLE, "Code": {"S3Bucket": "bkt", "S3Key": "k"}}, None, None)
+    assert (raised.value.error_class, raised.value.code, raised.value.message) == (
+        "Invalid", "InvalidZipFileException", "bad zip")
+
+
+def test_a_wait_that_never_settles_is_operation_in_progress(aws, monkeypatch):
+    doc = yaml.safe_load((MAPPINGS / "AWS/Lambda/Function.yaml").read_text())
+    doc["create"]["call"]["wait"]["timeout"] = 1
+    check(doc)
+    driver = MappedDriver(doc)
+    clock = iter(range(0, 100, 2))
+    monkeypatch.setattr("buldoz_aws.native.driver.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("buldoz_aws.native.driver.time.sleep", lambda s: None)
+    ctx = Ctx(aws, INSTANCE, REGISTRY.get("aws:AWS::Lambda::Function"))
+    lam = aws.stub("lambda")
+    lam.add_response("create_function", _config(State="Pending"))
+    lam.add_response("get_function_configuration", _config(State="Pending"), {"FunctionName": FN})
+    with pytest.raises(CloudError) as raised:
+        driver.create(ctx, {"FunctionName": FN, "Role": ROLE, "Code": {"S3Bucket": "bkt", "S3Key": "k"}}, None, None)
+    assert (raised.value.error_class, raised.value.code) == ("OperationInProgress", "WaitTimeout")
+
+
+def test_function_update_sends_configuration_then_skips_unchanged_inline_code(aws, no_sleep):
+    """Code is write-only, so it is in every update patch; the inline source zips to
+    the deployed CodeSha256: no UpdateFunctionCode. Cleared values: "" and no variables."""
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    lam = aws.stub("lambda")
+    lam.add_response("update_function_configuration", _config(LastUpdateStatus="InProgress"), {
+        "FunctionName": FN, "MemorySize": 256, "Timeout": 3, "Description": "", "Environment": {"Variables": {}}})
+    lam.add_response("get_function_configuration", _config(LastUpdateStatus="InProgress"), {"FunctionName": FN})
+    lam.add_response("get_function_configuration", _config(LastUpdateStatus="Successful"), {"FunctionName": FN})
+    current = {"FunctionName": FN, "Runtime": "python3.12", "MemorySize": 128, "Timeout": 10, "Description": "d",
+               "Environment": {"Variables": {"A": "1"}}, "Architectures": ["x86_64"], "CodeSha256": _sha(SRC)}
+    driver.update(ctx, {"FunctionName": FN}, {"MemorySize": 256, "Timeout": None, "Description": None,
+                                              "Environment": None, "Code": {"ZipFile": SRC}},
+                  Found({"FunctionName": FN}, current))
+
+
+def test_function_update_deploys_changed_inline_code_and_any_s3_code(aws, no_sleep):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    lam = aws.stub("lambda")
+    from buldoz_aws.native.expr import zip_file
+    current = {"FunctionName": FN, "Runtime": "python3.12", "Architectures": ["x86_64"], "CodeSha256": _sha(SRC)}
+    lam.add_response("update_function_code", _config(), {
+        "FunctionName": FN, "ZipFile": zip_file("index.py", SRC + "# v2\n"), "Architectures": ["x86_64"]})
+    lam.add_response("get_function_configuration", _config(LastUpdateStatus="Successful"), {"FunctionName": FN})
+    driver.update(ctx, {"FunctionName": FN}, {"Code": {"ZipFile": SRC + "# v2\n"}}, Found({"FunctionName": FN}, current))
+    # S3: which object runs cannot be read back, so any update carrying it deploys it
+    lam.add_response("update_function_code", _config(), {
+        "FunctionName": FN, "S3Bucket": "bkt", "S3Key": "k", "Architectures": ["x86_64"]})
+    lam.add_response("get_function_configuration", _config(LastUpdateStatus="Successful"), {"FunctionName": FN})
+    driver.update(ctx, {"FunctionName": FN}, {"Code": {"S3Bucket": "bkt", "S3Key": "k"}},
+                  Found({"FunctionName": FN}, current))
+    # same inline code, other architecture: UpdateFunctionCode carries it
+    lam.add_response("update_function_code", _config(), {
+        "FunctionName": FN, "ZipFile": zip_file("index.py", SRC), "Architectures": ["arm64"]})
+    lam.add_response("get_function_configuration", _config(LastUpdateStatus="Successful"), {"FunctionName": FN})
+    driver.update(ctx, {"FunctionName": FN}, {"Code": {"ZipFile": SRC}, "Architectures": ["arm64"]},
+                  Found({"FunctionName": FN}, current))
+
+
+def test_function_update_in_progress_is_retried_then_failure_reported(aws, no_sleep):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    lam = aws.stub("lambda")
+    lam.add_client_error("update_function_configuration", "ResourceConflictException", http_status_code=409,
+                         service_message="The operation cannot be performed at this time. An update is in progress")
+    lam.add_response("update_function_configuration", _config(), {"FunctionName": FN, "MemorySize": 256})
+    lam.add_response("get_function_configuration", _config(
+        LastUpdateStatus="Failed", LastUpdateStatusReasonCode="SubnetOutOfIPAddresses", LastUpdateStatusReason="no IP"),
+        {"FunctionName": FN})
+    with pytest.raises(CloudError) as raised:
+        driver.update(ctx, {"FunctionName": FN}, {"MemorySize": 256}, Found({"FunctionName": FN}, {"MemorySize": 128}))
+    assert (raised.value.error_class, raised.value.code) == ("Invalid", "SubnetOutOfIPAddresses")
+    assert no_sleep == [1.0]  # the conflict's retry; the failed update is final at its first poll
+
+
+def test_function_reserved_concurrency_removed_needs_its_delete_call(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    aws.stub("lambda").add_response("delete_function_concurrency", {}, {"FunctionName": FN})
+    driver.update(ctx, {"FunctionName": FN}, {"ReservedConcurrentExecutions": None},
+                  Found({"FunctionName": FN}, {"ReservedConcurrentExecutions": 5}))
+
+
+def test_function_reads_configuration_concurrency_and_tags(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    lam = aws.stub("lambda")
+    lam.add_response("get_function", {"Configuration": _config(Description="", Environment={"Variables": {}},
+                                                               CodeSha256="abc="),
+                                      "Concurrency": {"ReservedConcurrentExecutions": 3}}, {"FunctionName": FN})
+    lam.add_response("list_tags", {"Tags": {"b": "2", "a": "1"}}, {"Resource": FN_ARN})
+    found = driver.read(ctx, {"FunctionName": FN})
+    assert found.properties == {
+        "FunctionName": FN, "Arn": FN_ARN, "Role": ROLE, "Runtime": "python3.12", "Handler": "index.handler",
+        "MemorySize": 128, "Timeout": 3, "Architectures": ["x86_64"], "ReservedConcurrentExecutions": 3,
+        "CodeSha256": "abc=", "Tags": [{"Key": "a", "Value": "1"}, {"Key": "b", "Value": "2"}]}  # "" / {} = unset
+
+
+def test_duplicate_function_or_statement_is_already_exists_and_an_update_conflict_is_not():
+    from botocore.exceptions import ClientError
+
+    from buldoz_aws.errors import from_botocore
+
+    def conflict(message: str) -> str:
+        return from_botocore(ClientError({"Error": {"Code": "ResourceConflictException", "Message": message},
+                                          "ResponseMetadata": {"HTTPStatusCode": 409}}, "X")).error_class
+    assert conflict("Function already exist: worker") == "AlreadyExists"
+    assert conflict("The statement id (s3) provided already exists.") == "AlreadyExists"
+    assert conflict("An update is in progress for resource: " + FN_ARN) == "OperationInProgress"
+
+
+def test_permission_reads_its_statement_from_the_policy(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Permission")
+    lam = aws.stub("lambda")
+    policy = {"Version": "2012-10-17", "Id": "default", "Statement": [
+        {"Sid": "other", "Effect": "Allow", "Principal": "*", "Action": "lambda:InvokeFunctionUrl",
+         "Resource": FN_ARN, "Condition": {"StringEquals": {"lambda:FunctionUrlAuthType": "NONE"}}},
+        {"Sid": "s3", "Effect": "Allow", "Principal": {"Service": "s3.amazonaws.com"},
+         "Action": "lambda:InvokeFunction", "Resource": FN_ARN,
+         "Condition": {"StringEquals": {"AWS:SourceAccount": "123456789012"},
+                       "ArnLike": {"AWS:SourceArn": "arn:aws:s3:::b"}}},
+        {"Sid": "acct", "Effect": "Allow", "Principal": {"AWS": "arn:aws:iam::210987654321:root"},
+         "Action": "lambda:InvokeFunction", "Resource": FN_ARN}]}
+    for _ in range(3):
+        lam.add_response("get_policy", {"Policy": json.dumps(policy)}, {"FunctionName": FN})
+    assert driver.read(ctx, {"FunctionName": FN, "Id": "s3"}).properties == {
+        "FunctionName": FN, "Id": "s3", "Action": "lambda:InvokeFunction", "Principal": "s3.amazonaws.com",
+        "SourceArn": "arn:aws:s3:::b", "SourceAccount": "123456789012"}
+    assert driver.read(ctx, {"FunctionName": FN, "Id": "other"}).properties["FunctionUrlAuthType"] == "NONE"
+    assert driver.read(ctx, {"FunctionName": FN, "Id": "acct"}).properties["Principal"] == \
+        "arn:aws:iam::210987654321:root"  # iam_principal@1 compares it with the account id
+
+
+def test_permission_missing_from_the_policy_or_without_policy_is_not_found(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Permission")
+    lam = aws.stub("lambda")
+    lam.add_response("get_policy", {"Policy": json.dumps({"Statement": [{"Sid": "x"}]})}, {"FunctionName": FN})
+    lam.add_client_error("get_policy", "ResourceNotFoundException", http_status_code=404)
+    for _ in range(2):
+        with pytest.raises(CloudError) as raised:
+            driver.read(ctx, {"FunctionName": FN, "Id": "s3"})
+        assert (raised.value.error_class, raised.value.code) == ("NotFound", "ResourceNotFoundException")
+    assert MAPPED["aws:AWS::Lambda::Permission"].plan_identifier(INSTANCE, {"FunctionName": FN, "Id": "s3"}) == {
+        "FunctionName": FN, "Id": "s3"}
+
+
+ESM = "0f1e2d3c-0000-4000-8000-000000000001"
+
+
+def test_event_source_mapping_waits_while_moving_and_delete_waits_until_gone(aws, no_sleep):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::EventSourceMapping")
+    lam = aws.stub("lambda")
+    queue = "arn:aws:sqs:eu-west-3:123456789012:jobs"
+    lam.add_response("create_event_source_mapping", {"UUID": ESM, "State": "Creating"}, {
+        "FunctionName": FN, "EventSourceArn": queue, "BatchSize": 5, "Tags": {"t": "1"}})
+    lam.add_response("get_event_source_mapping", {"UUID": ESM, "State": "Creating"}, {"UUID": ESM})
+    lam.add_response("get_event_source_mapping", {"UUID": ESM, "State": "Enabled"}, {"UUID": ESM})
+    assert driver.create(ctx, {"FunctionName": FN, "EventSourceArn": queue, "BatchSize": 5}, {"t": "1"}, None) == {
+        "Id": ESM}
+    lam.add_response("update_event_source_mapping", {"UUID": ESM, "State": "Disabling"}, {
+        "UUID": ESM, "Enabled": False, "FunctionResponseTypes": []})
+    lam.add_response("get_event_source_mapping", {"UUID": ESM, "State": "Disabled"}, {"UUID": ESM})
+    driver.update(ctx, {"Id": ESM}, {"Enabled": False, "FunctionResponseTypes": None},
+                  Found({"Id": ESM}, {"Enabled": True, "FunctionResponseTypes": ["ReportBatchItemFailures"]}))
+    lam.add_response("delete_event_source_mapping", {"UUID": ESM, "State": "Deleting"}, {"UUID": ESM})
+    lam.add_response("get_event_source_mapping", {"UUID": ESM, "State": "Deleting"}, {"UUID": ESM})
+    lam.add_client_error("get_event_source_mapping", "ResourceNotFoundException", http_status_code=404)
+    driver.delete(ctx, {"Id": ESM})
+    assert no_sleep == [1.0, 2.0]
+
+
+def test_event_source_mapping_being_deleted_or_malformed_reads_as_gone(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::EventSourceMapping")
+    lam = aws.stub("lambda")
+    lam.add_response("get_event_source_mapping", {"UUID": ESM, "State": "Deleting"}, {"UUID": ESM})
+    # botocore refuses an identifier that is no UUID before sending (as the kit's missing one)
+    lam.add_client_error("get_event_source_mapping", "ParamValidationError")
+    for identifier in ({"Id": ESM}, {"Id": ESM}):
+        with pytest.raises(CloudError) as raised:
+            driver.read(ctx, identifier)
+        assert raised.value.error_class == "NotFound"
+
+
+def test_bad_waits_are_refused():
+    good = yaml.safe_load((MAPPINGS / "AWS/Lambda/Function.yaml").read_text())
+    wait = good["create"]["call"]["wait"]
+    with pytest.raises(MappingError, match="until"):
+        check({**good, "create": {**good["create"], "call": {**good["create"]["call"], "wait": {"call": wait["call"]}}}})
+    with pytest.raises(MappingError, match="bad expression"):
+        check({**good, "create": {**good["create"], "call": {**good["create"]["call"],
+                                                             "wait": {**wait, "until": "$poll.["}}}})

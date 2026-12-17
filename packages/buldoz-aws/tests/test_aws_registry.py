@@ -38,7 +38,8 @@ def test_pid_format_round_trips():
 def test_terraform_type_names():
     assert sorted(tf_name(t) for t in DRIVERS) == [
         "aws_budgets_budget", "aws_codebuild_project", "aws_ec2_security_group", "aws_ec2_security_group_ingress",
-        "aws_ec2_subnet", "aws_ec2_vpc", "aws_iam_managed_policy", "aws_iam_role", "aws_kms_key", "aws_logs_log_group",
+        "aws_ec2_subnet", "aws_ec2_vpc", "aws_iam_managed_policy", "aws_iam_role", "aws_kms_key",
+        "aws_lambda_event_source_mapping", "aws_lambda_function", "aws_lambda_permission", "aws_logs_log_group",
         "aws_s3_bucket", "aws_scheduler_schedule", "aws_secretsmanager_secret", "aws_sns_topic", "aws_sqs_queue"]
 
 

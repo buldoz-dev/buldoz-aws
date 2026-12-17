@@ -105,7 +105,8 @@ JMESPath functions added: `tag_list(map)`, `tag_map(list)`,
 `kv_list(map, k, v)` / `kv_map(list, k, v)` (other tag shapes),
 `json_encode`, `json_decode`, `epoch`, `epoch_ms`, `when(cond, value)`,
 `nonempty` (`""`/`[]`/`{}` → null), `to_bool`, `last_segment(s, sep)`,
-`remove_suffix`, `compact`. JMESPath traps: literals need backticks
+`remove_suffix`, `compact`, `inline_zip(runtime, source)` (CloudFormation's
+inline Lambda package, a deterministic zip), `sha256_base64`. JMESPath traps: literals need backticks
 (`` `true` ``), `!a.b` parses as `(!a).b` (write `!(a.b)`).
 
 ### Context names
@@ -284,12 +285,18 @@ sees the same `CloudError`s as from hand-written drivers.
 
 ## Waits
 
-Not a construct in format 1. The ported and drafted types are synchronous on
-Floci; IAM's eventual consistency is a `retry` on the call. *(proposal)* Format
-1.1 adds `wait: {call, until, fail_if, delay, timeout}` on create/update/delete
-entries, polling a read call until an expression holds (KMS's
-eventual-consistency wait after create, DynamoDB `TableStatus`). Long waits
-remain Cloud Control's (LRO tokens, M3).
+`wait: {call, until, fail_if, fail_class, code, message, delay, max_delay,
+timeout}` on any call (added with Lambda, additive, still `format: 1`, see §
+Versioning): after the call succeeds, `call` is polled with `out` (and the
+call's `as`) bound to its result and `poll` to the poll's (`null` on NotFound,
+so "until gone" is `until: $!poll`), first at once, then every `delay` s
+doubling up to `max_delay` (1 / 5). `fail_if` raises `fail_class` (default
+`Invalid`) with `code`/`message`; no `until` within `timeout` (default 300 s)
+raises `OperationInProgress`/`WaitTimeout`, retryable. Used by Lambda
+functions (`State`, `LastUpdateStatus`) and event source mappings (`State`);
+details in [m2-lambda.md](m2-lambda.md). IAM's eventual consistency stays a
+`retry` on the call or a registry consistency pair. Long waits remain Cloud
+Control's (LRO tokens, M3).
 
 ## Escape hatches
 
@@ -374,6 +381,16 @@ derived identities computed from a name (`plan_identifier`), and a
 property whose provider default depends on the account (KMS `KeyPolicy`:
 `provider_computed` rather than a static `default`).
 
+### Written from the API (no open-source handler)
+
+| Type | Mapping | Overlay | Notes |
+|---|---|---|---|
+| `aws.lambda_.Function` | 93 | 232 | waits on `State`/`LastUpdateStatus`, configuration and code as separate calls, reserved concurrency put/delete |
+| `aws.lambda_.Permission` | 36 | 132 | tagless, `natural_key`; read from the function's policy |
+| `aws.lambda_.EventSourceMapping` | 67 | 142 | waits on `State`, delete waits until gone |
+
+No hook. Details, Floci findings and engine gaps: [m2-lambda.md](m2-lambda.md).
+
 ### Not ported, and what format 1 lacks
 
 | Type | Why it stays in Python |
@@ -394,7 +411,8 @@ Known small differences, all inside what the tests pin:
 
 1. Format 1 as above; additive changes stay format 1, meaning changes bump.
 2. `Identify PLAN` from `create.identifier` when it needs no create response.
-3. `wait` construct (1.1) for eventual consistency and status polling.
+3. `wait` construct for eventual consistency and status polling (done, format 1,
+   with Lambda: m2-lambda.md).
 4. `read_many`, `list_tagged` (server filters), `children`, `skip_if` to bring
    the EC2 types in; then port Role (with a hook) and the rest.
 5. Hooks small and reusable; anything bigger stays a hand-written driver.
