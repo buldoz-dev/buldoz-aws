@@ -57,6 +57,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -72,6 +73,16 @@ MANAGED_BY = "buldoz:managed-by"
 RUN_PREFIX = "buldoznightly"
 LEGACY_STORE_ID = "buldoznightlytests22222222"
 STACK = "buldoz:stack"
+# What a stack and a store id may be (the IR's stack pattern, docs/specs/m0/ir.schema.json;
+# a store id is 26 base32 characters): both become paths and command arguments, and the
+# tags they come from are anyone's who may tag an object of the account.
+VALID_STACK = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
+VALID_STORE = re.compile(r"[a-z2-7]{26}")
+
+
+def valid_owner(store: str, stack: str) -> bool:
+    """Whether ``store`` and ``stack`` (tag values) are a store id and a stack name."""
+    return bool(VALID_STORE.fullmatch(store) and VALID_STACK.fullmatch(stack))
 ROLE_PATH = "/buldoz-test/"
 # test-infra's own roles share the path; they are never a test stack (and the
 # runner may only read them: policies.py, HandsOffTheInfrastructure)
@@ -150,6 +161,9 @@ def _discover(tagging: Any, iam: Any, accept: Callable[[str], bool], values: lis
         for item in page.get("ResourceTagMappingList", []):
             tags = _tags(item.get("Tags", []))
             if tags.get(STACK) and accept(tags.get(MANAGED_BY, "")):
+                if not valid_owner(tags[MANAGED_BY], tags[STACK]):
+                    _error(errors, "invalid markers", ValueError(f"{tags[MANAGED_BY]!r}/{tags[STACK]!r}"), item["ResourceARN"])
+                    continue
                 found.setdefault((tags[MANAGED_BY], tags[STACK]), []).append(item["ResourceARN"])
         token = page.get("PaginationToken") or ""
         if not token:
@@ -173,6 +187,9 @@ def _discover(tagging: Any, iam: Any, accept: Callable[[str], bool], values: lis
                 _error(errors, "iam:ListRoleTags", exc, role["RoleName"])
                 continue
             if tags.get(STACK) and accept(tags.get(MANAGED_BY, "")):
+                if not valid_owner(tags[MANAGED_BY], tags[STACK]):
+                    _error(errors, "invalid markers", ValueError(f"{tags[MANAGED_BY]!r}/{tags[STACK]!r}"), role["Arn"])
+                    continue
                 found.setdefault((tags[MANAGED_BY], tags[STACK]), []).append(role["Arn"])
         marker = page.get("Marker") or ""
         if not page.get("IsTruncated"):

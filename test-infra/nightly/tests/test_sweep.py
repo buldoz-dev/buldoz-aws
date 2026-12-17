@@ -55,6 +55,20 @@ def test_discover_groups_by_stack_across_pages_and_iam():
     assert tagging.calls[0]["TagFilters"] == [{"Key": "buldoz:managed-by", "Values": [STORE]}]
 
 
+def test_markers_that_are_no_stack_name_are_an_error_not_a_path():
+    """A stack name becomes a directory and a command argument; the tag it comes
+    from is anyone's who may tag (security review of 12-17)."""
+    tagging = FakeTagging({"": {"ResourceTagMappingList": [_item("arn:q1", "../../etc"), _item("arn:q2", "-rf"),
+                                                           _item("arn:q3", "net-a")]}})
+    iam = FakeIam([{"RoleName": "w1", "Arn": "arn:role/w1"}],
+                  {"w1": {"buldoz:managed-by": STORE, "buldoz:stack": "a/b"}})
+    errors = []
+    assert sweep.discover(tagging, iam, STORE, errors) == {"net-a": ["arn:q3"]}
+    assert [(e["call"], e["resource"]) for e in errors] == [
+        ("invalid markers", "arn:q1"), ("invalid markers", "arn:q2"), ("invalid markers", "arn:role/w1")]
+    assert sweep.valid_owner(STORE, "net-bdzt1.a_b") and not sweep.valid_owner("../x", "net-a")
+
+
 def test_discover_records_a_denied_call_and_goes_on():
     """12-15 night: one AccessDenied (the runner's own role) crashed the sweep.
     test-infra's roles are skipped; any other failed call is recorded, the rest found."""
