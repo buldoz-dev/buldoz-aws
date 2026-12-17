@@ -688,6 +688,61 @@ def test_role_update_back_to_no_value(aws):
                   Found({"RoleName": "w"}, {"Description": "x", "PermissionsBoundary": "arn:aws:iam::1:policy/c"}))
 
 
+# --------------------------------------------------------------------------- EC2: server-side selectors
+
+VPC = "vpc-0123456789abcdef0"
+
+
+def test_ec2_owner_search_filters_on_the_server_and_skips_the_default_vpc(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::EC2::VPC")
+    ec2 = aws.stub("ec2")
+    ec2.add_response("describe_vpcs", {"Vpcs": [
+        {"VpcId": VPC, "CidrBlock": "10.0.0.0/16", "IsDefault": False, "Tags": [{"Key": "buldoz:stack", "Value": "app"}]},
+        {"VpcId": "vpc-0000000000000000d", "CidrBlock": "172.31.0.0/16", "IsDefault": True}]},
+        {"Filters": [{"Name": "tag:buldoz:address", "Values": ["vpc"]}, {"Name": "tag:buldoz:stack", "Values": ["app"]}]})
+    ec2.add_response("describe_vpc_attribute", {"EnableDnsSupport": {"Value": True}},
+                     {"VpcId": VPC, "Attribute": "enableDnsSupport"})
+    ec2.add_response("describe_vpc_attribute", {"EnableDnsHostnames": {"Value": False}},
+                     {"VpcId": VPC, "Attribute": "enableDnsHostnames"})
+    (found,) = driver.list_tagged(ctx, {"buldoz:stack": "app", "buldoz:address": "vpc"})
+    assert found.identifier == {"VpcId": VPC}
+    assert found.properties == {"VpcId": VPC, "CidrBlock": "10.0.0.0/16", "InstanceTenancy": "default",
+                                "EnableDnsSupport": True, "EnableDnsHostnames": False,
+                                "Tags": [{"Key": "buldoz:stack", "Value": "app"}]}
+
+
+def test_ec2_by_ids_is_one_describe_absent_ids_do_not_come_back(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::EC2::Subnet")
+    ec2 = aws.stub("ec2")
+    ec2.add_response("describe_subnets", {"Subnets": [
+        {"SubnetId": "subnet-1", "VpcId": VPC, "CidrBlock": "10.0.1.0/24", "AvailabilityZone": "eu-west-3a"}]},
+        {"Filters": [{"Name": "subnet-id", "Values": ["subnet-1", "subnet-2"]}]})
+    found, absent = driver.read_many(ctx, [{"SubnetId": "subnet-1"}, {"SubnetId": "subnet-2"}])
+    assert [f.properties["MapPublicIpOnLaunch"] for f in found] == [False]
+    assert absent == [{"SubnetId": "subnet-2"}]
+
+
+def test_ingress_children_and_a_create_answering_two_rules(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::EC2::SecurityGroupIngress")
+    ec2 = aws.stub("ec2")
+    ec2.add_response("describe_security_group_rules", {"SecurityGroupRules": [
+        {"SecurityGroupRuleId": "sgr-1", "GroupId": "sg-1", "IsEgress": False, "IpProtocol": "-1",
+         "FromPort": -1, "ToPort": -1, "CidrIpv4": "10.0.0.0/8"},
+        {"SecurityGroupRuleId": "sgr-2", "GroupId": "sg-1", "IsEgress": True, "IpProtocol": "-1"}]},
+        {"Filters": [{"Name": "group-id", "Values": ["sg-1"]}]})
+    (rule,) = driver.children(ctx, "sg-1")
+    assert rule.properties == {"Id": "sgr-1", "GroupId": "sg-1", "IpProtocol": "-1", "CidrIp": "10.0.0.0/8"}
+    ec2.add_response("authorize_security_group_ingress", {"Return": True, "SecurityGroupRules": [
+        {"SecurityGroupRuleId": "sgr-3"}, {"SecurityGroupRuleId": "sgr-4"}]}, {
+        "GroupId": "sg-1", "IpPermissions": [{"IpProtocol": "tcp", "FromPort": 443, "ToPort": 443,
+                                              "IpRanges": [{"CidrIp": "10.0.0.0/8", "Description": "https"}],
+                                              "Ipv6Ranges": [{"CidrIpv6": "::/0", "Description": "https"}]}]})
+    with pytest.raises(CloudError) as raised:
+        driver.create(ctx, {"GroupId": "sg-1", "IpProtocol": "tcp", "FromPort": 443, "ToPort": 443,
+                            "CidrIp": "10.0.0.0/8", "CidrIpv6": "::/0", "Description": "https"}, None, None)
+    assert (raised.value.error_class, raised.value.code) == ("Fatal", "UnexpectedRules")
+
+
 # --------------------------------------------------------------------------- Lambda: waits, inline zip, conflicts
 
 FN = "worker"

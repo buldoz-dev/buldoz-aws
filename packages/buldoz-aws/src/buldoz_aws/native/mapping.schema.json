@@ -79,6 +79,7 @@
       "properties": {
         "call": {"$ref": "#/$defs/call"},
         "items": {"type": "string", "description": "JMESPath: the items inside the call's result (a batched for_each: [].out[])"},
+        "params": {"type": "object", "description": "selector (by_ids, by_owner, children_of) -> params added to the list call to serve it server-side; context ids / tags / parent_id", "additionalProperties": {"type": "object"}},
         "where": {"$ref": "#/$defs/expr"},
         "as": {"type": "string", "description": "items stand for the read call bound under this name"},
         "identifier": {"$ref": "#/$defs/identifier"},
@@ -107,6 +108,7 @@
         "service": {"type": "string", "description": "another botocore service than the type's"},
         "params": {"type": "object"},
         "as": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "bind the result under this name (for_each: [{item, out}], one per item)"},
+        "fail": {"type": "object", "required": ["if"], "additionalProperties": false, "description": "fail the call when `if` (over `out`) holds: an answer the type cannot take", "properties": {"if": {"$ref": "#/$defs/expr"}, "class": {"$ref": "#/$defs/errors/additionalProperties"}, "code": {"type": "string"}, "message": {"$ref": "#/$defs/value"}}},
         "items": {"type": "string", "description": "JMESPath on each page: paginate and concatenate"},
         "page_size": {"type": "integer", "minimum": 1},
         "match": {"type": "object", "description": "pick the first item whose fields equal these values"},

@@ -189,6 +189,12 @@ class MappedDriver(Driver):
         """``match`` (pick the item answering to the identifier) and ``absent_if``
         (an object the API still answers for but that is gone: deleted, pending deletion)."""
         code = spec.get("not_found") or "NotFound"
+        if "fail" in spec:  # an answer the type cannot take (two rules where it is one)
+            fail = spec["fail"]
+            scope = {**env, "out": result}
+            if _truthy(evaluate(fail["if"], scope)):
+                raise cloud_error(fail.get("class") or "Invalid", fail.get("code") or "Unexpected",
+                                  evaluate(fail.get("message"), scope) or f"{self.type_name}: {fail['if']}")
         if "match" in spec:
             want = evaluate(spec["match"], env) or {}
             result = next((i for i in result or [] if all(i.get(k) == v for k, v in want.items())), None)
@@ -305,12 +311,47 @@ class MappedDriver(Driver):
         return self._found(self._read_env(ctx, identifier))
 
     def list_all(self, ctx: Ctx) -> Iterator[Found]:
-        spec = self.doc.get("list")
-        if not spec:
+        if not self.doc.get("list"):
             yield from super().list_all(ctx)
             return
-        env = self._env(ctx)
-        result = self.call(ctx, spec["call"], env)
+        yield from self._list(ctx)
+
+    def _selector(self, name: str) -> Mapping[str, Any] | None:
+        """``list.params.<selector>``: params the list call takes to serve that selector
+        server-side (EC2 filters), with ``ids`` / ``tags`` / ``parent_id`` in context."""
+        return ((self.doc.get("list") or {}).get("params") or {}).get(name)
+
+    def read_many(self, ctx: Ctx, identifiers: list[Identifier]) -> tuple[list[Found], list[Identifier]]:
+        params = self._selector("by_ids")
+        if params is None:
+            return super().read_many(ctx, identifiers)
+        if not identifiers:
+            return [], []
+        found = list(self._list(ctx, params, ids=[dict(i) for i in identifiers]))  # absent ids don't come back
+        seen = [f.identifier for f in found]
+        return found, [i for i in identifiers if dict(i) not in seen]
+
+    def list_tagged(self, ctx: Ctx, tags: dict[str, str]) -> Iterator[Found]:
+        params = self._selector("by_owner")
+        if params is None:
+            yield from super().list_tagged(ctx, tags)
+            return
+        yield from self._list(ctx, params, tags=dict(tags))  # observe.tag_filter: server
+
+    def children(self, ctx: Ctx, parent_id: str) -> Iterator[Found]:
+        params = self._selector("children_of")
+        if params is None:
+            yield from super().children(ctx, parent_id)
+            return
+        yield from self._list(ctx, params, parent_id=parent_id)
+
+    def _list(self, ctx: Ctx, params: Mapping[str, Any] | None = None, **values: Any) -> Iterator[Found]:
+        spec = self.doc["list"]
+        env = self._env(ctx, **values)
+        call = spec["call"]
+        if params:
+            call = {**call, "params": {**(call.get("params") or {}), **params}}
+        result = self.call(ctx, call, env)
         if "items" in spec:  # the items inside the call's result (a batched for_each: "[].out[]")
             result = search(spec["items"], result)
         for item in result or []:

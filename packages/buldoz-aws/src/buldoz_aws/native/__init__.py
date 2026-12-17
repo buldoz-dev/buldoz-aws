@@ -81,6 +81,9 @@ def check(doc: Mapping[str, Any], source: str = "") -> None:
             compile_expr(call["items"])
     for items in _list_items(doc):
         compile_expr(items)
+    for selector in ((doc.get("list") or {}).get("params") or {}):
+        if selector not in ("by_ids", "by_owner", "children_of"):
+            raise MappingError(f"{source}: list.params serves by_ids, by_owner or children_of, not {selector!r}")
     for expression in expressions_in({k: v for k, v in doc.items() if k != "codecs"}):
         try:
             compile_expr(expression)

@@ -1,0 +1,43 @@
+# AWS::EC2::SecurityGroup: provider-assigned Id (the GroupId), tags on create,
+# server-side tag filters (as VPC.yaml). Only the tags change in place (tag API); every
+# VPC's default group is AWS's.
+format: 1
+type: aws:AWS::EC2::SecurityGroup
+service: ec2
+create:
+  call:
+    op: CreateSecurityGroup
+    params:
+      GroupName: $props.GroupName
+      Description: $props.GroupDescription
+      VpcId: $nonempty(props.VpcId)
+      TagSpecifications: "$when(tags, [{ResourceType: 'security-group', Tags: tags_kv}])"
+  identifier: {Id: $out.GroupId}
+read:
+  calls:
+    - op: DescribeSecurityGroups
+      params: {GroupIds: [$id.Id]}
+      items: SecurityGroups
+      match: {GroupId: $id.Id}
+      absent_if: "$sg.GroupName == 'default'"
+      not_found: InvalidGroup.NotFound
+      as: sg
+  identifier: {Id: $sg.GroupId}
+  properties:
+    Id: $sg.GroupId
+    GroupId: $sg.GroupId
+    GroupName: $sg.GroupName
+    GroupDescription: "$sg.Description || ''"
+    VpcId: $nonempty(sg.VpcId)
+    Tags: $tag_list(sg.Tags)
+delete: {op: DeleteSecurityGroup, params: {GroupId: $id.Id}}
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.Id], Tags: $tags_kv}}
+  untag: {op: DeleteTags, params: {Resources: [$id.Id], Tags: "$keys[].{Key: @}"}}
+list:
+  call: {op: DescribeSecurityGroups, items: SecurityGroups}
+  where: "$item.GroupName != 'default'"
+  as: sg
+  params:
+    by_ids: {Filters: [{Name: group-id, Values: "$ids[].Id"}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}

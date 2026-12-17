@@ -9,12 +9,10 @@ A type may not have both.
 from __future__ import annotations
 
 from .base import Driver
-from .ec2 import SecurityGroup, SecurityGroupIngress, Subnet, Vpc
 
-HAND_WRITTEN: dict[str, Driver] = {d.type_name: d for d in (
-    Vpc(), Subnet(), SecurityGroup(), SecurityGroupIngress(),
-)}
-
+# Hand-written drivers (a module here per family): none left since every native type
+# got a mapping; kept as the escape hatch for a type a mapping cannot express.
+HAND_WRITTEN: dict[str, Driver] = {}
 
 
 def _drivers() -> dict[str, dict[str, Driver]]:
