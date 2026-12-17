@@ -161,7 +161,12 @@ class MappedDriver(Driver):
         result = self._once(ctx, spec, env)
         if "wait" in spec:
             scope = {**env, "out": result, **({spec["as"]: result} if "as" in spec else {})}
-            self._wait(ctx, spec["wait"], scope)
+            try:
+                self._wait(ctx, spec["wait"], scope)
+            except CloudError as exc:
+                if getattr(exc, "wait_failed", False):
+                    exc.out = result  # what the call answered: create rolls back from it
+                raise
         return result
 
     def _wait(self, ctx: Ctx, spec: Mapping[str, Any], env: Mapping[str, Any]) -> None:
@@ -187,8 +192,10 @@ class MappedDriver(Driver):
                 poll = None
             scope = {**env, "poll": poll}
             if "fail_if" in spec and _truthy(evaluate(spec["fail_if"], scope)):
-                raise cloud_error(spec.get("fail_class") or "Invalid", evaluate(spec.get("code"), scope) or "WaitFailed",
-                                  evaluate(spec.get("message"), scope) or f"{self.type_name}: {spec['fail_if']}")
+                failed = cloud_error(spec.get("fail_class") or "Invalid", evaluate(spec.get("code"), scope) or "WaitFailed",
+                                     evaluate(spec.get("message"), scope) or f"{self.type_name}: {spec['fail_if']}")
+                failed.wait_failed = True  # the object is unusable: a create rolls it back
+                raise failed
             if _truthy(evaluate(spec["until"], scope)):
                 return
             if time.monotonic() + delay > deadline:
@@ -266,7 +273,12 @@ class MappedDriver(Driver):
         env = self._env(ctx, props=props, wire=wire, tags=dict(tags) if tags else None,
                         tags_kv=kv_list(tags) if tags else None, client_token=client_token)
         env["__packer__"] = Packer(wire)
-        env["out"] = self.run(ctx, spec["call"], env)
+        try:
+            env["out"] = self.run(ctx, spec["call"], env)
+        except CloudError as exc:
+            if getattr(exc, "wait_failed", False):
+                raise self._rolled_back(ctx, spec, env, exc) from None
+            raise
         identifier = evaluate(spec["identifier"], env)
         if spec.get("returns_existing"):
             self._check_not_foreign(ctx, identifier, tags, spec["returns_existing"])
@@ -278,6 +290,23 @@ class MappedDriver(Driver):
                     if changes:
                         self._apply_entry(ctx, entry, identifier, current, changes, "create")
         return identifier
+
+    def _rolled_back(self, ctx: Ctx, spec: Mapping[str, Any], env: dict[str, Any], exc: CloudError) -> CloudError:
+        """The object was created, then its wait reached a failure state (a
+        Lambda function ``State: Failed``). Engine 05 § apply (definite errors):
+        a create answering an error leaves no object, else the engine's next
+        attempt finds it carrying our markers and records it as created. Delete
+        it; a delete that fails is named in the error."""
+        env["out"] = getattr(exc, "out", None)
+        try:
+            identifier = evaluate(spec["identifier"], env)
+            self.delete(ctx, identifier)
+        except CloudError as gone:
+            if gone.error_class == "NotFound":
+                return exc
+            return cloud_error(exc.error_class, exc.code, f"{exc.message} (the failed {self.type_name} could not be "
+                               f"deleted, it is left behind: {gone.code}: {gone.message})")
+        return exc
 
     def plan_identifier(self, instance: dict[str, Any], desired: Props) -> Identifier | None:
         """``create.identifier`` when it needs only the desired properties and the

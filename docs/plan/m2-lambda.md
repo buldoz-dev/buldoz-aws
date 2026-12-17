@@ -93,7 +93,9 @@ No hook was needed.
 
 **Function.**
 - Create: `CreateFunction` with the tags, then wait while `State` is
-  `Pending` (`Failed` → `Invalid` with Lambda's reason code). Reserved
+  `Pending` (`Failed` → `Invalid` with Lambda's reason code, ◆ after
+  deleting the failed function: engine 05 § apply, definite errors; any
+  create whose `wait` hits `fail_if` rolls back the same way). Reserved
   concurrency is an `after_create` entry (`PutFunctionConcurrency`).
 - Update: configuration and code are separate calls, in that order, each
   retried on `ResourceConflictException` (`OperationInProgress`: a change

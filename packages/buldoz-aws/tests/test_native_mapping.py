@@ -803,16 +803,33 @@ def test_function_create_waits_until_active_then_reserves_concurrency(aws, no_sl
     assert no_sleep == [1.0]  # first poll at once, then the back-off
 
 
-def test_function_failing_to_start_is_invalid_with_lambdas_reason(aws, no_sleep):
+def test_function_failing_to_start_is_invalid_with_lambdas_reason_and_deleted(aws, no_sleep):
+    """Engine 05 § apply (definite errors): the failed function is deleted before
+    the create answers Invalid, else the engine's retry (the Role consistency
+    pair retries Invalid) would find it with our markers and keep it."""
     ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
     lam = aws.stub("lambda")
     lam.add_response("create_function", _config(State="Pending"))
     lam.add_response("get_function_configuration", _config(
         State="Failed", StateReasonCode="InvalidZipFileException", StateReason="bad zip"), {"FunctionName": FN})
+    lam.add_response("delete_function", {}, {"FunctionName": FN})
     with pytest.raises(CloudError) as raised:
         driver.create(ctx, {"FunctionName": FN, "Role": ROLE, "Code": {"S3Bucket": "bkt", "S3Key": "k"}}, None, None)
     assert (raised.value.error_class, raised.value.code, raised.value.message) == (
         "Invalid", "InvalidZipFileException", "bad zip")
+
+
+def test_a_failed_function_that_cannot_be_deleted_is_named_in_the_error(aws, no_sleep):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    lam = aws.stub("lambda")
+    lam.add_response("create_function", _config(State="Pending"))
+    lam.add_response("get_function_configuration", _config(
+        State="Failed", StateReasonCode="InvalidZipFileException", StateReason="bad zip"), {"FunctionName": FN})
+    lam.add_client_error("delete_function", "AccessDeniedException", http_status_code=403, service_message="no")
+    with pytest.raises(CloudError) as raised:
+        driver.create(ctx, {"FunctionName": FN, "Role": ROLE, "Code": {"S3Bucket": "bkt", "S3Key": "k"}}, None, None)
+    assert (raised.value.error_class, raised.value.code) == ("Invalid", "InvalidZipFileException")
+    assert "left behind" in raised.value.message and "AccessDeniedException" in raised.value.message
 
 
 def test_a_wait_that_never_settles_is_operation_in_progress(aws, monkeypatch):
