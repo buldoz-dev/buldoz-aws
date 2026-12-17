@@ -26,6 +26,13 @@ own permissions, so it reaches no further than the tests.
 Explicit denies repeat the escalation limits and protect the infrastructure's
 own roles and policies (``/buldoz-test/buldoz-nightly-*``, under the path the
 tests' roles share: anything but reading them), whatever a later allow says.
+
+The runner's documents are not the limit: a role the tests create may get any
+policy (``iam:PutRolePolicy`` of ``*``), so what no bounded role may do is in
+the ceiling (bootstrap.cfn.yaml): test-infra itself (``HandsOffTestInfra``:
+its roles, policies, project, log group and schedule, not changed, passed nor
+assumed), the GitHub App key and the nightly's log lines (``OnlyTheRunner``). deploy/tests/test_escalation.py
+evaluates the documents together and plays the known attack paths.
 """
 
 from __future__ import annotations
@@ -44,6 +51,13 @@ NIGHTLY_PROJECT = f"{INFRA}-aws"
 # the project said 60, then 90 (docs/plan/m4-real-aws.md § third night).
 NIGHTLY_TIMEOUT_MINUTES = 90
 SCHEDULER_ROLE = f"{INFRA}-scheduler"  # the bootstrap's ceiling lets only this role start the deploy
+RUNNER_ROLE = f"{INFRA}-runner"  # the nightly project's role; its two managed policies:
+RUNNER_POLICIES = [RUNNER_ROLE, f"{INFRA}-runner-infra"]
+LOG_GROUP = f"/buldoz/{INFRA}"
+DEPLOY_SCHEDULE = f"{INFRA}-deploy"
+# every name test-infra gives (main.py), exactly: the janitor keeps these and nothing
+# else of the tests' namespace (a test object merely containing "buldoz-nightly" goes)
+INFRA_NAMES = frozenset({RUNNER_ROLE, *RUNNER_POLICIES, SCHEDULER_ROLE, NIGHTLY_PROJECT, LOG_GROUP, DEPLOY_SCHEDULE})
 DEPLOY_PROJECT = "buldoz-bootstrap-deploy"  # bootstrap.cfn.yaml
 
 EC2_TYPES_UNDER_TEST = [

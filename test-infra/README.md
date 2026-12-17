@@ -250,6 +250,13 @@ them): the same override with `BULDOZ_NIGHTLY_FORCE` = `1`.
   `bootstrap.cfn.yaml` (keep `deploy/buildspec.yml`
   embedded verbatim), then a stack update (§ 2).
 
+The ceiling, not the runner's documents, is the limit: a role the tests
+create may carry any policy (`PutRolePolicy` of `*`), so what no bounded
+role may ever do (touch, pass or assume test-infra's roles, edit its
+project or schedule, read the App key, start the deploy) is denied there,
+and `deploy/tests/test_escalation.py` plays the known attack paths through
+the documents together. A change to either needs that test green.
+
 ### Optional ceiling change (not applied)
 
 Every night the janitor's aws-nuke logs four `AccessDenied` lines: listing

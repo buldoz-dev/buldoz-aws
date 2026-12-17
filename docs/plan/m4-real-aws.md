@@ -273,6 +273,17 @@ deletion too) but reading the GitHub App secret and the configuration reads
 a list makes on every object of its type (bucket configuration, role and
 policy, project, log group tags, schedule, budget; never the bucket's objects
 or policy): one unreadable object leaves the list incomplete (night of 12-15).
+Since the security review of 12-17 it also keeps every bounded role off
+test-infra (`HandsOffTestInfra`: its roles and policies under
+`/buldoz-test/buldoz-nightly-*`, the nightly project, its log group, the deploy
+schedule; reads and the nightly's log lines only, so no change, `PassRole` or
+`AssumeRole` of them), gives the App key and those log lines to the runner
+alone (`OnlyTheRunner`), never attaches test-infra's or the bootstrap's
+policies elsewhere, and denies sharing with another account where IAM can
+tell (`NoSharing`, `FunctionsForServicesOnly`; README § External access). The
+runner's documents do not bind the roles the tests create (any inline policy),
+so these limits must live in the ceiling; `deploy/tests/test_escalation.py`
+evaluates the documents together and plays the attack paths.
 
 **The deploy role** (inline policy in the template): reads (IAM, CodeBuild,
 Logs, Scheduler listings, `sts:GetCallerIdentity`); `iam:CreateRole` /

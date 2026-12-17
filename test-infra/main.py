@@ -41,7 +41,7 @@ BUILD = {"x86": {"type": "LINUX_CONTAINER", "image": "aws/codebuild/amazonlinux-
 ceiling = config.require("ceiling_arn")
 secret_arn = config.require("github_app_secret_arn")
 name = policies.INFRA
-log_group_name = f"/buldoz/{name}"
+log_group_name = policies.LOG_GROUP
 project_name = policies.NIGHTLY_PROJECT
 project_arn = f"arn:aws:codebuild:{region}:{account}:project/{project_name}"
 
@@ -49,19 +49,19 @@ logs = aws.logs.LogGroup("logs", log_group_name=log_group_name, retention_in_day
 
 # ---- the runner: what the tests may do (policies.py), capped by the ceiling.
 # protect: a delete or replace of the runner fails the plan, hence the deploy (proposal).
-runner = aws.iam.Role("runner", role_name=f"{name}-runner", path=policies.ROLE_PATH,
+runner = aws.iam.Role("runner", role_name=policies.RUNNER_ROLE, path=policies.ROLE_PATH,
                       permissions_boundary=ceiling,
                       assume_role_policy_document=policies.trust("codebuild.amazonaws.com", account,
                                                                  source_arn=project_arn),
                       description="nightly real-AWS run of buldoz-aws (CodeBuild)",
                       opts=ResourceOptions(protect=True))
-aws.iam.ManagedPolicy("runner-policy", managed_policy_name=f"{name}-runner", path=policies.ROLE_PATH,
+aws.iam.ManagedPolicy("runner-policy", managed_policy_name=policies.RUNNER_POLICIES[0], path=policies.ROLE_PATH,
                       description="what the nightly tests may do; see test-infra/policies.py",
                       policy_document=policies.runner_policy(account=account, region=region,
                                                              secret_arn=secret_arn, log_group=log_group_name,
                                                              ceiling_arn=ceiling),
                       roles=[runner.role_name])
-aws.iam.ManagedPolicy("runner-infra-policy", managed_policy_name=f"{name}-runner-infra", path=policies.ROLE_PATH,
+aws.iam.ManagedPolicy("runner-infra-policy", managed_policy_name=policies.RUNNER_POLICIES[1], path=policies.ROLE_PATH,
                       description="what the nightly tests may do (M4 types, test IAM); see test-infra/policies.py",
                       policy_document=policies.runner_infra_policy(account=account, region=region),
                       roles=[runner.role_name])
@@ -91,7 +91,7 @@ project = aws.codebuild.Project(
 # ---- the nightly trigger: starts the bootstrap's deploy job, which applies this
 # stack and then starts the nightly run. The ceiling lets only this role start the
 # deploy (bootstrap.cfn.yaml, OnlyTheScheduleStartsTheDeploy).
-schedule_name = f"{name}-deploy"
+schedule_name = policies.DEPLOY_SCHEDULE
 scheduler = aws.iam.Role(
     "scheduler", role_name=policies.SCHEDULER_ROLE, path=policies.ROLE_PATH, permissions_boundary=ceiling,
     assume_role_policy_document=policies.trust(
