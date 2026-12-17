@@ -22,9 +22,10 @@ must still have time for report.py (12-16: the sweep ran into CodeBuild's
 timeout, nothing was reported). Once ``--budget-seconds`` are spent no stack
 is started: those left are reported as ``pending`` (the next night's sweep
 picks them up), and a running stack's commands are cut at the budget.
-Default: until ``RESERVE`` seconds before the build's timeout
-(``CODEBUILD_START_TIME`` + ``BULDOZ_NIGHTLY_TIMEOUT_MINUTES``, both set in
-CodeBuild), else ``DEFAULT_BUDGET``.
+Default: until ``RESERVE`` + ``JANITOR_RESERVE`` seconds before the build's
+timeout (``CODEBUILD_START_TIME`` + ``BULDOZ_NIGHTLY_TIMEOUT_MINUTES``, both
+set in CodeBuild: janitor.py runs next, until ``RESERVE``), else
+``DEFAULT_BUDGET``.
 
 Usage::
 
@@ -55,6 +56,7 @@ ROLE_PATH = "/buldoz-test/"
 INFRA_ROLES = "buldoz-nightly-"
 STACK_TIMEOUT = 1800.0  # one bdz command of one stack, at most
 RESERVE = 300.0  # left for report.py (and the build's own teardown) before the build's timeout
+JANITOR_RESERVE = 600.0  # left for janitor.py, which runs after the sweep (and spends up to RESERVE)
 DEFAULT_BUDGET = 1800.0  # outside CodeBuild, or without its timeout
 
 PROGRAM = '''from buldoz import Config
@@ -159,17 +161,18 @@ def _run(command: list[str], cwd: Path, timeout: float) -> subprocess.CompletedP
 OBSERVED_TIMEOUT_MINUTES = 45.0
 
 
-def default_budget(env: Mapping[str, str], now: float) -> float:
-    """Seconds the sweep may spend: until ``RESERVE`` before the CodeBuild
+def default_budget(env: Mapping[str, str], now: float, reserve: float = RESERVE) -> float:
+    """Seconds a step may spend: until ``reserve`` before the CodeBuild
     build's timeout (the project's, capped at ``OBSERVED_TIMEOUT_MINUTES``)
     when the build says when it started and how long it may run, else
-    ``DEFAULT_BUDGET``. Never negative."""
+    ``DEFAULT_BUDGET``. Never negative. The sweep keeps ``JANITOR_RESERVE``
+    more for janitor.py, which stops at ``RESERVE``."""
     try:
         started = float(env["CODEBUILD_START_TIME"]) / 1000  # epoch milliseconds
         timeout = min(float(env["BULDOZ_NIGHTLY_TIMEOUT_MINUTES"]), OBSERVED_TIMEOUT_MINUTES) * 60
     except (KeyError, ValueError):
         return DEFAULT_BUDGET
-    return max(0.0, started + timeout - RESERVE - now)
+    return max(0.0, started + timeout - reserve - now)
 
 
 def sweep_stack(stack: str, *, store_id: str, account: str, region: str, bundle: str, bdz: list[str],
@@ -252,10 +255,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bundle", help="AWS registry bundle (default: the installed buldoz_aws one)")
     parser.add_argument("--out", help="write the JSON report here (default stdout)")
     parser.add_argument("--budget-seconds", type=float,
-                        help=f"stop starting stacks after this long (default: {RESERVE:.0f} s before the CodeBuild "
-                             f"build's timeout, else {DEFAULT_BUDGET:.0f} s)")
+                        help=f"stop starting stacks after this long (default: {RESERVE + JANITOR_RESERVE:.0f} s "
+                             f"before the CodeBuild build's timeout, else {DEFAULT_BUDGET:.0f} s)")
     args = parser.parse_args(argv)
-    budget = args.budget_seconds if args.budget_seconds is not None else default_budget(os.environ, time.time())
+    budget = args.budget_seconds if args.budget_seconds is not None \
+        else default_budget(os.environ, time.time(), reserve=RESERVE + JANITOR_RESERVE)
     bundle = args.bundle
     if not bundle:
         from buldoz_aws.provider import BUNDLE

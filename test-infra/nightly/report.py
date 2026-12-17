@@ -6,10 +6,10 @@ the real-AWS run on GitHub.
 - one issue per failure streak (label ``nightly-aws``): opened by the first
   red night, a comment per red night after that, a comment and closed by the
   next green one. A red night = a failed or errored test, no test results at
-  all (the suite crashed), or a sweep that failed or left objects behind
-  **(proposal)**: leftovers are a provider bug. Stacks the sweep's time
-  budget did not reach (``pending``) are listed, not red: the next night's
-  sweep picks them up.
+  all (the suite crashed), a sweep that failed or left objects behind
+  **(proposal)**: leftovers are a provider bug, or a janitor that failed
+  (janitor.py). Stacks the sweep's time budget did not reach (``pending``)
+  and what the janitor removed or had no time for are listed, not red.
 
 GitHub access is a GitHub App owned by buldoz-dev. Its id, installation id and
 private key are one JSON secret in Secrets Manager
@@ -21,7 +21,8 @@ repository is on disk). The token is never logged.
 Usage::
 
     python report.py --secret-id buldoz-bootstrap/github-app --repo buldoz-dev/buldoz-aws \\
-        --sha <commit> --engine <buldoz commit> --junit results.xml --sweep sweep.json [--url <build url>]
+        --sha <commit> --engine <buldoz commit> --junit results.xml --sweep sweep.json \\
+        [--janitor janitor.json] [--url <build url>]
 """
 
 from __future__ import annotations
@@ -212,21 +213,54 @@ def sweep_results(path: Path | None) -> dict[str, Any]:
             "pending": pending}
 
 
-def verdict(tests: dict[str, Any], sweep: dict[str, Any]) -> tuple[bool, str]:
+def janitor_results(path: Path | None) -> dict[str, Any]:
+    """janitor.py's report: what failed (red), what it removed (what the
+    teardown and the sweep missed: listed), what its time budget cut."""
+    if path is None:
+        return {"ran": False}
+    if not path.is_file():
+        return {"ran": False, "error": f"no janitor report ({path.name} missing)"}
+    report = json.loads(path.read_text())
+    failed = [f"{f['type']} {f['name']}: {f.get('reason') or 'failed'}" for f in report.get("failed") or []]
+    failed += [str(e) for e in report.get("errors") or []]
+    removed = [f"{kind} {name}" for kind, names in sorted((report.get("removed") or {}).items()) for name in names]
+    unfinished = [f"{kind} {name}" for kind, names in sorted((report.get("unfinished") or {}).items())
+                  for name in names]
+    pending = report.get("skipped") or ("cut by the time budget" if report.get("budget_spent") else "")
+    return {"ran": True, "failed": failed, "removed": removed, "unfinished": unfinished, "pending": pending}
+
+
+def verdict(tests: dict[str, Any], sweep: dict[str, Any],
+            janitor: dict[str, Any] | None = None) -> tuple[bool, str]:
     if not tests.get("ran"):
         return False, tests["error"]
     bad = tests["failures"] + tests["errors"]
     passed = tests["tests"] - bad - tests["skipped"]
-    summary = f"{passed} passed, {bad} failed, {tests['skipped']} skipped"
+    parts = [f"{passed} passed, {bad} failed, {tests['skipped']} skipped"]
+    green = bad == 0
     if sweep.get("error"):
-        return False, f"{summary}; {sweep['error']}"
-    pending = sweep.get("pending") or []
-    later = f", {len(pending)} stack(s) left to the next sweep (time budget)" if pending else ""
-    if sweep.get("failed") or sweep.get("left"):
-        return False, f"{summary}; sweep: {len(sweep['failed'])} failure(s), {len(sweep['left'])} left over{later}"
-    if pending:
-        summary += f"; sweep:{later.removeprefix(',')}"
-    return bad == 0, summary
+        parts.append(sweep["error"])
+        green = False
+    else:
+        pending = sweep.get("pending") or []
+        later = f", {len(pending)} stack(s) left to the next sweep (time budget)" if pending else ""
+        if sweep.get("failed") or sweep.get("left"):
+            parts.append(f"sweep: {len(sweep['failed'])} failure(s), {len(sweep['left'])} left over{later}")
+            green = False
+        elif pending:
+            parts.append(f"sweep:{later.removeprefix(',')}")
+    janitor = janitor or {}
+    if janitor.get("error"):
+        parts.append(janitor["error"])
+        green = False
+    elif janitor.get("ran"):
+        said = [f"{len(janitor['failed'])} failure(s)"] if janitor["failed"] else []
+        said += [f"{len(janitor['removed'])} removed"] if janitor["removed"] else []
+        said += [f"{janitor['pending']}"] if janitor["pending"] else []
+        if said:
+            parts.append("janitor: " + ", ".join(said))
+        green = green and not janitor["failed"]
+    return green, "; ".join(parts)
 
 
 def _listing(title: str, items: list[str]) -> str:
@@ -238,7 +272,7 @@ def _listing(title: str, items: list[str]) -> str:
 
 
 def details(*, sha: str, engine: str, url: str | None, summary: str, tests: dict[str, Any],
-            sweep: dict[str, Any]) -> str:
+            sweep: dict[str, Any], janitor: dict[str, Any] | None = None) -> str:
     logs = f" ([logs]({url}))" if url else ""
     text = f"Run on buldoz-aws `{sha[:12]}` with engine buldoz `{engine[:12]}`{logs}: {summary}."
     text += _listing("Failed tests", tests.get("failed") or [])
@@ -246,6 +280,12 @@ def details(*, sha: str, engine: str, url: str | None, summary: str, tests: dict
     text += _listing("Left over after the sweep (a provider bug: deletion missed them)", sweep.get("left") or [])
     text += _listing("Not swept: the sweep's time budget was spent (the next night's sweep picks them up)",
                      sweep.get("pending") or [])
+    janitor = janitor or {}
+    text += _listing("Janitor failures", janitor.get("failed") or [])
+    text += _listing("Removed by the janitor (missed by the tests' teardown and the sweep)",
+                     janitor.get("removed") or [])
+    text += _listing(f"Not removed by the janitor ({janitor.get('pending') or 'unfinished'}: the next night's)",
+                     janitor.get("unfinished") or [])
     return text
 
 
@@ -269,10 +309,10 @@ def streak(gh: GitHub, *, green: bool, body: str, close: bool = True) -> tuple[s
 
 
 def publish(gh: GitHub, *, sha: str, engine: str, url: str | None, tests: dict[str, Any],
-            sweep: dict[str, Any]) -> dict[str, Any]:
-    green, summary = verdict(tests, sweep)
+            sweep: dict[str, Any], janitor: dict[str, Any] | None = None) -> dict[str, Any]:
+    green, summary = verdict(tests, sweep, janitor)
     gh.status(sha, "success" if green else "failure", f"real AWS: {summary}", url)
-    body = details(sha=sha, engine=engine, url=url, summary=summary, tests=tests, sweep=sweep)
+    body = details(sha=sha, engine=engine, url=url, summary=summary, tests=tests, sweep=sweep, janitor=janitor)
     action, issue = streak(gh, green=green, body=body)
     return {"green": green, "summary": summary, "issue": issue, "action": action}
 
@@ -286,13 +326,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--engine", required=True)
     parser.add_argument("--junit", type=Path, required=True)
     parser.add_argument("--sweep", type=Path)
+    parser.add_argument("--janitor", type=Path)
     parser.add_argument("--url", default=os.environ.get("CODEBUILD_BUILD_URL"))
     args = parser.parse_args(argv)
     if not args.secret_id:
         parser.error("--secret-id (or GITHUB_APP_SECRET) is required")
     token = installation_token(app_from_secret(args.secret_id, args.region), repository=args.repo.split("/")[1])
     outcome = publish(GitHub(token, args.repo), sha=args.sha, engine=args.engine, url=args.url,
-                      tests=junit_results(args.junit), sweep=sweep_results(args.sweep))
+                      tests=junit_results(args.junit), sweep=sweep_results(args.sweep),
+                      janitor=janitor_results(args.janitor))
     print(json.dumps(outcome))
     return 0
 

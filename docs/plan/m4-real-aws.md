@@ -42,7 +42,8 @@ test-infra/ — Buldoz stack test-infra, applied by step 2
     1. token → clone buldoz-aws at PROVIDER_REF + buldoz at BULDOZ_REV; uv sync --locked
     2. pytest conformance/aws with BULDOZ_TEST_REAL_AWS=1   → results.xml
     3. sweep.py: rebuild + destroy every test stack still tagged → sweep.json
-    4. report.py: status nightly-aws + streak issue
+    4. janitor.py: aws-nuke removes what is left but the allowlist → janitor.json
+    5. report.py: status nightly-aws + streak issue
 ```
 
 ### Trust chain
@@ -122,11 +123,105 @@ min then), so report.py never ran. The nightly project's timeout is now 90
 min (`main.py`, `NIGHTLY_TIMEOUT_MINUTES`, also passed to the build as
 `BULDOZ_NIGHTLY_TIMEOUT_MINUTES`), and the sweep spends at most until 5 min
 before it (`--budget-seconds`, default from `CODEBUILD_START_TIME` and that
-timeout, 30 min outside CodeBuild): no stack is started after that, a running
+timeout, 30 min outside CodeBuild; 15 min since the janitor, 12-17): no stack is started after that, a running
 stack's commands are cut at it, and those stacks are reported as `pending`
 in sweep.json, listed by report.py but not red (the next night's sweep picks
 them up). A faster sweep (one owned-types query instead of a rebuild per
 stack) waits on the engine's tag index.
+
+## Cleanup layers
+
+Decision (12-17): three layers, each independent of the one before, so a
+leftover goes even when Buldoz itself is broken:
+
+1. **teardown**: each test destroys its stack;
+2. **sweep** (above): Buldoz's rebuild from the tags + destroy; kept because
+   it tests `state rebuild` every night;
+3. **janitor** (`test-infra/nightly/janitor.py`): [aws-nuke](https://github.com/ekristen/aws-nuke)
+   (MIT) deletes every object of the types under test in the account, but an
+   allowlist. No tag, no Buldoz: what a crashed create never tagged goes too
+   (12-17: three days of contract-kit queues, topics, buckets and nine keys
+   were still there).
+
+**Binary**: `aws-nuke.toml` pins the release (v3.69.1) and the SHA-256 of
+its linux amd64 and arm64 archives (the projects run on either `BuildArch`);
+janitor.py downloads the one for the machine, refuses any other digest and
+extracts the binary only. Updating: the steps in the file's header.
+
+**Scope ◆: an explicit list of types**, not aws-nuke's ~600 with excludes.
+`TYPES_BY_STATEMENT` maps each runner statement that creates something to
+the aws-nuke types removing it (EC2 VPC/subnet/security group, KMS key, SNS
+topic, SQS queue, S3 bucket, IAM role/attachment/inline policy/managed
+policy, log group, secret, CodeBuild project, schedule, budget); a test fails
+when a write statement has no entry. What the runner cannot create, the tests
+cannot leave; the full set would need delete rights on everything (the
+runner's policy is least privilege), would turn every type it may not touch
+into a red night of AccessDenied, and could reach what an Organization member
+account must keep. Regions: the test region and `global` (IAM, budgets).
+
+**Filters** (generated in janitor.py from policies.py's names; either keeps
+an object):
+
+- *scope*: what the runner may not delete anyway: names without `bdzt` (queues,
+  topics, buckets, log groups, secrets, projects, schedules outside the
+  `default` group, budgets), IAM outside `/buldoz-test/`;
+- *allowlist*: the bootstrap (names containing `buldoz-bootstrap`, the tag
+  `aws:cloudformation:stack-name=buldoz-bootstrap`), test-infra (names
+  containing `buldoz-nightly`, the tags `buldoz:stack=test-infra` and its store
+  id), the account's roles (paths `/aws-service-role/`, `/aws-reserved/`,
+  `/managed/`, `/service-role/`; `AccountFullAccessRole`,
+  `OrganizationAccountAccessRole`, `AWSManagedAccount…`, prefixes
+  `AWSReservedSSO_`, `AWSReservedSSM_`, `AWSServiceRoleFor`,
+  `CloudFormationRoleManager-`), the console's `cf-templates-` bucket, the
+  default VPC and its subnets, default security groups, AWS-managed keys and
+  keys already pending deletion.
+
+The scope alone keeps the bootstrap and the account's roles; the allowlist
+alone keeps everything (tested on a fixture of every object the account held
+on 12-17, and on every named resource of bootstrap.cfn.yaml). Nothing
+Organization-wide is in the types (the ceiling denies `organizations:*`
+anyway), nor CloudTrail or Config.
+
+**Run**: a dry run (its list in the log and the report), then a **guard** ◆
+re-checks that list in plain Python, without aws-nuke's filter engine (a
+protected word, tag, default VPC part, AWS key or out-of-scope object), and
+refuses the run, red, if anything matches or more than 300 objects would go;
+then `--no-dry-run --no-prompt --max-wait-retries 60`. The account must be
+the only one in the config (aws-nuke refuses any other). It has no alias, so
+the alias check is bypassed for that account only (`--no-alias-check` +
+`bypass-alias-check-accounts`); aws-nuke also wants a non-empty blocklist,
+which holds `000000000000` (no real account).
+
+**Time**: the sweep stops 15 min before the build's timeout, the janitor
+runs until 5 min before it (`sweep.default_budget`, `JANITOR_RESERVE` = 10
+min). Under 2 min left it does not start; a run cut at the budget reports what
+it did not finish; neither is red (the next night's).
+
+**Report** ◆: aws-nuke's failures (an object it could not delete, the guard,
+a download refused, an error it logged) turn the night red; its known error
+lines on the bootstrap's roles (the ceiling denies listing their policies)
+are warnings. What it removed is listed in the status (`janitor: 3 removed`)
+and in the issue, not red: the sweep already reds what it tagged and could
+not delete.
+
+**Permissions**: the deletes are the types' own (on `bdzt` names, the test
+path, the region); the runner's policy gains list calls only:
+`iam:ListAccountAliases`, `iam:ListAttachedRolePolicies`,
+`iam:ListRolePolicies`, `kms:ListAliases`, `kms:ListGrants`,
+`sqs:ListQueueTags`, `logs:DescribeLogStreams`. **The ceiling needs no
+change.** Optional, to silence the bootstrap warnings (a stack update by
+root): add `iam:ListAttachedRolePolicies, iam:ListRolePolicies,
+logs:DescribeLogStreams` to `HandsOffTheBootstrap`'s `NotAction` (reads of
+the roles' policy names and of the log group's stream names, not of events).
+
+**Checks**: unit tests (config, fixture of protected names, guard, output
+parsing, budget, download and checksum, report); on Floci, the real aws-nuke
+in dry run against an account of its own (Floci maps a 12-digit access key to
+an account): every protected object kept, exactly the test objects listed
+(`BULDOZ_TEST_AWS_NUKE=<binary> BULDOZ_TEST_FLOCI_ENDPOINT=… pytest
+test-infra/nightly/tests/test_janitor.py`). Never run against the real
+account by hand: the first night is its first real run, read the dry-run list
+in the log.
 
 ## Reporting
 
@@ -140,8 +235,9 @@ stack) waits on the engine's tag index.
   on the next green one.
 
 A red night is a failed or errored test, no results (the suite crashed), or
-◆ a sweep that failed or left objects behind; stacks its time budget did not
-reach are listed, not red. A run that fails before the
+◆ a sweep that failed or left objects behind, or a janitor that failed; stacks
+the sweep's time budget did not reach and what the janitor removed are
+listed, not red. A run that fails before the
 checkout (secret unreadable, GitHub down) reports nothing on GitHub; the
 CodeBuild build is red in the console ◆ (an EventBridge rule on failed builds
 → issue can come later).
@@ -353,6 +449,11 @@ that a budget created with `PERCENTAGE` plans empty, and that no
 11. The nightly tests the deployed commit (`PROVIDER_REF`).
 12. Write access of the deploy role narrowed to the stack's names
     (`buldoz-nightly-*`), not all of `/buldoz-test/`.
+13. The janitor's types are an explicit list matching the runner's write
+    statements, filtered by scope and allowlist; a Python guard re-checks
+    the dry run and caps a night at 300 removals.
+14. What the janitor removes is listed, not red; its failures are red.
+15. The janitor's time comes from the sweep's (10 min).
 
 ## Remaining
 

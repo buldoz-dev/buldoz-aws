@@ -5,8 +5,9 @@
 # installation token (key in Secrets Manager) with openssl, clones buldoz-aws
 # (PROVIDER_REF: the commit the deploy job just applied, else main) and the
 # engine at the commit pinned in BULDOZ_REV, runs the real-AWS
-# suite, sweeps what the tests left behind, then report.py puts the result on
-# GitHub (commit status + failure-streak issue).
+# suite, sweeps what the tests left behind, runs the janitor (aws-nuke) on what
+# is still there, then report.py puts the result on GitHub (commit status +
+# failure-streak issue).
 #
 # Set by the project: BULDOZ_TEST_AWS_ACCOUNT, BULDOZ_TEST_AWS_REGION,
 # GITHUB_APP_SECRET (the secret's ARN), BULDOZ_TEST_ROLE_BOUNDARY (the ceiling,
@@ -16,9 +17,9 @@
 #
 # report.py runs in post_build, which CodeBuild runs after a failed build phase
 # too, but not after a timed-out build (12-16: the sweep ran into the timeout,
-# nothing was reported). sweep.py therefore stops starting stacks 5 minutes
-# before the project's timeout (CODEBUILD_START_TIME + BULDOZ_NIGHTLY_TIMEOUT_MINUTES):
-# the rest is reported as pending, for the next night.
+# nothing was reported). sweep.py therefore stops starting stacks 15 minutes
+# before the project's timeout (CODEBUILD_START_TIME + BULDOZ_NIGHTLY_TIMEOUT_MINUTES),
+# janitor.py 5 minutes before it: the rest is reported as pending, for the next night.
 version: 0.2
 
 env:
@@ -95,6 +96,11 @@ phases:
           --region "$BULDOZ_TEST_AWS_REGION" --bdz "$WORK/buldoz-aws/.venv/bin/bdz" \
           --out "$WORK/sweep.json"
         echo "SWEEP_EXIT=$?" >> "$WORK/env"
+        # Janitor (plan § Cleanup layers): aws-nuke, pinned and checksummed in test-infra/nightly/aws-nuke.toml,
+        # removes what the tests and the sweep left but the allowlist; stops 5 min before the timeout.
+        uv run python test-infra/nightly/janitor.py --account "$BULDOZ_TEST_AWS_ACCOUNT" \
+          --region "$BULDOZ_TEST_AWS_REGION" --work "$WORK/janitor" --out "$WORK/janitor.json"
+        echo "JANITOR_EXIT=$?" >> "$WORK/env"
 
   post_build:
     commands:
@@ -103,7 +109,8 @@ phases:
         source "$WORK/env"
         cd "$WORK/buldoz-aws"
         uv run python test-infra/nightly/report.py --repo "$PROVIDER_REPO" --sha "$PROVIDER_SHA" \
-          --engine "$ENGINE_SHA" --junit "$WORK/results.xml" --sweep "$WORK/sweep.json"
+          --engine "$ENGINE_SHA" --junit "$WORK/results.xml" --sweep "$WORK/sweep.json" \
+          --janitor "$WORK/janitor.json"
         report=$?
         # The CodeBuild build is red too when the night is, so the console agrees with GitHub.
-        exit $(( ${TESTS_EXIT:-1} != 0 || ${SWEEP_EXIT:-1} != 0 || report != 0 ))
+        exit $(( ${TESTS_EXIT:-1} != 0 || ${SWEEP_EXIT:-1} != 0 || ${JANITOR_EXIT:-1} != 0 || report != 0 ))
