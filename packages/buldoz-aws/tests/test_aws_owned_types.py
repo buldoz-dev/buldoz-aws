@@ -95,10 +95,9 @@ def test_table_matches_the_bundle_and_sources():
 def test_coverage_leaves_out_what_get_resources_does_not_see():
     index = tagindex.load()
     complete = set(index.complete_for("aws"))
-    # regional, documented: complete
-    assert {VPC, SUBNET, QUEUE, BUCKET, "aws:AWS::SNS::Topic", "aws:AWS::KMS::Key", "aws:AWS::Logs::LogGroup",
-            "aws:AWS::SecretsManager::Secret", "aws:AWS::CodeBuild::Project",
-            "aws:AWS::StepFunctions::StateMachine"} <= complete
+    # against AWS: the verified types only (GetResources covers a listed set of types, not all)
+    assert complete == set(tagindex.VERIFIED_TYPES) == {VPC, SUBNET, "aws:AWS::EC2::SecurityGroup", QUEUE, BUCKET}
+    assert not {"aws:AWS::SNS::Topic", "aws:AWS::StepFunctions::StateMachine", "aws:AWS::EC2::Instance"} & complete
     # IAM users and roles, Auto Scaling groups: not in GetResources; global services: another region
     assert not {ROLE, POLICY, "aws:AWS::IAM::User", ASG, "aws:AWS::Budgets::Budget",
                 "aws:AWS::CloudFront::Distribution", "aws:AWS::Route53::HostedZone"} & complete
@@ -148,7 +147,7 @@ def test_owned_types_without_objects_is_complete_and_empty(aws):
     clients.stub.add_response("get_resources", {"ResourceTagMappingList": []},
                               {"TagFilters": FILTERS, "ResourcesPerPage": 100})
     out = cloud.cloud("owned_types", instance=INSTANCE, tags=MARKERS)
-    assert out["types"] == [] and len(out["complete_for"]) > 1000
+    assert out["types"] == [] and out["complete_for"] == sorted(tagindex.VERIFIED_TYPES)
 
 
 @pytest.mark.parametrize(("code", "status", "cls", "retry_after"), [

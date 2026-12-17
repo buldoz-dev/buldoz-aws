@@ -261,6 +261,12 @@ Archive of 2026-12-14 (eu-west-1, sha256 `238c1379…abaff3`, 1,808 schemas):
    lists only those types plus the uncovered ones (IAM, Auto Scaling, global
    services), concurrently. Floci, network.py: 1,027 listings / ~60 s → 73 /
    ~12 s. Off by default on an emulator (`BULDOZ_AWS_OWNED_TYPES`).
+   ◆ (review of 12-17) GetResources covers a listed set of services and
+   resource types, not every regional tagged type: against AWS the answer
+   is now complete only for `tagindex.VERIFIED_TYPES` (VPC, Subnet,
+   SecurityGroup, Queue, Bucket: found through the index by
+   `conformance/aws/test_owned_types.py`, nightly on real AWS), so a
+   rebuild lists every other type again until the check verifies more.
 3. **Retry of a FAILED operation.** A Cloud Control operation that FAILED
    with a retryable class (`Throttling`, `NetworkFailure`…) is retried by the
    engine by polling the same token again, which answers FAILED again (M3
