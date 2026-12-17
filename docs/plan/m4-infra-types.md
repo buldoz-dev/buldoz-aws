@@ -122,13 +122,13 @@ engine keys on the top-level property, so the driver matches by name inside
 
 ## Tests
 
-- `conformance/fixtures/aws/infra.py`: the six types (plus a role for the
-  project and the schedule), `case` = base | update | empty.
-- `conformance/aws/test_infra_types.py`: create → empty plan → update →
-  empty plan → destroy; drift reverted (retention, timeout, schedule state,
-  budget limit, a removed ownership marker); rebuild after losing the store
-  (tagged types by their markers, the schedule by its name).
-  The drift test runs with `--refresh=full`: the schedule has no owner list
+- The per-type matrix (`conformance/aws/test_matrix.py`; samples in
+  `conformance/aws/samples/AWS/`, which replaced `test_infra_types.py` and its
+  `infra.py` program): per type create → empty plan → update → back →
+  replace → drift reverted (retention, timeout, schedule state, budget limit,
+  a removed ownership marker) → rebuild after losing the store (tagged types
+  by their markers, the schedule by its name) → destroy.
+  The schedule's drift runs with `refresh: full`: it has no owner list
   (no tags), so under `auto` a fresh cached row is served instead of a read
   (09 § Freshness) and its drift shows only once the row is stale.
 - Contract kit: unchanged sample roles; the tfplugin6 type list grows to 13.

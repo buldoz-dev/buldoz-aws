@@ -12,7 +12,8 @@ create:
   identifier: {PolicyArn: $out.Policy.Arn}
 read:
   calls:
-    - {op: GetPolicy, params: {PolicyArn: $id.PolicyArn}, as: p}
+    - {op: GetPolicy, params: {PolicyArn: $id.PolicyArn}, as: p,
+       errors: {ParamValidationError: NotFound}}  # not an ARN (botocore refuses it): no such policy
     - {op: GetPolicyVersion, params: {PolicyArn: $id.PolicyArn, VersionId: $p.Policy.DefaultVersionId}, as: v}
     - {op: ListPolicyTags, params: {PolicyArn: $id.PolicyArn}, items: Tags, as: tags}
     - {op: ListEntitiesForPolicy, params: {PolicyArn: $id.PolicyArn, EntityFilter: Role}, items: PolicyRoles, as: roles}
@@ -22,7 +23,7 @@ read:
     Path: "$p.Policy.Path || '/'"
     Description: $nonempty(p.Policy.Description)
     PolicyDocument: $v.PolicyVersion.Document
-    Roles: $sort(roles[].RoleName)
+    Roles: $nonempty(sort(roles[].RoleName))  # none attached: unset, as a program leaves it
     Tags: $tag_list(tags)
     PolicyArn: $p.Policy.Arn
     PolicyId: $p.Policy.PolicyId

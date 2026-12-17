@@ -1,0 +1,20 @@
+# Identity derived from the name (TopicArn known at plan: MappedDriver.plan_identifier).
+type: aws:AWS::SNS::Topic
+roles: [tagged, derived]
+needs:
+  key: {sample: aws:AWS::KMS::Key}
+sample: {TopicName: "{name}", DisplayName: Events}
+update: {DisplayName: Events v2, TracingConfig: Active, KmsMasterKeyId: "{key.KeyId}"}
+replace: {TopicName: "{name}-r"}
+drift:
+  - calls:  # an attribute changed and the ownership marker removed: both come back
+      - {service: sns, op: SetTopicAttributes, params: {TopicArn: "{id.TopicArn}", AttributeName: DisplayName,
+                                                         AttributeValue: drifted}}
+      - {service: sns, op: UntagResource, params: {ResourceArn: "{id.TopicArn}", TagKeys: ["buldoz:address"]}}
+    verify:
+      - call: {service: sns, op: ListTagsForResource, params: {ResourceArn: "{id.TopicArn}"}}
+        expect: {"Tags[?Key=='buldoz:address'].Value | [0]": subject}
+verify:
+  update:
+    - call: {service: sns, op: GetTopicAttributes, params: {TopicArn: "{id.TopicArn}"}}
+      expect: {Attributes.DisplayName: Events v2, Attributes.TracingConfig: Active, Attributes.KmsMasterKeyId: "{key.KeyId}"}

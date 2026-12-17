@@ -330,7 +330,7 @@ Control's (LRO tokens, M3).
 |---|---|
 | `tests/test_native_mapping.py` (provider, no network) | the schema is valid JSON Schema; every mapping file validates and its path matches its type; mapping ↔ registry ↔ botocore agreement; each type served exactly once; bad mappings refused (unknown codec, hook, bad expression, format); interpreter constructs on botocore `Stubber` (exact params, in order): pack/omit, returns_existing, decode, update with default/cleared/unset, per_property, add/remove with retry, hooks, for_each batch, optional vs gone, whole-set tags, composite steps, call/type error tables, `plan_identifier`, when-ordered calls |
 | existing provider + conformance tests | unchanged, against the mapped types (the proof the port kept behaviour) |
-| `conformance/aws/test_drafted_types.py` (Floci) | the contract kit (extension + plain tfplugin6) with the drafted types in the kit's roles; engine lifecycle create → empty plan → update → empty plan → destroy; drift reverted (incl. a removed ownership marker and a foreign tag kept); rebuild after losing the store |
+| `conformance/aws/test_matrix.py` over `conformance/aws/samples/AWS/<Service>/<Type>.yaml` (Floci, real AWS) | per type, as data: the contract kit (extension + plain tfplugin6) with the type in the roles its samples name; engine lifecycle create → empty plan → update → back → replace → drift reverted → rebuild after losing the store → destroy, with API-side checks after each stage. A new mapping adds its samples file (the matrix fails on a native type without one) |
 
 ## Results of this slice
 
@@ -372,7 +372,9 @@ Drafting workflow (what it took, per type):
    overrides with their bases), rebuild the bundle.
 4. Write the mapping: the handler gives the call order, the reset values and
    the error meanings; the botocore model gives parameter shapes.
-5. Run the mapping/registry agreement test, then the drafted conformance file.
+5. Write the samples file (`conformance/aws/samples/AWS/<Service>/<Type>.yaml`), run the
+   mapping/registry agreement test, then the matrix for the type (`BULDOZ_MATRIX=full
+   pytest conformance/aws/test_matrix.py -k <Service>.<Type>`).
 
 The mapping itself was the short part (well under an hour each); the curated
 overlay and the conformance run took most of the time, as for a hand-written

@@ -16,10 +16,16 @@ jobs:
     timeout-minutes: 20
     env:
       BULDOZ_TEST_FLOCI_ENDPOINT: http://127.0.0.1:19566
+      # The per-type matrix (conformance/aws/matrix.py § Selection): a pull request runs
+      # it whole for the types it touches (vs its base) and smoke for the others; a push
+      # to main, the nightly and a manual run take every type whole.
+      BULDOZ_MATRIX: ${{ github.event_name == 'pull_request' && 'changed' || 'full' }}
+      BULDOZ_MATRIX_BASE: origin/${{ github.base_ref || 'main' }}
     steps:
       - uses: actions/checkout@v4
         with:
           path: buldoz-aws
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}  # the merge base, for `changed` ('0': all history)
 
       # The engine repository (private: read-only deploy key of buldoz-dev/buldoz),
       # at the commit pinned in BULDOZ_REV, or main for the nightly run. The

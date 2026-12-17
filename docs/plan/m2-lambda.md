@@ -175,7 +175,7 @@ execution role does not have permissions to call ReceiveMessage on SQS").
 The Lambda tests are written for both targets (names under `bdzt`, roles
 under `/buldoz-test/` with the ceiling as boundary, no reserved concurrency
 on real AWS: new accounts keep too little unreserved concurrency) but are
-**skipped on real AWS** (`FLOCI_ONLY["test_lambda"]`) until the nightly
+**skipped on real AWS** (`skip.real_aws` in `conformance/aws/samples/AWS/Lambda/*.yaml`) until the nightly
 runner's policy (test-infra/policies.py, not touched here) grants:
 `lambda:CreateFunction`, `GetFunction`, `GetFunctionConfiguration`,
 `UpdateFunctionConfiguration`, `UpdateFunctionCode`, `DeleteFunction`,
@@ -185,7 +185,8 @@ runner's policy (test-infra/policies.py, not touched here) grants:
 `arn:aws:lambda:<region>:<account>:function:*bdzt*` and
 `…:event-source-mapping:*` (ESM ARNs carry no name: condition on the
 function instead), plus `lambda.amazonaws.com` in `PASSED_TO` for
-`iam:PassRole`. Then drop the `test_lambda` entry.
+`iam:PassRole`. Then drop those `skip.real_aws` entries (and give the
+function's `update` no reserved concurrency there).
 
 ## Engine gaps (for the engine's fake provider, not fixed here)
 
@@ -197,8 +198,8 @@ function instead), plus `lambda.amazonaws.com` in `PASSED_TO` for
    only after `max_age` or with `--refresh full`. Fake behaviour to add: a
    `fake:Parent` delete removes its non-bulk children; engine test: a plan
    that recreates (or replaces) a resource re-reads the non-bulk resources
-   that reference it. (test_lambda.py: drift and recreate tests run with
-   `refresh="full"`.)
+   that reference it. (The permission's samples: its drifts run with
+   `refresh: full`.)
 2. **Plain mode drops a configured provider-computed attribute.**
    `PlanResourceChange` marks every `provider_computed` attribute unknown at
    create, even when the configuration sets it, and `ApplyResourceChange`
@@ -253,7 +254,8 @@ function instead), plus `lambda.amazonaws.com` in `PASSED_TO` for
 | `tests/test_native_mapping.py` (Stubber) | `inline_zip` determinism and file name per runtime, `sha256_base64`; function create waits `Pending` → `Active` then reserves concurrency (0 is a value); `Failed` → `Invalid` with Lambda's reason; a wait that never settles → `OperationInProgress`/`WaitTimeout`; update: configuration then wait, unchanged inline code skipped, changed inline / any S3 / architecture change deploy code; conflict retried, failed update reported; removed concurrency → `DeleteFunctionConcurrency`; read (empty values unset, concurrency, tags); conflict messages; permission read from the policy (service, account root ARN, URL auth type), missing statement / no policy → NotFound, identity at plan; mapping waits while moving, delete waits until gone, `Deleting` and a malformed id read as gone; bad waits refused at load |
 | `tests/test_aws_errors.py` | the `ResourceConflictException` message rule (Floci's and AWS's wording, statement id) |
 | `buldoz-faultproxy` tests | Lambda REST-JSON operations named from method + path; JSON error bodies |
-| `conformance/aws/test_lambda.py` (Floci; real AWS once granted) | contract kit, extension and plain (msgpack): event source mapping as `tagged`, function as `derived`, the function's write-only `Code` as the plain `secrets` check, the permission's identity at plan; engine lifecycle create (role → policy → queue → function → permission → mapping) → empty plan → update (memory, environment, code, reserved concurrency, batch size) → empty plan → back (concurrency removed, code back) → destroy; drift reverted (configuration, batch size, removed permission recreated); deleted function recreated; rebuild after losing the store; the consistency pair with the injected "role cannot be assumed" (retried after a new role, not after an old one) |
+| `conformance/aws/test_matrix.py`, samples `conformance/aws/samples/AWS/Lambda/` (Floci; real AWS once granted) | contract kit, extension and plain (msgpack): event source mapping as `tagged`, function as `tagged`/`derived`/`secret` (its write-only `Code` as the plain `secrets` check), the permission's identity at plan; engine lifecycle per type → empty plan → update (memory, environment, code, reserved concurrency, batch size) → empty plan → back (concurrency removed, code back) → replace → drift reverted (configuration, batch size, removed permission recreated, deleted function recreated with its permission or mapping) → rebuild after losing the store → destroy |
+| `conformance/aws/test_lambda.py` (Floci) | the consistency pair with the injected "role cannot be assumed" (retried after a new role, not after an old one) |
 
 ## Results
 

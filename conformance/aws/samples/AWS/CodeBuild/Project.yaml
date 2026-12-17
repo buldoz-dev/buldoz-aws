@@ -1,0 +1,33 @@
+# As test-infra uses it: no source, no artifacts, logs to a group (test-infra/main.py).
+type: aws:AWS::CodeBuild::Project
+roles: [tagged, derived]
+needs:
+  role: {sample: aws:AWS::IAM::Role}
+sample:
+  Name: "{name}"
+  ServiceRole: "{role.Arn}"
+  TimeoutInMinutes: 30
+  Source: {Type: NO_SOURCE, BuildSpec: "version: 0.2\nphases:\n  build:\n    commands: [echo nightly]\n"}
+  Artifacts: {Type: NO_ARTIFACTS}
+  Environment: {Type: ARM_CONTAINER, Image: "aws/codebuild/amazonlinux-aarch64-standard:3.0",
+                ComputeType: BUILD_GENERAL1_SMALL, EnvironmentVariables: [{Name: STAGE, Value: nightly}]}
+  LogsConfig: {CloudWatchLogs: {Status: ENABLED, GroupName: "/buldoz/{name}"}}
+  Tags: [{Key: purpose, Value: nightly}]
+update: {TimeoutInMinutes: 45, Description: nightly run, QueuedTimeoutInMinutes: 60}
+replace: {Name: "{name}-r"}
+drift:
+  - calls: [{service: codebuild, op: UpdateProject, params: {name: "{id.Name}", timeoutInMinutes: 99}}]
+    verify:
+      - call: {service: codebuild, op: BatchGetProjects, params: {names: ["{id.Name}"]}}
+        expect: {"projects[0].timeoutInMinutes": 30}
+verify:
+  create:  # the program's tag kept beside the ownership markers
+    - call: {service: codebuild, op: BatchGetProjects, params: {names: ["{id.Name}"]}}
+      expect: {"projects[0].tags[?key=='buldoz:stack'].value | [0]": "{stack}",
+               "projects[0].tags[?key=='buldoz:address'].value | [0]": subject,
+               "projects[0].tags[?key=='purpose'].value | [0]": nightly}
+  update:
+    - call: {service: codebuild, op: BatchGetProjects, params: {names: ["{id.Name}"]}}
+      expect: {"projects[0].timeoutInMinutes": 45, "projects[0].description": nightly run,
+               "projects[0].logsConfig.cloudWatchLogs.groupName": "/buldoz/{name}",
+               "projects[0].tags[?key=='purpose'].value | [0]": nightly}

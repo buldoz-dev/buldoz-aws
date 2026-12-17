@@ -1,0 +1,25 @@
+# Composite (registry steps): versioning is a step of its own.
+type: aws:AWS::S3::Bucket
+roles:
+  tagged: {}
+  derived: {}
+  composite: {VersioningConfiguration: {Status: Enabled}}
+sample: {BucketName: "{name}", Tags: [{Key: team, Value: matrix}]}
+update: {VersioningConfiguration: {Status: Enabled}, PublicAccessBlockConfiguration: {BlockPublicAcls: true,
+         BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: false}}
+replace: {BucketName: "{name}-r"}
+skip:
+  checks:
+    update_and_delete: "composite: an update names its step, which the kit's update does not (plain mode: plain_composite)"
+    # ◆ the tfplugin6 schema should mark properties AWS sets when left out Optional+Computed
+    plain_lifecycle: "plain mode: OwnershipControls, which AWS sets when left out (BucketOwnerEnforced), is not Computed: a no-op plan proposes null"
+drift:
+  - calls:  # the whole tag set dropped (ownership markers included)
+      - {service: s3, op: DeleteBucketTagging, params: {Bucket: "{id.BucketName}"}}
+verify:
+  create:
+    - call: {service: s3, op: GetBucketTagging, params: {Bucket: "{id.BucketName}"}}
+      expect: {"TagSet[?Key=='buldoz:stack'].Value | [0]": "{stack}", "TagSet[?Key=='buldoz:address'].Value | [0]": subject}
+  update:
+    - call: {service: s3, op: GetBucketVersioning, params: {Bucket: "{id.BucketName}"}}
+      expect: {Status: Enabled}

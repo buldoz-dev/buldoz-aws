@@ -55,6 +55,9 @@ testpaths = ["packages/buldoz-aws/tests", "packages/buldoz-faultproxy/tests", "c
 addopts = "-ra"
 # pytest-xdist (CI: -n 4 --dist loadgroup): tests sharing a costly fixture carry one group
 markers = ["xdist_group(name): run on the same xdist worker as the other tests of the group (--dist loadgroup)",
-           "timing: measures wall-clock time; CI runs these alone, after the parallel run (-m timing)"]
+           "timing: measures wall-clock time; CI runs these alone, after the parallel run (-m timing)",
+           "offline: conformance test that needs no AWS target (files only)",
+           "quota(name): creates objects of a type the account holds few of; real AWS: one worker per quota (conformance/aws/conftest.py)",
+           "account_wide: lists or rebuilds across the whole account; real AWS: on a worker of their own (conformance/aws/conftest.py)"]
 # test-infra scripts are plain files, not packages (test-infra/README.md)
 pythonpath = ["test-infra", "test-infra/nightly", "test-infra/deploy"]

@@ -1,0 +1,38 @@
+# Identity the policy ARN (from CreatePolicy); Roles are attachments.
+type: aws:AWS::IAM::ManagedPolicy
+roles: [tagged]
+needs:
+  role: {sample: aws:AWS::IAM::Role}
+sample:
+  ManagedPolicyName: "{name}"
+  Path: "{role_path}"
+  PolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Action: ["logs:CreateLogStream"], Resource: "*"}]}
+update:
+  PolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Action: ["logs:CreateLogStream",
+                   "codebuild:StartBuild"], Resource: "*"}]}
+  Roles: ["{role.RoleName}"]
+replace: {ManagedPolicyName: "{name}-r"}
+drift:
+  - calls:  # a new default version behind our back
+      - {service: iam, op: CreatePolicyVersion, params: {PolicyArn: "{id.PolicyArn}", SetAsDefault: true,
+         PolicyDocument: '{"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "s3:*", "Resource": "*"}]}'}}
+    verify:
+      - call: {service: iam, op: GetPolicy, params: {PolicyArn: "{id.PolicyArn}"}}
+        as: policy
+        expect: {Policy.Arn: "{id.PolicyArn}"}
+      - call: {service: iam, op: GetPolicyVersion, params: {PolicyArn: "{id.PolicyArn}",
+                                                             VersionId: "{policy.Policy.DefaultVersionId}"}}
+        expect: {"PolicyVersion.Document.Statement[0].Action": ["logs:CreateLogStream"]}
+verify:
+  create:
+    - call: {service: iam, op: ListPolicyTags, params: {PolicyArn: "{id.PolicyArn}"}}
+      expect: {"Tags[?Key=='buldoz:stack'].Value | [0]": "{stack}", "Tags[?Key=='buldoz:address'].Value | [0]": subject}
+  update:
+    - call: {service: iam, op: ListEntitiesForPolicy, params: {PolicyArn: "{id.PolicyArn}", EntityFilter: Role}}
+      expect: {"PolicyRoles[].RoleName": ["{role.RoleName}"]}
+    - call: {service: iam, op: GetPolicy, params: {PolicyArn: "{id.PolicyArn}"}}
+      as: policy
+      expect: {Policy.Arn: "arn:aws:iam::{account}:policy{role_path}{name}"}
+    - call: {service: iam, op: GetPolicyVersion, params: {PolicyArn: "{id.PolicyArn}",
+                                                           VersionId: "{policy.Policy.DefaultVersionId}"}}
+      expect: {"contains(PolicyVersion.Document.Statement[0].Action, 'codebuild:StartBuild')": true}

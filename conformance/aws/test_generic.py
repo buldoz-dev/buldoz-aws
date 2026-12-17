@@ -89,6 +89,7 @@ def test_queue_through_cloud_control(aws_engine):
         finished(run(what="none"))
 
 
+@pytest.mark.quota("vpc")
 def test_vpc_lifecycle_and_rebuild_through_list_resources(fault_engine, tmp_path):
     """A VPC through Cloud Control, then `state rebuild` into a new store: the
     owned VPC is found by its tags through ``ListResources`` (paged) and read

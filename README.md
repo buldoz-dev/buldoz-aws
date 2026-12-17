@@ -18,6 +18,7 @@ types), by the generic Cloud Control tier otherwise (~1,700 types;
 | `registry/aws/generated-report.json` | root, counts and skipped types of the registry build (checked; the bundle is not) |
 | `registry/aws/curated` | curated overlays (ownership, composites, normalizers) |
 | `conformance/aws` | the full AWS suite, on Floci (or real AWS: `BULDOZ_TEST_REAL_AWS=1`): contract kit, engine lifecycle, drift, rebuild, credentials, secrets, Cloud Control, faults |
+| `conformance/aws/samples` | per-type test data, one YAML per type (`AWS/<Service>/<Type>.yaml`, format in `conformance/aws/matrix.py`): the matrix (`test_matrix.py`) runs the contract kit and the engine lifecycle over each; a natively served type needs one. `BULDOZ_MATRIX=full\|changed\|smoke` picks how much (default `changed`: types touched vs `origin/main` whole, smoke for the rest) |
 | `test-infra` | the nightly run on real AWS (CodeBuild, reported on GitHub): a CloudFormation bootstrap + a Buldoz stack the bootstrap's deploy job applies: [test-infra/README.md](test-infra/README.md) |
 | `docs/plan` | M2 (native provider, native mappings, generic Cloud Control tier), M3 (Cloud Control, fault proxy), M4 (real AWS) plans |
 

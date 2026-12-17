@@ -1,0 +1,19 @@
+# Tagless: one rule of its group's exclusive collection (ownership parent_exclusive, children_of).
+type: aws:AWS::EC2::SecurityGroupIngress
+needs:
+  group: {sample: aws:AWS::EC2::SecurityGroup}
+sample: {GroupId: "{group.GroupId}", IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 10.0.0.0/8}
+update: {Description: https}
+replace: {FromPort: 8443, ToPort: 8443}
+drift:
+  - calls:  # the rule revoked behind our back: created again
+      - {service: ec2, op: RevokeSecurityGroupIngress, params: {GroupId: "{props.GroupId}", SecurityGroupRuleIds: ["{id.Id}"]}}
+    expect: create
+    refresh: full  # tagless (a child of its group): `auto` serves the fresh cached row (09 § Freshness)
+verify:
+  create:
+    - call: {service: ec2, op: DescribeSecurityGroupRules, params: {SecurityGroupRuleIds: ["{id.Id}"]}}
+      expect: {"SecurityGroupRules[0].GroupId": "{group.GroupId}", "SecurityGroupRules[0].IsEgress": false}
+  update:
+    - call: {service: ec2, op: DescribeSecurityGroupRules, params: {SecurityGroupRuleIds: ["{id.Id}"]}}
+      expect: {"SecurityGroupRules[0].Description": https, "SecurityGroupRules[0].FromPort": 443}

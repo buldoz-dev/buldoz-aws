@@ -91,11 +91,7 @@ FLOCI_ONLY = {
         "records the calls through the fault proxy, which only fronts Floci (M3)",
     "test_generic.py::test_vpc_lifecycle_and_rebuild_through_list_resources":
         "records the calls through the fault proxy, which only fronts Floci (M3)",
-    "test_lambda.py::test_function_right_after_its_role_is_retried": "injects through the fault proxy (M3)",
-    "test_lambda.py::test_same_error_with_an_old_role_is_not_retried": "injects through the fault proxy (M3)",
-    # until the runner's policy grants Lambda on prefixed names and iam:PassRole to
-    # lambda.amazonaws.com (test-infra/policies.py; docs/plan/m2-lambda.md § Real AWS)
-    "test_lambda": "the nightly runner may not manage Lambda functions yet",
+    "test_lambda": "injects through the fault proxy (M3)",
 }
 
 
@@ -127,6 +123,8 @@ def _target_checked():
 def _target_required(request, _target_checked):
     # A module-level ``pytestmark`` in a conftest applies to the conftest only, not to
     # the test modules beside it; an autouse fixture covers every test in this directory.
+    if request.node.get_closest_marker("offline"):
+        return  # checks files only (test_matrix.py: samples, selection)
     if not TARGET:
         pytest.skip("no AWS target: set BULDOZ_TEST_FLOCI_ENDPOINT (Floci) or BULDOZ_TEST_REAL_AWS=1 (real AWS)")
     if TARGET == "aws":
@@ -134,6 +132,42 @@ def _target_required(request, _target_checked):
         for prefix, reason in FLOCI_ONLY.items():
             if node.startswith(prefix):
                 pytest.skip(f"Floci only: {reason}")
+
+
+def pytest_report_header(config):
+    from . import matrix
+
+    real = TARGET == "aws"
+    return f"AWS matrix: BULDOZ_MATRIX={matrix.mode(real)} (base {os.environ.get(matrix.BASE_ENV) or 'origin/main'})"
+
+
+def pytest_collection_modifyitems(config, items):
+    """Parallel runs on real AWS (``-n 4 --dist loadgroup``). Every test keeps to
+    its own objects (names carry a run id, rebuilds and owner searches filter by
+    this run's stack), so tests may run side by side in one account but for:
+
+    - ``quota(name)``: objects the account holds few of (VPC: 5 per region, the
+      default VPC one of them): every such test on one worker, ``quota-<name>``;
+    - ``account_wide``: tests listing or rebuilding across the whole account
+      (every type, the Tagging API, inventories), whose counts other tests'
+      objects would move: one worker, ``account-wide`` (a test that is both
+      stays in its quota's group, one worker too).
+
+    The group replaces the test's other ``xdist_group`` (a shared tfplugin
+    provider is only a saving). On Floci, nothing changes: no quota, one
+    emulator per run."""
+    if TARGET != "aws":
+        return
+    for item in items:
+        quotas = sorted({m.args[0] for m in item.iter_markers("quota")})
+        if quotas:
+            group = "quota-" + "-".join(quotas)
+        elif item.get_closest_marker("account_wide"):
+            group = "account-wide"
+        else:
+            continue
+        item.own_markers[:] = [m for m in item.own_markers if m.name != "xdist_group"]
+        item.add_marker(pytest.mark.xdist_group(group))
 
 
 def aws_env() -> dict[str, str]:
