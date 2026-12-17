@@ -54,13 +54,13 @@ wheels = [
 [[package]]
 name = "buldoz"
 version = "0.1.0"
-source = { editable = "../buldoz/packages/buldoz-frontend" }
+source = { editable = "../buldoz-python/packages/buldoz-frontend" }
 dependencies = [
     { name = "buldoz-core" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "buldoz-core", editable = "../buldoz/packages/buldoz-core" }]
+requires-dist = [{ name = "buldoz-core", editable = "../buldoz-python/packages/buldoz-core" }]
 
 [[package]]
 name = "buldoz-aws"
@@ -84,9 +84,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "botocore", specifier = ">=1.44" },
-    { name = "buldoz-core", editable = "../buldoz/packages/buldoz-core" },
+    { name = "buldoz-core", editable = "../buldoz-python/packages/buldoz-core" },
     { name = "buldoz-fake", editable = "../buldoz/packages/buldoz-fake" },
-    { name = "buldoz-plugin", editable = "../buldoz/packages/buldoz-plugin" },
+    { name = "buldoz-plugin", editable = "../buldoz-python/packages/buldoz-plugin" },
     { name = "jmespath", specifier = ">=1.0" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "pyyaml", specifier = ">=6.0" },
@@ -120,13 +120,13 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "buldoz", editable = "../buldoz/packages/buldoz-frontend" },
+    { name = "buldoz", editable = "../buldoz-python/packages/buldoz-frontend" },
     { name = "buldoz-aws", editable = "packages/buldoz-aws" },
-    { name = "buldoz-core", editable = "../buldoz/packages/buldoz-core" },
+    { name = "buldoz-core", editable = "../buldoz-python/packages/buldoz-core" },
     { name = "buldoz-engine", editable = "../buldoz/packages/buldoz-engine" },
     { name = "buldoz-fake", editable = "../buldoz/packages/buldoz-fake" },
     { name = "buldoz-faultproxy", editable = "packages/buldoz-faultproxy" },
-    { name = "buldoz-plugin", editable = "../buldoz/packages/buldoz-plugin" },
+    { name = "buldoz-plugin", editable = "../buldoz-python/packages/buldoz-plugin" },
     { name = "buldoz-registry", editable = "../buldoz/packages/buldoz-registry" },
     { name = "buldoz-store", editable = "../buldoz/packages/buldoz-store" },
     { name = "hypothesis", specifier = ">=6.120" },
@@ -137,7 +137,7 @@ dev = [
 [[package]]
 name = "buldoz-core"
 version = "0.1.0"
-source = { editable = "../buldoz/packages/buldoz-core" }
+source = { editable = "../buldoz-python/packages/buldoz-core" }
 dependencies = [
     { name = "jsonschema" },
     { name = "referencing" },
@@ -164,8 +164,8 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "buldoz-core", editable = "../buldoz/packages/buldoz-core" },
-    { name = "buldoz-plugin", editable = "../buldoz/packages/buldoz-plugin" },
+    { name = "buldoz-core", editable = "../buldoz-python/packages/buldoz-core" },
+    { name = "buldoz-plugin", editable = "../buldoz-python/packages/buldoz-plugin" },
     { name = "buldoz-store", editable = "../buldoz/packages/buldoz-store" },
     { name = "cel-expr-python", specifier = ">=0.1.4" },
     { name = "cryptography", specifier = ">=44" },
@@ -184,8 +184,8 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "buldoz-core", editable = "../buldoz/packages/buldoz-core" },
-    { name = "buldoz-plugin", editable = "../buldoz/packages/buldoz-plugin" },
+    { name = "buldoz-core", editable = "../buldoz-python/packages/buldoz-core" },
+    { name = "buldoz-plugin", editable = "../buldoz-python/packages/buldoz-plugin" },
     { name = "jsonschema", specifier = ">=4.23" },
 ]
 
@@ -197,7 +197,7 @@ source = { editable = "packages/buldoz-faultproxy" }
 [[package]]
 name = "buldoz-plugin"
 version = "0.1.0"
-source = { editable = "../buldoz/packages/buldoz-plugin" }
+source = { editable = "../buldoz-python/packages/buldoz-plugin" }
 dependencies = [
     { name = "cryptography" },
     { name = "grpcio" },
@@ -227,7 +227,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "buldoz-core", editable = "../buldoz/packages/buldoz-core" },
+    { name = "buldoz-core", editable = "../buldoz-python/packages/buldoz-core" },
     { name = "buldoz-engine", editable = "../buldoz/packages/buldoz-engine" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
@@ -244,7 +244,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "boto3", specifier = ">=1.35.36" },
-    { name = "buldoz-core", editable = "../buldoz/packages/buldoz-core" },
+    { name = "buldoz-core", editable = "../buldoz-python/packages/buldoz-core" },
 ]
 
 [[package]]

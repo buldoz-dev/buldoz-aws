@@ -11,16 +11,18 @@ package = false
 members = ["packages/*"]
 
 # The engine repository is checked out next to this one (../buldoz), at the
-# commit pinned in BULDOZ_REV for CI (README § Development).
+# commit pinned in BULDOZ_REV for CI, and the Python packages repository
+# (../buldoz-python) at the commit that engine commit pins in its
+# BULDOZ_PYTHON_REV (README § Development).
 [tool.uv.sources]
 buldoz-aws = { workspace = true }
 buldoz-faultproxy = { workspace = true }
-buldoz = { path = "../buldoz/packages/buldoz-frontend", editable = true }
-buldoz-core = { path = "../buldoz/packages/buldoz-core", editable = true }
+buldoz = { path = "../buldoz-python/packages/buldoz-frontend", editable = true }
+buldoz-core = { path = "../buldoz-python/packages/buldoz-core", editable = true }
+buldoz-plugin = { path = "../buldoz-python/packages/buldoz-plugin", editable = true }
 buldoz-engine = { path = "../buldoz/packages/buldoz-engine", editable = true }
 buldoz-store = { path = "../buldoz/packages/buldoz-store", editable = true }
 buldoz-fake = { path = "../buldoz/packages/buldoz-fake", editable = true }
-buldoz-plugin = { path = "../buldoz/packages/buldoz-plugin", editable = true }
 buldoz-registry = { path = "../buldoz/packages/buldoz-registry", editable = true }
 
 [dependency-groups]

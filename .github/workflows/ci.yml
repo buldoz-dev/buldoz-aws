@@ -37,6 +37,18 @@ jobs:
           ssh-key: ${{ secrets.BULDOZ_DEPLOY_KEY }}
           path: buldoz
 
+      # The Python packages (buldoz-dev/buldoz-python, private: its read-only
+      # deploy key), at the commit the engine commit pins in BULDOZ_PYTHON_REV.
+      - name: Choose the buldoz-python commit
+        id: python
+        run: echo "rev=$(tr -d '[:space:]' < buldoz/BULDOZ_PYTHON_REV)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: buldoz-dev/buldoz-python
+          ref: ${{ steps.python.outputs.rev }}
+          ssh-key: ${{ secrets.BULDOZ_PYTHON_DEPLOY_KEY }}
+          path: buldoz-python
+
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
