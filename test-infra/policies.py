@@ -125,6 +125,8 @@ SECRETS_UNDER_TEST = [  # containers only: never a secret value (no Get/PutSecre
     "secretsmanager:CreateSecret", "secretsmanager:UpdateSecret", "secretsmanager:DeleteSecret",
     "secretsmanager:DescribeSecret", "secretsmanager:TagResource", "secretsmanager:UntagResource",
 ]
+# sweep.py: the nightly project's builds still running (their stores are not swept)
+OWN_BUILDS = ["codebuild:ListBuildsForProject", "codebuild:BatchGetBuilds"]
 PROJECTS_UNDER_TEST = ["codebuild:CreateProject", "codebuild:UpdateProject", "codebuild:DeleteProject"]
 SCHEDULES_UNDER_TEST = ["scheduler:CreateSchedule", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule"]
 BUDGETS_UNDER_TEST = ["budgets:ModifyBudget", "budgets:TagResource", "budgets:UntagResource"]
@@ -164,6 +166,8 @@ def runner_policy(*, account: str, region: str, secret_arn: str, log_group: str,
              "Resource": secret_arn},  # the bootstrap's output, random suffix included
             {"Sid": "OwnLogs", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
              "Resource": f"arn:aws:logs:{region}:{account}:log-group:{log_group}:*"},
+            {"Sid": "OwnBuilds", "Effect": "Allow", "Action": OWN_BUILDS,
+             "Resource": f"arn:aws:codebuild:{region}:{account}:project/{NIGHTLY_PROJECT}"},
             {"Sid": "NoEscalation", "Effect": "Deny", "Resource": "*", "Action": ESCALATION},
             # repeats the ceiling's EveryNewRoleBounded (conformance: BULDOZ_TEST_ROLE_BOUNDARY)
             {"Sid": "TestRolesBounded", "Effect": "Deny", "Resource": "*", "Action": "iam:CreateRole",

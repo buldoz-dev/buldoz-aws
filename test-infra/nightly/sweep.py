@@ -1,10 +1,15 @@
 """Nightly sweep (docs/plan/m4-real-aws.md § Sweep): destroy whatever the
 real-AWS tests left behind, found through Buldoz's own ownership markers.
 
-Every real-AWS test store carries one store id (``BULDOZ_TEST_STORE_ID``,
-default ``buldoznightlytests22222222``), so every object a test created is tagged
-``buldoz:managed-by=<that id>`` and ``buldoz:stack=<the test's stack>``.
-For each stack found:
+Every real-AWS test store of a run carries one store id
+(``BULDOZ_TEST_STORE_ID``: the buildspec derives it from the build id,
+``store_id_for``; default ``buldoznightlytests22222222``, the one id of the runs
+before 12-18), so every object a test created is tagged
+``buldoz:managed-by=<that id>`` and ``buldoz:stack=<the test's stack>``. The
+sweep takes this run's store, and the stores of the project's other builds
+once they are over (``--project``, ``finished_runs``): two runs may overlap,
+neither sweeps what the other is still using, and a run cut by its timeout is
+swept by the next. For each stack found (``--jobs`` at a time):
 
 1. a throwaway project (``buldoz.toml`` + a program declaring only the AWS
    backend) and a SQLite store initialised under the test store id;
@@ -39,7 +44,8 @@ set in CodeBuild: janitor.py runs next, until ``RESERVE``), else
 Usage::
 
     python sweep.py --account 123456789012 --region eu-north-1 [--bdz bdz] [--out sweep.json] \
-        [--budget-seconds N]
+        [--budget-seconds N] [--jobs N] [--project buldoz-nightly-aws] [--store-id ID]
+    python sweep.py --store-id-for "$CODEBUILD_BUILD_ID"   # the run's store id
 
 Uses the ambient AWS credentials (and ``AWS_ENDPOINT_URL`` when set: Floci).
 """
@@ -47,6 +53,8 @@ Uses the ambient AWS credentials (and ``AWS_ENDPOINT_URL`` when set: Floci).
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import os
 import subprocess
@@ -54,10 +62,15 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 MANAGED_BY = "buldoz:managed-by"
+# every nightly run's store id starts so (store_id_for), the store of the runs
+# before 12-18 (buldoznightlytests22222222) included
+RUN_PREFIX = "buldoznightly"
+LEGACY_STORE_ID = "buldoznightlytests22222222"
 STACK = "buldoz:stack"
 ROLE_PATH = "/buldoz-test/"
 # test-infra's own roles share the path; they are never a test stack (and the
@@ -67,6 +80,9 @@ STACK_TIMEOUT = 1800.0  # one bdz command of one stack, at most
 RESERVE = 300.0  # left for report.py (and the build's own teardown) before the build's timeout
 JANITOR_RESERVE = 600.0  # left for janitor.py, which runs after the sweep (and spends up to RESERVE)
 DEFAULT_BUDGET = 1800.0  # outside CodeBuild, or without its timeout
+# stacks swept at a time (main); each runs bdz and a provider process, mostly waiting
+# on AWS (12-17: 6 stacks of ~3 min each left to the next night by the budget)
+JOBS = 4
 
 PROGRAM = '''from buldoz import Config
 from buldoz.providers import aws
@@ -104,17 +120,26 @@ def _error(errors: list[dict[str, str]], call: str, exc: Exception, resource: st
     errors.append({"call": call, "resource": resource, "code": code, "message": str(exc)[:500]})
 
 
-def discover(tagging: Any, iam: Any, store_id: str,
-             errors: list[dict[str, str]] | None = None) -> dict[str, list[str]]:
-    """``{stack: [arn, …]}`` of every object marked as managed by ``store_id``:
-    regional objects through the Resource Groups Tagging API, IAM roles (global,
-    not in the regional API) under the test role path. A failed call is
-    appended to ``errors`` (a list that ends early, a role skipped), never raised."""
-    errors = [] if errors is None else errors
-    found: dict[str, list[str]] = {}
+def store_id_for(build_id: str) -> str:
+    """The store id of one nightly build (``BULDOZ_TEST_STORE_ID``, set by the
+    buildspec from ``CODEBUILD_BUILD_ID``): ``RUN_PREFIX`` + 13 base32
+    characters of the build id's SHA-256, 26 of a-z/2-7 as the engine wants. Each
+    run tags its objects with its own id, so two runs never sweep each other's."""
+    digest = base64.b32encode(hashlib.sha256(build_id.encode()).digest()).decode().lower()
+    return (RUN_PREFIX + digest)[:26]
+
+
+def _discover(tagging: Any, iam: Any, accept: Callable[[str], bool], values: list[str] | None,
+              errors: list[dict[str, str]]) -> dict[tuple[str, str], list[str]]:
+    """``{(store id, stack): [arn, …]}`` of every object whose managed-by marker
+    ``accept`` takes: regional objects through the Resource Groups Tagging API
+    (filtered on ``values`` there when given), IAM roles (global, not in the
+    regional API) under the test role path. A failed call is appended to
+    ``errors`` (a list that ends early, a role skipped), never raised."""
+    found: dict[tuple[str, str], list[str]] = {}
     token = ""
     while True:
-        kwargs: dict[str, Any] = {"TagFilters": [{"Key": MANAGED_BY, "Values": [store_id]}]}
+        kwargs: dict[str, Any] = {"TagFilters": [{"Key": MANAGED_BY, **({"Values": values} if values else {})}]}
         if token:
             kwargs["PaginationToken"] = token
         try:
@@ -123,9 +148,9 @@ def discover(tagging: Any, iam: Any, store_id: str,
             _error(errors, "tag:GetResources", exc)
             break
         for item in page.get("ResourceTagMappingList", []):
-            stack = _tags(item.get("Tags", [])).get(STACK)
-            if stack:
-                found.setdefault(stack, []).append(item["ResourceARN"])
+            tags = _tags(item.get("Tags", []))
+            if tags.get(STACK) and accept(tags.get(MANAGED_BY, "")):
+                found.setdefault((tags[MANAGED_BY], tags[STACK]), []).append(item["ResourceARN"])
         token = page.get("PaginationToken") or ""
         if not token:
             break
@@ -147,12 +172,47 @@ def discover(tagging: Any, iam: Any, store_id: str,
             except Exception as exc:  # noqa: BLE001
                 _error(errors, "iam:ListRoleTags", exc, role["RoleName"])
                 continue
-            if tags.get(MANAGED_BY) == store_id and tags.get(STACK):
-                found.setdefault(tags[STACK], []).append(role["Arn"])
+            if tags.get(STACK) and accept(tags.get(MANAGED_BY, "")):
+                found.setdefault((tags[MANAGED_BY], tags[STACK]), []).append(role["Arn"])
         marker = page.get("Marker") or ""
         if not page.get("IsTruncated"):
             break
-    return {stack: sorted(arns) for stack, arns in sorted(found.items())}
+    return {key: sorted(arns) for key, arns in sorted(found.items())}
+
+
+def discover(tagging: Any, iam: Any, store_id: str,
+             errors: list[dict[str, str]] | None = None) -> dict[str, list[str]]:
+    """``{stack: [arn, …]}`` of every object marked as managed by ``store_id``
+    (``_discover``: a failed call is appended to ``errors``, never raised)."""
+    found = _discover(tagging, iam, lambda s: s == store_id, [store_id], [] if errors is None else errors)
+    return {stack: arns for (_, stack), arns in found.items()}
+
+
+# store id -> True when its objects may be swept (its run is over)
+Finished = Callable[[str], bool]
+
+
+def running_stores(codebuild: Any, project: str, errors: list[dict[str, str]], recent: int = 25) -> set[str] | None:
+    """The store ids of ``project``'s builds still ``IN_PROGRESS`` among its
+    ``recent`` latest (newest first: an unfinished build is among them, the
+    project's timeout is 90 min); None when the calls fail (recorded)."""
+    try:
+        ids = codebuild.list_builds_for_project(projectName=project, sortOrder="DESCENDING").get("ids", [])[:recent]
+        builds = codebuild.batch_get_builds(ids=ids).get("builds", []) if ids else []
+    except Exception as exc:  # noqa: BLE001 - recorded: the caller decides what an unknown means
+        _error(errors, "codebuild:BatchGetBuilds", exc, project)
+        return None
+    return {store_id_for(b["id"]) for b in builds if b.get("buildStatus") == "IN_PROGRESS"}
+
+
+def finished_runs(codebuild: Any, project: str, errors: list[dict[str, str]]) -> Finished:
+    """``Finished`` for the stores of ``project``'s builds: a store is finished
+    unless its build is still running (``running_stores``). Unknown (a failed
+    call): every other store is unfinished, only this run's objects are swept."""
+    running = running_stores(codebuild, project, errors)
+    if running is None:
+        return lambda store_id: False
+    return lambda store_id: store_id not in running
 
 
 # (command, cwd, timeout in seconds) -> the finished process
@@ -283,38 +343,82 @@ def sweep_stack(stack: str, *, store_id: str, account: str, region: str, bundle:
     return out
 
 
+def _label(store: str, stack: str, own: str) -> str:
+    """A stack's name in the report: bare for this run's store, else ``<store>/<stack>``."""
+    return stack if store == own else f"{store}/{stack}"
+
+
 def sweep(*, tagging: Any, iam: Any, store_id: str, account: str, region: str, bundle: str, bdz: list[str],
           run: Runner = _run, workdir: Path | None = None, budget: float | None = None,
           clock: Clock = time.monotonic, delete: Deleter | None = None,
-          deleting: Callable[[list[dict[str, str]]], Deleting] | None = None) -> dict[str, Any]:
+          deleting: Callable[[list[dict[str, str]]], Deleting] | None = None,
+          finished: Callable[[list[dict[str, str]]], Finished] | None = None, jobs: int = 1) -> dict[str, Any]:
     """Discover, sweep each stack while ``budget`` seconds (None: no limit) are
-    not spent, list again. ``pending``: what the stacks the budget did not
-    reach (or cut) still hold; ``left``: what the swept stacks still hold;
-    ``deleting``: objects already being deleted (``deleting(errors)`` tells
-    them; default: none), neither swept nor left over."""
+    not spent, ``jobs`` stacks at a time, list again. ``pending``: what the
+    stacks the budget did not reach (or cut) still hold; ``left``: what the
+    swept stacks still hold; ``deleting``: objects already being deleted
+    (``deleting(errors)`` tells them; default: none), neither swept nor left over.
+
+    The stores swept: ``store_id`` (this run's), and with ``finished`` every
+    other nightly store (``RUN_PREFIX``) whose run ``finished(errors)`` says is
+    over (``finished_runs``: not an ``IN_PROGRESS`` build); a store whose run
+    is still going is left alone (``running`` in the report). This run's stacks
+    go first. Report keys: ``_label``."""
     deadline = None if budget is None else clock() + budget
     errors: list[dict[str, str]] = []
     going = deleting(errors) if deleting is not None else (lambda arn: False)
-    found, already = _split(discover(tagging, iam, store_id, errors), going)
+    over = finished(errors) if finished is not None else None
+    running: set[str] = set()
+
+    def accept(store: str) -> bool:
+        if store == store_id:
+            return True
+        if over is None or not store.startswith(RUN_PREFIX):
+            return False
+        if over(store):
+            return True
+        running.add(store)
+        return False
+
+    def listed() -> dict[str, list[str]]:
+        values = None if over is not None else [store_id]  # all stores: filtered by accept
+        found = _discover(tagging, iam, accept, values, errors)
+        stacks[:] = sorted(set(stacks) | set(found), key=lambda k: (k[0] != store_id, k))
+        return {_label(store, stack, store_id): arns for (store, stack), arns in found.items()}
+
+    stacks: list[tuple[str, str]] = []
+    found, already = _split(listed(), going)
+    todo = [(store, stack) for store, stack in stacks if _label(store, stack, store_id) in found]
     report: dict[str, Any] = {"store_id": store_id, "found": found, "stacks": [], "errors": errors,
-                              "budget_seconds": budget}
+                              "budget_seconds": budget, "jobs": jobs}
     pending: list[str] = []
     with tempfile.TemporaryDirectory(prefix="bdz-sweep-") as tmp:
         base = workdir or Path(tmp)
-        for stack in found:
+
+        def one(store: str, stack: str) -> dict[str, Any] | None:
             if deadline is not None and clock() >= deadline:
-                pending.append(stack)
-                continue
-            report["stacks"].append(sweep_stack(stack, store_id=store_id, account=account, region=region,
-                                                bundle=bundle, bdz=bdz, workdir=base, run=run, deadline=deadline,
-                                                clock=clock, delete=delete))
-            if report["stacks"][-1].get("budget_spent"):
-                pending.append(stack)
-    remaining, going_now = _split(discover(tagging, iam, store_id, errors), going) if found else ({}, {})
+                return None  # not started: pending
+            out = sweep_stack(stack, store_id=store, account=account, region=region, bundle=bundle, bdz=bdz,
+                              workdir=base if store == store_id else base / store, run=run, deadline=deadline,
+                              clock=clock, delete=delete)
+            out["stack"] = _label(store, stack, store_id)
+            return out
+
+        # one stack per worker; with jobs=1 in order, each started only while the budget lasts
+        with ThreadPoolExecutor(max_workers=max(1, jobs), thread_name_prefix="sweep") as pool:
+            futures = [(store, stack, pool.submit(one, store, stack)) for store, stack in todo]
+            for store, stack, future in futures:
+                out = future.result()
+                if out is None or out.get("budget_spent"):
+                    pending.append(_label(store, stack, store_id))
+                if out is not None:
+                    report["stacks"].append(out)
+    remaining, going_now = _split(listed(), going) if found else ({}, {})
     report["pending"] = {stack: arns for stack, arns in remaining.items() if stack in pending}
     report["left"] = {stack: arns for stack, arns in remaining.items() if stack not in pending}
     report["deleting"] = {stack: sorted(set(already.get(stack, [])) | set(going_now.get(stack, [])))
                           for stack in sorted(set(already) | set(going_now))}
+    report["running"] = sorted(running)  # other runs still going: their objects are theirs
     return report
 
 
@@ -377,11 +481,28 @@ def _clients(region: str) -> tuple[Any, Any]:
         session.create_client("iam", region_name=region)
 
 
+def codebuild_client(region: str) -> Any:
+    import botocore.session
+
+    return botocore.session.Session().create_client("codebuild", region_name=region)
+
+
+def _finished(region: str, project: str) -> Callable[[list[dict[str, str]]], Finished]:
+    return lambda errors: finished_runs(codebuild_client(region), project, errors)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--account", required=True)
-    parser.add_argument("--region", default=os.environ.get("AWS_REGION"), required=not os.environ.get("AWS_REGION"))
-    parser.add_argument("--store-id", default=os.environ.get("BULDOZ_TEST_STORE_ID", "buldoznightlytests22222222"))
+    parser.add_argument("--account")
+    parser.add_argument("--region", default=os.environ.get("AWS_REGION"))
+    parser.add_argument("--store-id", default=os.environ.get("BULDOZ_TEST_STORE_ID", LEGACY_STORE_ID),
+                        help="this run's store id (default: BULDOZ_TEST_STORE_ID)")
+    parser.add_argument("--store-id-for", metavar="BUILD_ID",
+                        help="print the store id of this CodeBuild build id (store_id_for) and exit")
+    parser.add_argument("--project", default=os.environ.get("CODEBUILD_BUILD_ID", "").partition(":")[0] or None,
+                        help="also sweep the stores of this CodeBuild project's finished builds "
+                             "(default: the project of CODEBUILD_BUILD_ID; none: this run's store only)")
+    parser.add_argument("--jobs", type=int, default=JOBS, help=f"stacks swept at a time (default {JOBS})")
     parser.add_argument("--bdz", default="bdz", help="the bdz command (split on spaces)")
     parser.add_argument("--bundle", help="AWS registry bundle (default: the installed buldoz_aws one)")
     parser.add_argument("--out", help="write the JSON report here (default stdout)")
@@ -389,6 +510,11 @@ def main(argv: list[str] | None = None) -> int:
                         help=f"stop starting stacks after this long (default: {RESERVE + JANITOR_RESERVE:.0f} s "
                              f"before the CodeBuild build's timeout, else {DEFAULT_BUDGET:.0f} s)")
     args = parser.parse_args(argv)
+    if args.store_id_for:
+        print(store_id_for(args.store_id_for))
+        return 0
+    if not args.account or not args.region:
+        parser.error("--account and --region (or AWS_REGION) are required")
     budget = args.budget_seconds if args.budget_seconds is not None \
         else default_budget(os.environ, time.time(), reserve=RESERVE + JANITOR_RESERVE)
     bundle = args.bundle
@@ -399,7 +525,8 @@ def main(argv: list[str] | None = None) -> int:
     tagging, iam = _clients(args.region)
     report = sweep(tagging=tagging, iam=iam, store_id=args.store_id, account=args.account, region=args.region,
                    bundle=bundle, bdz=args.bdz.split(), budget=budget, delete=provider_delete(bundle, args.region),
-                   deleting=_deleting(args.region))
+                   deleting=_deleting(args.region), jobs=args.jobs,
+                   finished=_finished(args.region, args.project) if args.project else None)
     text = json.dumps(report, indent=2, sort_keys=True)
     if args.out:
         Path(args.out).write_text(text + "\n", "utf-8")

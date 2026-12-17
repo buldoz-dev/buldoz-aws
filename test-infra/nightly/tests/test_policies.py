@@ -75,6 +75,13 @@ def test_test_roles_get_permissions_from_test_policies_only():
         "codebuild.amazonaws.com", "scheduler.amazonaws.com"]}}
 
 
+def test_the_sweep_reads_the_nightly_projects_builds_only():
+    """sweep.py: which runs are still going (their stores are not swept)."""
+    own = {s["Sid"]: s for s in doc()["Statement"]}["OwnBuilds"]
+    assert own["Action"] == ["codebuild:ListBuildsForProject", "codebuild:BatchGetBuilds"]
+    assert own["Resource"] == f"arn:aws:codebuild:{REGION}:{ACCOUNT}:project/buldoz-nightly-aws"
+
+
 def test_infra_types_only_on_prefixed_names_and_never_a_secret_value():
     by_sid = {s["Sid"]: s for s in doc()["Statement"]}
     for sid in ("LogGroupsUnderTest", "SecretsUnderTest", "ProjectsUnderTest", "SchedulesUnderTest",

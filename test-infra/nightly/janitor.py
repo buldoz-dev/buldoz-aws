@@ -86,6 +86,7 @@ RELEASES = "https://github.com/ekristen/aws-nuke/releases/download"
 
 BOOTSTRAP = "buldoz-bootstrap"  # name prefix of every bootstrap resource, and its stack (bootstrap.cfn.yaml)
 TEST_INFRA_STACK = "test-infra"  # the Buldoz stack (main.py), tag buldoz:stack
+MANAGED_BY = "buldoz:managed-by"
 TEST_INFRA_STORE = "m2gza2chktjdn7z6vmuvdztsad"  # its store id, tag buldoz:managed-by (deploy/deploy.py STORE_ID)
 # aws-nuke refuses a config without a blocklist. No real account has this id; the guard
 # that matters is that ``accounts`` names the test account alone.
@@ -172,11 +173,21 @@ def protected_filters() -> dict[str, list[dict[str, Any]]]:
     return out
 
 
-def nuke_config(account: str, region: str, endpoint: str | None = None) -> dict[str, Any]:
+def running_filters(stores: Iterable[str]) -> list[dict[str, Any]]:
+    """Keep the objects of the nightly runs still going (``stores``: their store
+    ids, sweep.running_stores): two runs may overlap, and the janitor of one
+    must not delete what the other is testing."""
+    return [_keep(f"tag:{prefix}{MANAGED_BY}", store) for store in sorted(stores) for prefix in ("", "role:")]
+
+
+def nuke_config(account: str, region: str, endpoint: str | None = None,
+                running: Iterable[str] = ()) -> dict[str, Any]:
     """aws-nuke's configuration (JSON, which its YAML parser reads): this account
-    only, the test region and global IAM, ``TYPES``, the scope and the allowlist.
+    only, the test region and global IAM, ``TYPES``, the scope and the allowlist
+    (and the objects of the ``running`` stores: ``running_filters``).
     ``endpoint``: every service on one local emulator (Floci), region only."""
     filters = protected_filters()
+    filters["__global__"] += running_filters(running)
     for t, more in scope_filters().items():
         filters.setdefault(t, []).extend(more)
     config: dict[str, Any] = {
@@ -347,9 +358,13 @@ GUARD_WORDS = [BOOTSTRAP, policies.INFRA, TEST_INFRA_STORE, "cf-templates-", *AC
                *ACCOUNT_ROLE_PREFIXES]
 
 
-def guard(item: Mapping[str, Any]) -> str | None:
-    """Why ``item`` (a would-remove object of ``parse``) must not be deleted, or None."""
+def guard(item: Mapping[str, Any], running: Iterable[str] = ()) -> str | None:
+    """Why ``item`` (a would-remove object of ``parse``) must not be deleted, or
+    None. ``running``: the store ids of the nightly runs still going."""
     props: Mapping[str, str] = item.get("props") or {}
+    for prefix in ("tag:", "tag:role:"):
+        if props.get(prefix + MANAGED_BY) in set(running):
+            return f"an object of a run still going (store {props[prefix + MANAGED_BY]})"
     for text in [item["name"], *props.values()]:
         for word in GUARD_WORDS:
             if word in str(text):
@@ -377,12 +392,14 @@ def guard(item: Mapping[str, Any]) -> str | None:
 
 def janitor(*, account: str, region: str, work: Path, nuke: Callable[[Path], Path], run: Runner | None = None,
             budget: float | None = None, clock: Clock = time.monotonic, endpoint: str | None = None,
-            dry_run_only: bool = False) -> dict[str, Any]:
+            dry_run_only: bool = False, running: Iterable[str] = ()) -> dict[str, Any]:
     """Dry run, guard, real run. ``nuke(work)`` returns the binary (``fetch``, or a
-    given one). Never raises: a failure is in the report (``errors``)."""
+    given one). ``running``: store ids of other nightly runs still going, whose
+    objects are kept. Never raises: a failure is in the report (``errors``)."""
     run = run or _run
+    running = sorted(running)
     report: dict[str, Any] = {"version": pinned()["version"], "budget_seconds": budget, "removed": {},
-                              "failed": [], "unfinished": {}, "errors": [], "warnings": []}
+                              "failed": [], "unfinished": {}, "errors": [], "warnings": [], "running": running}
     start = clock()
     if budget is not None and budget < MIN_BUDGET:
         report["skipped"] = f"time budget spent ({max(budget, 0):.0f} s left)"
@@ -395,7 +412,7 @@ def janitor(*, account: str, region: str, work: Path, nuke: Callable[[Path], Pat
         work.mkdir(parents=True, exist_ok=True)
         binary = str(nuke(work))
         config = work / "nuke-config.json"
-        config.write_text(json.dumps(nuke_config(account, region, endpoint), indent=1) + "\n", "utf-8")
+        config.write_text(json.dumps(nuke_config(account, region, endpoint, running), indent=1) + "\n", "utf-8")
 
         code, output = run(command(binary, config, region, real=False), left())
         listing = parse(output)
@@ -410,7 +427,7 @@ def janitor(*, account: str, region: str, work: Path, nuke: Callable[[Path], Pat
             report["errors"].append(f"aws-nuke dry run: exit {code}")
             return report
         doomed = [i for i in listing["items"] if i["state"] in REMOVE]
-        refused = [f"{i['type']} {i['name']}: {why}" for i in doomed if (why := guard(i))]
+        refused = [f"{i['type']} {i['name']}: {why}" for i in doomed if (why := guard(i, running))]
         if refused:
             report["errors"] += [f"guard: refusing the run, the dry run would remove {r}" for r in refused]
             return report
@@ -501,7 +518,18 @@ def main(argv: list[str] | None = None) -> int:
                              f"timeout, else {sweep.DEFAULT_BUDGET:.0f} s)")
     parser.add_argument("--dry-run-only", action="store_true", help="list, delete nothing")
     parser.add_argument("--endpoint", help="a local emulator (Floci) for every service: tests only")
+    parser.add_argument("--store-id", default=os.environ.get("BULDOZ_TEST_STORE_ID", sweep.LEGACY_STORE_ID),
+                        help="this run's store id (default: BULDOZ_TEST_STORE_ID): its objects go")
+    parser.add_argument("--project", default=os.environ.get("CODEBUILD_BUILD_ID", "").partition(":")[0] or None,
+                        help="keep the objects of this CodeBuild project's other builds still running "
+                             "(default: the project of CODEBUILD_BUILD_ID)")
     args = parser.parse_args(argv)
+    errors: list[dict[str, str]] = []
+    running: set[str] = set()
+    if args.project:
+        # unknown (a failed call): red, and the run goes on as if no other run were going
+        running = (sweep.running_stores(sweep.codebuild_client(args.region), args.project, errors) or set()) \
+            - {args.store_id}
     budget = args.budget_seconds if args.budget_seconds is not None else sweep.default_budget(os.environ, time.time())
 
     def nuke(work: Path) -> Path:
@@ -509,7 +537,8 @@ def main(argv: list[str] | None = None) -> int:
 
     with tempfile.TemporaryDirectory(prefix="bdz-janitor-") as tmp:
         report = janitor(account=args.account, region=args.region, work=args.work or Path(tmp), nuke=nuke,
-                         budget=budget, endpoint=args.endpoint, dry_run_only=args.dry_run_only)
+                         budget=budget, endpoint=args.endpoint, dry_run_only=args.dry_run_only, running=running)
+    report["errors"] += [f"{e['call']} {e['resource']}: {e['code']}: {e['message']}" for e in errors]
     text = json.dumps(report, indent=2, sort_keys=True)
     if args.out:
         Path(args.out).write_text(text + "\n", "utf-8")

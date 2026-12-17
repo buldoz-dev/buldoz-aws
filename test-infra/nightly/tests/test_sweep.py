@@ -191,11 +191,120 @@ def test_main_reports_pending_stacks_without_failing(tmp_path, monkeypatch):
     monkeypatch.setattr(sweep, "_clients", lambda region: (tagging, iam))
     monkeypatch.setattr(sweep, "_run", clock.run)
     out = tmp_path / "sweep.json"
+    monkeypatch.delenv("CODEBUILD_BUILD_ID", raising=False)
     code = sweep.main(["--account", "000000000000", "--region", "eu-west-3", "--bundle", "/b",
-                       "--budget-seconds", "0", "--out", str(out)])
+                       "--budget-seconds", "0", "--out", str(out), "--store-id", STORE])
     data = json.loads(out.read_text())
     assert data["stacks"] == [] and sorted(data["pending"]) == ["net-0", "net-1"]
     assert code == 0  # pending is the next night's sweep, not a failure
+
+
+# --------------------------------------------------------------------------- one store per run, in parallel
+
+
+def test_each_build_has_its_own_store_id(capsys):
+    a = sweep.store_id_for("buldoz-nightly-aws:8e1078ee-4af2-43b7-9b83-c46429474a79")
+    b = sweep.store_id_for("buldoz-nightly-aws:00000000-4af2-43b7-9b83-c46429474a79")
+    for store in (a, b):  # the engine's `state init --store-id`: 26 of a-z, 2-7
+        assert len(store) == 26 and set(store) <= set("abcdefghijklmnopqrstuvwxyz234567"), store
+        assert store.startswith(sweep.RUN_PREFIX)
+    assert a != b and a == sweep.store_id_for("buldoz-nightly-aws:8e1078ee-4af2-43b7-9b83-c46429474a79")
+    assert sweep.LEGACY_STORE_ID.startswith(sweep.RUN_PREFIX)  # the runs before 12-18: swept as finished
+    assert sweep.main(["--store-id-for", "buldoz-nightly-aws:8e1078ee-4af2-43b7-9b83-c46429474a79"]) == 0
+    assert capsys.readouterr().out.strip() == a
+
+
+class FakeCodeBuild:
+    def __init__(self, builds, fail=False):
+        self.builds, self.fail = builds, fail
+
+    def list_builds_for_project(self, projectName, sortOrder):  # noqa: N803 - botocore names
+        assert (projectName, sortOrder) == ("buldoz-nightly-aws", "DESCENDING")
+        if self.fail:
+            from botocore.exceptions import ClientError
+
+            raise ClientError({"Error": {"Code": "AccessDeniedException", "Message": "no"}}, "ListBuildsForProject")
+        return {"ids": [b["id"] for b in self.builds]}
+
+    def batch_get_builds(self, ids):
+        return {"builds": [b for b in self.builds if b["id"] in ids]}
+
+
+RUNNING = "buldoz-nightly-aws:running"
+OTHER = sweep.store_id_for(RUNNING)
+DONE = sweep.store_id_for("buldoz-nightly-aws:done")
+OWN = sweep.store_id_for("buldoz-nightly-aws:own")
+
+
+def test_finished_runs_are_those_not_in_progress():
+    codebuild = FakeCodeBuild([{"id": RUNNING, "buildStatus": "IN_PROGRESS"},
+                               {"id": "buldoz-nightly-aws:done", "buildStatus": "FAILED"}])
+    errors = []
+    over = sweep.finished_runs(codebuild, "buldoz-nightly-aws", errors)
+    assert over(DONE) and over(sweep.LEGACY_STORE_ID) and not over(OTHER) and errors == []
+    # unknown: no other run's store is swept, the error is reported
+    over = sweep.finished_runs(FakeCodeBuild([], fail=True), "buldoz-nightly-aws", errors)
+    assert not over(DONE) and [e["code"] for e in errors] == ["AccessDeniedException"]
+
+
+def _tagged(arn, store, stack):
+    return {"ResourceARN": arn, "Tags": [{"Key": "buldoz:managed-by", "Value": store},
+                                         {"Key": "buldoz:stack", "Value": stack}]}
+
+
+def test_the_sweep_takes_its_own_store_and_finished_runs_never_a_running_one(tmp_path):
+    """Runs overlap (per-run store ids): this run's stacks, then those of runs
+    that are over (a run cut by its timeout, the single store of the runs before
+    12-18); never a run still going, nor a store that is not a nightly's."""
+    tagging = FakeTagging({"": {"ResourceTagMappingList": [
+        _tagged("arn:mine", OWN, "net-a"), _tagged("arn:old", sweep.LEGACY_STORE_ID, "kit-import"),
+        _tagged("arn:done", DONE, "net-a"), _tagged("arn:running", OTHER, "net-b"),
+        _tagged("arn:infra", "m2gza2chktjdn7z6vmuvdztsad", "test-infra")]}})
+    iam = FakeIam([{"RoleName": "w1", "Arn": "arn:role/w1"}], {"w1": {"buldoz:managed-by": DONE,
+                                                                       "buldoz:stack": "net-a"}})
+    clock = Clock(per_command=1)
+    codebuild = FakeCodeBuild([{"id": RUNNING, "buildStatus": "IN_PROGRESS"}])
+    report = sweep.sweep(tagging=tagging, iam=iam, store_id=OWN, account="000000000000", region="eu-north-1",
+                         bundle="/b", bdz=["bdz"], run=clock.run, workdir=tmp_path, clock=clock,
+                         finished=lambda errors: sweep.finished_runs(codebuild, "buldoz-nightly-aws", errors))
+    assert tagging.calls[0]["TagFilters"] == [{"Key": "buldoz:managed-by"}]  # every store, filtered here
+    assert [s["stack"] for s in report["stacks"]] == [
+        "net-a", f"{DONE}/net-a", f"{sweep.LEGACY_STORE_ID}/kit-import"]
+    assert report["found"][f"{DONE}/net-a"] == ["arn:done", "arn:role/w1"]
+    assert report["running"] == [OTHER] and "arn:running" not in json.dumps(report["found"])
+    # each store's stack is rebuilt under its own store id, in its own directory
+    assert {(c, s) for c, s, _ in clock.timeouts} >= {("net-a", "state")}
+    assert (tmp_path / DONE / "net-a" / "buldoz.toml").is_file() and (tmp_path / "net-a" / "buldoz.toml").is_file()
+
+
+def test_stacks_are_swept_in_parallel(tmp_path):
+    """12-17: 6 stacks left to the next night by the budget, ~3 min each one
+    after the other. ``jobs`` stacks at a time; the budget still holds."""
+    import threading
+    import time
+
+    lock, now, peak = threading.Lock(), [0], [0]
+
+    class Proc:
+        returncode, stdout, stderr = 0, "", ""
+
+    def run(command, cwd, timeout):
+        with lock:
+            now[0] += 1
+            peak[0] = max(peak[0], now[0])
+        time.sleep(0.05)
+        with lock:
+            now[0] -= 1
+        return Proc()
+
+    tagging, iam = _stacks(8)
+    started = time.monotonic()
+    report = sweep.sweep(tagging=tagging, iam=iam, store_id=STORE, account="000000000000", region="eu-west-3",
+                         bundle="/b", bdz=["bdz"], run=run, workdir=tmp_path, jobs=4)
+    took = time.monotonic() - started
+    assert [s["stack"] for s in report["stacks"]] == [f"net-{i}" for i in range(8)]  # in order, whatever finished first
+    assert peak[0] == 4 and took < 8 * 3 * 0.05 / 2, (peak, took)
+    assert report["jobs"] == 4 and report["running"] == []
 
 
 # --------------------------------------------------------------------------- conflicts, objects being deleted

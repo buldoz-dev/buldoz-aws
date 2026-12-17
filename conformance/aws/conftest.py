@@ -73,8 +73,9 @@ INSTANCE = {"partition": "aws", "account": ACCOUNT, "region": REGION}
 # targets exercise the same programs.
 NAME_PREFIX = "bdzt"
 ROLE_PATH = "/buldoz-test/"
-# One store id for every real-AWS test store: the nightly sweep finds leftovers by
-# their `buldoz:managed-by` marker (test-infra/nightly/sweep.py).
+# One store id for every real-AWS test store of a run (the nightly derives it from
+# its build id, so overlapping runs never share one): the nightly sweep finds
+# leftovers by their `buldoz:managed-by` marker (test-infra/nightly/sweep.py).
 REAL_STORE_ID = os.environ.get("BULDOZ_TEST_STORE_ID", "buldoznightlytests22222222")
 
 # Tests that only make sense on Floci, by node id prefix (module or module::test).
@@ -93,6 +94,32 @@ FLOCI_ONLY = {
         "records the calls through the fault proxy, which only fronts Floci (M3)",
     "test_lambda": "injects through the fault proxy (M3)",
 }
+
+# xdist (--dist loadgroup; the nightly runs the real-AWS suite with -n 4): tests
+# bound by an account quota run on one worker, one after the other. EC2: 5 VPCs
+# per region, the default VPC one of them, so concurrent network.py tests (and a
+# VPC a red night left) would hit VpcLimitExceeded. By node id prefix, as
+# FLOCI_ONLY; a test that already names its group keeps it. New tests: mark them
+# with ``quota_group("ec2-vpc")`` (or add their prefix here).
+QUOTA_GROUPS = {
+    "test_engine.py": "ec2-vpc",  # network.py
+    "test_owned_types.py": "ec2-vpc",  # network.py
+    "test_rebuild_credentials.py": "ec2-vpc",  # network.py
+}  # (the other VPC tests, test_faults and test_generic's, are Floci only: no quota)
+
+
+def quota_group(name: str) -> pytest.MarkDecorator:
+    """The xdist group of the tests sharing one quota (``QUOTA_GROUPS``)."""
+    return pytest.mark.xdist_group(f"quota-{name}")
+
+
+@pytest.hookimpl(tryfirst=True)  # before xdist reads the groups (its own modifyitems)
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        node = item.nodeid.split("conformance/aws/", 1)[-1]
+        group = next((g for prefix, g in QUOTA_GROUPS.items() if node.startswith(prefix)), None)
+        if group and item.get_closest_marker("xdist_group") is None:
+            item.add_marker(quota_group(group))
 
 
 def _require_local_endpoint() -> None:

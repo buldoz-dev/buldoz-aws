@@ -18,6 +18,7 @@ from typing import Any
 import janitor
 import policies
 import pytest
+import sweep
 import yaml
 
 ACCOUNT, REGION = "123456789012", "eu-north-1"
@@ -475,6 +476,41 @@ def test_main_writes_the_report_and_fails_on_errors(tmp_path, monkeypatch):
     code = janitor.main(["--account", ACCOUNT, "--region", REGION, "--nuke", "/bin/nuke", "--work",
                          str(tmp_path / "w"), "--budget-seconds", "900", "--out", str(out)])
     assert code == 1 and json.loads(out.read_text())["failed"][0]["name"] == "bdzt-r1"
+
+
+def test_the_objects_of_a_run_still_going_are_kept(tmp_path, monkeypatch):
+    """Runs overlap (one store id per run, sweep.store_id_for): the janitor of one
+    keeps the objects of the other while its build is IN_PROGRESS, by filter
+    and by guard; its own run's objects and finished runs' still go."""
+    other, own = sweep.store_id_for("p:other"), sweep.store_id_for("p:own")
+    queue = obj("SQSQueue", "q", QueueURL="https://sqs/bdzt-q", **{"tag:buldoz:managed-by": other})
+    attachment = obj("IAMRolePolicyAttachment", "bdzt-r -> P", RoleName="bdzt-r", RolePath=policies.ROLE_PATH,
+                     **{"tag:role:buldoz:managed-by": other})
+    mine = obj("SQSQueue", "m", QueueURL="https://sqs/bdzt-m", **{"tag:buldoz:managed-by": own})
+    filters = janitor.nuke_config(ACCOUNT, REGION, running=[other])["accounts"][ACCOUNT]["filters"]
+    assert kept(filters, queue) and kept(filters, attachment) and not kept(filters, mine)
+    assert "still going" in janitor.guard({**queue, "state": "new"}, [other])
+    assert janitor.guard({**mine, "state": "new"}, [other]) is None
+
+    class CodeBuild:
+        def list_builds_for_project(self, **kwargs):
+            return {"ids": ["p:other", "p:own", "p:done"]}
+
+        def batch_get_builds(self, ids):
+            return {"builds": [{"id": "p:other", "buildStatus": "IN_PROGRESS"},
+                               {"id": "p:own", "buildStatus": "IN_PROGRESS"},
+                               {"id": "p:done", "buildStatus": "SUCCEEDED"}]}
+
+    monkeypatch.setattr(janitor.sweep, "codebuild_client", lambda region: CodeBuild())
+    monkeypatch.setattr(janitor, "_run", FakeNuke(dry=line(msg="No resource to delete.")))
+    monkeypatch.setenv("CODEBUILD_BUILD_ID", "p:own")
+    monkeypatch.setenv("BULDOZ_TEST_STORE_ID", own)
+    out = tmp_path / "janitor.json"
+    assert janitor.main(["--account", ACCOUNT, "--region", REGION, "--nuke", "/bin/nuke", "--work",
+                         str(tmp_path / "w"), "--budget-seconds", "900", "--out", str(out)]) == 0
+    assert json.loads(out.read_text())["running"] == [other]
+    config = json.loads((tmp_path / "w" / "nuke-config.json").read_text())
+    assert janitor.running_filters([other])[0] in config["accounts"][ACCOUNT]["filters"]["__global__"]
 
 
 # ---- the pinned binary

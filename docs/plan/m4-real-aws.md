@@ -82,7 +82,7 @@ organization; the account has none.
 | switch | `BULDOZ_TEST_FLOCI_ENDPOINT` | `BULDOZ_TEST_REAL_AWS=1` + `BULDOZ_TEST_AWS_ACCOUNT` |
 | credentials | fixed test keys | ambient (the CodeBuild role) |
 | region | eu-west-3 | `BULDOZ_TEST_AWS_REGION`, default `AWS_REGION` (the account's) |
-| store id | random per test | `BULDOZ_TEST_STORE_ID`, default `buldoznightlytests22222222` |
+| store id | random per test | `BULDOZ_TEST_STORE_ID`: one per build, `buldoznightly` + 13 characters of the build id's digest (`sweep.store_id_for`, the buildspec); default `buldoznightlytests22222222` (the one id of the runs before 12-18) |
 | role boundary | none | `BULDOZ_TEST_ROLE_BOUNDARY` (required): the ceiling, on every role a test creates |
 
 Real AWS is refused unless explicitly enabled: both switches together are an
@@ -92,8 +92,10 @@ session exits with code 4). With no switch, every test is skipped.
 
 On real AWS, names carry the `bdzt` prefix, roles live under `/buldoz-test/`,
 stacks are suffixed with the run id, and every object carries
-`buldoz:managed-by=buldoznightlytests22222222`, so the sweep finds whatever a crashed test
-left. The contract kit's objects carry the same marker there (its samples the
+`buldoz:managed-by=<the build's store id>`, so the sweep finds whatever a crashed test
+left. The suite runs on 4 xdist workers (`-n 4 --dist loadgroup`; tests bound
+by an account quota share one: `QUOTA_GROUPS` in the conftest, EC2's 5 VPCs
+per region); `PYTEST_ARGS`, a StartBuild override, ends the command line. The contract kit's objects carry the same marker there (its samples the
 prefix too). Floci-only tests are skipped on real AWS ◆ (`FLOCI_ONLY` in the
 conftest, each with its reason): fault injection and the Cloud Control
 recordings (the proxy fronts Floci only; a queue through Cloud Control without
@@ -108,9 +110,13 @@ do).
 
 `sweep.py` lists the tagging API (and IAM roles under `/buldoz-test/` but
 test-infra's own `buldoz-nightly-*`, which the tagging API does not cover) for
-`buldoz:managed-by=buldoznightlytests22222222`, groups by
-`buldoz:stack`, and for each stack writes a throwaway project declaring only
-the AWS backend, runs `bdz state init --store-id buldoznightlytests22222222`,
+`buldoz:managed-by` = this build's store id, and the stores of the nightly's
+other builds once over (prefix `buldoznightly`; CodeBuild
+`ListBuildsForProject` + `BatchGetBuilds`: a store whose build is
+`IN_PROGRESS` is left alone, `running` in sweep.json; the janitor keeps its
+objects too, so two runs may overlap), groups by store and
+`buldoz:stack`, and for each stack (4 at a time) writes a throwaway project declaring only
+the AWS backend, runs `bdz state init --store-id <its store>`,
 `bdz state rebuild`, `bdz apply --destroy --yes`, then lists again. What is
 still there is reported as left over; a call that fails while listing is
 recorded (`errors`, a red night) and the sweep goes on. The sweep is Buldoz's own
