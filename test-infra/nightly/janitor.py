@@ -40,8 +40,8 @@ run). Too little left: not run, reported as pending, not red; a run cut at
 the budget: what it did not finish is reported, not red.
 
 Output: a JSON report (``--out``) read by report.py: what was removed, what
-failed (red), errors aws-nuke logged (red, but the known ceiling denials on the
-bootstrap, listed as warnings).
+failed (red), errors aws-nuke logged (red, but the ``BENIGN`` ones, listed as
+warnings: the ceiling's denials on the bootstrap, a queue just deleted).
 
 Usage::
 
@@ -444,21 +444,45 @@ def janitor(*, account: str, region: str, work: Path, nuke: Callable[[Path], Pat
     return report
 
 
+# aws-nuke error lines that are no failure (warnings in the report, not red):
+# (pattern, why). Night of 12-17: 35 of the first, 4 of the second, all harmless.
+BENIGN = [
+    # ListQueues still lists a queue for up to a minute after DeleteQueue (the same lag
+    # as after CreateQueue, buldoz-aws mapping SQS `lookup`); aws-nuke re-lists between
+    # its deletion passes, and ListQueueTags on such a queue answers NonExistentQueue
+    (re.compile(r"NonExistentQueue"), "a queue just deleted, still listed by ListQueues"),
+    # the ceiling's HandsOffTheBootstrap denies listing the bootstrap roles' policies
+    # (kept anyway); README § Ceiling: the optional change that lifts it
+    (re.compile(re.escape(BOOTSTRAP)), "a list call the ceiling denies on the bootstrap (kept anyway)"),
+]
+
+
+def benign(error: str) -> str | None:
+    """Why an aws-nuke error line is no failure, or None (it is red)."""
+    return next((why for pattern, why in BENIGN if pattern.search(error)), None)
+
+
 def _sort_errors(report: dict[str, Any], parsed: Mapping[str, Any]) -> None:
-    """aws-nuke's error lines are red, but those on the bootstrap: the ceiling
-    denies some list calls there (HandsOffTheBootstrap), harmlessly (kept anyway)."""
+    """aws-nuke's error lines are red, but the ``BENIGN`` ones (warnings)."""
     for error in parsed["errors"]:
-        (report["warnings"] if BOOTSTRAP in error else report["errors"]).append(error)
+        (report["warnings"] if benign(error) else report["errors"]).append(error)
     report["warnings"] += parsed["warnings"]
 
 
 def _log(phase: str, parsed: Mapping[str, Any]) -> None:
-    """A readable line per object on stderr (the CodeBuild log)."""
+    """A readable line per object on stderr (the CodeBuild log); a benign error
+    line as a warning with its reason, once per reason and text."""
     for item in parsed["items"]:
         print(f"janitor {phase}: {item['region']} - {item['type']} - {item['name']} - {item['msg']}"
               + (f" - {item['reason']}" if item.get("reason") else ""), file=sys.stderr)
+    seen: dict[str, int] = {}
     for error in parsed["errors"]:
-        print(f"janitor {phase}: error: {error}", file=sys.stderr)
+        seen[error] = seen.get(error, 0) + 1
+    for error, count in seen.items():
+        why = benign(error)
+        times = f" (x{count})" if count > 1 else ""
+        print(f"janitor {phase}: " + (f"warning: {error}{times} - {why}" if why else f"error: {error}{times}"),
+              file=sys.stderr)
 
 
 def failed(report: Mapping[str, Any]) -> bool:

@@ -249,6 +249,25 @@ them): the same override with `BULDOZ_NIGHTLY_FORCE` = `1`.
   `bootstrap.cfn.yaml` (keep `deploy/buildspec.yml`
   embedded verbatim), then a stack update (§ 2).
 
+### Optional ceiling change (not applied)
+
+Every night the janitor's aws-nuke logs four `AccessDenied` lines: listing
+the policies of the roles `buldoz-bootstrap-deploy` and
+`buldoz-bootstrap-reader` (`iam:ListRolePolicies`,
+`iam:ListAttachedRolePolicies`), which the ceiling's `HandsOffTheBootstrap`
+denies. They are harmless (those roles are kept anyway) and reported as
+warnings, not failures (`janitor.py` `BENIGN`). To silence them, let the
+ceiling allow those two reads, then update the stack (§ 2):
+
+```diff
+                         # AWS::IAM::Role and AWS::IAM::ManagedPolicy reads
+                         iam:GetRole, iam:ListRoleTags, iam:GetPolicy, iam:GetPolicyVersion, iam:ListPolicyTags,
+-                        iam:ListEntitiesForPolicy,
++                        iam:ListEntitiesForPolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies,
+```
+
+Reads only (the names of the bootstrap roles' policies), never a change.
+
 ## Checks
 
 ```sh

@@ -384,6 +384,22 @@ def test_a_dry_run_then_the_real_run(tmp_path):
     assert janitor.failed(report)
 
 
+def test_a_queue_just_deleted_is_no_failure(tmp_path, capsys):
+    """Night of 12-17: 35 "unable to list queue tags … NonExistentQueue" lines, the
+    queues aws-nuke had just deleted (ListQueues lists them for up to a minute):
+    warnings, logged once with their count; another error line stays red."""
+    gone = line(level="error", msg="unable to list queue tags",
+                error="AWS.SimpleQueueService.NonExistentQueue: The specified queue does not exist.")
+    clean = "\n".join(line for line in RUN.splitlines() if "failed" not in line and "error" not in line
+                      and "not json" not in line) + "\n" + item_line("IAMRole", "bdzt-r1", "finished", "removed")
+    report = run_janitor(tmp_path, FakeNuke(real="\n".join([clean, gone, gone, gone]), real_code=0), budget=900)
+    assert report["errors"] == [] and not janitor.failed(report)
+    assert sum("NonExistentQueue" in w for w in report["warnings"]) == 3
+    log = capsys.readouterr().err
+    assert log.count("NonExistentQueue") == 1 and "(x3) - a queue just deleted" in log
+    assert janitor.benign("AccessDenied: iam:ListRolePolicies on role bdzt-r1") is None
+
+
 def test_a_clean_run_is_green(tmp_path):
     clean = "\n".join(line for line in RUN.splitlines() if "failed" not in line and "error" not in line
                       and "not json" not in line) + "\n" + item_line("IAMRole", "bdzt-r1", "finished", "removed")
