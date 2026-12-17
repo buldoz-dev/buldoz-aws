@@ -187,6 +187,11 @@ properties:
   /NotificationsWithSubscribers:
     normalize:
     - set@1
+  # DescribeNotificationsForBudget leaves ThresholdType out when it is PERCENTAGE (M4
+  # night of 12-16; Terraform's AWS provider fills it the same way): a nested default
+  # (engine RG-10), so a program spelling it compares equal to the answer.
+  /NotificationsWithSubscribers/*/Notification/ThresholdType:
+    default: PERCENTAGE
   /ResourceTags:
     normalize:
     - set@1

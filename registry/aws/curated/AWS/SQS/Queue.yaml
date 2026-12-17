@@ -102,6 +102,11 @@ observe:
   - unowned_since
   tag_filter: client
   page_size: 1000
+  # Eventual consistency (02 § observe, engine EN-44/EN-45): ListQueues/ListQueueTags
+  # missed a queue right after CreateQueue (M4 night of 12-16), and SetQueueAttributes
+  # changes "can take up to 60 seconds" to show (15 min for MessageRetentionPeriod,
+  # SQS API reference).
+  lag: PT1M
 api_calls:
   observe:
   - sqs:ListQueues
