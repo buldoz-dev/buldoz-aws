@@ -187,15 +187,34 @@ def running_filters(stores: Iterable[str]) -> list[dict[str, Any]]:
     return [_keep(f"tag:{prefix}{MANAGED_BY}", store) for store in sorted(stores) for prefix in ("", "role:")]
 
 
+_RE2_SPECIAL = re.compile(r"([\\.+*?()|\[\]{}^$])")
+
+
+def only_filters(approved: Mapping[str, Iterable[str]]) -> dict[str, list[dict[str, Any]]]:
+    """For the real run: per type, keep every object but those ``approved``
+    (the dry run's would-remove list, as the guard passed it), by name. aws-nuke
+    lists again before deleting; without these, what appeared since the dry
+    run (another build's objects, code review of 12-17) would go unguarded."""
+    out: dict[str, list[dict[str, Any]]] = {}
+    for t in TYPES:
+        names = sorted(approved.get(t, []))
+        pattern = "^(?:" + "|".join(_RE2_SPECIAL.sub(r"\\\1", n) for n in names) + ")$" if names else "^$"
+        out[t] = [{"type": "regex", "value": pattern, "invert": True}]  # no property: the object's name
+    return out
+
+
 def nuke_config(account: str, region: str, endpoint: str | None = None,
-                running: Iterable[str] = ()) -> dict[str, Any]:
+                running: Iterable[str] = (), approved: Mapping[str, Iterable[str]] | None = None) -> dict[str, Any]:
     """aws-nuke's configuration (JSON, which its YAML parser reads): this account
     only, the test region and global IAM, ``TYPES``, the scope and the allowlist
-    (and the objects of the ``running`` stores: ``running_filters``).
+    (and the objects of the ``running`` stores: ``running_filters``; with
+    ``approved``, only those objects may go: ``only_filters``).
     ``endpoint``: every service on one local emulator (Floci), region only."""
     filters = protected_filters()
     filters["__global__"] += running_filters(running)
     for t, more in scope_filters().items():
+        filters.setdefault(t, []).extend(more)
+    for t, more in (only_filters(approved) if approved is not None else {}).items():
         filters.setdefault(t, []).extend(more)
     config: dict[str, Any] = {
         "regions": ["global", region],
@@ -409,7 +428,8 @@ def guard(item: Mapping[str, Any], running: Iterable[str] = ()) -> str | None:
 
 def janitor(*, account: str, region: str, work: Path, nuke: Callable[[Path], Path], run: Runner | None = None,
             budget: float | None = None, clock: Clock = time.monotonic, endpoint: str | None = None,
-            dry_run_only: bool = False, running: Iterable[str] = ()) -> dict[str, Any]:
+            dry_run_only: bool = False, running: Iterable[str] = (),
+            still_running: Callable[[], Iterable[str]] | None = None) -> dict[str, Any]:
     """Dry run, guard, real run. ``nuke(work)`` returns the binary (``fetch``, or a
     given one). ``running``: store ids of other nightly runs still going, whose
     objects are kept. Never raises: a failure is in the report (``errors``)."""
@@ -459,6 +479,17 @@ def janitor(*, account: str, region: str, work: Path, nuke: Callable[[Path], Pat
             report["unfinished"] = report["listing"]["would_remove"]
             return report
 
+        if still_running is not None:  # a build started since the dry run: its objects are its own
+            now_running = sorted(set(running) | set(still_running()))
+            refused = [f"{i['type']} {i['name']}: {why}" for i in doomed if (why := guard(i, now_running))]
+            if refused:
+                report["errors"] += [f"guard: refusing the run, it would remove {r}" for r in refused]
+                return report
+            running = report["running"] = now_running
+        approved = _by_type(doomed, REMOVE)
+        config = work / "nuke-config-run.json"
+        config.write_text(json.dumps(nuke_config(account, region, endpoint, running, approved), indent=1) + "\n",
+                          "utf-8")
         code, output = run(command(binary, config, region, real=True), left())
         result = parse(output)
         _log("run", result)
@@ -552,9 +583,16 @@ def main(argv: list[str] | None = None) -> int:
     def nuke(work: Path) -> Path:
         return Path(args.nuke) if args.nuke else fetch(work)
 
+    def still_running() -> set[str]:  # asked again before the real run; unknown: red, as above
+        if not args.project:
+            return set()
+        return (sweep.running_stores(sweep.codebuild_client(args.region), args.project, errors) or set()) \
+            - {args.store_id}
+
     with tempfile.TemporaryDirectory(prefix="bdz-janitor-") as tmp:
         report = janitor(account=args.account, region=args.region, work=args.work or Path(tmp), nuke=nuke,
-                         budget=budget, endpoint=args.endpoint, dry_run_only=args.dry_run_only, running=running)
+                         budget=budget, endpoint=args.endpoint, dry_run_only=args.dry_run_only, running=running,
+                         still_running=still_running)
     report["errors"] += [f"{e['call']} {e['resource']}: {e['code']}: {e['message']}" for e in errors]
     text = json.dumps(report, indent=2, sort_keys=True)
     if args.out:

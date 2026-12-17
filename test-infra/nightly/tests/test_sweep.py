@@ -256,6 +256,8 @@ def test_finished_runs_are_those_not_in_progress():
     errors = []
     over = sweep.finished_runs(codebuild, "buldoz-nightly-aws", errors)
     assert over(DONE) and over(sweep.LEGACY_STORE_ID) and not over(OTHER) and errors == []
+    # a store of no recent build: one started after the call, or one the janitor will have
+    assert not over(sweep.store_id_for("buldoz-nightly-aws:started-later"))
     # unknown: no other run's store is swept, the error is reported
     over = sweep.finished_runs(FakeCodeBuild([], fail=True), "buldoz-nightly-aws", errors)
     assert not over(DONE) and [e["code"] for e in errors] == ["AccessDeniedException"]
@@ -277,7 +279,8 @@ def test_the_sweep_takes_its_own_store_and_finished_runs_never_a_running_one(tmp
     iam = FakeIam([{"RoleName": "w1", "Arn": "arn:role/w1"}], {"w1": {"buldoz:managed-by": DONE,
                                                                        "buldoz:stack": "net-a"}})
     clock = Clock(per_command=1)
-    codebuild = FakeCodeBuild([{"id": RUNNING, "buildStatus": "IN_PROGRESS"}])
+    codebuild = FakeCodeBuild([{"id": RUNNING, "buildStatus": "IN_PROGRESS"},
+                               {"id": "buldoz-nightly-aws:done", "buildStatus": "TIMED_OUT"}])
     report = sweep.sweep(tagging=tagging, iam=iam, store_id=OWN, account="000000000000", region="eu-north-1",
                          bundle="/b", bdz=["bdz"], run=clock.run, workdir=tmp_path, clock=clock,
                          finished=lambda errors: sweep.finished_runs(codebuild, "buldoz-nightly-aws", errors))

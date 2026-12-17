@@ -209,27 +209,38 @@ def discover(tagging: Any, iam: Any, store_id: str,
 Finished = Callable[[str], bool]
 
 
-def running_stores(codebuild: Any, project: str, errors: list[dict[str, str]], recent: int = 25) -> set[str] | None:
-    """The store ids of ``project``'s builds still ``IN_PROGRESS`` among its
-    ``recent`` latest (newest first: an unfinished build is among them, the
-    project's timeout is 90 min); None when the calls fail (recorded)."""
+def build_states(codebuild: Any, project: str, errors: list[dict[str, str]],
+                 recent: int = 25) -> dict[str, str] | None:
+    """``{store id: build status}`` of ``project``'s ``recent`` latest builds
+    (newest first: an unfinished build is among them, the project's timeout is
+    90 min); None when the calls fail (recorded)."""
     try:
         ids = codebuild.list_builds_for_project(projectName=project, sortOrder="DESCENDING").get("ids", [])[:recent]
         builds = codebuild.batch_get_builds(ids=ids).get("builds", []) if ids else []
     except Exception as exc:  # noqa: BLE001 - recorded: the caller decides what an unknown means
         _error(errors, "codebuild:BatchGetBuilds", exc, project)
         return None
-    return {store_id_for(b["id"]) for b in builds if b.get("buildStatus") == "IN_PROGRESS"}
+    return {store_id_for(b["id"]): b.get("buildStatus", "") for b in builds}
+
+
+def running_stores(codebuild: Any, project: str, errors: list[dict[str, str]], recent: int = 25) -> set[str] | None:
+    """The store ids of ``project``'s builds still ``IN_PROGRESS`` (``build_states``)."""
+    states = build_states(codebuild, project, errors, recent)
+    return None if states is None else {store for store, status in states.items() if status == "IN_PROGRESS"}
 
 
 def finished_runs(codebuild: Any, project: str, errors: list[dict[str, str]]) -> Finished:
     """``Finished`` for the stores of ``project``'s builds: a store is finished
-    unless its build is still running (``running_stores``). Unknown (a failed
-    call): every other store is unfinished, only this run's objects are swept."""
-    running = running_stores(codebuild, project, errors)
-    if running is None:
+    when its build is among the recent ones and no longer ``IN_PROGRESS``, and
+    the single store of the runs before 12-18 (``LEGACY_STORE_ID``). A store
+    of no known build is not: it may be a build started after this call (code
+    review of 12-17), or one older than the recent builds (the janitor's).
+    Unknown (a failed call): every other store is unfinished, only this run's
+    objects are swept."""
+    states = build_states(codebuild, project, errors)
+    if states is None:
         return lambda store_id: False
-    return lambda store_id: store_id not in running
+    return lambda store_id: store_id == LEGACY_STORE_ID or states.get(store_id, "IN_PROGRESS") != "IN_PROGRESS"
 
 
 # (command, cwd, timeout in seconds) -> the finished process

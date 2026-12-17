@@ -427,6 +427,36 @@ def test_a_clean_run_is_green(tmp_path):
     assert report["errors"] == [] and report["failed"] == [] and not janitor.failed(report)
 
 
+def test_the_real_run_removes_only_what_the_guard_passed(tmp_path):
+    """Code review of 12-17: aws-nuke lists again before deleting, after the
+    guard checked the dry run. The real run's config keeps everything but the
+    dry run's would-remove list, by name."""
+    fake = FakeNuke()
+    run_janitor(tmp_path, fake, budget=900)
+    real = fake.commands[1]
+    config = json.loads(Path(real[real.index("--config") + 1]).read_text())
+    assert config == janitor.nuke_config(ACCOUNT, REGION, approved={"IAMRole": ["bdzt-r1"], "SQSQueue": [QUEUE]})
+    filters = config["accounts"][ACCOUNT]["filters"]
+    assert not kept(filters, obj("SQSQueue", QUEUE, QueueURL=QUEUE))
+    assert not kept(filters, obj("IAMRole", "bdzt-r1", Name="bdzt-r1", Path="/buldoz-test/"))
+    later = QUEUE.replace("bdzt-q1", "bdzt-q1x")  # a prefix of an approved name is no match either
+    assert kept(filters, obj("SQSQueue", later, QueueURL=later))
+    assert kept(filters, obj("SQSQueue", QUEUE.replace(".", "x"), QueueURL=QUEUE.replace(".", "x")))  # "." is literal
+    assert kept(filters, obj("EC2VPC", "vpc-new", ID="vpc-new", IsDefault="false"))  # a type with nothing approved
+
+
+def test_a_build_started_since_the_dry_run_keeps_its_objects(tmp_path):
+    item = item_line("SQSQueue", QUEUE, "new", "would remove", QueueURL=QUEUE,
+                     **{"tag:buldoz:managed-by": "buldoznightlylater22222222"})
+    fake = FakeNuke(dry=item)
+    report = run_janitor(tmp_path, fake, budget=900, still_running=lambda: {"buldoznightlylater22222222"})
+    assert len(fake.commands) == 1 and janitor.failed(report)  # no real run: refused, red
+    assert any("a run still going" in e for e in report["errors"])
+    fake = FakeNuke()
+    report = run_janitor(tmp_path, fake, budget=900, still_running=lambda: {"buldoznightlyother2222222"})
+    assert len(fake.commands) == 2 and report["running"] == ["buldoznightlyother2222222"]
+
+
 def test_nothing_to_remove_means_no_real_run(tmp_path):
     fake = FakeNuke(dry=line(msg="No resource to delete.", component="libnuke"))
     report = run_janitor(tmp_path, fake, budget=900)
@@ -671,3 +701,18 @@ def test_a_dry_run_on_floci_keeps_the_protected_and_lists_the_rest(tmp_path, mon
     }, would
     assert ":secret:bdzt-s1-" in would["SecretsManagerSecret"][0]
     assert report["listing"]["scan"]["filtered"] >= 14  # the protected ones, the default VPC, AWS's keys
+
+    # the real run, with only what the guard passed: a queue made after the dry run stays
+    def run(command, timeout):
+        if "--no-dry-run" in command:  # between the dry run (and the guard) and the real run
+            sqs.create_queue(QueueName="bdzt-q1-later")
+        return janitor._run(command, timeout)
+
+    real = janitor.janitor(account=account, region=REGION, work=tmp_path / "real", nuke=lambda w: Path(NUKE),
+                           endpoint=FLOCI, budget=600, run=run)
+    approved = real["listing"]["would_remove"]
+    removed_or_failed = {t: sorted(set(real["removed"].get(t, []))
+                                   | {f["name"] for f in real["failed"] if f["type"] == t})
+                         for t in approved}
+    assert removed_or_failed == approved, real
+    assert sqs.get_queue_url(QueueName="bdzt-q1-later")["QueueUrl"].endswith("/bdzt-q1-later")

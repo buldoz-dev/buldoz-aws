@@ -300,6 +300,10 @@ Resources:
                 Action: [codebuild:CreateProject, codebuild:UpdateProject, codebuild:DeleteProject,
                          codebuild:StartBuild]
                 Resource: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/buldoz-nightly-*
+              - Sid: NightlyBuilds  # one night at a time: deploy.py starts none while one runs
+                Effect: Allow
+                Action: [codebuild:ListBuildsForProject, codebuild:BatchGetBuilds]
+                Resource: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/buldoz-nightly-*
               - Sid: NightlyLogGroups
                 Effect: Allow
                 Action: [logs:CreateLogGroup, logs:DeleteLogGroup, logs:PutRetentionPolicy,

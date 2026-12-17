@@ -256,6 +256,7 @@ def test_the_deploy_role_still_manages_test_infra(deploy):
     assert deploy.may("codebuild:UpdateProject", NIGHTLY) and deploy.may("codebuild:StartBuild", NIGHTLY)
     assert deploy.may("scheduler:UpdateSchedule", DEPLOY_SCHEDULE)
     assert deploy.may("logs:PutRetentionPolicy", LOG_GROUP)
+    assert deploy.may("codebuild:BatchGetBuilds", NIGHTLY)  # deploy.py nightly_running
     assert not deploy.may("iam:CreateRole", ROLE + "x")  # never without the ceiling
     assert not deploy.may("codebuild:UpdateProject", DEPLOY_PROJECT)
 

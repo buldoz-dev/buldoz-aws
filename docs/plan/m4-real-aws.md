@@ -113,13 +113,18 @@ test-infra's own `buldoz-nightly-*`, which the tagging API does not cover) for
 `buldoz:managed-by` = this build's store id, and the stores of the nightly's
 other builds once over (prefix `buldoznightly`; CodeBuild
 `ListBuildsForProject` + `BatchGetBuilds`: a store whose build is
-`IN_PROGRESS` is left alone, `running` in sweep.json; the janitor keeps its
-objects too, so two runs may overlap), groups by store and
+`IN_PROGRESS`, or of no build among the 25 latest (one started since), is left
+alone, `running` in sweep.json; the janitor keeps its objects too and its real
+run deletes only what its guard passed on the dry run), groups by store and
 `buldoz:stack`, and for each stack (4 at a time) writes a throwaway project declaring only
 the AWS backend, runs `bdz state init --store-id <its store>`,
 `bdz state rebuild`, `bdz apply --destroy --yes`, then lists again. What is
 still there is reported as left over; a call that fails while listing is
-recorded (`errors`, a red night) and the sweep goes on. The sweep is Buldoz's own
+recorded (`errors`, a red night) and the sweep goes on. One night at a time:
+the deploy starts no nightly while a build of it runs (`nightly_running`; a
+project `ConcurrentBuildLimit` of 1 would also stop a start by hand, but the
+CodeBuild type's served subset lacks that property ◆). A build started by hand
+may still overlap; the rules above keep the two apart. The sweep is Buldoz's own
 ownership-and-rebuild model used for cleanup: a leftover means a delete or a
 rebuild bug. Tested on Floci (`test-infra/nightly/tests/test_sweep.py`).
 

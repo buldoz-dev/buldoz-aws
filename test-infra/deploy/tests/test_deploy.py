@@ -224,13 +224,13 @@ def test_the_nightly_is_skipped_only_on_a_recent_green_commit(statuses, skipped)
         assert reason.startswith("nightly skipped: already green")
 
 
-def _main(monkeypatch, gh, *, force=False):
+def _main(monkeypatch, gh, *, force=False, codebuild=None):
     started = []
     monkeypatch.setenv("BULDOZ_STORE", "s3://bucket/test-infra?region=eu-north-1")
     if force:
         monkeypatch.setenv("BULDOZ_NIGHTLY_FORCE", "1")
     monkeypatch.setattr(deploy, "deploy", lambda **_: {"ok": True, "summary": "applied: no changes"})
-    monkeypatch.setattr(deploy, "_client", lambda *_: object())
+    monkeypatch.setattr(deploy, "_client", lambda *_: codebuild or object())
     monkeypatch.setattr(report, "app_from_secret", lambda *_: {})
     monkeypatch.setattr(report, "installation_token", lambda *_, **__: "t")
     real = report.GitHub
@@ -262,6 +262,28 @@ def test_force_runs_the_nightly_on_a_green_commit(monkeypatch):
 def test_a_new_commit_runs_the_nightly(monkeypatch):
     code, started = _main(monkeypatch, FakeGitHub())
     assert code == 0 and started == [1]
+
+
+class Builds:
+    def __init__(self, *states):
+        self.states = states
+
+    def list_builds_for_project(self, projectName, sortOrder):  # noqa: N803 - botocore names
+        return {"ids": [f"{projectName}:{i}" for i in range(len(self.states))]}
+
+    def batch_get_builds(self, ids):
+        return {"builds": [{"id": i, "buildStatus": s} for i, s in zip(ids, self.states, strict=True)]}
+
+
+def test_no_nightly_starts_while_one_runs(monkeypatch, capsys):
+    """Code review of 12-17: one night at a time, so no sweep or janitor sees
+    another build's objects."""
+    assert deploy.nightly_running(Builds("SUCCEEDED", "TIMED_OUT"), "buldoz-nightly-aws") is None
+    assert deploy.nightly_running(Builds("IN_PROGRESS", "FAILED"), "buldoz-nightly-aws") == (
+        "nightly not started: buldoz-nightly-aws:0 still running")
+    code, started = _main(monkeypatch, FakeGitHub(), force=True, codebuild=Builds("IN_PROGRESS"))  # forced or not
+    assert code == 0 and started == []
+    assert "still running" in capsys.readouterr().out
 
 
 def test_a_local_store_is_refused(monkeypatch, capsys):
