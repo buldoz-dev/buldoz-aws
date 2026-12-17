@@ -1,7 +1,7 @@
 # Global (us-east-1); tags in ResourceTags; the natural key is nested (Budget.BudgetName);
 # notifications are create-only.
 type: aws:AWS::Budgets::Budget
-roles: [tagged]
+roles: [tagged, derived]  # identity Id = the name: known at plan (MappedDriver.plan_identifier)
 sample:
   Budget: {BudgetName: "{name}", BudgetType: COST, TimeUnit: MONTHLY, BudgetLimit: {Amount: 20, Unit: USD}}
   NotificationsWithSubscribers:

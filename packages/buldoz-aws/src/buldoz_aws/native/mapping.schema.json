@@ -19,6 +19,7 @@
     "errors": {"$ref": "#/$defs/errors"},
     "gone": {"type": "array", "items": {"type": "string"}, "description": "error codes meaning the object itself is gone (vs. an unset sub-resource, see call.optional)"},
     "let": {"type": "object", "additionalProperties": {"$ref": "#/$defs/value"}, "description": "named values, evaluated once the identifier is known"},
+    "natural_key": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/expr"}, "description": "by_natural_key: expressions over the properties, compared between the key and an object (nested: $Budget.BudgetName); default: the key's top-level values"},
     "create": {
       "type": "object",
       "required": ["call", "identifier"],
@@ -104,7 +105,7 @@
         "op": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]+$", "description": "API operation (botocore model name)"},
         "service": {"type": "string", "description": "another botocore service than the type's"},
         "params": {"type": "object"},
-        "as": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "as": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "bind the result under this name (for_each: [{item, out}], one per item)"},
         "items": {"type": "string", "description": "JMESPath on each page: paginate and concatenate"},
         "page_size": {"type": "integer", "minimum": 1},
         "match": {"type": "object", "description": "pick the first item whose fields equal these values"},

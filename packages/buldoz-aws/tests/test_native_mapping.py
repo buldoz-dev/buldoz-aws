@@ -609,6 +609,27 @@ def test_a_budget_notification_read_without_threshold_type_is_percentage(aws):
                           "ThresholdType": "ABSOLUTE_VALUE"}, "Subscribers": subscribers}]
 
 
+def test_a_nested_natural_key_compares_inside_the_property():
+    """by_natural_key sends the key's top-level property whole (the desired Budget);
+    the mapping's natural_key compares the name only, not a drifted limit."""
+    from buldoz_aws.types import DRIVERS
+
+    driver = DRIVERS["aws:AWS::Budgets::Budget"]
+    found = Found({"Id": "nightly"}, {"Budget": {"BudgetName": "nightly", "BudgetLimit": {"Amount": 500}}})
+    assert driver.matches(found, {"Budget": {"BudgetName": "nightly", "BudgetLimit": {"Amount": 20}}})
+    assert not driver.matches(found, {"Budget": {"BudgetName": "other"}})
+    assert not driver.matches(found, {"Budget": {}})  # no name: no match
+
+
+def test_number_and_truncate():
+    from buldoz_aws.native.expr import search
+
+    assert search("[number(a), number(b), number(c), number(d)]", {"a": "20.0", "b": "20.5", "c": 3, "d": None}) == [
+        20, 20.5, 3, None]
+    assert isinstance(search("number(a)", {"a": "20.0"}), int)
+    assert search("truncate(t, `4`)", {"t": "abcdef"}) == "abcd" and search("truncate(t, `4`)", {}) is None
+
+
 # --------------------------------------------------------------------------- Lambda: waits, inline zip, conflicts
 
 FN = "worker"

@@ -1,0 +1,67 @@
+# AWS::Budgets::Budget: global (the Budgets API answers in us-east-1); identity the name.
+# Tags in ResourceTags. Amounts travel as strings ("20.0") and are read back as numbers.
+# The natural key is nested (Budget.BudgetName). Notifications are create-only, as in
+# CloudFormation (docs/plan/m4-infra-types.md).
+format: 1
+type: aws:AWS::Budgets::Budget
+service: budgets
+natural_key: [$Budget.BudgetName]
+let:
+  arn: "arn:${instance.partition}:budgets::${instance.account}:budget/${id.Id}"
+x-budget: &budget  # the served subset of a Budget, as the API takes it
+  BudgetName: $props.Budget.BudgetName
+  BudgetType: $props.Budget.BudgetType
+  TimeUnit: $props.Budget.TimeUnit
+  BudgetLimit:
+    Amount: $when(props.Budget.BudgetLimit, to_string(props.Budget.BudgetLimit.Amount))
+    Unit: $props.Budget.BudgetLimit.Unit
+create:
+  call:
+    op: CreateBudget
+    params:
+      AccountId: $instance.account
+      Budget: *budget
+      NotificationsWithSubscribers: $nonempty(compact(props.NotificationsWithSubscribers))
+      ResourceTags: $tags_kv
+  identifier: {Id: $props.Budget.BudgetName}
+read:
+  calls:
+    - {op: DescribeBudget, params: {AccountId: $instance.account, BudgetName: $id.Id}, items: Budget, as: b}
+    - for_each: {op: DescribeNotificationsForBudget, params: {AccountId: $instance.account, BudgetName: $b.BudgetName},
+                 items: Notifications}
+      op: DescribeSubscribersForNotification
+      params: {AccountId: $instance.account, BudgetName: $b.BudgetName, Notification: $item}
+      items: Subscribers
+      as: notes
+    - {op: ListTagsForResource, params: {ResourceARN: "arn:${instance.partition}:budgets::${instance.account}:budget/${b.BudgetName}"},
+       items: ResourceTags, as: tags}
+  identifier: {Id: $b.BudgetName}
+  properties:
+    Budget:
+      BudgetName: $b.BudgetName
+      BudgetType: $b.BudgetType
+      TimeUnit: $b.TimeUnit
+      BudgetLimit: {Amount: $number(b.BudgetLimit.Amount), Unit: $b.BudgetLimit.Unit}
+    # Real AWS leaves PERCENTAGE out of what it returns (12-16 night: sent PERCENTAGE, read
+    # back without ThresholdType), so every plan showed a change of this create-only
+    # property: the budget was replaced. The effective value is read back; the registry's
+    # nested default covers a program that leaves it out.
+    NotificationsWithSubscribers: >-
+      $nonempty(compact(notes[].{Notification: {NotificationType: item.NotificationType,
+      ComparisonOperator: item.ComparisonOperator, Threshold: number(item.Threshold),
+      ThresholdType: item.ThresholdType || 'PERCENTAGE'},
+      Subscribers: out[].{SubscriptionType: SubscriptionType, Address: Address}}))
+    ResourceTags: $tag_list(tags)
+    Id: $b.BudgetName
+update:
+  - covers: [Budget]  # the name is create-only: the identifier's
+    call:
+      op: UpdateBudget
+      params: {AccountId: $instance.account, NewBudget: {<<: *budget, BudgetName: $id.Id}}
+delete: {op: DeleteBudget, params: {AccountId: $instance.account, BudgetName: $id.Id}}
+tags:
+  tag: {op: TagResource, params: {ResourceARN: $arn, ResourceTags: $tags_kv}}
+  untag: {op: UntagResource, params: {ResourceARN: $arn, ResourceTagKeys: $keys}}
+list:
+  call: {op: DescribeBudgets, params: {AccountId: $instance.account}, items: Budgets}
+  as: b

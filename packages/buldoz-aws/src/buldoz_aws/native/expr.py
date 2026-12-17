@@ -135,6 +135,20 @@ class _Functions(functions.Functions):
         return None if value is None else value.removesuffix(suffix)
 
     @functions.signature({"types": []})
+    def _func_number(self, value):
+        """A number from a number or a numeric string, whole ones as integers
+        (Budgets answers ``"20.0"`` for 20); ``null`` stays ``null``."""
+        if value is None or value == "":
+            return None
+        number = float(value)
+        return int(number) if number.is_integer() else number
+
+    @functions.signature({"types": ["string", "null"]}, {"types": ["number"]})
+    def _func_truncate(self, value, length):
+        """The first ``length`` characters (an API's maximum, e.g. a 64-character client token)."""
+        return None if value is None else value[:int(length)]
+
+    @functions.signature({"types": []})
     def _func_compact(self, value):
         return compact(value)
 

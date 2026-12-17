@@ -123,15 +123,16 @@ class MappedDriver(Driver):
             return None
         if "hook" in spec:
             return hooks.HOOKS[spec["hook"]](self, ctx, env, spec.get("args") or {})
-        if "for_each" in spec:
+        if "for_each" in spec:  # the results, each beside its item: [{item, out}] (bound by `as`)
+            results: list[dict[str, Any]] = []
             for page in self._pages(ctx, spec["for_each"], env):
                 if spec.get("batch"):
                     if page:
-                        self._once(ctx, spec, {**env, "items": page})
+                        results.append({"items": page, "out": self._once(ctx, spec, {**env, "items": page})})
                 else:
                     for item in page:
-                        self._once(ctx, spec, {**env, "item": item})
-            return None
+                        results.append({"item": item, "out": self._once(ctx, spec, {**env, "item": item})})
+            return results
         result = self._once(ctx, spec, env)
         if "wait" in spec:
             scope = {**env, "out": result, **({spec["as"]: result} if "as" in spec else {})}
@@ -313,15 +314,15 @@ class MappedDriver(Driver):
             scope = {**env, "item": item}
             if "where" in spec and not _truthy(evaluate(spec["where"], scope)):
                 continue
-            if "as" in spec:
-                found = self._found(self._read_env(ctx, None, seed=(spec["as"], item)))
-            else:
-                try:
+            try:
+                if "as" in spec:
+                    found = self._found(self._read_env(ctx, None, seed=(spec["as"], item)))
+                else:
                     found = self.read(ctx, evaluate(spec["identifier"], scope))
-                except CloudError as exc:  # gone between list and read
-                    if exc.error_class != "NotFound":
-                        raise
-                    continue
+            except CloudError as exc:  # gone between list and read
+                if exc.error_class != "NotFound":
+                    raise
+                continue
             if "created_at" in spec:
                 found.created_at = evaluate(spec["created_at"], scope)
             yield found
@@ -430,6 +431,16 @@ class MappedDriver(Driver):
         kept = {k: v for k, v in self._current_tags(ctx, identifier).items() if k not in keys}
         env = self._id_env(ctx, identifier, tags=kept, tags_kv=kv_list(kept))
         self.run(ctx, spec["replace"] if kept else spec["clear"], env)
+
+    def matches(self, found: Found, key: Props) -> bool:
+        """``by_natural_key``: the engine sends the key's top-level properties whole;
+        ``natural_key`` (expressions over properties) compares inside them (a budget's
+        ``Budget.BudgetName``, not its limit)."""
+        paths = self.doc.get("natural_key")
+        if not paths:
+            return super().matches(found, key)
+        wanted = [evaluate(p, key) for p in paths]
+        return all(w is not None for w in wanted) and wanted == [evaluate(p, found.properties) for p in paths]
 
     # -- Cloud Control (M3) ---------------------------------------------------------------------
 
