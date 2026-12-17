@@ -56,6 +56,7 @@ def _walk_calls(doc: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     for calls in (doc.get("tags") or {}).values():
         add(calls)
     add((doc.get("list") or {}).get("call"))
+    add((doc.get("lookup") or {}).get("call"))
     return found
 
 

@@ -433,6 +433,26 @@ class MappedDriver(Driver):
                 found.created_at = evaluate(spec["created_at"], scope)
             yield found
 
+    def find_by_natural_key(self, ctx: Ctx, keys: list[Props]) -> list[Found]:
+        """``lookup``: one call per key gives the identifier, then a full read
+        (a key no object answers to is skipped). Without it, the default listing."""
+        spec = self.doc.get("lookup")
+        if not spec:
+            return super().find_by_natural_key(ctx, keys)
+        out: dict[str, Found] = {}
+        for key in keys:
+            env = self._env(ctx, key=dict(key))
+            try:
+                env["out"] = self.run(ctx, spec["call"], env)
+                found = self.read(ctx, evaluate(spec["identifier"], env))
+            except CloudError as exc:
+                if exc.error_class != "NotFound":
+                    raise
+                continue
+            if self.matches(found, key):
+                out.setdefault(json.dumps(found.identifier, sort_keys=True), found)
+        return list(out.values())
+
     # -- update -------------------------------------------------------------------------------
 
     def _apply_entry(self, ctx: Ctx, entry: Mapping[str, Any], identifier: Identifier, current: Props,

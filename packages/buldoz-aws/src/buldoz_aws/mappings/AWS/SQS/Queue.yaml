@@ -39,3 +39,7 @@ tags:
 list:  # no bulk describe: list the URLs, read each (tag_filter: client)
   call: {op: ListQueues, items: QueueUrls, page_size: 1000}
   identifier: {QueueUrl: $item}
+lookup:  # by_natural_key by name: ListQueues lags CreateQueue by up to a minute, GetQueueUrl does not
+  # (M4 nights of 12-16 and 12-17: a rebuild right after the create missed the queue)
+  call: {op: GetQueueUrl, params: {QueueName: $key.QueueName}}
+  identifier: {QueueUrl: $out.QueueUrl}

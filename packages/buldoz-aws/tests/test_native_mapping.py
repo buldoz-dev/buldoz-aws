@@ -216,6 +216,31 @@ def test_list_reads_each_listed_identifier_and_skips_vanished(aws):
     assert [f.identifier for f in driver.list_all(ctx)] == [{"QueueUrl": QUEUE}]
 
 
+def test_natural_key_lookup_reads_by_name_without_listing(aws):
+    """ListQueues lags CreateQueue (M4 nights of 12-16/17: a rebuild right after
+    the create missed the queue); by_natural_key asks GetQueueUrl, then reads.
+    A name no queue answers to is skipped; ListQueues is never called."""
+    ctx, driver = ctx_for(aws, "aws:AWS::SQS::Queue")
+    sqs = aws.stub("sqs")
+    sqs.add_response("get_queue_url", {"QueueUrl": QUEUE}, {"QueueName": "jobs"})
+    sqs.add_response("get_queue_attributes", {"Attributes": {}}, {"QueueUrl": QUEUE, "AttributeNames": ["All"]})
+    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
+    sqs.add_client_error("get_queue_url", "AWS.SimpleQueueService.NonExistentQueue", http_status_code=400,
+                         expected_params={"QueueName": "other"})
+    [found] = driver.find_by_natural_key(ctx, [{"QueueName": "jobs"}, {"QueueName": "other"}])
+    assert found.identifier == {"QueueUrl": QUEUE} and found.properties["QueueName"] == "jobs"
+
+
+def test_natural_key_without_lookup_lists_and_matches(aws, monkeypatch):
+    ctx, driver = ctx_for(aws, "aws:AWS::SNS::Topic")
+    assert "lookup" not in driver.doc
+    calls = []
+    monkeypatch.setattr(driver, "list_all", lambda ctx: calls.append("list") or iter([
+        Found({"TopicArn": "a"}, {"TopicName": "events"}), Found({"TopicArn": "b"}, {"TopicName": "other"})]))
+    assert [f.identifier for f in driver.find_by_natural_key(ctx, [{"TopicName": "events"}])] == [{"TopicArn": "a"}]
+    assert calls == ["list"]
+
+
 def test_cloud_control_desired_state_applies_omit(aws):
     ctx, driver = ctx_for(aws, "aws:AWS::SQS::Queue")
     assert driver.cc_desired(ctx, {"QueueName": "q", "FifoQueue": False, "ContentBasedDeduplication": False}, None) \
