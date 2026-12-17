@@ -291,3 +291,18 @@ def test_a_missing_janitor_report_is_red_and_a_skipped_janitor_is_not(tmp_path):
     assert outcome["summary"].endswith("; janitor: 1 removed, cut by the time budget")
     body = gh.issues[outcome["issue"]]["body"]
     assert "Not removed by the janitor (cut by the time budget: the next night's)" in body and "`EC2VPC vpc-1`" in body
+
+
+def test_no_account_id_reaches_github(tmp_path, monkeypatch):
+    """ARNs and error tails in statuses and issues carry the account; GitHub gets
+    ``<account>`` (security review of 12-17)."""
+    monkeypatch.setenv("BULDOZ_TEST_AWS_ACCOUNT", "210987654321")
+    gh = FakeGitHub()
+    left = {"net-bdzt1": ["arn:aws:ec2:eu-north-1:123456789012:vpc/vpc-1", "AccessDenied for 210987654321 here"]}
+    run(gh, tmp_path, failures=1, sweep=sweep_file(tmp_path, left=left))
+    sent = json.dumps([gh.statuses, gh.issues, gh.comments])
+    assert "123456789012" not in sent and "210987654321" not in sent
+    assert "arn:aws:ec2:eu-north-1:<account>:vpc/vpc-1" in sent and "for <account> here" in sent
+    assert report.redact({"u": ["https://x/codebuild/123456789012/projects/p"], "n": 7}, ()) == {
+        "u": ["https://x/codebuild/<account>/projects/p"], "n": 7}
+    assert report.redact("build 1734567890123 took 123456789012 ms", ()) == "build 1734567890123 took 123456789012 ms"

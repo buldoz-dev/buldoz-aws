@@ -56,6 +56,28 @@ class GitHubError(RuntimeError):
     pass
 
 
+# The account id stays off GitHub (public repositories): an ARN's or a path's
+# 12-digit field, and the account the job runs in wherever it appears.
+_ACCOUNT_FIELD = re.compile(r"(?<=[:/])\d{12}(?=[:/]|$)")
+_ACCOUNT_ENV = ("BULDOZ_TEST_AWS_ACCOUNT", "BULDOZ_CONFIG_AWS__ACCOUNT")  # nightly, deploy
+
+
+def redact(value: Any, accounts: tuple[str, ...] | None = None) -> Any:
+    """``value`` (text, or JSON made of lists and dicts) with every account id
+    replaced by ``<account>``."""
+    if accounts is None:
+        accounts = tuple(a for a in map(os.environ.get, _ACCOUNT_ENV) if a and re.fullmatch(r"\d{12}", a))
+    if isinstance(value, str):
+        for account in accounts:
+            value = value.replace(account, "<account>")
+        return _ACCOUNT_FIELD.sub("<account>", value)
+    if isinstance(value, list):
+        return [redact(v, accounts) for v in value]
+    if isinstance(value, dict):
+        return {k: redact(v, accounts) for k, v in value.items()}
+    return value
+
+
 def urllib_transport(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, Any]:
     request = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
@@ -143,7 +165,7 @@ class GitHub:
         data = None
         if body is not None:
             headers["Content-Type"] = "application/json"
-            data = json.dumps(body).encode()
+            data = json.dumps(redact(body)).encode()  # every text this job puts on GitHub
         status, parsed = self.transport(method, f"{self.api}/repos/{self.repo}{path}", headers, data)
         if status not in ok:
             message = parsed.get("message") if isinstance(parsed, dict) else parsed
