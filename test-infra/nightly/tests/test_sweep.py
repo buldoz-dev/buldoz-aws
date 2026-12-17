@@ -410,8 +410,63 @@ def test_being_deleted_reads_the_kms_key_state_and_the_secret_deletion_date():
     secret = "arn:aws:secretsmanager:eu-north-1:000000000000:secret:"
     assert [check(KEY + k) for k in "abcde"] == [True, False, True, False, True]
     assert check(secret + "old") and not check(secret + "new")
-    assert not check("arn:aws:sqs:eu-north-1:000000000000:q")  # deleted at once: never asked
     assert [(e["call"], e["code"]) for e in errors] == [("kms:Describe", "AccessDeniedException")]
+
+
+class Reads:
+    """Any botocore client: each call answers from ``answers[method]`` (an
+    exception code raises it), else {}."""
+
+    def __init__(self, **answers):
+        self.answers, self.calls = answers, []
+
+    def __getattr__(self, method):
+        def call(**kwargs):
+            from botocore.exceptions import ClientError
+
+            self.calls.append((method, kwargs))
+            answer = self.answers.get(method, {})
+            if isinstance(answer, str):
+                raise ClientError({"Error": {"Code": answer, "Message": answer}}, method)
+            return answer
+        return call
+
+
+def test_what_the_tagging_index_still_lists_is_read_directly():
+    """Code review of 12-17: the Tagging API lists deleted objects for minutes; a
+    direct read that no longer finds one makes it gone, not left over."""
+    acct = "000000000000"
+    region = f"eu-north-1:{acct}"
+    gone = {"sqs": Reads(get_queue_url="AWS.SimpleQueueService.NonExistentQueue"),
+            "sns": Reads(get_topic_attributes="NotFound"), "s3": Reads(head_bucket="404"),
+            "ec2": Reads(describe_vpcs="InvalidVpcID.NotFound", describe_security_groups="InvalidGroup.NotFound"),
+            "logs": Reads(describe_log_groups={"logGroups": [{"logGroupName": "/bdzt/x-other"}]}),
+            "lambda": Reads(get_function="ResourceNotFoundException", get_event_source_mapping={"State": "Deleting"}),
+            "codebuild": Reads(batch_get_projects={"projectsNotFound": ["bdzt-p"]}),
+            "iam": Reads(get_role="NoSuchEntity")}
+    arns = [f"arn:aws:sqs:{region}:bdzt-q", f"arn:aws:sns:{region}:bdzt-t", "arn:aws:s3:::bdzt-b",
+            f"arn:aws:ec2:{region}:vpc/vpc-1", f"arn:aws:ec2:{region}:security-group/sg-1",
+            f"arn:aws:logs:{region}:log-group:/bdzt/x:*", f"arn:aws:lambda:{region}:function:bdzt-f",
+            f"arn:aws:lambda:{region}:event-source-mapping:u-1", f"arn:aws:codebuild:{region}:project/bdzt-p",
+            f"arn:aws:iam::{acct}:role/buldoz-test/bdzt-r"]
+    errors = []
+    check = sweep.being_deleted(gone.__getitem__, errors)
+    assert [check(arn) for arn in arns] == [True] * len(arns) and errors == []
+    assert gone["sqs"].calls == [("get_queue_url", {"QueueName": "bdzt-q", "QueueOwnerAWSAccountId": acct})]
+    assert gone["iam"].calls == [("get_role", {"RoleName": "bdzt-r"})]
+    assert gone["logs"].calls == [("describe_log_groups", {"logGroupNamePrefix": "/bdzt/x"})]
+
+    there = {"sqs": Reads(), "s3": Reads(), "ec2": Reads(describe_subnets="UnauthorizedOperation"),
+             "lambda": Reads(get_event_source_mapping={"State": "Enabled"}),
+             "codebuild": Reads(batch_get_projects={"projects": [{}]})}
+    errors = []
+    check = sweep.being_deleted(there.__getitem__, errors)
+    assert not any(check(arn) for arn in [f"arn:aws:sqs:{region}:bdzt-q", "arn:aws:s3:::bdzt-b",
+                                          f"arn:aws:lambda:{region}:event-source-mapping:u-1",
+                                          f"arn:aws:codebuild:{region}:project/bdzt-p",
+                                          f"arn:aws:budgets::{acct}:budget/bdzt-x",  # no direct read: counts
+                                          f"arn:aws:ec2:{region}:subnet/subnet-1"])  # denied: counts, recorded
+    assert [(e["call"], e["code"]) for e in errors] == [("ec2:Describe", "UnauthorizedOperation")]
 
 
 FLOCI = os.environ.get("BULDOZ_TEST_FLOCI_ENDPOINT", "")

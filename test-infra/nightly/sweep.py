@@ -244,11 +244,55 @@ Deleting = Callable[[str], bool]
 KMS_DELETING = frozenset({"PendingDeletion", "PendingReplicaDeletion"})
 
 
+# error codes that say the object is not there (any "…NotFound" too)
+GONE_CODES = frozenset({"NotFoundException", "ResourceNotFoundException", "NoSuchEntity", "NoSuchBucket", "404",
+                        "NotFound", "AWS.SimpleQueueService.NonExistentQueue", "QueueDoesNotExist"})
+
+
+def _gone(code: str | None) -> bool:
+    return bool(code) and (code in GONE_CODES or code.endswith(".NotFound"))
+
+
+def _missing(clients: Callable[[str], Any], arn: str) -> bool:
+    """Whether a direct read says ``arn`` no longer exists (raises when the read
+    fails otherwise). The Tagging API's index lags deletes by minutes: what it
+    lists after a destroy is checked here before it counts as left over."""
+    parts = arn.split(":", 5)
+    service, resource = parts[2], parts[5] if len(parts) > 5 else ""
+    split = re.match(r"([^/:]*)[/:](.*)", resource)  # vpc/vpc-1, log-group:/name:*, function:name
+    kind, name = split.groups() if split else ("", resource)
+    if service == "sqs":
+        clients("sqs").get_queue_url(QueueName=resource, QueueOwnerAWSAccountId=parts[4])
+    elif service == "sns":
+        clients("sns").get_topic_attributes(TopicArn=arn)
+    elif service == "s3":
+        clients("s3").head_bucket(Bucket=resource)
+    elif service == "ec2" and kind in ("vpc", "subnet", "security-group"):
+        call, key = {"vpc": ("describe_vpcs", "VpcIds"), "subnet": ("describe_subnets", "SubnetIds"),
+                     "security-group": ("describe_security_groups", "GroupIds")}[kind]
+        getattr(clients("ec2"), call)(**{key: [name]})
+    elif service == "logs" and kind == "log-group":
+        group = name.removesuffix(":*")
+        listed = clients("logs").describe_log_groups(logGroupNamePrefix=group).get("logGroups", [])
+        return not any(g.get("logGroupName") == group for g in listed)
+    elif service == "lambda" and kind == "function":
+        clients("lambda").get_function(FunctionName=arn)
+    elif service == "lambda" and kind == "event-source-mapping":
+        state = clients("lambda").get_event_source_mapping(UUID=name).get("State")
+        return state == "Deleting"
+    elif service == "codebuild" and kind == "project":
+        return bool(clients("codebuild").batch_get_projects(names=[name]).get("projectsNotFound"))
+    elif service == "iam" and kind == "role":
+        clients("iam").get_role(RoleName=resource.rsplit("/", 1)[1])
+    return False  # read and found, or a type without a direct read here: it counts
+
+
 def being_deleted(clients: Callable[[str], Any], errors: list[dict[str, str]]) -> Deleting:
     """``Deleting`` from ``clients(service)``: a KMS key pending deletion, a
-    secret scheduled for deletion, or either already gone. Other namespaces
-    delete at once: never. A failed call is recorded and answers False (the
-    object is then swept, or reported, as any other)."""
+    secret scheduled for deletion, a mapping being deleted, or an object a
+    direct read no longer finds (``_missing``: the Tagging API lists deleted
+    objects for minutes, code review of 12-17). A failed call is recorded and
+    answers False (the object is then swept, or reported, as any other)."""
     def check(arn: str) -> bool:
         namespace = arn.split(":")[2] if arn.count(":") >= 5 else ""
         try:
@@ -256,9 +300,10 @@ def being_deleted(clients: Callable[[str], Any], errors: list[dict[str, str]]) -
                 return clients("kms").describe_key(KeyId=arn)["KeyMetadata"]["KeyState"] in KMS_DELETING
             if namespace == "secretsmanager":
                 return "DeletedDate" in clients("secretsmanager").describe_secret(SecretId=arn)
+            return bool(namespace) and _missing(clients, arn)
         except Exception as exc:  # noqa: BLE001 - recorded, the object counts as live
             code = getattr(exc, "response", {}).get("Error", {}).get("Code")
-            if code in ("NotFoundException", "ResourceNotFoundException"):
+            if _gone(code):
                 return True
             _error(errors, f"{namespace}:Describe", exc, arn)
         return False
