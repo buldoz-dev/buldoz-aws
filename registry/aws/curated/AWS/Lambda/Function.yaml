@@ -1,0 +1,232 @@
+# Curated overlay for aws:AWS::Lambda::Function on the generated CloudFormation layer (11 § Overlay files).
+# Native mapping: mappings/AWS/Lambda/Function.yaml (docs/plan/m2-lambda.md).
+type: aws:AWS::Lambda::Function
+description: 'Native mapping (docs/plan/m2-lambda.md): zip packages from inline source (Code.ZipFile, zipped as index.py / index.js) or an S3 object; runtime, handler, role, memory, timeout, description, environment, architecture, reserved concurrency and tags. Container images, layers, VPC, file systems, SnapStart, dead-letter, tracing and logging configuration are not served.'
+schema:
+  type: object
+  additionalProperties: false
+  definitions:
+    Tag:
+      type: object
+      required:
+      - Key
+      additionalProperties: false
+      properties:
+        Key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        Value:
+          type: string
+          maxLength: 256
+    Code:
+      type: object
+      additionalProperties: false
+      properties:
+        ZipFile:
+          type: string
+        S3Bucket:
+          type: string
+          minLength: 3
+          maxLength: 63
+        S3Key:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        S3ObjectVersion:
+          type: string
+          minLength: 1
+          maxLength: 1024
+    Environment:
+      type: object
+      additionalProperties: false
+      properties:
+        Variables:
+          type: object
+          additionalProperties:
+            type: string
+  required:
+  - Code
+  - Role
+  properties:
+    FunctionName:
+      type: string
+      minLength: 1
+      maxLength: 64
+    Role:
+      type: string
+      pattern: ^arn:(aws[a-zA-Z-]*)?:iam::\d{12}:role/?[a-zA-Z_0-9+=,.@\-_/]+$
+    Runtime:
+      type: string
+    Handler:
+      type: string
+      pattern: ^[^\s]+$
+      maxLength: 128
+    Code:
+      $ref: '#/definitions/Code'
+    MemorySize:
+      type: integer
+      minimum: 128
+      maximum: 10240
+    Timeout:
+      type: integer
+      minimum: 1
+      maximum: 900
+    Description:
+      type: string
+      maxLength: 256
+    Environment:
+      $ref: '#/definitions/Environment'
+    Architectures:
+      type: array
+      minItems: 1
+      maxItems: 1
+      uniqueItems: true
+      items:
+        type: string
+        enum:
+        - x86_64
+        - arm64
+    ReservedConcurrentExecutions:
+      type: integer
+      minimum: 0
+    Tags:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/definitions/Tag'
+    Arn:
+      type: string
+    CodeSha256:
+      description: base64 SHA-256 of the deployed package, as Lambda reports it (not a CloudFormation attribute)
+      type: string
+create_only:
+- - FunctionName
+read_only:
+- - Arn
+- - CodeSha256
+write_only:
+- - Code
+derive:
+  Arn:
+    cel: '''arn:'' + partition + '':lambda:'' + region + '':'' + account + '':function:'' + props.FunctionName'
+identity:
+  primary:
+  - - FunctionName
+  location: regional
+  assigned: derived
+  natural_key:
+  - - FunctionName
+ownership:
+  strategy: tags
+  tag_property:
+  - Tags
+  tag_format: list_kv
+  tag_on_create: true
+  tag_api: separate
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: lambda:ListFunctions
+  read_operation: lambda:GetFunction
+  selectors:
+  - by_ids
+  - by_owner
+  - by_natural_key
+  - unowned_since
+  tag_filter: client
+  page_size: 50
+api_calls:
+  observe:
+  - lambda:ListFunctions
+  - lambda:GetFunction
+  - lambda:ListTags
+  read:
+  - lambda:GetFunction
+  - lambda:ListTags
+  create:
+  - lambda:CreateFunction
+  - lambda:GetFunctionConfiguration
+  - lambda:PutFunctionConcurrency
+  - iam:PassRole
+  - s3:GetObject
+  - s3:GetObjectVersion
+  update:attributes:
+  - lambda:UpdateFunctionConfiguration
+  - lambda:UpdateFunctionCode
+  - lambda:GetFunctionConfiguration
+  - lambda:PutFunctionConcurrency
+  - lambda:DeleteFunctionConcurrency
+  - iam:PassRole
+  - s3:GetObject
+  - s3:GetObjectVersion
+  update:tags:
+  - lambda:TagResource
+  - lambda:UntagResource
+  delete:
+  - lambda:DeleteFunction
+timeouts:  # two waits per update (configuration, then code) on real AWS
+  create: PT10M
+  update: PT10M
+  delete: PT5M
+properties:
+  /FunctionName:
+    autoname:
+      charset: '[A-Za-z0-9_-]'
+      case: any
+      max_len: 64
+      suffix_len: 7
+  /Role:
+    # IAM is eventually consistent: on real AWS a function created right after
+    # its role fails with InvalidParameterValueException ("The role defined for
+    # the function cannot be assumed by Lambda", class Invalid). Retried while
+    # the role was created by this run, for up to two minutes (11, EN-32).
+    consistency:
+      after: aws:AWS::IAM::Role
+      retry:
+      - Invalid
+      for: PT2M
+  /MemorySize:
+    default: 128
+  /Timeout:
+    default: 3
+  /Architectures:
+    default:
+    - x86_64
+  /Tags:
+    normalize:
+    - set@1
+    set_key:
+    - Key
+  /DurableConfig/RetentionPeriodInDays: null
+overrides:
+  description:
+    base: sha256:058f7fd74a2419365110ec64bbcafb3bb1e3a9a3ad86f6347214343fe1e91e08
+    reason: reviewed for the native mapping (docs/plan/m2-lambda.md)
+  schema:
+    base: sha256:fe1da9845a14b92bd3436b4552ce2ef25f613a67681068d2491f5b611e3d40d9
+    reason: the native mapping serves this reviewed subset of the CloudFormation properties, plus the deployed package's CodeSha256 (mappings/AWS/Lambda/Function.yaml)
+  create_only:
+    base: sha256:088dccbebf9fab5211bc8647adc42d6829d14c19007c8142e6fa710e6162e774
+    reason: matches the subset schema (PackageType and TenancyConfig are not served)
+  read_only:
+    base: sha256:e4542178e2d3d76213d8d27bf503573195e9b2acb46b9a876cd4d0dbe6ac4a12
+    reason: matches the subset schema; CodeSha256 is read back
+  write_only:
+    base: sha256:d3254efa94130f128b8f2d8cfafb6cdbaf0d9b6dc321a9150d1456e14086a3cc
+    reason: the package (Code) is sent, never read back; matches the subset schema
+  identity:
+    base: sha256:44ff31de739ff2824b0fb748144d4033ceb9f4066d708828ec766e16b452a73a
+    reason: unchanged; restated with the ownership it goes with
+  ownership:
+    base: sha256:6c7164d16b7b1df34799b525ec8c2cfe378f2a67574aaf48887b4ca07fb0d53d
+    reason: CreateFunction refuses an existing name (natural_key idempotency)
+  observe:
+    base: sha256:23e6a576f7da5a8592b22a346fe2f3d0b6161ed0c1606c50b712a6111571982b
+    reason: selectors and operations the native mapping serves
+  api_calls:
+    base: sha256:79225636151f4358210d9268d7aec5d559f80e1e472f847250d9e99c299e99be
+    reason: the calls the native mapping makes
+  properties/DurableConfig/RetentionPeriodInDays:
+    base: sha256:70316aff0c7dc8faa4aa0b9a3c3108b227a3d3adf5b249cded26790ca9f78a1a
+    reason: property not in the native mapping's schema

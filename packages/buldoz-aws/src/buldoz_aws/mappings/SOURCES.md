@@ -58,3 +58,8 @@ type"). The CloudFormation schemas of the types are in
 
 - AWS::DynamoDB::Table: no `aws-cloudformation-resource-providers-dynamodb`
   repository exists (the handler is not open source).
+- AWS::Lambda::Function, AWS::Lambda::Permission, AWS::Lambda::EventSourceMapping:
+  no open-source Lambda handler repository under `aws-cloudformation` (checked
+  2026-12-17). Written from the botocore service model, the Lambda API
+  reference and Floci probes (`docs/plan/m2-lambda.md`); only the CloudFormation
+  schemas are taken, verbatim, as for every type.

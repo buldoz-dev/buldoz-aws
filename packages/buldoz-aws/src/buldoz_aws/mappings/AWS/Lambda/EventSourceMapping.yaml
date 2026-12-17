@@ -1,0 +1,67 @@
+# AWS::Lambda::EventSourceMapping: identity Id (the mapping's UUID, provider-assigned; found
+# by its tags). Real AWS moves a mapping through Creating / Updating / Enabling / Disabling /
+# Deleting: every write waits for it to settle (a change during a transition is refused with
+# ResourceConflictException); a mapping being deleted reads as gone. docs/plan/m2-lambda.md
+format: 1
+type: aws:AWS::Lambda::EventSourceMapping
+service: lambda
+x-settled: &settled
+  call: {op: GetEventSourceMapping, params: {UUID: $out.UUID}}
+  until: "$poll && !contains(['Creating', 'Updating', 'Enabling', 'Disabling'], poll.State)"
+let:
+  arn: "arn:${instance.partition}:lambda:${instance.region}:${instance.account}:event-source-mapping:${id.Id}"
+create:
+  call:
+    op: CreateEventSourceMapping
+    params: {FunctionName: $props.FunctionName, EventSourceArn: $props.EventSourceArn, BatchSize: $props.BatchSize,
+             Enabled: $props.Enabled, MaximumBatchingWindowInSeconds: $props.MaximumBatchingWindowInSeconds,
+             FunctionResponseTypes: $props.FunctionResponseTypes, StartingPosition: $props.StartingPosition,
+             Tags: $tags}
+    wait: *settled
+  identifier: {Id: $out.UUID}
+read:
+  calls:
+    - op: GetEventSourceMapping
+      params: {UUID: $id.Id}
+      as: m
+      absent_if: "$m.State == 'Deleting'"
+      not_found: ResourceNotFoundException
+      errors: {ParamValidationError: NotFound}  # not a UUID (botocore refuses it): no such mapping
+    - {op: ListTags, params: {Resource: $arn}, as: t}
+  identifier: {Id: $m.UUID}
+  properties:
+    Id: $m.UUID
+    EventSourceMappingArn: $m.EventSourceMappingArn || arn
+    FunctionName: $m.FunctionArn
+    EventSourceArn: $m.EventSourceArn
+    BatchSize: $m.BatchSize
+    Enabled: "$contains(['Enabled', 'Enabling', 'Creating'], m.State)"
+    MaximumBatchingWindowInSeconds: $m.MaximumBatchingWindowInSeconds
+    FunctionResponseTypes: $nonempty(m.FunctionResponseTypes)
+    StartingPosition: $m.StartingPosition
+    Tags: $tag_list(t.Tags)
+update:
+  - covers: [FunctionName, BatchSize, Enabled, MaximumBatchingWindowInSeconds, FunctionResponseTypes]
+    call:
+      op: UpdateEventSourceMapping
+      params: {UUID: $id.Id, FunctionName: $patch.FunctionName, BatchSize: $patch.BatchSize, Enabled: $patch.Enabled,
+               MaximumBatchingWindowInSeconds: $patch.MaximumBatchingWindowInSeconds,
+               FunctionResponseTypes: $patch.FunctionResponseTypes}
+      retry: {classes: [OperationInProgress], attempts: 8, delay: 1}
+      wait: *settled
+    cleared: {FunctionResponseTypes: []}
+delete:
+  op: DeleteEventSourceMapping
+  params: {UUID: $id.Id}
+  errors: {ParamValidationError: NotFound}
+  wait:  # gone, so the source can take a new mapping for the same function at once
+    call: {op: GetEventSourceMapping, params: {UUID: $id.Id}}
+    until: $!poll
+    delay: 2
+tags:
+  tag: {op: TagResource, params: {Resource: $arn, Tags: $tags}}
+  untag: {op: UntagResource, params: {Resource: $arn, TagKeys: $keys}}
+list:
+  call: {op: ListEventSourceMappings, items: EventSourceMappings, page_size: 100}
+  as: m
+  where: "$item.State != 'Deleting'"

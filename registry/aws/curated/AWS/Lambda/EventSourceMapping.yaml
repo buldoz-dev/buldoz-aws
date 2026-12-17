@@ -1,0 +1,142 @@
+# Curated overlay for aws:AWS::Lambda::EventSourceMapping on the generated CloudFormation layer (11 § Overlay files).
+# Native mapping: mappings/AWS/Lambda/EventSourceMapping.yaml (docs/plan/m2-lambda.md).
+type: aws:AWS::Lambda::EventSourceMapping
+description: 'Native mapping (docs/plan/m2-lambda.md): a queue or stream polled for a function (SQS, Kinesis, DynamoDB streams): batch size and window, enabled, partial batch responses, starting position, tags. Filters, destinations, Kafka/MQ/DocumentDB sources, scaling and metrics configuration are not served.'
+schema:
+  type: object
+  additionalProperties: false
+  definitions:
+    Tag:
+      type: object
+      required:
+      - Key
+      additionalProperties: false
+      properties:
+        Key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        Value:
+          type: string
+          maxLength: 256
+  required:
+  - FunctionName
+  - EventSourceArn
+  properties:
+    FunctionName:
+      type: string
+      minLength: 1
+      maxLength: 140
+    EventSourceArn:
+      type: string
+      minLength: 12
+      maxLength: 1024
+    BatchSize:
+      type: integer
+      minimum: 1
+      maximum: 10000
+    Enabled:
+      type: boolean
+    MaximumBatchingWindowInSeconds:
+      type: integer
+      minimum: 0
+      maximum: 300
+    FunctionResponseTypes:
+      type: array
+      uniqueItems: true
+      items:
+        type: string
+        enum:
+        - ReportBatchItemFailures
+    StartingPosition:
+      type: string
+      enum:
+      - LATEST
+      - TRIM_HORIZON
+    Tags:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/definitions/Tag'
+    Id:
+      type: string
+    EventSourceMappingArn:
+      type: string
+create_only:
+- - EventSourceArn
+- - StartingPosition
+observe:
+  bulk: true
+  list_operation: lambda:ListEventSourceMappings
+  read_operation: lambda:GetEventSourceMapping
+  selectors:
+  - by_ids
+  - by_owner
+  - unowned_since
+  tag_filter: client
+  page_size: 100
+api_calls:
+  observe:
+  - lambda:ListEventSourceMappings
+  - lambda:GetEventSourceMapping
+  - lambda:ListTags
+  read:
+  - lambda:GetEventSourceMapping
+  - lambda:ListTags
+  create:
+  - lambda:CreateEventSourceMapping
+  - lambda:GetEventSourceMapping
+  update:attributes:
+  - lambda:UpdateEventSourceMapping
+  - lambda:GetEventSourceMapping
+  update:tags:
+  - lambda:TagResource
+  - lambda:UntagResource
+  delete:
+  - lambda:DeleteEventSourceMapping
+  - lambda:GetEventSourceMapping
+timeouts:
+  create: PT5M
+  update: PT5M
+  delete: PT5M
+properties:
+  /FunctionName:
+    normalize:  # Lambda answers the function's ARN for a name
+    - arn_or_name@1
+    normalize_args:
+      template: '''arn:'' + partition + '':lambda:'' + region + '':'' + account + '':function:'' + name'
+    # The function's role may not reach the source yet (real AWS: InvalidParameterValueException
+    # "The provided execution role does not have permissions to call ReceiveMessage on SQS"):
+    # retried while the function is new from this run (11, EN-32).
+    consistency:
+      after: aws:AWS::Lambda::Function
+      retry:
+      - Invalid
+      for: PT2M
+  /Enabled:
+    default: true
+  /BatchSize:
+    provider_computed: true  # 10 for SQS, 100 for streams
+  /MaximumBatchingWindowInSeconds:
+    provider_computed: true
+  /Tags:
+    normalize:
+    - set@1
+    set_key:
+    - Key
+overrides:
+  description:
+    base: sha256:2f1203cb75ed63922d288463e426cfb6c56244a637f283a14e3aabf1fb4ae453
+    reason: reviewed for the native mapping (docs/plan/m2-lambda.md)
+  schema:
+    base: sha256:67c883aa5645d9b863e5eb94815eea203aa8f762fa7c9bb325071784c5778dc2
+    reason: the native mapping serves this reviewed subset of the CloudFormation properties
+  create_only:
+    base: sha256:9f921402a3ede660c5a9ce6335fa2d4ff1c149d597502dc65a3b0eaab9738b03
+    reason: matches the subset schema
+  observe:
+    base: sha256:f5b1bf394022d066dd837fd583cd32c2396ef38d4aa295ca25fc930039041e23
+    reason: selectors and operations the native mapping serves
+  api_calls:
+    base: sha256:e9a97ecdf02db22f80c32736dfe412df27a39cc226f2fcaa188286f2bd9c2d1e
+    reason: the calls the native mapping makes

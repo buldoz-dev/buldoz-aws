@@ -129,7 +129,22 @@
           "properties": {"op": {"type": "string"}, "service": {"type": "string"}, "params": {"type": "object"},
                          "items": {"type": "string"}}
         },
-        "batch": {"type": "boolean", "description": "for_each: one call per page with `items`, not one per item"}
+        "batch": {"type": "boolean", "description": "for_each: one call per page with `items`, not one per item"},
+        "wait": {
+          "type": "object", "required": ["call", "until"], "additionalProperties": false,
+          "description": "after the call: poll `call` (bound as `poll`, null on NotFound; the call's result is `out`) until `until` holds",
+          "properties": {
+            "call": {"$ref": "#/$defs/call"},
+            "until": {"$ref": "#/$defs/expr"},
+            "fail_if": {"$ref": "#/$defs/expr"},
+            "fail_class": {"$ref": "#/$defs/errors/additionalProperties"},
+            "code": {"$ref": "#/$defs/value"},
+            "message": {"$ref": "#/$defs/value"},
+            "delay": {"type": "number", "minimum": 0},
+            "max_delay": {"type": "number", "minimum": 0},
+            "timeout": {"type": "number", "minimum": 1, "maximum": 3600}
+          }
+        }
       },
       "oneOf": [{"required": ["op"], "not": {"required": ["hook"]}}, {"required": ["hook"], "not": {"required": ["op"]}}]
     },

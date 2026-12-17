@@ -42,6 +42,8 @@ def _walk_calls(doc: Mapping[str, Any]) -> list[Mapping[str, Any]]:
             found.append(call)
             if "for_each" in call:
                 found.append(call["for_each"])
+            if "wait" in call:
+                found.append(call["wait"]["call"])
 
     add((doc.get("create") or {}).get("call"))
     add((doc.get("read") or {}).get("calls"))

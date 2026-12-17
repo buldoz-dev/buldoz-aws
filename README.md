@@ -4,7 +4,7 @@ Native AWS provider for [Buldoz](https://github.com/buldoz-dev/buldoz), on
 botocore: the `buldoz.v1` extension plus plain tfplugin6, driven by the AWS
 registry bundle (CloudFormation schemas + curated overlays). Every
 CloudFormation type Cloud Control can provision is served: natively when
-the provider has native code for it (a mapping or a hand-written driver, 15
+the provider has native code for it (a mapping or a hand-written driver, 18
 types), by the generic Cloud Control tier otherwise (~1,700 types;
 `docs/plan/m2-cloudcontrol-generic.md`).
 

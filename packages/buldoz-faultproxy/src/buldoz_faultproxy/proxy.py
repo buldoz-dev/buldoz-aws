@@ -19,7 +19,7 @@ A rule is ``{"match": {...}, "fault": {...}, "times": n, "skip": n}``:
 - ``fault.kind``:
 
   ``error``  answer ``status`` (429, 500, 503…) with an AWS error body in the
-             request's protocol (JSON, query, EC2, S3), ``code``/``message``
+             request's protocol (JSON, REST-JSON, query, EC2, S3), ``code``/``message``
              optional. ``forward: true`` sends the request upstream first: the
              change happens, the client sees the error.
   ``reset``  close the connection without an answer (TCP RST). ``forward:
@@ -61,12 +61,48 @@ CLOUDCONTROL_LRO_ACTIONS = {"CreateResource", "UpdateResource", "DeleteResource"
 # S3 is REST: name the operations the AWS provider uses from method + subresource.
 _S3_SUBRESOURCES = ("tagging", "versioning", "encryption", "publicAccessBlock", "ownershipControls",
                     "object-lock", "lifecycle", "location", "policy", "acl")
+# REST-JSON services (no X-Amz-Target): the operation is named from method + path.
+# Lambda: the operations the AWS provider uses (docs/plan/m2-lambda.md), routes
+# from botocore's model.
+_REST_JSON_ACTIONS: dict[str, list[tuple[str, re.Pattern[str], str]]] = {
+    "lambda": [(m, re.compile(p), a) for m, p, a in (
+        ("POST", r"^/2015-03-31/functions/?$", "CreateFunction"),
+        ("GET", r"^/2015-03-31/functions/?$", "ListFunctions"),
+        ("GET", r"^/2015-03-31/functions/[^/]+/configuration$", "GetFunctionConfiguration"),
+        ("PUT", r"^/2015-03-31/functions/[^/]+/configuration$", "UpdateFunctionConfiguration"),
+        ("PUT", r"^/2015-03-31/functions/[^/]+/code$", "UpdateFunctionCode"),
+        ("POST", r"^/2015-03-31/functions/[^/]+/policy$", "AddPermission"),
+        ("GET", r"^/2015-03-31/functions/[^/]+/policy$", "GetPolicy"),
+        ("DELETE", r"^/2015-03-31/functions/[^/]+/policy/[^/]+$", "RemovePermission"),
+        ("PUT", r"^/2017-10-31/functions/[^/]+/concurrency$", "PutFunctionConcurrency"),
+        ("DELETE", r"^/2017-10-31/functions/[^/]+/concurrency$", "DeleteFunctionConcurrency"),
+        ("GET", r"^/2019-09-30/functions/[^/]+/concurrency$", "GetFunctionConcurrency"),
+        ("GET", r"^/2015-03-31/functions/[^/]+$", "GetFunction"),
+        ("DELETE", r"^/2015-03-31/functions/[^/]+$", "DeleteFunction"),
+        ("POST", r"^/2015-03-31/event-source-mappings/?$", "CreateEventSourceMapping"),
+        ("GET", r"^/2015-03-31/event-source-mappings/?$", "ListEventSourceMappings"),
+        ("GET", r"^/2015-03-31/event-source-mappings/[^/]+$", "GetEventSourceMapping"),
+        ("PUT", r"^/2015-03-31/event-source-mappings/[^/]+$", "UpdateEventSourceMapping"),
+        ("DELETE", r"^/2015-03-31/event-source-mappings/[^/]+$", "DeleteEventSourceMapping"),
+        ("GET", r"^/2017-03-31/tags/.+$", "ListTags"),
+        ("POST", r"^/2017-03-31/tags/.+$", "TagResource"),
+        ("DELETE", r"^/2017-03-31/tags/.+$", "UntagResource"),
+    )],
+}
 _DEFAULT_CODES = {  # protocol → status → code
     "json": {429: "ThrottlingException", 500: "InternalFailure", 503: "ServiceUnavailable"},
+    "rest-json": {429: "TooManyRequestsException", 500: "ServiceException", 503: "ServiceException"},
     "query": {429: "Throttling", 500: "InternalFailure", 503: "ServiceUnavailable"},
     "ec2": {429: "RequestLimitExceeded", 500: "InternalError", 503: "Unavailable"},
     "s3": {429: "SlowDown", 500: "InternalError", 503: "SlowDown"},
 }
+
+
+def _rest_json_action(service: str, method: str, path: str) -> str:
+    for want, pattern, action in _REST_JSON_ACTIONS.get(service, []):
+        if method == want and pattern.match(path):
+            return action
+    return ""
 
 
 def _s3_action(method: str, path: str, query: str) -> str:
@@ -98,6 +134,8 @@ class RequestInfo:
             self.protocol, self.action = "json", target.rsplit(".", 1)[-1]
         elif self.service == "s3":
             self.protocol, self.action = "s3", _s3_action(method, split.path, split.query)
+        elif self.service in _REST_JSON_ACTIONS:
+            self.protocol, self.action = "rest-json", _rest_json_action(self.service, method, split.path)
         else:
             self.protocol = "ec2" if self.service == "ec2" else "query"
             fields = parse_qs(body.decode("utf-8", "replace")) if "x-www-form-urlencoded" in content_type else {}
@@ -313,6 +351,10 @@ class FaultProxy:
         if info.protocol == "json":
             return ([("Content-Type", "application/x-amz-json-1.0"), ("x-amzn-ErrorType", code),
                      ("x-amzn-RequestId", "faultproxy")], json.dumps({"__type": code, "message": message}).encode())
+        if info.protocol == "rest-json":
+            return ([("Content-Type", "application/json"), ("x-amzn-ErrorType", code),
+                     ("x-amzn-RequestId", "faultproxy")],
+                    json.dumps({"Type": "User" if status < 500 else "Service", "Message": message}).encode())
         if info.protocol == "ec2":
             xml = (f"<Response><Errors><Error><Code>{code}</Code><Message>{message}</Message></Error></Errors>"
                    "<RequestID>faultproxy</RequestID></Response>")
