@@ -1,7 +1,9 @@
-"""``AwsCloud``: the fake daemon's ``cloud.*`` operation API (buldoz_fake
-PROTOCOL.md), served by botocore against AWS (or Floci).
+"""``AwsCloud``: the provider SDK's cloud operation API (buldoz-python's
+``buldoz_provider.extension``; the engine's fake cloud daemon serves the
+same ``cloud.*`` operations, its PROTOCOL.md), served by botocore against
+AWS (or Floci).
 
-The registry-driven provider surfaces of buldoz_fake (``Extension``,
+The registry-driven provider surfaces of the SDK (``Extension``,
 plain ``Provider``) call a narrow set of operations — ``create``, ``read``,
 ``update``, ``delete``, ``tag``, ``untag``, ``list``, ``whoami``, ``config``,
 ``put_secret``, ``secret_meta`` — and act on *views*::
@@ -34,8 +36,8 @@ from urllib.parse import quote, unquote
 import botocore.session
 from botocore.config import Config
 
-from buldoz_fake.client import CloudError
-from buldoz_fake.registry import FakeRegistry, TypeSpec
+from buldoz_provider.errors import CloudError
+from buldoz_provider.registry import Registry, TypeSpec
 
 from . import cloudcontrol, generic, tagindex
 from .errors import cloud_error, from_botocore
@@ -158,7 +160,7 @@ class Clients:
 class AwsCloud:
     """Implements the fake daemon's ``cloud.*`` operations against AWS."""
 
-    def __init__(self, registry: FakeRegistry):
+    def __init__(self, registry: Registry):
         self._registry = registry
         self._session = botocore.session.Session()
         self._clients: dict[tuple[str, str], Clients] = {}

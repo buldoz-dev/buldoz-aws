@@ -6,8 +6,8 @@ from __future__ import annotations
 import json
 import uuid
 
-from buldoz_plugin.gen.buldoz.v1 import extension_pb2 as pb
-from buldoz_plugin.gen.buldoz.v1 import extension_pb2_grpc as pb_grpc
+from buldoz_provider.gen.buldoz.v1 import extension_pb2 as pb
+from buldoz_provider.gen.buldoz.v1 import extension_pb2_grpc as pb_grpc
 
 from .conftest import INSTANCE
 

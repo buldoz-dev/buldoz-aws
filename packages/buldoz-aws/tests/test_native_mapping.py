@@ -21,11 +21,11 @@ from buldoz_aws.native.driver import MappedDriver
 from buldoz_aws.provider import BUNDLE
 from buldoz_aws.types import DRIVERS, HAND_WRITTEN, MAPPED
 from buldoz_aws.types.base import Ctx, Found
-from buldoz_fake.client import CloudError
-from buldoz_fake.registry import FakeRegistry
+from buldoz_provider.errors import CloudError
+from buldoz_provider.registry import Registry
 
 INSTANCE = {"partition": "aws", "account": "123456789012", "region": "eu-west-3"}
-REGISTRY = FakeRegistry(BUNDLE)
+REGISTRY = Registry(BUNDLE)
 FILES = sorted(MAPPINGS.rglob("*.yaml"))
 MARKERS = {"buldoz:managed-by": "store", "buldoz:stack": "app", "buldoz:address": "jobs"}
 

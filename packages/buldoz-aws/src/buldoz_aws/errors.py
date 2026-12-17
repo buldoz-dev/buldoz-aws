@@ -22,7 +22,7 @@ from botocore.exceptions import (
     ReadTimeoutError,
 )
 
-from buldoz_fake.client import CloudError
+from buldoz_provider.errors import CloudError
 
 # Exact AWS error codes → class. Several services spell the same thing differently.
 EXACT: dict[str, str] = {

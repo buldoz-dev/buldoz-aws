@@ -3,7 +3,7 @@
 # a test keeps the two identical, and changing this file takes a stack update.
 # Token and checkout only: the deploy itself is test-infra/deploy/deploy.py on
 # the checked-out commit (plan → guard → apply → GitHub → start the nightly).
-# Set by the project: GITHUB_APP_SECRET, PROVIDER_REPO, ENGINE_REPO, BULDOZ_STORE,
+# Set by the project: GITHUB_APP_SECRET, PROVIDER_REPO, ENGINE_REPO, PYTHON_REPO, BULDOZ_STORE,
 # BULDOZ_CONFIG_* (account, region, ceiling, secret), NIGHTLY_PROJECT.
 version: 0.2
 
@@ -43,7 +43,7 @@ phases:
         rm -f "$key"
         # Checkout token: contents:read only (deploy.py mints its own for the report).
         token=$(curl -fsS -X POST -H "Authorization: Bearer $jwt" -H "Accept: application/vnd.github+json" \
-                -d "{\"repositories\":[\"${PROVIDER_REPO#*/}\",\"${ENGINE_REPO#*/}\"],\"permissions\":{\"contents\":\"read\"}}" \
+                -d "{\"repositories\":[\"${PROVIDER_REPO#*/}\",\"${ENGINE_REPO#*/}\",\"${PYTHON_REPO#*/}\"],\"permissions\":{\"contents\":\"read\"}}" \
                 "https://api.github.com/app/installations/$(jq -r .installation_id <<<"$app")/access_tokens" \
                 | jq -r .token)
         unset app jwt
@@ -56,6 +56,11 @@ phases:
         git init -q buldoz
         git -C buldoz fetch -q --depth 1 "https://github.com/$ENGINE_REPO.git" "$rev"
         git -C buldoz checkout -q FETCH_HEAD
+        # the Python packages, at the commit the engine pins (path dependencies: ../buldoz-python)
+        python_rev=$(tr -d '[:space:]' < buldoz/BULDOZ_PYTHON_REV)
+        git init -q buldoz-python
+        git -C buldoz-python fetch -q --depth 1 "https://github.com/$PYTHON_REPO.git" "$python_rev"
+        git -C buldoz-python checkout -q FETCH_HEAD
         printf 'PROVIDER_SHA=%s\nENGINE_SHA=%s\n' "$(git -C buldoz-aws rev-parse HEAD)" "$rev" > env
         cd buldoz-aws && uv sync --locked
 

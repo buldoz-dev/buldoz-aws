@@ -39,8 +39,8 @@ from typing import Any
 import pytest
 
 import adapter
-from buldoz_plugin.contract_kit import Sample
-from buldoz_plugin.goplugin import launch
+from buldoz_provider.contract_kit import Sample
+from buldoz_provider.goplugin import launch
 from conftest import FIXTURES
 
 ENDPOINT = os.environ.get("BULDOZ_TEST_FLOCI_ENDPOINT", "")
@@ -198,7 +198,7 @@ class AwsDriver:
     config = INSTANCE
     # real AWS: the nightly's store id, so the sweep finds what a failed check left behind
     store_id = REAL_STORE_ID if TARGET == "aws" else "kitstore01"
-    # How long searches may miss a new object (contract kit, buldoz_plugin.contract_kit):
+    # How long searches may miss a new object (contract kit, buldoz_provider.contract_kit):
     # on the 12-16 night ListQueues (+ ListQueueTags) still missed a queue right after
     # CreateQueue (recover by tags not_found, ListResource []); undocumented, so the
     # registry's observe.lag of the SQS queue (PT1M) plus margin. Floci lists at once.
@@ -278,7 +278,7 @@ def plain_provider():
     """``plain_provider(encoding)``: a provider process shared by the tfplugin6
     (plain) tests of one wire encoding. Its first GetMetadata,
     GetProviderSchema or GetResourceIdentitySchemas verifies every entry of the
-    bundle (~1,700: digest + entry schema, buldoz_fake), ~9 s of CPU that a
+    bundle (~1,700: digest + entry schema, buldoz_provider.registry), ~9 s of CPU that a
     process per test paid again each time. Sharing keeps the tests apart: every
     check configures the provider itself (same config), names carry a suffix of
     the test's driver; one process per encoding because a provider that has seen

@@ -3,8 +3,9 @@
 # Embedded in the CodeBuild project by test-infra/main.py (source NO_SOURCE):
 # the project has no checkout of its own. The job mints a one-hour GitHub App
 # installation token (key in Secrets Manager) with openssl, clones buldoz-aws
-# (PROVIDER_REF: the commit the deploy job just applied, else main) and the
-# engine at the commit pinned in BULDOZ_REV, runs the real-AWS
+# (PROVIDER_REF: the commit the deploy job just applied, else main), the
+# engine at the commit pinned in BULDOZ_REV and buldoz-python at the commit
+# that engine commit pins in BULDOZ_PYTHON_REV, runs the real-AWS
 # suite, sweeps what the tests left behind, runs the janitor (aws-nuke) on what
 # is still there, then report.py puts the result on GitHub (commit status +
 # failure-streak issue).
@@ -29,6 +30,7 @@ env:
     BULDOZ_TEST_STORE_ID: buldoznightlytests22222222
     PROVIDER_REPO: buldoz-dev/buldoz-aws
     ENGINE_REPO: buldoz-dev/buldoz
+    PYTHON_REPO: buldoz-dev/buldoz-python
     UV_VERSION: "0.9.5"
     WORK: /tmp/nightly
 
@@ -63,7 +65,7 @@ phases:
         rm -f "$key"
         # Checkout token: contents:read only (report.py mints its own, narrower still).
         token=$(curl -fsS -X POST -H "Authorization: Bearer $jwt" -H "Accept: application/vnd.github+json" \
-                -d '{"repositories":["buldoz-aws","buldoz"],"permissions":{"contents":"read"}}' \
+                -d '{"repositories":["buldoz-aws","buldoz","buldoz-python"],"permissions":{"contents":"read"}}' \
                 "https://api.github.com/app/installations/$(jq -r .installation_id <<<"$app")/access_tokens" \
                 | jq -r .token)
         unset app jwt
@@ -82,6 +84,11 @@ phases:
         git init -q buldoz
         git -C buldoz fetch -q --depth 1 "https://github.com/$ENGINE_REPO.git" "$rev"
         git -C buldoz checkout -q FETCH_HEAD
+        # the Python packages, at the commit the engine pins (path dependencies: ../buldoz-python)
+        python_rev=$(tr -d '[:space:]' < buldoz/BULDOZ_PYTHON_REV)
+        git init -q buldoz-python
+        git -C buldoz-python fetch -q --depth 1 "https://github.com/$PYTHON_REPO.git" "$python_rev"
+        git -C buldoz-python checkout -q FETCH_HEAD
         printf 'PROVIDER_SHA=%s\nENGINE_SHA=%s\n' "$(git -C buldoz-aws rev-parse HEAD)" "$rev" > env
         cd buldoz-aws && uv sync --locked
 

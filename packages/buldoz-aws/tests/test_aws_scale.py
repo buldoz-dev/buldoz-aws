@@ -146,7 +146,7 @@ def test_sample_of_generated_types_synthesizes(tmp_path):
 
 
 def test_stubs_for_every_type(tmp_path):
-    from buldoz_engine.stubs import write_stubs
+    from buldoz.stubs import write_stubs
 
     written = write_stubs({"aws": str(BUNDLE)}, tmp_path / "typings")
     services = {binding(t)[0] for t in Bundle.open(BUNDLE).index}
@@ -181,9 +181,9 @@ def test_import_budget_with_the_full_bundle():
 
 def test_provider_starts_without_reading_every_entry():
     """The provider's registry and Describe read the index only."""
-    from buldoz_fake.registry import FakeRegistry
+    from buldoz_provider.registry import Registry
 
-    registry = FakeRegistry(BUNDLE)
+    registry = Registry(BUNDLE)
     assert len(registry.types) == len(Bundle.open(BUNDLE).index)
     assert registry.types._specs == {}  # noqa: SLF001
     registry.get("aws:AWS::SNS::Topic")

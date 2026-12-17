@@ -12,7 +12,7 @@ import os
 import pytest
 
 import adapter
-from buldoz_plugin.contract_kit import CHECKS, PLAIN_CHECKS, Kit, PlainKit, Sample
+from buldoz_provider.contract_kit import CHECKS, PLAIN_CHECKS, Kit, PlainKit, Sample
 
 from .conftest import (
     ACCOUNT,

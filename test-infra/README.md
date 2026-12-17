@@ -155,12 +155,12 @@ console sign-in anyway).
 2. On the App's page: note the **App ID**; at the bottom, *Private keys* →
    *Generate a private key*: a `.pem` file downloads.
 3. *Install App* (left menu) → *Install* next to buldoz-dev → **Only select
-   repositories**: `buldoz` and `buldoz-aws` → *Install*. The page you land
+   repositories**: `buldoz`, `buldoz-python` and `buldoz-aws` → *Install*. The page you land
    on ends with `/installations/<number>`: that number is the **installation
    id**.
 
    App permissions apply to every selected repository; each token the jobs
-   mint is narrowed further: contents read on both for the checkout, statuses
+   mint is narrowed further: contents read on all three for the checkout, statuses
    and issues on buldoz-aws only for the reports.
 4. Optional: [buldoz-aws → Labels → New label](https://github.com/buldoz-dev/buldoz-aws/labels)
    `nightly-aws` (the reports find their issue by title if the label is

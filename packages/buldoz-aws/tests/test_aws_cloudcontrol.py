@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from buldoz_aws import cloudcontrol
-from buldoz_fake.client import CloudError
+from buldoz_provider.errors import CloudError
 
 INSTANCE = {"partition": "aws", "account": "000000000000", "region": "eu-west-3"}
 
