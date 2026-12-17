@@ -18,6 +18,7 @@ from botocore.stub import Stubber
 from buldoz_aws.cloud import _Guarded
 from buldoz_aws.native import MAPPINGS, MappingError, check, load_all, schema
 from buldoz_aws.native.driver import MappedDriver
+from buldoz_aws.native.hooks import HOOKS
 from buldoz_aws.provider import BUNDLE
 from buldoz_aws.types import DRIVERS, HAND_WRITTEN, MAPPED
 from buldoz_aws.types.base import Ctx, Found
@@ -1060,3 +1061,10 @@ def test_bad_waits_are_refused():
     with pytest.raises(MappingError, match="bad expression"):
         check({**good, "create": {**good["create"], "call": {**good["create"]["call"],
                                                              "wait": {**wait, "until": "$poll.["}}}})
+    # a wait follows one API call: on a for_each or a hook the driver would never run it
+    looped = {**good["create"]["call"], "for_each": {"op": "ListFunctions", "items": "Functions"}}
+    with pytest.raises(MappingError, match="should not be valid under"):
+        check({**good, "create": {**good["create"], "call": looped}})
+    hooked = {"hook": next(iter(HOOKS)), "wait": wait}
+    with pytest.raises(MappingError, match="should not be valid under"):
+        check({**good, "create": {**good["create"], "call": hooked}})

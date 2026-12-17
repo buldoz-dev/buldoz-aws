@@ -293,8 +293,9 @@ sees the same `CloudError`s as from hand-written drivers.
 ## Waits
 
 `wait: {call, until, fail_if, fail_class, code, message, delay, max_delay,
-timeout}` on any call (added with Lambda, additive, still `format: 1`, see §
-Versioning): after the call succeeds, `call` is polled with `out` (and the
+timeout}` on any API call (added with Lambda, additive, still `format: 1`, see §
+Versioning; ◆ the schema refuses it on a `for_each` or a `hook`, which the
+driver would run without waiting, review of 12-17): after the call succeeds, `call` is polled with `out` (and the
 call's `as`) bound to its result and `poll` to the poll's (`null` on NotFound,
 so "until gone" is `until: $!poll`), first at once, then every `delay` s
 doubling up to `max_delay` (1 / 5). `fail_if` raises `fail_class` (default
