@@ -443,13 +443,24 @@ Resources:
                   # The token rides in git's config of this throwaway container, never on a command line.
                   git config --global http.https://github.com/.extraheader \
                     "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$token" | base64 -w0)"
+                  # A pin (BULDOZ_REV, BULDOZ_PYTHON_REV) is a full commit id already on the repository's
+                  # main: no branch name, no commit pushed elsewhere (a fork's, an unreviewed branch's).
+                  on_main() {
+                    [[ "$2" =~ ^[0-9a-f]{40}$ ]] || { echo "$1: pin '$2' is not a full commit id" >&2; return 1; }
+                    local status
+                    status=$(printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -H @- -H "Accept: application/vnd.github+json" \
+                             "https://api.github.com/repos/$1/compare/$2...main" | jq -r .status)
+                    [[ "$status" == ahead || "$status" == identical ]] || { echo "$1: $2 is not on main ($status)" >&2; return 1; }
+                  }
                   git clone -q --depth 1 "https://github.com/$PROVIDER_REPO.git" buldoz-aws
                   rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)
+                  on_main "$ENGINE_REPO" "$rev"
                   git init -q buldoz
                   git -C buldoz fetch -q --depth 1 "https://github.com/$ENGINE_REPO.git" "$rev"
                   git -C buldoz checkout -q FETCH_HEAD
                   # the Python packages, at the commit the engine pins (path dependencies: ../buldoz-python)
                   python_rev=$(tr -d '[:space:]' < buldoz/BULDOZ_PYTHON_REV)
+                  on_main "$PYTHON_REPO" "$python_rev"
                   git init -q buldoz-python
                   git -C buldoz-python fetch -q --depth 1 "https://github.com/$PYTHON_REPO.git" "$python_rev"
                   git -C buldoz-python checkout -q FETCH_HEAD
