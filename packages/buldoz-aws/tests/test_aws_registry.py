@@ -9,7 +9,7 @@ from buldoz_aws.cloud import identifier_from_pid, pid_for
 from buldoz_aws.provider import BUNDLE, tf_name
 from buldoz_aws.types import DRIVERS
 from buldoz_core.registry import Bundle
-from buldoz_fake.registry import FakeRegistry
+from buldoz_provider.registry import Registry
 
 
 def test_every_driver_has_a_curated_type():
@@ -22,7 +22,7 @@ def test_every_driver_has_a_curated_type():
 
 
 def test_pid_format_round_trips():
-    registry = FakeRegistry(BUNDLE)
+    registry = Registry(BUNDLE)
     instance = {"partition": "aws", "account": "123456789012", "region": "eu-west-3"}
     queue = registry.get("aws:AWS::SQS::Queue")
     url = "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"

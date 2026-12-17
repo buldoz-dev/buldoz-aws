@@ -4,8 +4,9 @@ and the plain tfplugin6 surface (05 § Wire protocol), on botocore.
     AWS_ENDPOINT_URL=http://127.0.0.1:4566 python -m buldoz_aws.provider    # Floci
     python -m buldoz_aws.provider                                             # AWS, ambient credentials
 
-Both surfaces are buldoz_fake's registry-driven implementations, unchanged:
-the AWS provider supplies ``AwsCloud`` (the fake daemon's operation API over
+Both surfaces are the provider SDK's registry-driven implementations
+(buldoz-python's ``buldoz_provider.extension`` and ``buldoz_provider.plain``):
+the AWS provider supplies ``AwsCloud`` (their cloud operation API over
 botocore, cloud.py), its own Describe, AWS pids and Terraform type names. All
 type knowledge comes from the registry bundle (buldoz_aws/bundle); a type is
 served by its native driver (types/) or, without one, by the generic Cloud
@@ -24,16 +25,16 @@ from typing import Any
 
 import grpc
 
-from buldoz_fake.client import CloudError
-from buldoz_fake.plain import Provider as PlainProvider
-from buldoz_fake.provider import PHASE_NAMES, _Cloud, error_pb, from_jv, instance_of, jv
-from buldoz_fake.provider import Extension as FakeExtension
-from buldoz_fake.registry import FakeRegistry, TypeSpec
-from buldoz_fake.tags import tag_map
-from buldoz_plugin.gen.buldoz.v1 import extension_pb2 as pb
-from buldoz_plugin.gen.buldoz.v1 import extension_pb2_grpc as pb_grpc
-from buldoz_plugin.gen.tfplugin6 import tfplugin6_pb2_grpc
-from buldoz_plugin.goplugin import serve
+from buldoz_provider.errors import CloudError
+from buldoz_provider.extension import CloudSession, error_pb, from_jv, instance_of, jv
+from buldoz_provider.extension import Extension as RegistryExtension
+from buldoz_provider.gen.buldoz.v1 import extension_pb2 as pb
+from buldoz_provider.gen.buldoz.v1 import extension_pb2_grpc as pb_grpc
+from buldoz_provider.gen.tfplugin6 import tfplugin6_pb2_grpc
+from buldoz_provider.goplugin import serve
+from buldoz_provider.plain import Provider as PlainProvider
+from buldoz_provider.registry import Registry, TypeSpec
+from buldoz_provider.tags import tag_map
 
 from .cloud import MAX_INFLIGHT, AwsCloud, identifier_from_pid, pid_for
 from .types import DRIVERS
@@ -81,24 +82,20 @@ def _inline_tags(spec: TypeSpec) -> TypeSpec:
     return dataclasses.replace(spec, entry={**spec.entry, "ownership": {**spec.ownership, "tag_api": "inline"}})
 
 
-class Extension(FakeExtension):
-    """buldoz_fake's Extension over ``AwsCloud``, with AWS's Describe, pids and children."""
+class Extension(RegistryExtension):
+    """The SDK's registry-driven Extension over ``AwsCloud``, with AWS's Describe, pids and children."""
 
-    def __init__(self, registry: FakeRegistry, index: dict[str, str], cloud: AwsCloud):
-        super().__init__("", registry, index)
+    def __init__(self, registry: Registry, index: dict[str, str], cloud: AwsCloud):
+        super().__init__(registry, index)
         self._aws = cloud
 
-    def _cloud(self, request: Any = None) -> _Cloud:  # type: ignore[override]
-        """``AwsCloud`` acting with the credentials of ``request``'s (backend,
-        phase) when given (10: one identity per phase, step 12)."""
-        if request is None:
-            return _Cloud(self._aws)
-        with self._lock:
-            credentials = self._credentials.get((request.backend.backend_id, request.phase))
-        return _Cloud(self._aws, {"phase": PHASE_NAMES.get(request.phase), "credentials": credentials})
+    def _client(self) -> AwsCloud:
+        """``AwsCloud``; the SDK adds the credentials of each request's
+        (backend, phase) to every call (10: one identity per phase, step 12)."""
+        return self._aws
 
     def _instance(self, backend) -> dict[str, Any]:
-        """buldoz_fake's instance (identity keys) plus the backend's ``api``
+        """The SDK's instance (identity keys) plus the backend's ``api``
         choice (tier selection, cloudcontrol.mode), for every operation."""
         instance = instance_of(backend)
         api = (from_jv(backend.config) or {}).get("api") if backend.config.json else None
@@ -136,8 +133,8 @@ class Extension(FakeExtension):
             concurrency=pb.Concurrency(max_inflight=MAX_INFLIGHT, rates_per_second=RATES, op_family=families),
         )
 
-    def _apply(self, spec: TypeSpec, instance: dict[str, Any], request, cloud: _Cloud) -> pb.OperationResult:
-        """buldoz_fake's, except for tagged types of the Cloud Control tier:
+    def _apply(self, spec: TypeSpec, instance: dict[str, Any], request, cloud: CloudSession) -> pb.OperationResult:
+        """The SDK's, except for tagged types of the Cloud Control tier:
         tags are patched inline, and a create without tag-on-create hands its
         tags to the create (``late_tags``: written once it succeeded, even when
         it ends long after this call, through ``Poll``)."""
@@ -151,6 +148,9 @@ class Extension(FakeExtension):
                                                   client_token=request.client_token or None,
                                                   late_tags=wanted or None))
         return super()._apply(_inline_tags(spec), instance, request, cloud)
+
+    def pid_for(self, spec, instance: dict[str, Any], identifier: dict[str, Any]) -> str:
+        return pid_for(spec, instance, identifier)
 
     def identifier_from_pid(self, spec, pid: str) -> dict[str, Any]:
         return identifier_from_pid(spec, pid)
@@ -219,15 +219,15 @@ class Extension(FakeExtension):
 
 
 class Plain(PlainProvider):
-    """buldoz_fake's tfplugin6 surface over ``AwsCloud`` (OpenTofu/Terraform can drive it)."""
+    """The SDK's tfplugin6 surface over ``AwsCloud`` (OpenTofu/Terraform can drive it)."""
 
     identity_data_source = "aws_caller_identity"
     default_partition = "aws"
     tf_name = staticmethod(tf_name)
 
-    def __init__(self, registry: FakeRegistry, cloud: AwsCloud):
+    def __init__(self, registry: Registry, cloud: AwsCloud):
         self._aws = cloud
-        super().__init__(registry, None)
+        super().__init__(registry)
 
     def _cloud(self) -> AwsCloud:  # type: ignore[override]
         return self._aws
@@ -235,7 +235,7 @@ class Plain(PlainProvider):
 
 def main() -> int:
     bundle = Path(os.environ.get(REGISTRY_ENV) or BUNDLE)
-    registry = FakeRegistry(bundle)
+    registry = Registry(bundle)
     index = json.loads((bundle / "index.json").read_text("utf-8"))
     index = index.get("types", index)
     cloud = AwsCloud(registry)

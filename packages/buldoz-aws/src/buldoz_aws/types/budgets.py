@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
-from buldoz_fake.client import CloudError
+from buldoz_provider.errors import CloudError
 
 from .base import Ctx, Driver, Found, Identifier, Props, paginate, tag_list
 

@@ -17,12 +17,12 @@ from buldoz_aws.provider import BUNDLE, Extension
 from buldoz_aws.registry import build as aws_build
 from buldoz_aws.types import DRIVERS
 from buldoz_core.registry import Bundle
-from buldoz_fake.client import CloudError
-from buldoz_fake.provider import jv
-from buldoz_fake.registry import FakeRegistry
-from buldoz_plugin.gen.buldoz.v1 import extension_pb2 as pb
+from buldoz_provider.errors import CloudError
+from buldoz_provider.extension import jv
+from buldoz_provider.gen.buldoz.v1 import extension_pb2 as pb
+from buldoz_provider.registry import Registry
 
-REGISTRY = FakeRegistry(BUNDLE)
+REGISTRY = Registry(BUNDLE)
 INSTANCE = {"partition": "aws", "account": "123456789012", "region": "eu-west-3"}
 MARKERS = {"buldoz:managed-by": "store1", "buldoz:stack": "net"}
 FILTERS = [{"Key": "buldoz:managed-by", "Values": ["store1"]}, {"Key": "buldoz:stack", "Values": ["net"]}]

@@ -35,7 +35,7 @@ it and an engine test covers it there (engine `docs/specs/m0/07-conformance.md`
 The engine repository must be checked out next to this one (`../buldoz`, or
 set `BULDOZ_REPO` for the conformance helpers), and the Python packages
 repository next to it (`../buldoz-python`: the `buldoz` front-end,
-`buldoz-core`, `buldoz-plugin`): the workspace takes their packages as
+`buldoz-core`, `buldoz-provider`): the workspace takes their packages as
 editable path dependencies. CI checks the engine out at the commit pinned in
 `BULDOZ_REV`, and buldoz-python at the commit that engine commit pins in its
 own `BULDOZ_PYTHON_REV` (one source of truth); bump `BULDOZ_REV` to move to a

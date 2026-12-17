@@ -19,7 +19,7 @@ from collections.abc import Iterator
 from typing import Any
 from urllib.parse import unquote
 
-from buldoz_fake.client import CloudError
+from buldoz_provider.errors import CloudError
 
 from .base import Ctx, Driver, Found, Identifier, Props, default_of, paginate, tag_list
 

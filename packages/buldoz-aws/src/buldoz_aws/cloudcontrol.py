@@ -37,7 +37,7 @@ import base64
 import json
 from typing import Any
 
-from buldoz_fake.client import CloudError
+from buldoz_provider.errors import CloudError
 
 from .errors import cloud_error
 

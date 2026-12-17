@@ -19,10 +19,9 @@ buldoz-aws = { workspace = true }
 buldoz-faultproxy = { workspace = true }
 buldoz = { path = "../buldoz-python/packages/buldoz-frontend", editable = true }
 buldoz-core = { path = "../buldoz-python/packages/buldoz-core", editable = true }
-buldoz-plugin = { path = "../buldoz-python/packages/buldoz-plugin", editable = true }
+buldoz-provider = { path = "../buldoz-python/packages/buldoz-provider", editable = true }
 buldoz-engine = { path = "../buldoz/packages/buldoz-engine", editable = true }
 buldoz-store = { path = "../buldoz/packages/buldoz-store", editable = true }
-buldoz-fake = { path = "../buldoz/packages/buldoz-fake", editable = true }
 buldoz-registry = { path = "../buldoz/packages/buldoz-registry", editable = true }
 
 [dependency-groups]
@@ -31,8 +30,7 @@ dev = [
     "buldoz-core",
     "buldoz-engine",
     "buldoz-store",
-    "buldoz-fake",
-    "buldoz-plugin",
+    "buldoz-provider",
     "buldoz-registry",
     "buldoz-aws",
     "buldoz-faultproxy",
@@ -49,7 +47,7 @@ target-version = "py313"
 select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["buldoz", "buldoz_core", "buldoz_engine", "buldoz_store", "buldoz_fake", "buldoz_plugin", "buldoz_registry", "buldoz_aws", "buldoz_faultproxy", "adapter", "conftest"]
+known-first-party = ["buldoz", "buldoz_core", "buldoz_engine", "buldoz_store", "buldoz_provider", "buldoz_registry", "buldoz_aws", "buldoz_faultproxy", "adapter", "conftest"]
 
 [tool.pytest.ini_options]
 testpaths = ["packages/buldoz-aws/tests", "packages/buldoz-faultproxy/tests", "conformance", "test-infra/nightly/tests",

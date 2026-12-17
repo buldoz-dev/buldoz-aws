@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from buldoz_plugin.contract_kit import CHECKS, PLAIN_CHECKS, Kit, PlainKit
-from buldoz_plugin.gen.tfplugin6 import tfplugin6_pb2, tfplugin6_pb2_grpc
+from buldoz_provider.contract_kit import CHECKS, PLAIN_CHECKS, Kit, PlainKit
+from buldoz_provider.gen.tfplugin6 import tfplugin6_pb2, tfplugin6_pb2_grpc
 
 from .conftest import tfplugin_group
 

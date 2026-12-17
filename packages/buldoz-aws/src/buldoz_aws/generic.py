@@ -25,8 +25,8 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from buldoz_fake.client import CloudError
-from buldoz_fake.registry import TypeSpec
+from buldoz_provider.errors import CloudError
+from buldoz_provider.registry import TypeSpec
 
 from . import cloudcontrol
 from .errors import cloud_error
