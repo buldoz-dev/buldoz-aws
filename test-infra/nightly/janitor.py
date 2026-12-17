@@ -17,8 +17,8 @@ The filters (``nuke_config``) keep an object when either holds:
 - **scope**: the runner may not delete it anyway (policies.py: names without
   the test prefix, IAM outside the test path); aws-nuke would only fail on it;
 - **allowlist** (``PROTECTED``): the bootstrap (name prefix
-  ``buldoz-bootstrap``, CloudFormation's stack tag), test-infra
-  (``buldoz-nightly``, its Buldoz tags), the account's own roles (Organizations,
+  ``buldoz-bootstrap``, CloudFormation's stack tag), test-infra (its exact
+  names, ``policies.INFRA_NAMES``, and its Buldoz tags), the account's own roles (Organizations,
   SSO, AWS-managed paths, the console's CloudFormation role manager), the
   console's ``cf-templates-`` bucket, the default VPC, AWS-managed and
   already-deleted keys.
@@ -160,8 +160,12 @@ def protected_filters() -> dict[str, list[dict[str, Any]]]:
     tags = [_keep(f"tag:{key}", value) for key, value in PROTECTED_TAGS.items()]
     tags += [_keep(f"tag:role:{key}", value) for key, value in PROTECTED_TAGS.items()]  # attachments, inline
     out: dict[str, list[dict[str, Any]]] = {"__global__": tags}
+    # the bootstrap's names start with its prefix (no bounded role may create one: the
+    # ceiling's HandsOffTheBootstrap); test-infra's are exact (policies.INFRA_NAMES): a
+    # test object merely containing "buldoz-nightly" is the tests' and goes
     for t, p in {**NAME, **ROLE_NAME, "IAMPolicy": "Name"}.items():
-        out.setdefault(t, []).extend([_keep(p, BOOTSTRAP, "contains"), _keep(p, policies.INFRA, "contains")])
+        out.setdefault(t, []).extend([_keep(p, BOOTSTRAP, "prefix"), _keep(p, f"/buldoz/{BOOTSTRAP}", "prefix"),
+                                      *(_keep(p, name) for name in sorted(policies.INFRA_NAMES))])
     for t, p in ROLE_NAME.items():
         out[t] += [_keep(p, name) for name in ACCOUNT_ROLES]
         out[t] += [_keep(p, prefix, "prefix") for prefix in ACCOUNT_ROLE_PREFIXES]
@@ -357,8 +361,16 @@ def _by_type(items: Iterable[dict[str, Any]], states: set[str]) -> dict[str, lis
 # What may never be deleted, checked on the dry run's list in plain Python (not
 # through aws-nuke's filters): a protected name anywhere in the object's name or
 # properties, or an object outside the runner's scope.
-GUARD_WORDS = [BOOTSTRAP, policies.INFRA, TEST_INFRA_STORE, "cf-templates-", *ACCOUNT_ROLE_PATHS, *ACCOUNT_ROLES,
+GUARD_WORDS = [BOOTSTRAP, TEST_INFRA_STORE, "cf-templates-", *ACCOUNT_ROLE_PATHS, *ACCOUNT_ROLES,
                *ACCOUNT_ROLE_PREFIXES]
+
+
+def _infra_name(text: str) -> str | None:
+    """The test-infra name ``text`` is, or ends an ARN or URL with, if any."""
+    for name in policies.INFRA_NAMES:
+        if text == name or text.endswith(("/" + name, ":" + name)):
+            return name
+    return None
 
 
 def guard(item: Mapping[str, Any], running: Iterable[str] = ()) -> str | None:
@@ -372,6 +384,8 @@ def guard(item: Mapping[str, Any], running: Iterable[str] = ()) -> str | None:
         for word in GUARD_WORDS:
             if word in str(text):
                 return f"names {word!r}"
+        if name := _infra_name(str(text)):
+            return f"test-infra's {name!r}"
     for key, value in props.items():
         tag = key.removeprefix("tag:").removeprefix("role:")
         if key.startswith("tag:") and PROTECTED_TAGS.get(tag) == value:

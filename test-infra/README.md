@@ -276,6 +276,27 @@ ceiling allow those two reads, then update the stack (§ 2):
 
 Reads only (the names of the bootstrap roles' policies), never a change.
 
+### External access
+
+The tests' objects must never be opened to another account. The ceiling
+denies what IAM can tell apart (`NoSharing`, `FunctionsForServicesOnly`):
+bucket policies and ACLs, key policies and grants, topic and queue
+permissions, layer, snapshot and image sharing, RAM, a function permission
+for anything but a service, and any later change of a role's trust
+(`iam:UpdateAssumeRolePolicy`; no test changes one). IAM cannot read the
+contents of a document given at create time, so these remain possible:
+
+- a role created with a trust policy naming another account;
+- a key created with a key policy, a queue or topic created or changed with
+  a policy attribute (`SetQueueAttributes`, `SetTopicAttributes`).
+
+Such an object lives until the sweep or the janitor of the same night removes
+it. Proposed (not done): an IAM Access Analyzer of the account
+(`AWS::AccessAnalyzer::Analyzer`, `Type: ACCOUNT`, free, in the bootstrap),
+read by the nightly after the tests (`access-analyzer:ListFindings` in the
+runner policy): any `ACTIVE` finding on a resource of the test account turns
+the night red, and lists the resource in the report.
+
 ## Checks
 
 ```sh

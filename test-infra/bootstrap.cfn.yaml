@@ -221,6 +221,20 @@ Resources:
                 iam:PolicyARN:
                   - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/buldoz-test/buldoz-nightly-*
                   - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/buldoz-bootstrap-*
+          # No resource policy that opens an object to another account, where IAM can
+          # tell (a key or queue policy given at create time cannot be: the janitor
+          # deletes those objects every night; README § External access).
+          - Sid: NoSharing
+            Effect: Deny
+            Action: [s3:PutBucketPolicy, s3:PutBucketAcl, s3:PutObjectAcl, kms:PutKeyPolicy, kms:CreateGrant,
+                     sns:AddPermission, sqs:AddPermission, lambda:AddLayerVersionPermission, ram:*,
+                     ec2:ModifySnapshotAttribute, ec2:ModifyImageAttribute, iam:UpdateAssumeRolePolicy]
+            Resource: "*"
+          - Sid: FunctionsForServicesOnly
+            Effect: Deny
+            Action: lambda:AddPermission
+            Resource: "*"
+            Condition: {StringNotLike: {lambda:Principal: "*.amazonaws.com"}}
 
   # ---- The deploy role: applies the Buldoz stack test-infra (runner role + policy,
   # nightly project + log group) and starts the nightly. Not bounded by the ceiling

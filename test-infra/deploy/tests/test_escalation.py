@@ -206,6 +206,10 @@ ATTACKS = [
     ("codebuild:StartBuild", NIGHTLY, {}),  # with a buildspec override, as the runner
     ("codebuild:UpdateProject", NIGHTLY, {}),
     ("logs:DeleteLogGroup", LOG_GROUP, {}),
+    ("iam:UpdateAssumeRolePolicy", TEST_ROLE, {}),  # open a test role to another account later
+    ("s3:PutBucketPolicy", "arn:aws:s3:::bdzt-bucket", {}),
+    ("kms:PutKeyPolicy", f"arn:aws:kms:{REGION}:{ACCOUNT}:key/k", {}),
+    ("lambda:AddPermission", f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:bdzt-f", {"lambda:Principal": "210987654321"}),
 ]
 
 

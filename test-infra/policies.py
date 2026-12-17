@@ -31,7 +31,8 @@ The runner's documents are not the limit: a role the tests create may get any
 policy (``iam:PutRolePolicy`` of ``*``), so what no bounded role may do is in
 the ceiling (bootstrap.cfn.yaml): test-infra itself (``HandsOffTestInfra``:
 its roles, policies, project, log group and schedule, not changed, passed nor
-assumed), the GitHub App key and the nightly's log lines (``OnlyTheRunner``). deploy/tests/test_escalation.py
+assumed), the GitHub App key and the nightly's log lines (``OnlyTheRunner``),
+sharing with another account (``NoSharing``). deploy/tests/test_escalation.py
 evaluates the documents together and plays the known attack paths.
 """
 
@@ -117,8 +118,7 @@ INFRA_READS = [
 # Roles and managed policies under ROLE_PATH: what the IAM types under test do,
 # AWS::IAM::ManagedPolicy included (create, version, attach to a test role).
 TEST_ROLE_ACTIONS = [
-    "iam:CreateRole", "iam:DeleteRole", "iam:UpdateRole", "iam:UpdateRoleDescription", "iam:UpdateAssumeRolePolicy",
-    "iam:TagRole", "iam:UntagRole", "iam:ListAttachedRolePolicies", "iam:ListRolePolicies",
+    "iam:CreateRole", "iam:DeleteRole", "iam:UpdateRole", "iam:UpdateRoleDescription", "iam:TagRole", "iam:UntagRole", "iam:ListAttachedRolePolicies", "iam:ListRolePolicies",
     "iam:ListInstanceProfilesForRole",
 ]
 TEST_ROLE_POLICY_ACTIONS = [  # permissions of a test role (runner_infra_policy)
@@ -174,6 +174,10 @@ ESCALATION = [  # denied everywhere, test path included
     "iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary", "iam:CreateUser", "iam:CreateAccessKey",
     "iam:CreateLoginProfile", "iam:UpdateLoginProfile", "iam:AttachUserPolicy", "iam:PutUserPolicy",
     "iam:AttachGroupPolicy", "iam:PutGroupPolicy", "iam:AddUserToGroup", "sts:AssumeRole",
+    # a role's trust is set once, at create (no test changes it): a later change is how
+    # a role would be opened to another account or to one of test-infra's (the ceiling's
+    # NoSharing denies it too)
+    "iam:UpdateAssumeRolePolicy",
 ]
 
 

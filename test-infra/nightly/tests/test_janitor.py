@@ -138,6 +138,13 @@ LEFT_BY_TESTS = [
         UUID="ea5beb5f-eddc-4108-bcdd-5bc23261f3d3", State="Enabled",
         FunctionArn=f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:fn-bdzt1a2b3c4d",
         EventSourceArn=f"arn:aws:sqs:{REGION}:{ACCOUNT}:jobs-bdzt1a2b3c4d"),
+    # named like test-infra but not test-infra's (security review of 12-17: the janitor
+    # kept anything containing "buldoz-nightly", a place to hide a test object)
+    *role(f"bdzt-{policies.RUNNER_ROLE}", policies.ROLE_PATH),
+    policy(f"{policies.RUNNER_ROLE}-bdzt", policies.ROLE_PATH),
+    obj("CodeBuildProject", f"{policies.NIGHTLY_PROJECT}-bdzt", ProjectName=f"{policies.NIGHTLY_PROJECT}-bdzt"),
+    obj("SQSQueue", f"https://sqs.{REGION}.amazonaws.com/{ACCOUNT}/bdzt-buldoz-nightly",
+        QueueURL=f"https://sqs.{REGION}.amazonaws.com/{ACCOUNT}/bdzt-buldoz-nightly"),
 ]
 
 # Outside the runner's reach (no test prefix, another path): the scope keeps them.
