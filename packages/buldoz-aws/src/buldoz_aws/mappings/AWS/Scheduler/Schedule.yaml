@@ -1,0 +1,46 @@
+# AWS::Scheduler::Schedule: identity Name, default group only (docs/plan/m4-infra-types.md ◆ 3).
+# Schedules have no tags in the API (only schedule groups do): ownership natural_key.
+# UpdateSchedule replaces the whole definition: an update sends the current schedule
+# with the change merged in.
+format: 1
+type: aws:AWS::Scheduler::Schedule
+service: scheduler
+x-schedule: &schedule
+  GroupName: default
+  Name: $props.Name
+  Description: $props.Description
+  ScheduleExpression: $props.ScheduleExpression
+  ScheduleExpressionTimezone: $props.ScheduleExpressionTimezone
+  State: $props.State
+  FlexibleTimeWindow: $props.FlexibleTimeWindow
+  Target: $props.Target
+create:
+  call:
+    op: CreateSchedule
+    params:
+      <<: *schedule
+      ClientToken: "$truncate(client_token, `64`)"
+    # "already exists": the engine then identifies the object by its natural key
+    errors: {ConflictException: AlreadyExists}
+  identifier: {Name: $props.Name}
+read:
+  calls:
+    - {op: GetSchedule, params: {Name: $id.Name, GroupName: default}, as: s}
+  identifier: {Name: $s.Name}
+  properties:
+    Name: $nonempty(s.Name)
+    Description: $nonempty(s.Description)
+    ScheduleExpression: $nonempty(s.ScheduleExpression)
+    ScheduleExpressionTimezone: $nonempty(s.ScheduleExpressionTimezone)
+    State: $nonempty(s.State)
+    FlexibleTimeWindow: $s.FlexibleTimeWindow
+    Target: {Arn: $s.Target.Arn, RoleArn: $s.Target.RoleArn, Input: $s.Target.Input, RetryPolicy: $s.Target.RetryPolicy}
+    Arn: $s.Arn
+  created_at: $epoch(s.CreationDate)
+update:
+  - covers: [Description, ScheduleExpression, ScheduleExpressionTimezone, State, FlexibleTimeWindow, Target]
+    call: {op: UpdateSchedule, params: *schedule}
+delete: {op: DeleteSchedule, params: {Name: $id.Name, GroupName: default}}
+list:
+  call: {op: ListSchedules, params: {GroupName: default}, items: Schedules}
+  identifier: {Name: $item.Name}
