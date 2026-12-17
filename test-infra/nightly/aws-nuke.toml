@@ -1,0 +1,14 @@
+# aws-nuke (github.com/ekristen/aws-nuke, MIT), the nightly janitor's engine
+# (janitor.py, docs/plan/m4-real-aws.md § Cleanup layers). janitor.py downloads
+# the release archive of the build machine's architecture and refuses it unless
+# its SHA-256 is the one below.
+#
+# Updating: pick the release, take the two linux sums from its checksums.txt,
+# check them against your own download (`sha256sum`), read the release notes for
+# changed resource types or filters, then run the Floci dry-run test
+# (BULDOZ_TEST_AWS_NUKE, test_janitor.py).
+version = "v3.69.1"  # 2026-11-05; checked 2026-12-17
+
+[sha256]  # aws-nuke-<version>-linux-<arch>.tar.gz
+amd64 = "e906e646482269400d11545fdfef4be37708923f0bbaee31dc36224f01d40136"
+arm64 = "e317812b5ae1119d1fb97e4b50d2cabd1a58e96c760a96f9f745b87b5c8102b7"

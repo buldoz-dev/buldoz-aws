@@ -244,3 +244,20 @@ def test_sweep_destroys_a_left_over_stack_on_floci(tmp_path, monkeypatch):
     assert len(report["found"][stack]) >= 6  # vpc, subnet, sg, queue, role, bucket (the rule rides on the group)
     assert not any("failed_at" in s for s in report["stacks"]), report["stacks"]
     assert report["left"] == {}, report["left"]
+
+
+def test_the_sweep_leaves_time_for_the_janitor(tmp_path, monkeypatch):
+    """janitor.py runs after the sweep, until RESERVE before the timeout: the
+    sweep stops JANITOR_RESERVE earlier."""
+    started = 1_000_000.0
+    monkeypatch.setenv("CODEBUILD_START_TIME", str(int(started * 1000)))
+    monkeypatch.setenv("BULDOZ_NIGHTLY_TIMEOUT_MINUTES", "90")
+    monkeypatch.setattr(sweep.time, "time", lambda: started + 25 * 60)
+    seen = []
+    monkeypatch.setattr(sweep, "sweep", lambda **kwargs: seen.append(kwargs["budget"]) or {
+        "found": {}, "stacks": [], "errors": [], "left": {}, "pending": {}})
+    monkeypatch.setattr(sweep, "_clients", lambda region: (None, None))
+    assert sweep.main(["--account", "000000000000", "--region", "eu-west-3", "--bundle", "/b",
+                       "--out", str(tmp_path / "s.json")]) == 0
+    # min(90, 45) - 25 - 5 (report) - 10 (janitor) = 5 min
+    assert seen == [5 * 60] and sweep.JANITOR_RESERVE == 600

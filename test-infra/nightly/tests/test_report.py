@@ -237,3 +237,57 @@ def test_a_key_pasted_without_line_breaks_is_pem_again():
     assert report.pem(flattened) == original == report.pem(original)
     with pytest.raises(report.GitHubError, match="no PEM block"):
         report.pem("not a key")
+
+
+def janitor_file(tmp_path, **report):
+    path = tmp_path / "janitor.json"
+    path.write_text(json.dumps({"version": "v3.69.1", "removed": {}, "failed": [], "unfinished": {}, "errors": [],
+                                "warnings": [], **report}))
+    return path
+
+
+def run_with_janitor(gh, tmp_path, janitor, **kwargs):
+    return report.publish(report.GitHub("ghs_fake", REPO, transport=gh), sha=SHA, engine=ENGINE, url=None,
+                          tests=report.junit_results(junit(tmp_path, **kwargs)),
+                          sweep=report.sweep_results(sweep_file(tmp_path)), janitor=report.janitor_results(janitor))
+
+
+def test_what_the_janitor_removed_is_listed_not_red(tmp_path):
+    """The janitor (layer 3) removed what the teardown and the sweep missed:
+    worth reading, but the sweep already says when a tagged object stayed."""
+    gh = FakeGitHub()
+    path = janitor_file(tmp_path, removed={"SQSQueue": ["https://sqs/1/bdztkit-q"], "KMSKey": ["k1", "k2"]})
+    outcome = run_with_janitor(gh, tmp_path, path)
+    assert outcome["green"] and outcome["summary"] == "3 passed, 0 failed, 0 skipped; janitor: 3 removed"
+    body = report.details(sha=SHA, engine=ENGINE, url=None, summary="", tests={}, sweep={},
+                          janitor=report.janitor_results(path))
+    assert "Removed by the janitor" in body and "`KMSKey k1`" in body and "`SQSQueue https://sqs/1/bdztkit-q`" in body
+
+
+def test_janitor_failures_turn_the_night_red(tmp_path):
+    gh = FakeGitHub()
+    path = janitor_file(tmp_path, removed={"SQSQueue": ["q"]},
+                        failed=[{"type": "IAMRole", "name": "worker-bdzt1", "reason": "DeleteConflict: attached"}],
+                        errors=["guard: refusing the run, the dry run would remove S3Bucket s3://x: names 'x'"])
+    outcome = run_with_janitor(gh, tmp_path, path)
+    assert not outcome["green"]
+    assert outcome["summary"] == "3 passed, 0 failed, 0 skipped; janitor: 2 failure(s), 1 removed"
+    body = gh.issues[outcome["issue"]]["body"]
+    assert "**Janitor failures**" in body and "`IAMRole worker-bdzt1: DeleteConflict: attached`" in body
+    assert "guard: refusing the run" in body
+
+
+def test_a_missing_janitor_report_is_red_and_a_skipped_janitor_is_not(tmp_path):
+    gh = FakeGitHub()
+    outcome = run_with_janitor(gh, tmp_path, tmp_path / "absent.json")
+    assert not outcome["green"] and outcome["summary"].endswith("no janitor report (absent.json missing)")
+
+    gh = FakeGitHub()
+    outcome = run_with_janitor(gh, tmp_path, janitor_file(tmp_path, skipped="time budget spent (40 s left)"))
+    assert outcome["green"] and outcome["summary"].endswith("; janitor: time budget spent (40 s left)")
+
+    cut = janitor_file(tmp_path, budget_spent=True, removed={"SQSQueue": ["q"]}, unfinished={"EC2VPC": ["vpc-1"]})
+    outcome = run_with_janitor(gh, tmp_path, cut, failures=1)  # red for the test, not for the janitor
+    assert outcome["summary"].endswith("; janitor: 1 removed, cut by the time budget")
+    body = gh.issues[outcome["issue"]]["body"]
+    assert "Not removed by the janitor (cut by the time budget: the next night's)" in body and "`EC2VPC vpc-1`" in body

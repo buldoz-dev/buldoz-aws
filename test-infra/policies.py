@@ -19,6 +19,10 @@ ceiling) may:
   sweep miss the type);
 - read the GitHub App secret and write its own logs.
 
+The nightly janitor (nightly/janitor.py, aws-nuke) runs as the runner too: it
+lists with the reads above (a few added for it) and deletes with the types'
+own permissions, so it reaches no further than the tests.
+
 Explicit denies repeat the escalation limits and protect the infrastructure's
 own roles and policies (``/buldoz-test/buldoz-nightly-*``, under the path the
 tests' roles share: anything but reading them), whatever a later allow says.
@@ -77,13 +81,17 @@ BUCKET_READS = [  # mappings/AWS/S3/Bucket.yaml `read` (HeadBucket needs s3:List
 READS = [
     "sts:GetCallerIdentity", "tag:GetResources", "ec2:Describe*", "sqs:ListQueues", "s3:ListAllMyBuckets",
     "kms:ListKeys", "sns:ListTopics", "sns:GetTopicAttributes", "sns:ListTagsForResource",
-    "iam:ListRoles", "iam:GetRole", "iam:ListRoleTags",
+    "iam:ListRoles", "iam:GetRole", "iam:ListRoleTags", *[
+        # the janitor (nightly/janitor.py, aws-nuke) lists the same types with these too; its
+        # deletes are the ones the tests' types already have (on *bdzt* names, the test path)
+        "iam:ListAccountAliases", "iam:ListAttachedRolePolicies", "iam:ListRolePolicies", "kms:ListAliases",
+        "kms:ListGrants", "sqs:ListQueueTags"],
 ]
 INFRA_READS = [
     "iam:ListPolicies", "iam:GetPolicy", "iam:GetPolicyVersion", "iam:ListPolicyTags", "iam:ListEntitiesForPolicy",
     "logs:DescribeLogGroups", "logs:ListTagsForResource", "secretsmanager:ListSecrets", "codebuild:ListProjects",
     "codebuild:BatchGetProjects", "scheduler:ListSchedules", "scheduler:GetSchedule", "budgets:ViewBudget",
-    "budgets:ListTagsForResource",
+    "budgets:ListTagsForResource", "logs:DescribeLogStreams",  # the janitor's
 ]
 # Roles and managed policies under ROLE_PATH: what the IAM types under test do,
 # AWS::IAM::ManagedPolicy included (create, version, attach to a test role).

@@ -12,8 +12,9 @@ Two layers:
 | `main.py`, `policies.py`, `buldoz.toml` | Buldoz stack `test-infra`: runner role (bounded by the ceiling) + policy, CodeBuild project `buldoz-nightly-aws` + log group, the nightly schedule `buldoz-nightly-deploy` + its role (the only one the ceiling lets start the deploy) | a merge to `main`; applied every night by the deploy job |
 | `deploy/buildspec.yml` | the deploy job: token → checkout → `deploy.py` (embedded in the template: a test keeps them equal) | with the template |
 | `deploy/deploy.py` | init the store (first run) → plan → refuse deletes/replaces → apply → GitHub status → start the nightly | a merge to `main` |
-| `nightly/buildspec.yml` | the nightly job: token → checkout → tests → sweep → report | a merge to `main` |
+| `nightly/buildspec.yml` | the nightly job: token → checkout → tests → sweep → janitor → report | a merge to `main` |
 | `nightly/sweep.py`, `nightly/report.py` | cleanup by ownership tags; status `nightly-aws` + one issue per failure streak | a merge to `main` |
+| `nightly/janitor.py`, `nightly/aws-nuke.toml` | the janitor: aws-nuke (pinned version + SHA-256) removes what the tests and the sweep left, but the allowlist (plan § Cleanup layers) | a merge to `main` |
 
 Every night: the schedule `buldoz-nightly-deploy` (02:30 Europe/Paris, set
 in `buldoz.toml` as `schedule` / `schedule_timezone`) starts
@@ -215,10 +216,17 @@ them): the same override with `BULDOZ_NIGHTLY_FORCE` = `1`.
 - An open issue **"Nightly real-AWS run failing"** (label `nightly-aws`) while
   deploys or nights are red: one per failure streak, a comment per red run,
   closed by the next green night.
-- The sweep stops starting stacks 5 minutes before the build's 90-minute
-  timeout, so the report always runs: stacks it had no time for show as
-  "left to the next sweep (time budget)" in the status and the issue, and
-  the next night's sweep takes them.
+- The sweep stops starting stacks 15 minutes before the build's timeout and
+  the janitor 5 minutes before it, so the report always runs: stacks the
+  sweep had no time for show as "left to the next sweep (time budget)" in the
+  status and the issue, and the next night's sweep takes them.
+- The janitor (aws-nuke) runs after the sweep: its dry-run list and what it
+  removed are in the build log (`janitor dry run: …`, `janitor run: …`);
+  the status says `janitor: N removed` and the issue lists them. Its failures
+  (an object it could not delete, a refused dry run, a download whose
+  checksum differs) turn the night red. It keeps the bootstrap, test-infra,
+  the account's own roles, the default VPC and AWS's keys (plan § Cleanup
+  layers); anything else of the types under test goes.
 - A build that fails before its checkout (secret empty or wrong, GitHub
   down) reports nothing on GitHub: it is red in the CodeBuild history only.
 - The budget (§ 2b) mails its recipients at 85 % and 100 % of the month's
@@ -230,7 +238,10 @@ them): the same override with `BULDOZ_NIGHTLY_FORCE` = `1`.
   `main.py`), merged to `main`, applied the next night (or start a deploy).
   The ceiling caps whatever the runner policy says, and every role the
   runner or the tests create must carry it as boundary (the ceiling refuses
-  any other `CreateRole`), so no new role escapes it.
+  any other `CreateRole`), so no new role escapes it. A new type under test
+  also needs its aws-nuke types in `nightly/janitor.py`
+  (`TYPES_BY_STATEMENT`; a test fails otherwise).
+- aws-nuke's version: `nightly/aws-nuke.toml` (steps in its header).
 - The schedule's time: `schedule` / `schedule_timezone` in `buldoz.toml`,
   merged to `main`.
 - The budget: in the console (§ 2b).
@@ -242,7 +253,10 @@ them): the same override with `BULDOZ_NIGHTLY_FORCE` = `1`.
 
 ```sh
 uvx cfn-lint test-infra/bootstrap.cfn.yaml
-uv run pytest -q test-infra          # template limits, deploy flow, policies, report, sweep
+uv run pytest -q test-infra          # template limits, deploy flow, policies, report, sweep, janitor
+# the janitor's aws-nuke dry run on Floci (an aws-nuke binary of the pinned version):
+BULDOZ_TEST_FLOCI_ENDPOINT=http://127.0.0.1:19566 BULDOZ_TEST_AWS_NUKE=/path/to/aws-nuke \
+  uv run pytest -q test-infra/nightly/tests/test_janitor.py
 ```
 
 Rehearsal on Floci (CloudFormation there creates every resource but the
