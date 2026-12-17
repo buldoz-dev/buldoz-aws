@@ -10,10 +10,9 @@ from __future__ import annotations
 
 from .base import Driver
 from .ec2 import SecurityGroup, SecurityGroupIngress, Subnet, Vpc
-from .iam import Role
 
 HAND_WRITTEN: dict[str, Driver] = {d.type_name: d for d in (
-    Vpc(), Subnet(), SecurityGroup(), SecurityGroupIngress(), Role(),
+    Vpc(), Subnet(), SecurityGroup(), SecurityGroupIngress(),
 )}
 
 

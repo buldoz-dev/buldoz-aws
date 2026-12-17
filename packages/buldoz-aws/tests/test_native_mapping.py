@@ -674,6 +674,20 @@ def test_codebuild_projects_are_listed_a_page_per_batch(aws):
     assert [f.identifier for f in driver.list_all(ctx)] == [{"Name": "p-a"}, {"Name": "p-b"}]
 
 
+def test_role_update_back_to_no_value(aws):
+    """Description back to none is "" (clears), MaxSessionDuration its default, a
+    removed boundary DeleteRolePermissionsBoundary; the trust policy as JSON."""
+    ctx, driver = ctx_for(aws, "aws:AWS::IAM::Role")
+    iam = aws.stub("iam")
+    trust = {"Version": "2012-10-17", "Statement": []}
+    iam.add_response("update_assume_role_policy", {}, {"RoleName": "w", "PolicyDocument": json.dumps(trust)})
+    iam.add_response("update_role", {}, {"RoleName": "w", "Description": "", "MaxSessionDuration": 3600})
+    iam.add_response("delete_role_permissions_boundary", {}, {"RoleName": "w"})
+    driver.update(ctx, {"RoleName": "w"}, {"AssumeRolePolicyDocument": trust, "Description": None,
+                                           "MaxSessionDuration": None, "PermissionsBoundary": None},
+                  Found({"RoleName": "w"}, {"Description": "x", "PermissionsBoundary": "arn:aws:iam::1:policy/c"}))
+
+
 # --------------------------------------------------------------------------- Lambda: waits, inline zip, conflicts
 
 FN = "worker"
