@@ -66,11 +66,7 @@ aws.iam.ManagedPolicy("runner-infra-policy", managed_policy_name=f"{name}-runner
                       policy_document=policies.runner_infra_policy(account=account, region=region),
                       roles=[runner.role_name])
 
-# The tests take ~25 min, the sweep ~3 min per stack a failed night leaves (one
-# rebuild each): 45 min was not enough on 12-16, the build timed out before
-# report.py. sweep.py spends what is left but a reserve for the report
-# (BULDOZ_NIGHTLY_TIMEOUT_MINUTES, below).
-NIGHTLY_TIMEOUT_MINUTES = 90
+NIGHTLY_TIMEOUT_MINUTES = policies.NIGHTLY_TIMEOUT_MINUTES  # why: policies.py
 project = aws.codebuild.Project(
     "nightly",
     name=project_name,

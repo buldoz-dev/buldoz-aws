@@ -187,12 +187,14 @@ def test_the_nightly_starts_on_the_deployed_commit():
     class FakeCodeBuild:
         def start_build(self, **kwargs):
             self.kwargs = kwargs
-            return {"build": {"id": "buldoz-nightly-aws:12"}}
+            return {"build": {"id": "buldoz-nightly-aws:12", "timeoutInMinutes": 45}}
 
     codebuild = FakeCodeBuild()
-    assert deploy.start_nightly(codebuild, "buldoz-nightly-aws", SHA) == "buldoz-nightly-aws:12"
-    assert codebuild.kwargs == {"projectName": "buldoz-nightly-aws", "environmentVariablesOverride": [
-        {"name": "PROVIDER_REF", "value": SHA, "type": "PLAINTEXT"}]}
+    # the build's own timeout in the log: 45 so far whatever the project said
+    assert deploy.start_nightly(codebuild, "buldoz-nightly-aws", SHA) == "buldoz-nightly-aws:12 (timeout 45 min)"
+    assert codebuild.kwargs == {"projectName": "buldoz-nightly-aws", "timeoutInMinutesOverride": 90,
+                                "environmentVariablesOverride": [
+                                    {"name": "PROVIDER_REF", "value": SHA, "type": "PLAINTEXT"}]}
 
 
 NOW = datetime(2026, 12, 16, 3, 0, tzinfo=UTC)

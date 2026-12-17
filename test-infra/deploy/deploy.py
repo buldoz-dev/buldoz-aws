@@ -208,9 +208,14 @@ def nightly_skip(gh: report.GitHub, sha: str, *, now: datetime) -> str | None:
 
 
 def start_nightly(codebuild: Any, project: str, sha: str) -> str:
-    build = codebuild.start_build(projectName=project, environmentVariablesOverride=[
-        {"name": "PROVIDER_REF", "value": sha, "type": "PLAINTEXT"}])["build"]
-    return build["id"]
+    """Start the nightly on ``sha``; ``<build id> (timeout N min)``. The timeout
+    is asked explicitly: builds of the project ran with 45 min while it said
+    60, then 90 (StartBuild answered 45 without any override; cause not visible
+    to the reader role); the answer shows whether the override holds."""
+    build = codebuild.start_build(projectName=project, timeoutInMinutesOverride=policies.NIGHTLY_TIMEOUT_MINUTES,
+                                  environmentVariablesOverride=[
+                                      {"name": "PROVIDER_REF", "value": sha, "type": "PLAINTEXT"}])["build"]
+    return f"{build['id']} (timeout {build.get('timeoutInMinutes', '?')} min)"
 
 
 def _client(service: str, region: str | None) -> Any:

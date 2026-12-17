@@ -468,6 +468,20 @@ account's CodeBuild quotas show nothing either (build timeout 2160, default):
 CodeBuild applies a 45-minute cap to this project's builds for a reason not
 visible to the reader role. `OBSERVED_TIMEOUT_MINUTES` stays 45.
 
+Checked again after the fifth build (12-17 22:45, read-only): all five
+nightly builds ran with `timeoutInMinutes` 45 (queued 480) while the project
+said 60, then 90 (CloudTrail: no `UpdateProject` of the nightly ever named 45;
+the StartBuild of 21:45:15Z carried no override and answered 45, the project
+read back 90 at 21:45:09Z). No applied CodeBuild quota names a timeout (the
+default `Build timeout in minutes` is 2160; `Concurrently running builds for
+ARM/Small` is 15, so runs may overlap). Every build so far was started by the
+deploy job; none from the console, so a cap on builds started by a role
+session cannot be told apart from one on the project. The deploy job now asks
+the timeout explicitly (`timeoutInMinutesOverride` = 90) and logs the build's
+own value (`nightly started: <id> (timeout N min)`): if it still says 45, a
+build started from the console (`buldoz-test-root`) tells which; until a build
+shows 90, `OBSERVED_TIMEOUT_MINUTES` stays 45.
+
 ## Proposals (◆)
 
 1. Budget cap 20 USD (console, README § 2b).
