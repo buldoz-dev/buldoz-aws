@@ -10,7 +10,7 @@ ceiling) may:
 - create roles and managed policies only under ``/buldoz-test/`` (roles only
   with the ceiling as permissions boundary: the ceiling itself denies any other
   ``CreateRole``, so bounded roles create bounded roles), attach only those
-  policies, pass those roles only to CodeBuild and Scheduler; no boundary
+  policies, pass those roles only to CodeBuild, Scheduler and Lambda; no boundary
   change, no users or keys, no ``sts:AssumeRole``. Whatever permissions a test
   role gets, the ceiling caps it;
 - read every object of the types it lists (roles, buckets' configuration,
@@ -114,7 +114,8 @@ TEST_PATH_ONLY = [
     "iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:DeletePolicy", "iam:DeletePolicyVersion",
     "iam:SetDefaultPolicyVersion", "iam:PassRole",
 ]
-PASSED_TO = ["codebuild.amazonaws.com", "scheduler.amazonaws.com"]  # the infra types' roles (test_infra_types)
+# the infra types' roles (test_infra_types), and the functions' (test_lambda)
+PASSED_TO = ["codebuild.amazonaws.com", "scheduler.amazonaws.com", "lambda.amazonaws.com"]
 # M4 infrastructure types (test_infra_types), on names carrying the prefix
 # (runner_infra_policy: one managed policy holds 6144 characters at most).
 LOG_GROUPS_UNDER_TEST = [
@@ -124,6 +125,24 @@ LOG_GROUPS_UNDER_TEST = [
 SECRETS_UNDER_TEST = [  # containers only: never a secret value (no Get/PutSecretValue)
     "secretsmanager:CreateSecret", "secretsmanager:UpdateSecret", "secretsmanager:DeleteSecret",
     "secretsmanager:DescribeSecret", "secretsmanager:TagResource", "secretsmanager:UntagResource",
+]
+# AWS::Lambda::Function and ::Permission (mappings/AWS/Lambda), on function names
+# carrying the prefix. A permission may only name a service principal (no other
+# account: like a bucket or key policy, it would share the function).
+FUNCTIONS_UNDER_TEST = [
+    "lambda:CreateFunction", "lambda:DeleteFunction", "lambda:UpdateFunctionConfiguration",
+    "lambda:UpdateFunctionCode", "lambda:PutFunctionConcurrency", "lambda:DeleteFunctionConcurrency",
+    "lambda:TagResource", "lambda:UntagResource", "lambda:RemovePermission",
+]
+# AWS::Lambda::EventSourceMapping: a mapping has no name (a UUID), so it is bound by
+# the function it feeds (lambda:FunctionArn); tags on the mappings of the region.
+MAPPINGS_UNDER_TEST = ["lambda:CreateEventSourceMapping", "lambda:UpdateEventSourceMapping",
+                       "lambda:DeleteEventSourceMapping"]
+MAPPING_TAGS = ["lambda:TagResource", "lambda:UntagResource"]
+LAMBDA_READS = [  # a list reads every function and mapping of the region (by_owner)
+    "lambda:ListFunctions", "lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:ListTags",
+    "lambda:GetPolicy", "lambda:ListEventSourceMappings", "lambda:GetEventSourceMapping",
+    "lambda:GetFunctionConcurrency",
 ]
 # sweep.py: the nightly project's builds still running (their stores are not swept)
 OWN_BUILDS = ["codebuild:ListBuildsForProject", "codebuild:BatchGetBuilds"]
@@ -202,6 +221,16 @@ def runner_infra_policy(*, account: str, region: str) -> dict[str, Any]:
              "Resource": f"arn:aws:scheduler:{region}:{account}:schedule/default/*{PREFIX}*"},
             {"Sid": "BudgetsUnderTest", "Effect": "Allow", "Action": BUDGETS_UNDER_TEST,
              "Resource": f"arn:aws:budgets::{account}:budget/*{PREFIX}*"},
+            {"Sid": "LambdaRead", "Effect": "Allow", "Resource": "*", "Action": LAMBDA_READS},
+            {"Sid": "FunctionsUnderTest", "Effect": "Allow", "Action": FUNCTIONS_UNDER_TEST,
+             "Resource": f"arn:aws:lambda:{region}:{account}:function:*{PREFIX}*"},
+            {"Sid": "FunctionPermissionsForServices", "Effect": "Allow", "Action": "lambda:AddPermission",
+             "Resource": f"arn:aws:lambda:{region}:{account}:function:*{PREFIX}*",
+             "Condition": {"StringLike": {"lambda:Principal": "*.amazonaws.com"}}},
+            {"Sid": "MappingsUnderTest", "Effect": "Allow", "Resource": "*", "Action": MAPPINGS_UNDER_TEST,
+             "Condition": {"ArnLike": {"lambda:FunctionArn": f"arn:aws:lambda:{region}:{account}:function:*{PREFIX}*"}}},
+            {"Sid": "MappingTags", "Effect": "Allow", "Action": MAPPING_TAGS,
+             "Resource": f"arn:aws:lambda:{region}:{account}:event-source-mapping:*"},
             {"Sid": "TestIamRolePolicies", "Effect": "Allow", "Action": TEST_ROLE_POLICY_ACTIONS, "Resource": role},
             {"Sid": "TestIamPolicies", "Effect": "Allow", "Action": TEST_POLICY_ACTIONS, "Resource": policy},
             {"Sid": "TestIamPassRole", "Effect": "Allow", "Action": "iam:PassRole", "Resource": role,

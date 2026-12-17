@@ -113,6 +113,8 @@ TYPES_BY_STATEMENT = {
     "ProjectsUnderTest": ["CodeBuildProject"],
     "SchedulesUnderTest": ["SchedulerSchedule"],
     "BudgetsUnderTest": ["BudgetsBudget"],
+    "FunctionsUnderTest": ["LambdaFunction"],  # a function's permissions go with it
+    "MappingsUnderTest": ["LambdaEventSourceMapping"],
 }
 TYPES = [t for types in TYPES_BY_STATEMENT.values() for t in types]
 
@@ -120,7 +122,8 @@ TYPES = [t for types in TYPES_BY_STATEMENT.values() for t in types]
 # touch on names carrying the test prefix (policies.py: *bdzt* resources).
 NAME = {"SQSQueue": "QueueURL", "SNSTopic": "TopicARN", "S3Bucket": "Name", "CloudWatchLogsLogGroup": "Name",
         "SecretsManagerSecret": "Name", "CodeBuildProject": "ProjectName", "SchedulerSchedule": "Name",
-        "BudgetsBudget": "Name"}
+        "BudgetsBudget": "Name", "LambdaFunction": "Name",
+        "LambdaEventSourceMapping": "FunctionArn"}  # a mapping has no name: the function it feeds
 # IAM: the object's path (the runner writes under ROLE_PATH only) and its role's name.
 PATH = {"IAMRole": "Path", "IAMPolicy": "Path", "IAMRolePolicyAttachment": "RolePath", "IAMRolePolicy": "role:Path"}
 ROLE_NAME = {"IAMRole": "Name", "IAMRolePolicyAttachment": "RoleName", "IAMRolePolicy": "role:RoleName"}
@@ -202,7 +205,7 @@ def nuke_config(account: str, region: str, endpoint: str | None = None,
         # aws-nuke maps a type to the first service its lower-cased name starts with;
         # "" (every type, and the account's session) comes last.
         services = ["sts", "iam", "ec2", "sqs", "sns", "s3", "kms", "cloudwatchlogs", "secretsmanager",
-                    "codebuild", "scheduler", "budgets", ""]
+                    "codebuild", "scheduler", "budgets", "lambda", ""]
         config["regions"] = [region]  # an emulator has no global partition: IAM answers in the region
         config["endpoints"] = [{"region": region, "services": [{"service": s, "url": endpoint} for s in services]}]
     return config

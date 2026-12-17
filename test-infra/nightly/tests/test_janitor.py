@@ -132,6 +132,12 @@ LEFT_BY_TESTS = [
     obj("EC2Subnet", "subnet-58614c58", DefaultForAz="false", DefaultVPC="false", VpcID="vpc-02caac6d45d4a73c1"),
     obj("EC2SecurityGroup", "sg-2020c351deda5f671", ID="sg-2020c351deda5f671", Name="web-bdzt1a2b"),
     obj("KMSKey", "1f995da7-fcf5-4a61-86ed-80d39b832a91", Manager="CUSTOMER", State="Enabled"),
+    # as aws-nuke v3.69.1 lists them (checked on Floci, 12-17)
+    obj("LambdaFunction", "fn-bdzt1a2b3c4d", Name="fn-bdzt1a2b3c4d", **{"tag:buldoz:stack": "fn-bdzt1a2b3c4d"}),
+    obj("LambdaEventSourceMapping", "ea5beb5f-eddc-4108-bcdd-5bc23261f3d3",
+        UUID="ea5beb5f-eddc-4108-bcdd-5bc23261f3d3", State="Enabled",
+        FunctionArn=f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:fn-bdzt1a2b3c4d",
+        EventSourceArn=f"arn:aws:sqs:{REGION}:{ACCOUNT}:jobs-bdzt1a2b3c4d"),
 ]
 
 # Outside the runner's reach (no test prefix, another path): the scope keeps them.
@@ -141,6 +147,9 @@ OUT_OF_SCOPE = [
     *role("someones-role", "/team/"),
     policy("someones-policy", "/"),
     obj("SchedulerSchedule", "bdzt-elsewhere", Name="bdzt-elsewhere", GroupName="team"),
+    obj("LambdaFunction", "someones-fn", Name="someones-fn"),
+    obj("LambdaEventSourceMapping", "0b9e5c1e-0000-4000-8000-000000000000", UUID="0b9e5c1e-0000-4000-8000-000000000000",
+        FunctionArn=f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:someones-fn"),
 ]
 
 
@@ -247,7 +256,9 @@ def test_every_write_statement_of_the_runner_has_its_types():
     reads = ("Get", "List", "Describe", "View", "BatchGet")
     not_types = {"CloudControl": "the same service permissions as the types",
                  "GitHubApp": "reads the App's key", "OwnLogs": "the job's own log streams",
-                 "TestIamPassRole": "passing creates nothing"}
+                 "TestIamPassRole": "passing creates nothing",
+                 "FunctionPermissionsForServices": "a function's permissions go with the function",
+                 "MappingTags": "tags only"}
     writes = {s["Sid"] for d in documents for s in d["Statement"] if s["Effect"] == "Allow"
               and any(not a.split(":")[1].startswith(reads) for a in ([s["Action"]] if isinstance(s["Action"], str)
                                                                        else s["Action"]))}
