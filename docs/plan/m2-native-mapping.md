@@ -118,7 +118,8 @@ inline Lambda package, a deterministic zip), `sha256_base64`. JMESPath traps: li
 | `wire` | create, update | `props` through the codecs |
 | `tags`, `tags_kv` | create, tag | wanted tags as a map / as `[{Key, Value}]` |
 | `client_token` | create | the engine's idempotency token |
-| `out` | create | the create call's response |
+| `out` | create, lookup | the create (lookup) call's response |
+| `key` | lookup | the natural key looked up |
 | `id` | after create | the identifier |
 | `current` | update | the observed properties |
 | `patch` | update | the effective changed values (defaults and `cleared` applied) |
@@ -146,6 +147,7 @@ inline Lambda package, a deterministic zip), `sha256_base64`. JMESPath traps: li
 | `delete`, `delete_steps` | delete call(s); composite delete steps by name |
 | `tags` | the tag API |
 | `list` | bulk observe |
+| `lookup` | `by_natural_key` by one read per key instead of listing (optional) |
 | `x-*` | free: YAML anchors, notes |
 
 ### Calls
@@ -281,6 +283,19 @@ server: `params.<selector>` are params added to the list call for `by_ids`
 (context `ids`: one describe for a set of ids, absent ones just don't come
 back), `by_owner` (`tags`: EC2 `tag:<key>` filters, `observe.tag_filter:
 server`) and `children_of` (`parent_id`: a group's rules).
+
+### `lookup` (natural key without listing)
+
+```yaml
+lookup: {call: {op: GetQueueUrl, params: {QueueName: $key.QueueName}}, identifier: {QueueUrl: $out.QueueUrl}}
+```
+
+`by_natural_key` (e.g. rebuild's natural-key lookups) lists every object
+and matches by default. With `lookup`, each key (`key`) gives the identifier
+through its call(s) (`out`), then a full `read`; NotFound skips the key. For
+a type whose list lags its creates while a read by name does not: SQS
+`ListQueues` missed a queue created a few seconds earlier (M4 nights of 12-16
+and 12-17), `GetQueueUrl` finds it.
 
 ## Errors
 

@@ -131,7 +131,8 @@ def test_installation_token_refusal_is_an_error():
 def test_green_night_sets_a_success_status_and_opens_nothing(tmp_path):
     gh = FakeGitHub()
     outcome = run(gh, tmp_path, skipped=2, sweep=sweep_file(tmp_path))
-    assert outcome == {"green": True, "summary": "3 passed, 0 failed, 2 skipped", "issue": None, "action": "none"}
+    assert outcome == {"green": True, "state": "success", "summary": "3 passed, 0 failed, 2 skipped", "issue": None,
+                       "action": "none"}
     assert gh.statuses == [{"sha": SHA, "state": "success", "context": "nightly-aws",
                             "description": "real AWS: 3 passed, 0 failed, 2 skipped",
                             "target_url": "https://console.aws/build/1"}]
@@ -200,7 +201,8 @@ def test_stacks_the_sweep_budget_did_not_reach_are_listed_not_red(tmp_path):
     outcome = run(gh, tmp_path, sweep=path)
     assert outcome["green"], outcome
     assert outcome["summary"] == "3 passed, 0 failed, 0 skipped; sweep: 2 stack(s) left to the next sweep (time budget)"
-    assert gh.statuses[-1]["state"] == "success" and "2 stack(s) left" in gh.statuses[-1]["description"]
+    # not red, not success either: a success would skip the next nights and leave the stacks a week
+    assert gh.statuses[-1]["state"] == "pending" and "2 stack(s) left" in gh.statuses[-1]["description"]
 
     red = run(gh, tmp_path, failures=1, sweep=path)
     body = gh.issues[red["issue"]]["body"]
@@ -285,9 +287,25 @@ def test_a_missing_janitor_report_is_red_and_a_skipped_janitor_is_not(tmp_path):
     gh = FakeGitHub()
     outcome = run_with_janitor(gh, tmp_path, janitor_file(tmp_path, skipped="time budget spent (40 s left)"))
     assert outcome["green"] and outcome["summary"].endswith("; janitor: time budget spent (40 s left)")
+    assert outcome["state"] == gh.statuses[-1]["state"] == "pending"
 
     cut = janitor_file(tmp_path, budget_spent=True, removed={"SQSQueue": ["q"]}, unfinished={"EC2VPC": ["vpc-1"]})
     outcome = run_with_janitor(gh, tmp_path, cut, failures=1)  # red for the test, not for the janitor
     assert outcome["summary"].endswith("; janitor: 1 removed, cut by the time budget")
     body = gh.issues[outcome["issue"]]["body"]
     assert "Not removed by the janitor (cut by the time budget: the next night's)" in body and "`EC2VPC vpc-1`" in body
+
+
+def test_no_account_id_reaches_github(tmp_path, monkeypatch):
+    """ARNs and error tails in statuses and issues carry the account; GitHub gets
+    ``<account>`` (security review of 12-17)."""
+    monkeypatch.setenv("BULDOZ_TEST_AWS_ACCOUNT", "210987654321")
+    gh = FakeGitHub()
+    left = {"net-bdzt1": ["arn:aws:ec2:eu-north-1:123456789012:vpc/vpc-1", "AccessDenied for 210987654321 here"]}
+    run(gh, tmp_path, failures=1, sweep=sweep_file(tmp_path, left=left))
+    sent = json.dumps([gh.statuses, gh.issues, gh.comments])
+    assert "123456789012" not in sent and "210987654321" not in sent
+    assert "arn:aws:ec2:eu-north-1:<account>:vpc/vpc-1" in sent and "for <account> here" in sent
+    assert report.redact({"u": ["https://x/codebuild/123456789012/projects/p"], "n": 7}, ()) == {
+        "u": ["https://x/codebuild/<account>/projects/p"], "n": 7}
+    assert report.redact("build 1734567890123 took 123456789012 ms", ()) == "build 1734567890123 took 123456789012 ms"

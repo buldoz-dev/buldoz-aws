@@ -207,10 +207,27 @@ def nightly_skip(gh: report.GitHub, sha: str, *, now: datetime) -> str | None:
     return f"nightly skipped: already green {ago} ago"
 
 
+def nightly_running(codebuild: Any, project: str) -> str | None:
+    """Why not to start ``project`` now: a build of it still running, or None.
+    One night at a time (code review of 12-17): the per-run store ids keep two
+    builds' tests apart, but a sweep or janitor still sees objects another
+    build created after it looked. ``codebuild:ListBuildsForProject`` and
+    ``BatchGetBuilds`` (the deploy role's ``NightlyBuilds``)."""
+    ids = codebuild.list_builds_for_project(projectName=project, sortOrder="DESCENDING").get("ids", [])[:10]
+    builds = codebuild.batch_get_builds(ids=ids).get("builds", []) if ids else []
+    going = [b["id"] for b in builds if b.get("buildStatus") == "IN_PROGRESS"]
+    return f"nightly not started: {', '.join(going)} still running" if going else None
+
+
 def start_nightly(codebuild: Any, project: str, sha: str) -> str:
-    build = codebuild.start_build(projectName=project, environmentVariablesOverride=[
-        {"name": "PROVIDER_REF", "value": sha, "type": "PLAINTEXT"}])["build"]
-    return build["id"]
+    """Start the nightly on ``sha``; ``<build id> (timeout N min)``. The timeout
+    is asked explicitly: builds of the project ran with 45 min while it said
+    60, then 90 (StartBuild answered 45 without any override; cause not visible
+    to the reader role); the answer shows whether the override holds."""
+    build = codebuild.start_build(projectName=project, timeoutInMinutesOverride=policies.NIGHTLY_TIMEOUT_MINUTES,
+                                  environmentVariablesOverride=[
+                                      {"name": "PROVIDER_REF", "value": sha, "type": "PLAINTEXT"}])["build"]
+    return f"{build['id']} (timeout {build.get('timeoutInMinutes', '?')} min)"
 
 
 def _client(service: str, region: str | None) -> Any:
@@ -273,7 +290,13 @@ def main(argv: list[str] | None = None) -> int:
     if skip:
         print(skip)
     elif outcome["ok"] and not args.no_nightly:
-        print(f"nightly started: {start_nightly(_client('codebuild', region), args.nightly, args.sha)}")
+        codebuild = _client("codebuild", region)
+        try:
+            busy = nightly_running(codebuild, args.nightly)
+        except Exception as exc:  # noqa: BLE001 - when in doubt, test (as nightly_skip)
+            print(f"nightly builds unknown, starting it: {exc}", file=sys.stderr)
+            busy = None
+        print(busy or f"nightly started: {start_nightly(codebuild, args.nightly, args.sha)}")
     return code
 
 

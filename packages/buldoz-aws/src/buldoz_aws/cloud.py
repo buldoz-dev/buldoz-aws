@@ -504,8 +504,7 @@ class AwsCloud:
         elif kind == "by_owner":
             found = list(driver.list_tagged(ctx, dict(value["tags"])))
         elif kind == "by_natural_key":
-            keys = [dict(k) for k in value]
-            found = [f for f in driver.list_all(ctx) if any(driver.matches(f, key) for key in keys)]
+            found = driver.find_by_natural_key(ctx, [dict(k) for k in value])
         elif kind == "children_of":
             found = list(driver.children(ctx, str(value["parent_id"])))
         elif kind == "inventory":

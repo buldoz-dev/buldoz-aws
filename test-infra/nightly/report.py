@@ -11,6 +11,11 @@ the real-AWS run on GitHub.
   (janitor.py). Stacks the sweep's time budget did not reach (``pending``)
   and what the janitor removed or had no time for are listed, not red.
 
+A night whose cleanup the time budget cut (sweep stacks pending, janitor not
+run or cut) is not red, but not ``success`` either: the status is
+``pending``. deploy.py skips the nightly for a week after a ``success``; a
+cleanup left unfinished must not wait that long, so the next night runs.
+
 GitHub access is a GitHub App owned by buldoz-dev. Its id, installation id and
 private key are one JSON secret in Secrets Manager
 (``{"app_id": …, "installation_id": …, "private_key": "-----BEGIN…"}``); this
@@ -42,6 +47,7 @@ from pathlib import Path
 from typing import Any
 
 API = "https://api.github.com"
+USER_AGENT = "buldoz-ci"  # the GitHub App's name (README § 3; buldoz-nightly until 12-17)
 CONTEXT = "nightly-aws"
 LABEL = "nightly-aws"
 TITLE = "Nightly real-AWS run failing"
@@ -53,6 +59,28 @@ Transport = Callable[[str, str, dict[str, str], bytes | None], tuple[int, Any]]
 
 class GitHubError(RuntimeError):
     pass
+
+
+# The account id stays off GitHub (public repositories): an ARN's or a path's
+# 12-digit field, and the account the job runs in wherever it appears.
+_ACCOUNT_FIELD = re.compile(r"(?<=[:/])\d{12}(?=[:/]|$)")
+_ACCOUNT_ENV = ("BULDOZ_TEST_AWS_ACCOUNT", "BULDOZ_CONFIG_AWS__ACCOUNT")  # nightly, deploy
+
+
+def redact(value: Any, accounts: tuple[str, ...] | None = None) -> Any:
+    """``value`` (text, or JSON made of lists and dicts) with every account id
+    replaced by ``<account>``."""
+    if accounts is None:
+        accounts = tuple(a for a in map(os.environ.get, _ACCOUNT_ENV) if a and re.fullmatch(r"\d{12}", a))
+    if isinstance(value, str):
+        for account in accounts:
+            value = value.replace(account, "<account>")
+        return _ACCOUNT_FIELD.sub("<account>", value)
+    if isinstance(value, list):
+        return [redact(v, accounts) for v in value]
+    if isinstance(value, dict):
+        return {k: redact(v, accounts) for k, v in value.items()}
+    return value
 
 
 def urllib_transport(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, Any]:
@@ -100,7 +128,7 @@ def installation_token(app: dict[str, Any], *, repository: str, transport: Trans
     scope = json.dumps({"repositories": [repository], "permissions": REPORT_PERMISSIONS}).encode()
     status, body = transport("POST", f"{api}/app/installations/{app['installation_id']}/access_tokens",
                              {"Authorization": f"Bearer {jwt}", "Accept": "application/vnd.github+json",
-                              "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "buldoz-nightly",
+                              "X-GitHub-Api-Version": "2022-11-28", "User-Agent": USER_AGENT,
                               "Content-Type": "application/json"}, scope)
     if status != 201 or not isinstance(body, dict) or "token" not in body:
         message = body.get("message") if isinstance(body, dict) else body
@@ -138,11 +166,11 @@ class GitHub:
 
     def call(self, method: str, path: str, body: Any = None, ok: tuple[int, ...] = (200, 201)) -> Any:
         headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
-                   "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "buldoz-nightly"}
+                   "X-GitHub-Api-Version": "2022-11-28", "User-Agent": USER_AGENT}
         data = None
         if body is not None:
             headers["Content-Type"] = "application/json"
-            data = json.dumps(body).encode()
+            data = json.dumps(redact(body)).encode()  # every text this job puts on GitHub
         status, parsed = self.transport(method, f"{self.api}/repos/{self.repo}{path}", headers, data)
         if status not in ok:
             message = parsed.get("message") if isinstance(parsed, dict) else parsed
@@ -308,13 +336,21 @@ def streak(gh: GitHub, *, green: bool, body: str, close: bool = True) -> tuple[s
     return "none", issue and issue["number"]
 
 
+def unfinished(sweep: dict[str, Any], janitor: dict[str, Any] | None) -> bool:
+    """Whether the night's cleanup was cut short: sweep stacks pending, the
+    janitor not run or cut by the time budget."""
+    return bool(sweep.get("pending") or (janitor or {}).get("pending"))
+
+
 def publish(gh: GitHub, *, sha: str, engine: str, url: str | None, tests: dict[str, Any],
             sweep: dict[str, Any], janitor: dict[str, Any] | None = None) -> dict[str, Any]:
     green, summary = verdict(tests, sweep, janitor)
-    gh.status(sha, "success" if green else "failure", f"real AWS: {summary}", url)
+    # not success while the cleanup is unfinished: a success skips the next nights (deploy.py)
+    state = "failure" if not green else "pending" if unfinished(sweep, janitor) else "success"
+    gh.status(sha, state, f"real AWS: {summary}", url)
     body = details(sha=sha, engine=engine, url=url, summary=summary, tests=tests, sweep=sweep, janitor=janitor)
     action, issue = streak(gh, green=green, body=body)
-    return {"green": green, "summary": summary, "issue": issue, "action": action}
+    return {"green": green, "state": state, "summary": summary, "issue": issue, "action": action}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -21,13 +21,22 @@
 # nothing was reported). sweep.py therefore stops starting stacks 15 minutes
 # before the project's timeout (CODEBUILD_START_TIME + BULDOZ_NIGHTLY_TIMEOUT_MINUTES),
 # janitor.py 5 minutes before it: the rest is reported as pending, for the next night.
+#
+# One store id per build (sweep.py store_id_for, from CODEBUILD_BUILD_ID): each
+# build sweeps its own objects and those of builds known to be over, and its
+# janitor keeps the objects of builds still running and deletes only what its
+# guard passed. The deploy starts no build while one runs (deploy.py
+# nightly_running); a build started by hand may still overlap.
+# The suite runs on 4 workers (tests marked quota(name) or account_wide share one:
+# conformance/aws/conftest.py); PYTEST_ARGS (a StartBuild override, default empty) is added to
+# the pytest command line, e.g. `-k lambda` or `-n 0`.
 version: 0.2
 
 env:
   shell: bash
   variables:
     BULDOZ_TEST_REAL_AWS: "1"
-    BULDOZ_TEST_STORE_ID: buldoznightlytests22222222
+    PYTEST_ARGS: ""
     PROVIDER_REPO: buldoz-dev/buldoz-aws
     ENGINE_REPO: buldoz-dev/buldoz
     PYTHON_REPO: buldoz-dev/buldoz-python
@@ -72,7 +81,15 @@ phases:
         # The token rides in git's config of this throwaway container, never on a command line.
         git config --global http.https://github.com/.extraheader \
           "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$token" | base64 -w0)"
-        unset token
+        # A pin (BULDOZ_REV, BULDOZ_PYTHON_REV) is a full commit id already on the repository's
+        # main: no branch name, no commit pushed elsewhere (a fork's, an unreviewed branch's).
+        on_main() {
+          [[ "$2" =~ ^[0-9a-f]{40}$ ]] || { echo "$1: pin '$2' is not a full commit id" >&2; return 1; }
+          local status
+          status=$(printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -H @- -H "Accept: application/vnd.github+json" \
+                   "https://api.github.com/repos/$1/compare/$2...main" | jq -r .status)
+          [[ "$status" == ahead || "$status" == identical ]] || { echo "$1: $2 is not on main ($status)" >&2; return 1; }
+        }
         if [ -n "${PROVIDER_REF:-}" ]; then  # the commit the deploy job applied (proposal)
           git init -q buldoz-aws
           git -C buldoz-aws fetch -q --depth 1 "https://github.com/$PROVIDER_REPO.git" "$PROVIDER_REF"
@@ -81,23 +98,38 @@ phases:
           git clone -q --depth 1 "https://github.com/$PROVIDER_REPO.git" buldoz-aws
         fi
         rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)
+        on_main "$ENGINE_REPO" "$rev"
         git init -q buldoz
         git -C buldoz fetch -q --depth 1 "https://github.com/$ENGINE_REPO.git" "$rev"
         git -C buldoz checkout -q FETCH_HEAD
         # the Python packages, at the commit the engine pins (path dependencies: ../buldoz-python)
         python_rev=$(tr -d '[:space:]' < buldoz/BULDOZ_PYTHON_REV)
+        on_main "$PYTHON_REPO" "$python_rev"
         git init -q buldoz-python
         git -C buldoz-python fetch -q --depth 1 "https://github.com/$PYTHON_REPO.git" "$python_rev"
         git -C buldoz-python checkout -q FETCH_HEAD
+        # the checkout is done: the token leaves git's config and is revoked before any of
+        # the code it fetched runs (report.py mints its own in post_build)
+        git config --global --unset-all http.https://github.com/.extraheader
+        printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -o /dev/null -X DELETE -H @- \
+          https://api.github.com/installation/token || echo "checkout token not revoked (expires within the hour)"
+        unset token
         printf 'PROVIDER_SHA=%s\nENGINE_SHA=%s\n' "$(git -C buldoz-aws rev-parse HEAD)" "$rev" > env
         cd buldoz-aws && uv sync --locked
+        # this build's store id: every object its tests create carries it (sweep.py)
+        store=$(uv run python test-infra/nightly/sweep.py --store-id-for "$CODEBUILD_BUILD_ID")
+        printf 'BULDOZ_TEST_STORE_ID=%s\n' "$store" >> "$WORK/env"
 
   build:
     commands:
       - |
         set +e -uo pipefail  # a red step must not stop the build: its exit is recorded
+        set -a && source "$WORK/env" && set +a  # BULDOZ_TEST_STORE_ID, for the tests, the sweep and the janitor
         cd "$WORK/buldoz-aws"
-        uv run pytest conformance/aws -p no:cacheprovider -q --junitxml="$WORK/results.xml"
+        # PYTEST_ARGS: unquoted on purpose (several arguments); later ones win (`-n 0`)
+        # shellcheck disable=SC2086
+        uv run pytest conformance/aws -p no:cacheprovider -q -n 4 --dist loadgroup \
+          --junitxml="$WORK/results.xml" ${PYTEST_ARGS:-}
         echo "TESTS_EXIT=$?" >> "$WORK/env"
         uv run python test-infra/nightly/sweep.py --account "$BULDOZ_TEST_AWS_ACCOUNT" \
           --region "$BULDOZ_TEST_AWS_REGION" --bdz "$WORK/buldoz-aws/.venv/bin/bdz" \

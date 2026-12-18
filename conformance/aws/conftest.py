@@ -73,8 +73,9 @@ INSTANCE = {"partition": "aws", "account": ACCOUNT, "region": REGION}
 # targets exercise the same programs.
 NAME_PREFIX = "bdzt"
 ROLE_PATH = "/buldoz-test/"
-# One store id for every real-AWS test store: the nightly sweep finds leftovers by
-# their `buldoz:managed-by` marker (test-infra/nightly/sweep.py).
+# One store id for every real-AWS test store of a run (the nightly derives it from
+# its build id, so overlapping runs never share one): the nightly sweep finds
+# leftovers by their `buldoz:managed-by` marker (test-infra/nightly/sweep.py).
 REAL_STORE_ID = os.environ.get("BULDOZ_TEST_STORE_ID", "buldoznightlytests22222222")
 
 # Tests that only make sense on Floci, by node id prefix (module or module::test).
@@ -93,7 +94,6 @@ FLOCI_ONLY = {
         "records the calls through the fault proxy, which only fronts Floci (M3)",
     "test_lambda": "injects through the fault proxy (M3)",
 }
-
 
 def _require_local_endpoint() -> None:
     # Without an endpoint, botocore would talk to real AWS: refuse rather than rely on skips.

@@ -18,6 +18,7 @@ from typing import Any
 import janitor
 import policies
 import pytest
+import sweep
 import yaml
 
 ACCOUNT, REGION = "123456789012", "eu-north-1"
@@ -131,6 +132,19 @@ LEFT_BY_TESTS = [
     obj("EC2Subnet", "subnet-58614c58", DefaultForAz="false", DefaultVPC="false", VpcID="vpc-02caac6d45d4a73c1"),
     obj("EC2SecurityGroup", "sg-2020c351deda5f671", ID="sg-2020c351deda5f671", Name="web-bdzt1a2b"),
     obj("KMSKey", "1f995da7-fcf5-4a61-86ed-80d39b832a91", Manager="CUSTOMER", State="Enabled"),
+    # as aws-nuke v3.69.1 lists them (checked on Floci, 12-17)
+    obj("LambdaFunction", "fn-bdzt1a2b3c4d", Name="fn-bdzt1a2b3c4d", **{"tag:buldoz:stack": "fn-bdzt1a2b3c4d"}),
+    obj("LambdaEventSourceMapping", "ea5beb5f-eddc-4108-bcdd-5bc23261f3d3",
+        UUID="ea5beb5f-eddc-4108-bcdd-5bc23261f3d3", State="Enabled",
+        FunctionArn=f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:fn-bdzt1a2b3c4d",
+        EventSourceArn=f"arn:aws:sqs:{REGION}:{ACCOUNT}:jobs-bdzt1a2b3c4d"),
+    # named like test-infra but not test-infra's (security review of 12-17: the janitor
+    # kept anything containing "buldoz-nightly", a place to hide a test object)
+    *role(f"bdzt-{policies.RUNNER_ROLE}", policies.ROLE_PATH),
+    policy(f"{policies.RUNNER_ROLE}-bdzt", policies.ROLE_PATH),
+    obj("CodeBuildProject", f"{policies.NIGHTLY_PROJECT}-bdzt", ProjectName=f"{policies.NIGHTLY_PROJECT}-bdzt"),
+    obj("SQSQueue", f"https://sqs.{REGION}.amazonaws.com/{ACCOUNT}/bdzt-buldoz-nightly",
+        QueueURL=f"https://sqs.{REGION}.amazonaws.com/{ACCOUNT}/bdzt-buldoz-nightly"),
 ]
 
 # Outside the runner's reach (no test prefix, another path): the scope keeps them.
@@ -140,6 +154,9 @@ OUT_OF_SCOPE = [
     *role("someones-role", "/team/"),
     policy("someones-policy", "/"),
     obj("SchedulerSchedule", "bdzt-elsewhere", Name="bdzt-elsewhere", GroupName="team"),
+    obj("LambdaFunction", "someones-fn", Name="someones-fn"),
+    obj("LambdaEventSourceMapping", "0b9e5c1e-0000-4000-8000-000000000000", UUID="0b9e5c1e-0000-4000-8000-000000000000",
+        FunctionArn=f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:someones-fn"),
 ]
 
 
@@ -246,7 +263,9 @@ def test_every_write_statement_of_the_runner_has_its_types():
     reads = ("Get", "List", "Describe", "View", "BatchGet")
     not_types = {"CloudControl": "the same service permissions as the types",
                  "GitHubApp": "reads the App's key", "OwnLogs": "the job's own log streams",
-                 "TestIamPassRole": "passing creates nothing"}
+                 "TestIamPassRole": "passing creates nothing",
+                 "FunctionPermissionsForServices": "a function's permissions go with the function",
+                 "MappingTags": "tags only"}
     writes = {s["Sid"] for d in documents for s in d["Statement"] if s["Effect"] == "Allow"
               and any(not a.split(":")[1].startswith(reads) for a in ([s["Action"]] if isinstance(s["Action"], str)
                                                                        else s["Action"]))}
@@ -384,12 +403,58 @@ def test_a_dry_run_then_the_real_run(tmp_path):
     assert janitor.failed(report)
 
 
+def test_a_queue_just_deleted_is_no_failure(tmp_path, capsys):
+    """Night of 12-17: 35 "unable to list queue tags … NonExistentQueue" lines, the
+    queues aws-nuke had just deleted (ListQueues lists them for up to a minute):
+    warnings, logged once with their count; another error line stays red."""
+    gone = line(level="error", msg="unable to list queue tags",
+                error="AWS.SimpleQueueService.NonExistentQueue: The specified queue does not exist.")
+    clean = "\n".join(line for line in RUN.splitlines() if "failed" not in line and "error" not in line
+                      and "not json" not in line) + "\n" + item_line("IAMRole", "bdzt-r1", "finished", "removed")
+    report = run_janitor(tmp_path, FakeNuke(real="\n".join([clean, gone, gone, gone]), real_code=0), budget=900)
+    assert report["errors"] == [] and not janitor.failed(report)
+    assert sum("NonExistentQueue" in w for w in report["warnings"]) == 3
+    log = capsys.readouterr().err
+    assert log.count("NonExistentQueue") == 1 and "(x3) - a queue just deleted" in log
+    assert janitor.benign("AccessDenied: iam:ListRolePolicies on role bdzt-r1") is None
+
+
 def test_a_clean_run_is_green(tmp_path):
     clean = "\n".join(line for line in RUN.splitlines() if "failed" not in line and "error" not in line
                       and "not json" not in line) + "\n" + item_line("IAMRole", "bdzt-r1", "finished", "removed")
     report = run_janitor(tmp_path, FakeNuke(real=clean, real_code=0), budget=900)
     assert report["removed"] == {"IAMRole": ["bdzt-r1"], "SQSQueue": [QUEUE]}
     assert report["errors"] == [] and report["failed"] == [] and not janitor.failed(report)
+
+
+def test_the_real_run_removes_only_what_the_guard_passed(tmp_path):
+    """Code review of 12-17: aws-nuke lists again before deleting, after the
+    guard checked the dry run. The real run's config keeps everything but the
+    dry run's would-remove list, by name."""
+    fake = FakeNuke()
+    run_janitor(tmp_path, fake, budget=900)
+    real = fake.commands[1]
+    config = json.loads(Path(real[real.index("--config") + 1]).read_text())
+    assert config == janitor.nuke_config(ACCOUNT, REGION, approved={"IAMRole": ["bdzt-r1"], "SQSQueue": [QUEUE]})
+    filters = config["accounts"][ACCOUNT]["filters"]
+    assert not kept(filters, obj("SQSQueue", QUEUE, QueueURL=QUEUE))
+    assert not kept(filters, obj("IAMRole", "bdzt-r1", Name="bdzt-r1", Path="/buldoz-test/"))
+    later = QUEUE.replace("bdzt-q1", "bdzt-q1x")  # a prefix of an approved name is no match either
+    assert kept(filters, obj("SQSQueue", later, QueueURL=later))
+    assert kept(filters, obj("SQSQueue", QUEUE.replace(".", "x"), QueueURL=QUEUE.replace(".", "x")))  # "." is literal
+    assert kept(filters, obj("EC2VPC", "vpc-new", ID="vpc-new", IsDefault="false"))  # a type with nothing approved
+
+
+def test_a_build_started_since_the_dry_run_keeps_its_objects(tmp_path):
+    item = item_line("SQSQueue", QUEUE, "new", "would remove", QueueURL=QUEUE,
+                     **{"tag:buldoz:managed-by": "buldoznightlylater22222222"})
+    fake = FakeNuke(dry=item)
+    report = run_janitor(tmp_path, fake, budget=900, still_running=lambda: {"buldoznightlylater22222222"})
+    assert len(fake.commands) == 1 and janitor.failed(report)  # no real run: refused, red
+    assert any("a run still going" in e for e in report["errors"])
+    fake = FakeNuke()
+    report = run_janitor(tmp_path, fake, budget=900, still_running=lambda: {"buldoznightlyother2222222"})
+    assert len(fake.commands) == 2 and report["running"] == ["buldoznightlyother2222222"]
 
 
 def test_nothing_to_remove_means_no_real_run(tmp_path):
@@ -459,6 +524,41 @@ def test_main_writes_the_report_and_fails_on_errors(tmp_path, monkeypatch):
     code = janitor.main(["--account", ACCOUNT, "--region", REGION, "--nuke", "/bin/nuke", "--work",
                          str(tmp_path / "w"), "--budget-seconds", "900", "--out", str(out)])
     assert code == 1 and json.loads(out.read_text())["failed"][0]["name"] == "bdzt-r1"
+
+
+def test_the_objects_of_a_run_still_going_are_kept(tmp_path, monkeypatch):
+    """Runs overlap (one store id per run, sweep.store_id_for): the janitor of one
+    keeps the objects of the other while its build is IN_PROGRESS, by filter
+    and by guard; its own run's objects and finished runs' still go."""
+    other, own = sweep.store_id_for("p:other"), sweep.store_id_for("p:own")
+    queue = obj("SQSQueue", "q", QueueURL="https://sqs/bdzt-q", **{"tag:buldoz:managed-by": other})
+    attachment = obj("IAMRolePolicyAttachment", "bdzt-r -> P", RoleName="bdzt-r", RolePath=policies.ROLE_PATH,
+                     **{"tag:role:buldoz:managed-by": other})
+    mine = obj("SQSQueue", "m", QueueURL="https://sqs/bdzt-m", **{"tag:buldoz:managed-by": own})
+    filters = janitor.nuke_config(ACCOUNT, REGION, running=[other])["accounts"][ACCOUNT]["filters"]
+    assert kept(filters, queue) and kept(filters, attachment) and not kept(filters, mine)
+    assert "still going" in janitor.guard({**queue, "state": "new"}, [other])
+    assert janitor.guard({**mine, "state": "new"}, [other]) is None
+
+    class CodeBuild:
+        def list_builds_for_project(self, **kwargs):
+            return {"ids": ["p:other", "p:own", "p:done"]}
+
+        def batch_get_builds(self, ids):
+            return {"builds": [{"id": "p:other", "buildStatus": "IN_PROGRESS"},
+                               {"id": "p:own", "buildStatus": "IN_PROGRESS"},
+                               {"id": "p:done", "buildStatus": "SUCCEEDED"}]}
+
+    monkeypatch.setattr(janitor.sweep, "codebuild_client", lambda region: CodeBuild())
+    monkeypatch.setattr(janitor, "_run", FakeNuke(dry=line(msg="No resource to delete.")))
+    monkeypatch.setenv("CODEBUILD_BUILD_ID", "p:own")
+    monkeypatch.setenv("BULDOZ_TEST_STORE_ID", own)
+    out = tmp_path / "janitor.json"
+    assert janitor.main(["--account", ACCOUNT, "--region", REGION, "--nuke", "/bin/nuke", "--work",
+                         str(tmp_path / "w"), "--budget-seconds", "900", "--out", str(out)]) == 0
+    assert json.loads(out.read_text())["running"] == [other]
+    config = json.loads((tmp_path / "w" / "nuke-config.json").read_text())
+    assert janitor.running_filters([other])[0] in config["accounts"][ACCOUNT]["filters"]["__global__"]
 
 
 # ---- the pinned binary
@@ -601,3 +701,18 @@ def test_a_dry_run_on_floci_keeps_the_protected_and_lists_the_rest(tmp_path, mon
     }, would
     assert ":secret:bdzt-s1-" in would["SecretsManagerSecret"][0]
     assert report["listing"]["scan"]["filtered"] >= 14  # the protected ones, the default VPC, AWS's keys
+
+    # the real run, with only what the guard passed: a queue made after the dry run stays
+    def run(command, timeout):
+        if "--no-dry-run" in command:  # between the dry run (and the guard) and the real run
+            sqs.create_queue(QueueName="bdzt-q1-later")
+        return janitor._run(command, timeout)
+
+    real = janitor.janitor(account=account, region=REGION, work=tmp_path / "real", nuke=lambda w: Path(NUKE),
+                           endpoint=FLOCI, budget=600, run=run)
+    approved = real["listing"]["would_remove"]
+    removed_or_failed = {t: sorted(set(real["removed"].get(t, []))
+                                   | {f["name"] for f in real["failed"] if f["type"] == t})
+                         for t in approved}
+    assert removed_or_failed == approved, real
+    assert sqs.get_queue_url(QueueName="bdzt-q1-later")["QueueUrl"].endswith("/bdzt-q1-later")

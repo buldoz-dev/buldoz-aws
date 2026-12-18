@@ -144,7 +144,8 @@ console sign-in anyway).
 ## 3. GitHub App (once)
 
 1. [buldoz-dev → Settings → Developer settings → GitHub Apps → New GitHub App](https://github.com/organizations/buldoz-dev/settings/apps/new):
-   - *GitHub App name* `buldoz-nightly`; *Homepage URL*
+   - *GitHub App name* `buldoz-ci` (named `buldoz-nightly` until 12-17: a
+     rename changes neither its id nor its installation); *Homepage URL*
      `https://github.com/buldoz-dev/buldoz-aws`;
    - *Webhook*: untick **Active**;
    - *Repository permissions*: **Contents: Read-only**, **Commit statuses:
@@ -248,6 +249,53 @@ them): the same override with `BULDOZ_NIGHTLY_FORCE` = `1`.
 - The deploy flow (`deploy/buildspec.yml`), the ceiling, the deploy role:
   `bootstrap.cfn.yaml` (keep `deploy/buildspec.yml`
   embedded verbatim), then a stack update (§ 2).
+
+The ceiling, not the runner's documents, is the limit: a role the tests
+create may carry any policy (`PutRolePolicy` of `*`), so what no bounded
+role may ever do (touch, pass or assume test-infra's roles, edit its
+project or schedule, read the App key, start the deploy) is denied there,
+and `deploy/tests/test_escalation.py` plays the known attack paths through
+the documents together. A change to either needs that test green.
+
+### Optional ceiling change (not applied)
+
+Every night the janitor's aws-nuke logs four `AccessDenied` lines: listing
+the policies of the roles `buldoz-bootstrap-deploy` and
+`buldoz-bootstrap-reader` (`iam:ListRolePolicies`,
+`iam:ListAttachedRolePolicies`), which the ceiling's `HandsOffTheBootstrap`
+denies. They are harmless (those roles are kept anyway) and reported as
+warnings, not failures (`janitor.py` `BENIGN`). To silence them, let the
+ceiling allow those two reads, then update the stack (§ 2):
+
+```diff
+                         # AWS::IAM::Role and AWS::IAM::ManagedPolicy reads
+                         iam:GetRole, iam:ListRoleTags, iam:GetPolicy, iam:GetPolicyVersion, iam:ListPolicyTags,
+-                        iam:ListEntitiesForPolicy,
++                        iam:ListEntitiesForPolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies,
+```
+
+Reads only (the names of the bootstrap roles' policies), never a change.
+
+### External access
+
+The tests' objects must never be opened to another account. The ceiling
+denies what IAM can tell apart (`NoSharing`, `FunctionsForServicesOnly`):
+bucket policies and ACLs, key policies and grants, topic and queue
+permissions, layer, snapshot and image sharing, RAM, a function permission
+for anything but a service, and any later change of a role's trust
+(`iam:UpdateAssumeRolePolicy`; no test changes one). IAM cannot read the
+contents of a document given at create time, so these remain possible:
+
+- a role created with a trust policy naming another account;
+- a key created with a key policy, a queue or topic created or changed with
+  a policy attribute (`SetQueueAttributes`, `SetTopicAttributes`).
+
+Such an object lives until the sweep or the janitor of the same night removes
+it. Proposed (not done): an IAM Access Analyzer of the account
+(`AWS::AccessAnalyzer::Analyzer`, `Type: ACCOUNT`, free, in the bootstrap),
+read by the nightly after the tests (`access-analyzer:ListFindings` in the
+runner policy): any `ACTIVE` finding on a resource of the test account turns
+the night red, and lists the resource in the report.
 
 ## Checks
 

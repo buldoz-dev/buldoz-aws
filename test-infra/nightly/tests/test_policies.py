@@ -72,7 +72,32 @@ def test_test_roles_get_permissions_from_test_policies_only():
     assert by_sid["AttachNoInfrastructurePolicy"]["Condition"] == {
         "ArnLike": {"iam:PolicyARN": f"arn:aws:iam::{ACCOUNT}:policy/buldoz-test/buldoz-nightly-*"}}
     assert by_sid["TestIamPassRole"]["Condition"] == {"StringEquals": {"iam:PassedToService": [
-        "codebuild.amazonaws.com", "scheduler.amazonaws.com"]}}
+        "codebuild.amazonaws.com", "scheduler.amazonaws.com", "lambda.amazonaws.com"]}}
+
+
+def test_lambda_only_on_prefixed_functions_and_never_shared_with_an_account():
+    """Functions by name; mappings (a UUID, no name) by the function they feed;
+    a permission names a service principal, never an account (it would share the
+    function, as a bucket or key policy would)."""
+    by_sid = {s["Sid"]: s for s in doc()["Statement"]}
+    functions = f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:*bdzt*"
+    assert by_sid["FunctionsUnderTest"]["Resource"] == functions
+    assert "lambda:AddPermission" not in by_sid["FunctionsUnderTest"]["Action"]
+    add = by_sid["FunctionPermissionsForServices"]
+    assert (add["Action"], add["Resource"]) == ("lambda:AddPermission", functions)
+    assert add["Condition"] == {"StringLike": {"lambda:Principal": "*.amazonaws.com"}}
+    mappings = by_sid["MappingsUnderTest"]
+    assert mappings["Condition"] == {"ArnLike": {"lambda:FunctionArn": functions}}
+    assert all(a.endswith("EventSourceMapping") for a in mappings["Action"])
+    assert by_sid["MappingTags"]["Resource"] == f"arn:aws:lambda:{REGION}:{ACCOUNT}:event-source-mapping:*"
+    assert all(a.split(":")[1].startswith(("Get", "List")) for a in by_sid["LambdaRead"]["Action"])
+
+
+def test_the_sweep_reads_the_nightly_projects_builds_only():
+    """sweep.py: which runs are still going (their stores are not swept)."""
+    own = {s["Sid"]: s for s in doc()["Statement"]}["OwnBuilds"]
+    assert own["Action"] == ["codebuild:ListBuildsForProject", "codebuild:BatchGetBuilds"]
+    assert own["Resource"] == f"arn:aws:codebuild:{REGION}:{ACCOUNT}:project/buldoz-nightly-aws"
 
 
 def test_infra_types_only_on_prefixed_names_and_never_a_secret_value():

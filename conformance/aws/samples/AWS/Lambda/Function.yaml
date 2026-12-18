@@ -15,13 +15,12 @@ sample:
   Description: worker
   Environment: {Variables: {STAGE: test, LEVEL: info}}
   Tags: [{Key: team, Value: lambda}]
-# ◆ real AWS: new accounts keep too little unreserved concurrency to reserve 2 (the old
-# test_lambda.py left ReservedConcurrentExecutions out there): a real_aws overlay, once Lambda runs there
-update:  # back to the sample afterwards: reserved concurrency removed is DeleteFunctionConcurrency
+# No ReservedConcurrentExecutions: new real accounts keep too little unreserved concurrency
+# to reserve any (◆ a real_aws overlay would let Floci cover Put/DeleteFunctionConcurrency)
+update:
   Code: {ZipFile: "def handler(event, context):\n    return {'ok': True, 'version': 2}\n"}
   MemorySize: 256
   Environment: {Variables: {STAGE: test, LEVEL: debug}}
-  ReservedConcurrentExecutions: 2
 replace: {FunctionName: "{name}-r"}
 drift:
   - calls:
@@ -40,14 +39,8 @@ verify:
         Configuration.Environment.Variables: {STAGE: test, LEVEL: debug}
         Configuration.Role: "{role.Arn}"
         Configuration.CodeSha256: AHat+bs9/jXQk7ICvQUSxBLtnGIVucM2TEPR4NPQgJo=  # the update's source, zipped
-        Concurrency.ReservedConcurrentExecutions: 2
         Tags.team: lambda
-  back:  # reserved concurrency removed (DeleteFunctionConcurrency), the sample's code again
+  back:  # the sample's code again
     - call: {service: lambda, op: GetFunction, params: {FunctionName: "{id.FunctionName}"}}
       expect:
         Configuration.CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
-        Concurrency.ReservedConcurrentExecutions: null
-skip:
-  # until the runner's policy grants Lambda on prefixed names and iam:PassRole to
-  # lambda.amazonaws.com (test-infra/policies.py; docs/plan/m2-lambda.md § Real AWS)
-  real_aws: the nightly runner may not manage Lambda functions yet

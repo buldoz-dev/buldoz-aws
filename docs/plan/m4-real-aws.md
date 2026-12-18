@@ -82,7 +82,7 @@ organization; the account has none.
 | switch | `BULDOZ_TEST_FLOCI_ENDPOINT` | `BULDOZ_TEST_REAL_AWS=1` + `BULDOZ_TEST_AWS_ACCOUNT` |
 | credentials | fixed test keys | ambient (the CodeBuild role) |
 | region | eu-west-3 | `BULDOZ_TEST_AWS_REGION`, default `AWS_REGION` (the account's) |
-| store id | random per test | `BULDOZ_TEST_STORE_ID`, default `buldoznightlytests22222222` |
+| store id | random per test | `BULDOZ_TEST_STORE_ID`: one per build, `buldoznightly` + 13 characters of the build id's digest (`sweep.store_id_for`, the buildspec); default `buldoznightlytests22222222` (the one id of the runs before 12-18) |
 | role boundary | none | `BULDOZ_TEST_ROLE_BOUNDARY` (required): the ceiling, on every role a test creates |
 
 Real AWS is refused unless explicitly enabled: both switches together are an
@@ -92,8 +92,10 @@ session exits with code 4). With no switch, every test is skipped.
 
 On real AWS, names carry the `bdzt` prefix, roles live under `/buldoz-test/`,
 stacks are suffixed with the run id, and every object carries
-`buldoz:managed-by=buldoznightlytests22222222`, so the sweep finds whatever a crashed test
-left. The contract kit's objects carry the same marker there (its samples the
+`buldoz:managed-by=<the build's store id>`, so the sweep finds whatever a crashed test
+left. The suite runs on 4 xdist workers (`-n 4 --dist loadgroup`; tests bound
+by an account quota (`quota(name)` marker, EC2: 5 VPCs) or listing the whole account (`account_wide`) share one, see `conformance/aws/conftest.py`;
+`PYTEST_ARGS`, a StartBuild override, ends the command line. The contract kit's objects carry the same marker there (its samples the
 prefix too). Floci-only tests are skipped on real AWS ◆ (`FLOCI_ONLY` in the
 conftest, each with its reason): fault injection and the Cloud Control
 recordings (the proxy fronts Floci only; a queue through Cloud Control without
@@ -108,14 +110,33 @@ do).
 
 `sweep.py` lists the tagging API (and IAM roles under `/buldoz-test/` but
 test-infra's own `buldoz-nightly-*`, which the tagging API does not cover) for
-`buldoz:managed-by=buldoznightlytests22222222`, groups by
-`buldoz:stack`, and for each stack writes a throwaway project declaring only
-the AWS backend, runs `bdz state init --store-id buldoznightlytests22222222`,
+`buldoz:managed-by` = this build's store id, and the stores of the nightly's
+other builds once over (prefix `buldoznightly`; CodeBuild
+`ListBuildsForProject` + `BatchGetBuilds`: a store whose build is
+`IN_PROGRESS`, or of no build among the 25 latest (one started since), is left
+alone, `running` in sweep.json; the janitor keeps its objects too and its real
+run deletes only what its guard passed on the dry run), groups by store and
+`buldoz:stack`, and for each stack (4 at a time) writes a throwaway project declaring only
+the AWS backend, runs `bdz state init --store-id <its store>`,
 `bdz state rebuild`, `bdz apply --destroy --yes`, then lists again. What is
 still there is reported as left over; a call that fails while listing is
-recorded (`errors`, a red night) and the sweep goes on. The sweep is Buldoz's own
+recorded (`errors`, a red night) and the sweep goes on. One night at a time:
+the deploy starts no nightly while a build of it runs (`nightly_running`; a
+project `ConcurrentBuildLimit` of 1 would also stop a start by hand, but the
+CodeBuild type's served subset lacks that property ◆). A build started by hand
+may still overlap; the rules above keep the two apart. The sweep is Buldoz's own
 ownership-and-rebuild model used for cleanup: a leftover means a delete or a
 rebuild bug. Tested on Floci (`test-infra/nightly/tests/test_sweep.py`).
+
+Two cases a rebuild + destroy cannot remove (night of 12-17): two objects
+claiming one address are a conflict rebuild never resolves (engine RB-03) —
+the kit makes them on purpose (`identify_recover`) and by reusing the stacks
+`kit-plan`/`kit-import` night after night — so the sweep deletes the pids of
+the rebuild's conflicts directly, through the provider's own delete (KMS:
+`ScheduleKeyDeletion`), after the destroy (`direct` in sweep.json); an object
+already being deleted (a KMS key pending deletion keeps its tags for 7 days,
+a secret scheduled for deletion) is neither swept again nor left over
+(`deleting`).
 
 Time budget (12-16): each stack costs a rebuild (~3 min on real AWS); a red
 night leaves many, and that night the sweep ran into the build's timeout (45
@@ -126,7 +147,9 @@ before it (`--budget-seconds`, default from `CODEBUILD_START_TIME` and that
 timeout, 30 min outside CodeBuild; 15 min since the janitor, 12-17): no stack is started after that, a running
 stack's commands are cut at it, and those stacks are reported as `pending`
 in sweep.json, listed by report.py but not red (the next night's sweep picks
-them up). A faster sweep (one owned-types query instead of a rebuild per
+them up). Not `success` either: the commit status is `pending`. The deploy
+skips the nightly for a week after a `success` on the same commit, which left
+such stacks a week (code review of 12-17); after a `pending` the next night runs. A faster sweep (one owned-types query instead of a rebuild per
 stack) waits on the engine's tag index.
 
 ## Cleanup layers
@@ -257,6 +280,17 @@ deletion too) but reading the GitHub App secret and the configuration reads
 a list makes on every object of its type (bucket configuration, role and
 policy, project, log group tags, schedule, budget; never the bucket's objects
 or policy): one unreadable object leaves the list incomplete (night of 12-15).
+Since the security review of 12-17 it also keeps every bounded role off
+test-infra (`HandsOffTestInfra`: its roles and policies under
+`/buldoz-test/buldoz-nightly-*`, the nightly project, its log group, the deploy
+schedule; reads and the nightly's log lines only, so no change, `PassRole` or
+`AssumeRole` of them), gives the App key and those log lines to the runner
+alone (`OnlyTheRunner`), never attaches test-infra's or the bootstrap's
+policies elsewhere, and denies sharing with another account where IAM can
+tell (`NoSharing`, `FunctionsForServicesOnly`; README § External access). The
+runner's documents do not bind the roles the tests create (any inline policy),
+so these limits must live in the ceiling; `deploy/tests/test_escalation.py`
+evaluates the documents together and plays the attack paths.
 
 **The deploy role** (inline policy in the template): reads (IAM, CodeBuild,
 Logs, Scheduler listings, `sts:GetCallerIdentity`); `iam:CreateRole` /
@@ -318,8 +352,45 @@ Trust policies are bound to the account (`aws:SourceAccount`) and, for the
 deploy and runner roles, to their CodeBuild project (`aws:SourceArn`). The
 GitHub tokens are narrowed per use (`contents:read` for the checkout;
 `statuses`+`issues` on buldoz-aws only for the reports), never on a command
-line or in a log. The account id is a pseudo parameter and the budget address
+line or in a log. The checkout token leaves git's configuration and is revoked
+(`DELETE /installation/token`) as soon as the three repositories are fetched,
+before any of their code runs; the report token is minted in `post_build`
+only. The account id is a pseudo parameter and the budget address
 lives only in the console budget: neither is committed.
+
+### ◆ Token vending: the runner without the App key
+
+Today the runner holds `secretsmanager:GetSecretValue` on the App key for the
+whole build, and the tests run as the runner: a test (or a dependency it
+imports) could read the key and mint any token the App's installation allows.
+Proposed:
+
+- A Lambda function `buldoz-bootstrap-github-token` in the bootstrap (so the
+  ceiling's `HandsOffTheBootstrap` covers it once `function:buldoz-bootstrap-*`
+  joins its resources), with its own role, the only principal besides the
+  deploy role allowed `GetSecretValue` on the key (the ceiling's
+  `OnlyTheRunner` then names that role instead of the runner).
+- Invoked by the runner alone: the function's resource policy names the
+  runner role, and the ceiling denies `lambda:InvokeFunction` on it to any
+  other bounded principal.
+- Request `{"purpose": "checkout" | "report", "build": $CODEBUILD_BUILD_ID}`.
+  The function checks that the build is IN_PROGRESS in project
+  `buldoz-nightly-aws` (`codebuild:BatchGetBuilds`) and hands out a token
+  narrowed by purpose, never by the caller's choice:
+  - `checkout`: `contents:read` on the three repositories;
+  - `report`: `statuses:write` and `issues:write` on buldoz-aws.
+
+  One token per purpose and build: a conditional write in a small DynamoDB
+  table, or the build's tags. Each call is logged (purpose, build, token
+  expiry; never the token).
+- The runner loses `GetSecretValue`. The buildspec and report.py call
+  `aws lambda invoke` instead of signing a JWT, and the openssl code leaves
+  the nightly buildspec. The deploy project keeps its own path (unbounded,
+  root-reviewed).
+
+What remains: during its build, a test can still obtain one report token,
+which can write statuses and issues on buldoz-aws for at most an hour. It can
+no longer obtain the key, nor any other repository or permission.
 
 ## Bootstrap and deploy
 
@@ -429,6 +500,42 @@ What only a real night confirms: how long `ListQueues` lags (90 s assumed,
 undocumented), that the SQS and KMS reads settle within the test's 120 s,
 that a budget created with `PERCENTAGE` plans empty, and that no
 `PutKeyPolicy` is sent any more (CloudTrail, or the absence of AccessDenied).
+
+## Findings of the third night (12-17)
+
+47 passed, 5 failed; the sweep deleted nothing and reported 37 objects left.
+
+| Finding | Cause (proved) | Fix |
+|---|---|---|
+| Kit `identify_recover`: recover by `pid_expected` → `THROTTLED`; plain `lifecycle` (json, msgpack): `list: Throttled: RequestThrottled` | real SQS throttling (`RequestThrottled`) while the kit polled for the list lag; the engine retries `Throttled`, the kit, playing the engine, did not | engine (`fix/nightly-3-engine`): both kits ask a throttled answer again after `retry_after`, else a growing pause, up to 60 s; never a plain `ApplyResourceChange` (no client token); error-class checks see injected classes as they come (CF-02, fake test) |
+| `test_rebuild_lists_only_the_types_the_index_names`, `test_rebuild_from_tags_after_losing_the_store`: every row but `jobs` | the queue was created seconds before the rebuild (CloudTrail `CreateQueue` 02:06:26 / 02:07:10, failures by 02:07:49); `ListQueues` lags `CreateQueue`, and both the owner listing and the natural-key lookup (by_natural_key listed every queue) went through it | mapping `lookup`: SQS `by_natural_key` through `GetQueueUrl` + read (checked read-only on the test account); rebuild with the IR then finds `jobs` by name |
+| Sweep: 9 kit objects (3 SQS, 3 S3, 3 SNS) and 9 enabled KMS keys kept | conflicts: `kit-import`, `kit-plan` (fixed stacks) and each `identify_recover` stack hold several objects per address; rebuild never resolves a conflict, so no row and nothing to destroy (reproduced read-only: `bdz state rebuild` of `kit-import` → one conflict of 6 pids, 0 rows) | the sweep deletes the conflicts' pids through the provider |
+| Sweep: 18 KMS keys reported left over | `PendingDeletion` keys keep their tags (7-day window) | `deleting`, not `left`; such stacks are not swept again |
+| Sweep: VPC `vpc-02caac6d45d4a73c1` kept since 12-15 | the drift test of the first night (killed by the timeout) removed its `buldoz:address` tag; rebuild skipped every owned object without an address marker; no dependency (only its default SG and main route table), and CloudTrail shows no `DeleteVpc` ever tried | engine: such an object is rebuilt `owned, address unknown` (or placed by its natural key with the IR), RB-14; the sweep's destroy then deletes it (needs `BULDOZ_REV` past that engine change) |
+
+The build timeout: every nightly build so far ran with `timeoutInMinutes`
+45 although the project said 60, then 90. CloudTrail: the deploy job's
+`StartBuild` carries only `environmentVariablesOverride` (no
+`timeoutInMinutesOverride`), its response already says 45, the project's
+`UpdateProject` (90) came 4 s before; the deploy project's own builds get its
+30. Nothing in deploy.py, the buildspecs or the template sets 45, and the
+account's CodeBuild quotas show nothing either (build timeout 2160, default):
+CodeBuild applies a 45-minute cap to this project's builds for a reason not
+visible to the reader role. `OBSERVED_TIMEOUT_MINUTES` stays 45.
+
+Checked again after the fifth build (12-17 22:45, read-only): all five
+nightly builds ran with `timeoutInMinutes` 45 (queued 480) while the project
+said 60, then 90 (CloudTrail: no `UpdateProject` of the nightly ever named 45;
+the StartBuild of 21:45:15Z carried no override and answered 45, the project
+read back 90 at 21:45:09Z). No applied CodeBuild quota names a timeout (the
+default `Build timeout in minutes` is 2160; `Concurrently running builds for
+ARM/Small` is 15, so runs may overlap). Every build so far was started by the
+deploy job; none from the console, so a cap on builds started by a role
+session cannot be told apart from one on the project. The deploy job now asks
+the timeout explicitly (`timeoutInMinutesOverride` = 90) and logs the build's
+own value (`nightly started: <id> (timeout N min)`): if it still says 45, a
+build started from the console (`buldoz-test-root`) tells which; until a build
+shows 90, `OBSERVED_TIMEOUT_MINUTES` stays 45.
 
 ## Proposals (◆)
 

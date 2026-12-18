@@ -182,6 +182,59 @@ Resources:
             Condition:
               ArnNotEquals:
                 aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/buldoz-test/buldoz-nightly-scheduler
+          # Hands off test-infra (the Buldoz stack main.py: its roles and policies under
+          # the tests' own path, the nightly project, its log group, the deploy schedule):
+          # only the deploy role, which this ceiling does not bound, changes it. Without
+          # this, a role the tests create (bounded, any policy) could re-trust, assume or
+          # pass the scheduler role, edit the schedule, or start the nightly with another
+          # buildspec, and so reach the deploy role (security review of 12-17). Reads stay
+          # open (lists read every object), and the nightly's own log lines.
+          - Sid: HandsOffTestInfra
+            Effect: Deny
+            NotAction: [iam:Get*, iam:List*, codebuild:BatchGetProjects, codebuild:ListBuildsForProject,
+                        codebuild:BatchGetBuilds, logs:Describe*, logs:ListTags*, logs:CreateLogStream,
+                        logs:PutLogEvents, scheduler:GetSchedule]
+            Resource:
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/buldoz-test/buldoz-nightly-*
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/buldoz-test/buldoz-nightly-*
+              - !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/buldoz-nightly-*
+              - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/buldoz/buldoz-nightly*
+              - !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/*/buldoz-nightly-*
+          # The GitHub App key and the nightly's log lines: the runner's alone, not the
+          # roles the tests create.
+          - Sid: OnlyTheRunner
+            Effect: Deny
+            Action: [secretsmanager:GetSecretValue, logs:CreateLogStream, logs:PutLogEvents]
+            Resource:
+              - !Sub arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:buldoz-bootstrap/*
+              - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/buldoz/buldoz-nightly*
+            Condition:
+              ArnNotEquals:
+                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/buldoz-test/buldoz-nightly-runner
+          # Nor their documents on another role (the runner's would hand out the App key).
+          - Sid: NoInfraPolicyElsewhere
+            Effect: Deny
+            Action: [iam:AttachRolePolicy, iam:AttachUserPolicy, iam:AttachGroupPolicy]
+            Resource: "*"
+            Condition:
+              ArnLike:
+                iam:PolicyARN:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/buldoz-test/buldoz-nightly-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/buldoz-bootstrap-*
+          # No resource policy that opens an object to another account, where IAM can
+          # tell (a key or queue policy given at create time cannot be: the janitor
+          # deletes those objects every night; README § External access).
+          - Sid: NoSharing
+            Effect: Deny
+            Action: [s3:PutBucketPolicy, s3:PutBucketAcl, s3:PutObjectAcl, kms:PutKeyPolicy, kms:CreateGrant,
+                     sns:AddPermission, sqs:AddPermission, lambda:AddLayerVersionPermission, ram:*,
+                     ec2:ModifySnapshotAttribute, ec2:ModifyImageAttribute, iam:UpdateAssumeRolePolicy]
+            Resource: "*"
+          - Sid: FunctionsForServicesOnly
+            Effect: Deny
+            Action: lambda:AddPermission
+            Resource: "*"
+            Condition: {StringNotLike: {lambda:Principal: "*.amazonaws.com"}}
 
   # ---- The deploy role: applies the Buldoz stack test-infra (runner role + policy,
   # nightly project + log group) and starts the nightly. Not bounded by the ceiling
@@ -246,6 +299,10 @@ Resources:
                 Effect: Allow
                 Action: [codebuild:CreateProject, codebuild:UpdateProject, codebuild:DeleteProject,
                          codebuild:StartBuild]
+                Resource: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/buldoz-nightly-*
+              - Sid: NightlyBuilds  # one night at a time: deploy.py starts none while one runs
+                Effect: Allow
+                Action: [codebuild:ListBuildsForProject, codebuild:BatchGetBuilds]
                 Resource: !Sub arn:${AWS::Partition}:codebuild:${AWS::Region}:${AWS::AccountId}:project/buldoz-nightly-*
               - Sid: NightlyLogGroups
                 Effect: Allow
@@ -390,17 +447,33 @@ Resources:
                   # The token rides in git's config of this throwaway container, never on a command line.
                   git config --global http.https://github.com/.extraheader \
                     "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$token" | base64 -w0)"
-                  unset token
+                  # A pin (BULDOZ_REV, BULDOZ_PYTHON_REV) is a full commit id already on the repository's
+                  # main: no branch name, no commit pushed elsewhere (a fork's, an unreviewed branch's).
+                  on_main() {
+                    [[ "$2" =~ ^[0-9a-f]{40}$ ]] || { echo "$1: pin '$2' is not a full commit id" >&2; return 1; }
+                    local status
+                    status=$(printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -H @- -H "Accept: application/vnd.github+json" \
+                             "https://api.github.com/repos/$1/compare/$2...main" | jq -r .status)
+                    [[ "$status" == ahead || "$status" == identical ]] || { echo "$1: $2 is not on main ($status)" >&2; return 1; }
+                  }
                   git clone -q --depth 1 "https://github.com/$PROVIDER_REPO.git" buldoz-aws
                   rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)
+                  on_main "$ENGINE_REPO" "$rev"
                   git init -q buldoz
                   git -C buldoz fetch -q --depth 1 "https://github.com/$ENGINE_REPO.git" "$rev"
                   git -C buldoz checkout -q FETCH_HEAD
                   # the Python packages, at the commit the engine pins (path dependencies: ../buldoz-python)
                   python_rev=$(tr -d '[:space:]' < buldoz/BULDOZ_PYTHON_REV)
+                  on_main "$PYTHON_REPO" "$python_rev"
                   git init -q buldoz-python
                   git -C buldoz-python fetch -q --depth 1 "https://github.com/$PYTHON_REPO.git" "$python_rev"
                   git -C buldoz-python checkout -q FETCH_HEAD
+                  # the checkout is done: the token leaves git's config and is revoked before any of
+                  # the code it fetched runs (deploy.py mints its own for the report)
+                  git config --global --unset-all http.https://github.com/.extraheader
+                  printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -o /dev/null -X DELETE -H @- \
+                    https://api.github.com/installation/token || echo "checkout token not revoked (expires within the hour)"
+                  unset token
                   printf 'PROVIDER_SHA=%s\nENGINE_SHA=%s\n' "$(git -C buldoz-aws rev-parse HEAD)" "$rev" > env
                   cd buldoz-aws && uv sync --locked
 

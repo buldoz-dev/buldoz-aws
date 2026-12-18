@@ -89,6 +89,12 @@ class Driver:
             if all(current.get(k) == v for k, v in tags.items()):
                 yield found
 
+    def find_by_natural_key(self, ctx: Ctx, keys: list[Props]) -> list[Found]:
+        """``by_natural_key``: the objects carrying one of ``keys``. Default: list
+        everything and match; a type whose list lags its creates while a read by
+        name does not overrides it (SQS: mapping ``lookup``)."""
+        return [f for f in self.list_all(ctx) if any(self.matches(f, key) for key in keys)]
+
     def matches(self, found: Found, key: Props) -> bool:
         """``by_natural_key``: does ``found`` carry this key? The engine keys on
         top-level properties; a type whose natural key is nested (a budget's
