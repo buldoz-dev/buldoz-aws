@@ -247,6 +247,16 @@ def test_cloud_control_desired_state_applies_omit(aws):
         == {"QueueName": "q"}
 
 
+def test_a_native_type_forced_onto_cloud_control_writes_its_own_tag_property(aws):
+    """Review 12-18, finding 18: the tags went under ``Tags`` whatever the type; a
+    budget's are ``ResourceTags``, so our own create read back without markers and
+    was reported AlreadyExists."""
+    ctx, driver = ctx_for(aws, "aws:AWS::Budgets::Budget")
+    budget = {"BudgetName": "b", "BudgetType": "COST", "TimeUnit": "MONTHLY"}
+    assert driver.cc_desired(ctx, {"Budget": budget}, MARKERS) == {
+        "Budget": budget, "ResourceTags": [{"Key": k, "Value": v} for k, v in sorted(MARKERS.items())]}
+
+
 # --------------------------------------------------------------------------- LogGroup: match, let, after_create, unset
 
 
