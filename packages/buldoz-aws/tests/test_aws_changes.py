@@ -113,6 +113,72 @@ def test_codebuild_privileged_mode_false_is_the_unset_one():
         "Environment": {**env, "PrivilegedMode": True}}
 
 
+PROJECT = "aws:AWS::CodeBuild::Project"
+SOURCE = {"Type": "S3", "Location": "bucket/src.zip", "BuildSpec": "version: 0.2\n"}
+ENV = {"Type": "ARM_CONTAINER", "Image": "img", "ComputeType": "BUILD_GENERAL1_SMALL"}
+VARS = [{"Name": "MODE", "Value": "prod"}, {"Name": "OLD", "Value": "1"}]
+
+
+def changes_after(type_name: str, desired: dict, current: dict, applied: dict | None) -> dict:
+    ctx = Ctx(None, INSTANCE, REGISTRY.get(type_name))
+    return CLOUD._changes(ctx, desired, Found({}, current), applied)
+
+
+def test_a_nested_member_the_program_removed_is_a_change():
+    """O-20: removing only Source.Location (or every variable, or Target.Input)
+    sent nothing — the observed member was laid over the program's block as
+    another's. In the applied inputs (Prior.applied) it is the program's: the
+    update sends the block without it, so the mapping drops it."""
+    source = {k: v for k, v in SOURCE.items() if k != "Location"}
+    current = {"Name": "p", "Source": SOURCE, "Environment": {**ENV, "EnvironmentVariables": VARS}}
+    applied = {"Name": "p", "Source": SOURCE, "Environment": {**ENV, "EnvironmentVariables": VARS}}
+    desired = {"Name": "p", "Source": source, "Environment": ENV}
+    assert changes_after(PROJECT, desired, current, applied) == {"Source": source, "Environment": ENV}
+    # applied unknown (after a rebuild): as before, the observed members are kept, nothing sent
+    assert changes_after(PROJECT, desired, current, None) == {}
+    target = {"Arn": "arn:aws:lambda:eu-west-1:123456789012:function:f", "RoleArn": "arn:aws:iam::1:role/r"}
+    current = {"Name": "s", "ScheduleExpression": "rate(1 hour)", "Target": {**target, "Input": "{}"}}
+    desired = {"Name": "s", "ScheduleExpression": "rate(1 hour)", "Target": target}
+    assert changes_after("aws:AWS::Scheduler::Schedule", desired, current, current) == {"Target": target}
+
+
+def test_a_nested_member_never_applied_is_kept_and_sent_back():
+    """A member the program never named is another's (03 § three-way diff,
+    D=· A=·): never a change, and an update of a sibling sends it back as the
+    object has it, so the mapping keeps it."""
+    applied = {"Name": "p", "Source": {"Type": "S3", "Location": "bucket/src.zip"}}
+    current = {"Name": "p", "Source": SOURCE}  # BuildSpec set by someone else
+    assert changes_after(PROJECT, {"Name": "p", "Source": applied["Source"]}, current, applied) == {}
+    moved = {"Type": "S3", "Location": "bucket/v2.zip"}
+    assert changes_after(PROJECT, {"Name": "p", "Source": moved}, current, applied) == {
+        "Source": {**SOURCE, "Location": "bucket/v2.zip"}}
+    # a property the program names for the first time: nothing of it was applied
+    assert changes_after(PROJECT, {"Name": "p", "Source": moved}, current, {"Name": "p"}) == {
+        "Source": {**SOURCE, "Location": "bucket/v2.zip"}}
+    # without applied inputs the program's value is sent as before
+    assert changes_after(PROJECT, {"Name": "p", "Source": moved}, current, None) == {"Source": moved}
+
+
+def test_a_sensitive_applied_member_counts_by_its_presence():
+    """Applied sensitive values are HMAC markers: present = applied. A marker
+    standing for a whole object tells nothing about its members: kept."""
+    hmac = {"$t": "hmac", "k": "k1", "v": "0" * 64}
+    current = {"Name": "p", "Source": SOURCE}
+    source = {"Type": "S3", "BuildSpec": "version: 0.2\n"}
+    assert changes_after(PROJECT, {"Name": "p", "Source": source}, current,
+                         {"Source": {**source, "Location": hmac}}) == {"Source": source}
+    assert changes_after(PROJECT, {"Name": "p", "Source": source}, current, {"Source": hmac}) == {}
+
+
+def test_overlay_with_applied():
+    have = {"a": 1, "b": {"x": 1, "y": 2}, "c": 3}
+    assert normalize.overlay({"a": 2}, have) == {"a": 2, "b": {"x": 1, "y": 2}, "c": 3}
+    assert normalize.overlay({"a": 2, "b": {"x": 1}}, have, {"a": 1, "b": {"x": 1, "y": 2}}) == {
+        "a": 2, "b": {"x": 1}, "c": 3}
+    assert normalize.overlay({"a": 2}, have, {"a": 1, "c": None}) == {"a": 2, "b": {"x": 1, "y": 2}, "c": 3}
+    assert normalize.overlay({"a": 2}, have, "not an object") == have | {"a": 2}
+
+
 def test_a_cloud_control_update_compares_normalized(monkeypatch):
     """The generic tier: a JSON-string property equal to the model's object is no patch."""
     spec = REGISTRY.get("aws:AWS::SQS::Queue")

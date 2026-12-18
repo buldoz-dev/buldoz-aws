@@ -97,6 +97,8 @@ FLOCI_ONLY = {
     "test_lambda": "injects through the fault proxy (M3)",
     "test_served": "a VPC function's network interfaces outlive it for up to ~20 minutes on AWS (its subnets "
                    "and groups cannot go before), and a test role may attach the tests' own policies only",
+    "test_codebuild.py::test_source_location_removed_alone":
+        "its end state, an S3 source without a location, is one AWS refuses (Floci takes it)",
     "test_s3_bucket": "creates raw buckets (no ownership markers) in us-east-1 the nightly sweep could not find",
 }
 

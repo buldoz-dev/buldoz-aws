@@ -653,19 +653,31 @@ and equal pairwise. Without it, every top-level key property equals the object's
 ## 11. Update read-back and `settle` (provider shell)
 
 Not interpreted by the driver, but declared in the mapping and pinned by the
-`apply_update` vectors. `apply_update(identifier, properties)`:
+`apply_update` vectors. `apply_update(identifier, properties, applied?)`:
 
 1. Read the object (`current`). Composite types go through `update_step` instead.
 2. Changes: the properties (tag property excluded) whose value differs from the
    current one under the registry's normalizers; `null` means the registry default.
    A changed create-only property fails `Invalid`/`CreateOnly` before any write.
+   A nested member the program leaves out (objects, recursively; lists are whole) is
+   another's and kept from `current` for the comparison — unless `applied`, the
+   engine's last applied inputs (`Prior.applied`, which the SDK hands over because
+   the shell's `config` says `update_applied`; absent after a rebuild or an import),
+   has it at that place: then the program removed it (engine 03 § three-way diff,
+   `D=· A≠·`), a change. Only its presence counts (a sensitive value is an HMAC
+   marker; a marker in place of an object tells nothing about its members). With
+   `applied`, a changed property is sent with the members kept from `current`
+   (never a read-only one) and without the removed ones, so the mapping keeps what
+   the program never named and drops what it removed; without it, the program's
+   value is sent (O-20).
 3. `update(identifier, changes, current)` (§ 10.4), then the read-back.
 4. Read-back: reads tolerate eventual consistency: a read failing `NotFound`,
    `Throttled`, `Transient` or `OperationInProgress` is retried up to 6 times, sleeping
    0.1 s doubling (at least the error's `retry_after`, at most 2 s). The values *waited
    for* are the changes, not write-only and compared exactly; a `null` change is waited
    for as its registry default (the value the update set, § 10.4), and not at all
-   without one (a `cleared` value's read form is not known). (Until the run of 12-18
+   without one (a `cleared` value's read form is not known); a nested member removed
+   (step 2) is waited for gone. (Until the run of 12-18
    (d) a `null` change was never waited for: KMS `EnableKeyRotation` back to `false`
    could read back `true` once the read-back had answered.)
    - Without `settle`: up to 8 reads, sleeping 0.25 s doubling to 2 s between them,
@@ -1006,8 +1018,8 @@ unless stated.
 - **◆ O-19 `create` env without lets**: `let` values (which need `id`) are not
   available in create's own calls or identifier; `plan_identifier` does not apply
   `omit`.
-- **◆ O-20 CodeBuild `Environment` update** (mapping behaviour, not format; mappings
-  fixed 12-2026, shell part open): `merge(raw.environment, compact({…}))` kept members
+- **O-20 CodeBuild `Environment` update** (mapping behaviour, not format; mappings
+  fixed 12-2026, shell part closed 12-18): `merge(raw.environment, compact({…}))` kept members
   the program removed:
   dropping `EnvironmentVariables` (or `PrivilegedMode`, `Source.Location`…) from a
   program left the old values on the project. Same pattern in `source` and in
@@ -1017,14 +1029,19 @@ unless stated.
   and `compact()` goes over the result: ``compact(merge(raw.x || `{}`, {a: patch.X.A,
   …}))``, never `merge(raw.x, compact({…}))`. Vectors `CodeBuild/Project/update-removed-members`,
   `Scheduler/Schedule/update-target-removed`; Floci `conformance/aws/test_codebuild.py`.
-  Still open (provider shell, § 11): a removed nested member without a registry default
-  reaches the mapping only when something else in its property changed. The shell's
-  change detection overlays the observed object on the desired one (a nested member the
+  Shell part (§ 11), closed 12-18: a removed nested member without a registry default
+  reached the mapping only when something else in its property changed. The shell's
+  change detection overlaid the observed object on the desired one (a nested member the
   program does not name is not managed), so removing only `Source.Location`, every
-  `EnvironmentVariables` entry or `Target.Input` sends nothing, and the next plan is
-  empty with the value still in the cloud. Telling "removed" from "never named" needs the
-  applied side (`Prior.applied`, engine 03 § three-way diff ◆ nested key), which the
-  SDK does not pass to the cloud today.
+  `EnvironmentVariables` entry or `Target.Input` sent nothing, and the next plan was
+  empty with the value still in the cloud. The SDK now hands the shell the applied side
+  (`Prior.applied`, engine 03 § three-way diff ◆ nested key; 05 § apply, Nested
+  members): a member there is the program's, removed when it leaves it out; one never
+  applied is another's, kept and sent back as the object has it. After a rebuild
+  (`applied_unknown`) the shell keeps every observed member, as before, until the next
+  apply records the applied inputs. Vectors `CodeBuild/Project/update-location-removed-alone`,
+  `update-variables-removed-alone`; Floci `test_codebuild.py` (`…_removed_alone_…`;
+  the S3 source without a location is Floci only); unit `tests/test_aws_changes.py`.
 - **◆ O-21 Digest freshness.** Every change to a mapping's data fails its vectors
   until they are re-recorded and reviewed (intended: the vectors are the reference).
   Comments and layout do not count (the digest is over the loaded data). Mapping

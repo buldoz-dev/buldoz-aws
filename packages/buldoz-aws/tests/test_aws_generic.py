@@ -479,6 +479,8 @@ class _Recorder:
         self._answers = answers
 
     def cloud(self, op: str, /, **params: Any) -> Any:
+        if op == "config":  # what the provider asks before a call (AwsCloud.op_config), not a call
+            return AwsCloud(REGISTRY).op_config()
         self.calls.append((op, {k: v for k, v in params.items() if v is not None}))
         return self._answers[op]
 
@@ -531,3 +533,4 @@ def test_extension_update_patches_tags_inline():
     ext._apply(REGISTRY.get(MACHINE), INSTANCE, request, cloud)  # noqa: SLF001
     assert [op for op, _ in cloud.calls] == ["read", "update"]
     assert cloud.calls[1][1]["properties"] == {"RoleArn": "d", "Tags": _kv({"foreign": "1", **OURS})}
+    assert cloud.calls[1][1]["applied"] == {"Tags": _kv({"gone": "x"})}  # update_applied: the prior applied inputs
