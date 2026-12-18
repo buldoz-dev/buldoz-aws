@@ -1292,3 +1292,25 @@ def test_a_listed_item_gone_before_its_seeded_read_is_skipped(aws):
     logs.add_client_error("list_tags_for_resource", "ResourceNotFoundException", http_status_code=400)
     logs.add_response("list_tags_for_resource", {"tags": {}}, {"resourceArn": "arn:aws:logs:eu-west-3:1:log-group:/a/b"})
     assert [f.identifier for f in driver.list_all(ctx)] == [{"LogGroupName": "/a/b"}]
+
+
+def test_vpc_attributes_right_after_the_create_retry_not_found(aws, no_sleep):
+    """Review 12-18, finding 10: EC2 is eventually consistent; an attribute set right
+    after CreateVpc may not find the VPC yet. Retried instead of failing the create."""
+    ctx, driver = ctx_for(aws, "aws:AWS::EC2::VPC")
+    ec2 = aws.stub("ec2")
+    ec2.add_response("create_vpc", {"Vpc": {"VpcId": VPC}}, {"CidrBlock": "10.0.0.0/16"})
+    ec2.add_response("describe_vpcs", {"Vpcs": [{"VpcId": VPC, "State": "available"}]}, {"VpcIds": [VPC]})
+    ec2.add_client_error("modify_vpc_attribute", "InvalidVpcID.NotFound", http_status_code=400)
+    ec2.add_response("modify_vpc_attribute", {}, {"VpcId": VPC, "EnableDnsHostnames": {"Value": True}})
+    assert driver.create(ctx, {"CidrBlock": "10.0.0.0/16", "EnableDnsHostnames": True}, None, None) == {"VpcId": VPC}
+
+
+def test_eventually_consistent_types_declare_their_lag_and_pairs():
+    """Review 12-18, findings 10 and 12: a create whose answer was lost is looked for
+    while the lists lag; a policy naming a role created in the same run is retried."""
+    for name in ("EC2::VPC", "EC2::Subnet", "EC2::SecurityGroup", "Lambda::EventSourceMapping"):
+        assert REGISTRY.get(f"aws:AWS::{name}").observe.get("lag"), name
+    for name, prop in (("KMS::Key", "KeyPolicy"), ("IAM::Role", "AssumeRolePolicyDocument")):
+        pair = REGISTRY.get(f"aws:AWS::{name}").meta(prop)["consistency"]
+        assert pair["after"] == "aws:AWS::IAM::Role" and "Invalid" in pair["retry"], name

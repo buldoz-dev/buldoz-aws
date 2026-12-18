@@ -77,6 +77,10 @@ observe:
   - inventory
   tag_filter: server
   page_size: 1000
+  # EC2 and Lambda are eventually consistent: an object just created may be missing from
+  # the tag-filtered lists for a while; a create whose answer was lost is looked for this
+  # long before it is sent again (review 12-18)
+  lag: PT30S
 api_calls:
   observe:
   - ec2:DescribeSecurityGroups

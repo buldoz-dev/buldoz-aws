@@ -114,6 +114,13 @@ properties:
   /AssumeRolePolicyDocument:
     normalize:
     - iam_policy@1
+    # A trust policy naming another role created in the same run: IAM answers
+    # MalformedPolicyDocument ("Invalid principal") until that role propagates (review 12-18)
+    consistency:
+      after: aws:AWS::IAM::Role
+      retry:
+      - Invalid
+      for: PT1M
   /MaxSessionDuration:
     default: 3600
   /Tags:
