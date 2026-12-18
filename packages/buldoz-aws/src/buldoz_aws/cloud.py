@@ -617,8 +617,9 @@ class AwsCloud:
         consistent after an update too (Secrets Manager's DescribeSecret answered
         the old description right after UpdateSecret, night of 12-18), and the
         update's answer is what the engine records as observed. Only values sent
-        (not a property cleared) and compared exactly (no normalizer the provider
-        cannot apply) are waited for, never a write-only one; still different at
+        (a property removed: its registry default; not one cleared without
+        default) and compared exactly (no normalizer the provider cannot apply)
+        are waited for, never a write-only one; still different at
         the end, the last read is answered (the engine's next read sees the object).
         A type whose mapping declares ``settle`` waits longer (``_read_settled``)."""
         waited = self._waited(ctx, changes)
@@ -671,10 +672,20 @@ class AwsCloud:
 
     @staticmethod
     def _waited(ctx: Ctx, changes: dict[str, Any]) -> dict[str, Any]:
-        """What an update's read-back waits for (``_read_updated``)."""
+        """What an update's read-back waits for (``_read_updated``). A property
+        removed (``None``) goes back to its registry default (driver
+        ``_apply_entry``), a value set like any other: that default is waited for
+        (KMS ``EnableKeyRotation`` back to false, M4 run of 12-18 (d)). Without a
+        default (a ``cleared`` value, whose read form the shell does not know) it
+        is not."""
         write_only = {p[0] for p in ctx.spec.entry.get("write_only") or [] if p}
-        return {k: v for k, v in changes.items()
-                if v is not None and k not in write_only and normalize.exact(ctx.spec.meta(k))}
+        out: dict[str, Any] = {}
+        for key, value in changes.items():
+            meta = ctx.spec.meta(key)
+            want = meta.get("default") if value is None else value
+            if want is not None and key not in write_only and normalize.exact(meta):
+                out[key] = want
+        return out
 
     def read_after_update(self, instance: dict[str, Any], type: str, identifier: dict[str, Any],  # noqa: A002
                           sent: dict[str, Any], have: dict[str, Any]) -> dict[str, Any] | None:

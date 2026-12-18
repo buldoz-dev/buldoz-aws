@@ -573,6 +573,19 @@ known benign warnings (`BENIGN`): the night was red for the tests only.
 |---|---|---|
 | Engine `test_lifecycle_create_noop_update_destroy`: the second `run(case="update")` planned `jobs` (SQS Queue) again | `SetQueueAttributes` propagates for up to 60 s, reads answering the old and the new value in turn meanwhile. CloudTrail: one `CreateQueue` (`VisibilityTimeout` 30), one `SetQueueAttributes` (60) and no second one: past the update's read-back waiting for 60 and the engine's lag wait (EN-45), the next plan read 30 and planned the update; its apply read 60 and sent nothing. Not a normalizer gap: the no-op plan after the create was empty and only `VisibilityTimeout` changed | mapping `settle: {reads: 6, every: 5}` (Terraform's SQS waiter): the update's read-back answers once 6 reads in a row, 5 s apart, show the values set, or one does past `observe.lag` (PT1M); at most 90 s, cut at the engine's deadline (cloud.py `_read_settled`). An SQS attribute update takes ≥ 25 s, on Floci too. `MessageRetentionPeriod` (up to 15 min) can still show stale past that: the next plan's update then reads the new value and sends nothing |
 
+## Findings of the run of 12-18 (d) (PR #9, engine f30fcd1)
+
+157 passed, 2 failed. Not the engine change (buldoz#10: registry-hash check,
+provider `PYTHONPATH` + `BULDOZ_AWS_REGISTRY`): the plain test launches the
+provider without the engine, the matrix engine test sets
+`BULDOZ_AWS_REGISTRY` itself (an explicit value wins), both pass on Floci
+with f30fcd1, and the AWS calls show reads trailing writes.
+
+| Finding | Cause (proved) | Fix |
+|---|---|---|
+| Plain `SecretsManager.Secret` lifecycle: "import: Description = 'app key', want 'app key v2'" | CloudTrail: `UpdateSecret`, then three `DescribeSecret` within the second: the update's read-back and the SDK's read after it showed `app key v2`, the import's `app key` again (reads answer old and new in turn). Same lag as the update failures of runs 12-18 and (b) | mapping `settle: {reads: 5, every: 2}` and registry `observe.lag: PT30S` (Secret declared none: `settle` needs it) |
+| Engine `test_engine[KMS.Key]`, stage `back`: the no-op plan (asked until empty) was empty, the apply right after planned an action on `subject` | CloudTrail on the key: `UpdateKeyDescription` + `DisableKeyRotation` (back), then no write until the teardown's `ScheduleKeyDeletion` 4 s later: the apply read an old value again and sent nothing. The read-back waited for one read of `Description` only; `EnableKeyRotation`, removed, was never waited for | mapping `settle: {reads: 5, every: 2}` (Terraform's KMS waiters: 5 in a row); the read-back waits for a removed property's registry default (cloud.py `_waited`, spec § 11) |
+
 ## Proposals (◆)
 
 1. Budget cap 20 USD (console, README § 2b).

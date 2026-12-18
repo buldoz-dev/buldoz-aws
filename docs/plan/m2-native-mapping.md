@@ -357,8 +357,11 @@ show the values set, or one does after `observe.lag` has passed since the
 update; at the latest after `observe.lag` + `reads` × `every` s or at the
 engine's deadline, with the last read (the engine's own lag wait, EN-45,
 takes over). Values compared as for `_read_updated` (registry normalizers;
-not a cleared or write-only property). It costs every update of the type
-(`reads` − 1) × `every` s at least, on Floci too.
+a removed property as its registry default, since the run of 12-18 (d); not
+one cleared without default, nor a write-only one). It costs every update of
+the type (`reads` − 1) × `every` s at least, on Floci too. KMS Key and
+SecretsManager Secret settle `{5, 2}` since the run of 12-18 (d); a type with
+`settle` declares `observe.lag` (test_native_mapping checks it).
 
 ## Escape hatches
 

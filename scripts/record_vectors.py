@@ -576,6 +576,15 @@ vec(SECRET, "list", "list",
     [ok("secretsmanager", "ListSecrets", {"SecretList": [secret(), {**secret(), "ARN": SECRET_ARN + "x",
                                                                     "DeletedDate": T1}]})],
     covers=("list.as", "call.items"))
+_secret_reads = ["app key v2", "app key", *["app key v2"] * 5]
+vec(SECRET, "apply-update-settle", "apply_update",
+    "settle {reads: 5, every: 2}: DescribeSecret answers the old and the new description in turn after "
+    "UpdateSecret (M4 run of 12-18 (d)); the read-back needs 5 reads in a row showing the value set",
+    [ok("secretsmanager", "DescribeSecret", secret()),
+     ok("secretsmanager", "UpdateSecret", {"ARN": SECRET_ARN, "Name": "app/key"}),
+     *[ok("secretsmanager", "DescribeSecret", secret(Description=d)) for d in _secret_reads]],
+    covers=("settle", "shell.read_back"),
+    identifier={"Id": SECRET_ARN}, properties={"Name": "app/key", "Description": "app key v2"})
 
 
 # =========================================================================== SNS::Topic
@@ -778,11 +787,11 @@ def key_metadata(**extra: Any) -> dict[str, Any]:
                             "KeySpec": "SYMMETRIC_DEFAULT", **extra}}
 
 
-def key_read(**extra: Any) -> list[dict[str, Any]]:
+def key_read(rotation: bool = True, **extra: Any) -> list[dict[str, Any]]:
     calls = [ok("kms", "DescribeKey", key_metadata(**extra)),
              ok("kms", "GetKeyPolicy", {"Policy": json.dumps(KEY_POLICY), "PolicyName": "default"})]
     if key_metadata(**extra)["KeyMetadata"]["KeySpec"] == "SYMMETRIC_DEFAULT":
-        calls.append(ok("kms", "GetKeyRotationStatus", {"KeyRotationEnabled": True, "KeyId": KEY_ID}))
+        calls.append(ok("kms", "GetKeyRotationStatus", {"KeyRotationEnabled": rotation, "KeyId": KEY_ID}))
     calls.append(ok("kms", "ListResourceTags", {"Tags": kv(TAGS, "TagKey", "TagValue"), "Truncated": False}))
     return calls
 
@@ -846,6 +855,16 @@ vec(KEY, "list", "list",
      ok("kms", "DescribeKey", key_metadata(KeyManager="AWS")),
      *key_read()],
     covers=("list.unreadable", "call.page_size"))
+_key_reads = [False, True, *[False] * 5]  # rotation: back to false, read true once more, then settled
+vec(KEY, "apply-update-settle-default", "apply_update",
+    "settle {reads: 5, every: 2}: EnableKeyRotation removed goes back to its registry default (false, "
+    "DisableKeyRotation) and the read-back waits for that default like any value set: a read still showing "
+    "rotation on restarts the count (M4 run of 12-18 (d))",
+    [*key_read(Description="app v2"),
+     ok("kms", "DisableKeyRotation"), ok("kms", "UpdateKeyDescription"),
+     *[c for r in _key_reads for c in key_read(rotation=r)]],
+    covers=("settle", "shell.read_back"),
+    identifier={"KeyId": KEY_ID}, properties={"Description": "app", "EnableKeyRotation": None})
 
 
 # =========================================================================== Lambda::Function

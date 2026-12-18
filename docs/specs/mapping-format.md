@@ -663,10 +663,16 @@ Not interpreted by the driver, but declared in the mapping and pinned by the
 4. Read-back: reads tolerate eventual consistency: a read failing `NotFound`,
    `Throttled`, `Transient` or `OperationInProgress` is retried up to 6 times, sleeping
    0.1 s doubling (at least the error's `retry_after`, at most 2 s). The values *waited
-   for* are the changes that are not `null`, not write-only, and compared exactly.
+   for* are the changes, not write-only and compared exactly; a `null` change is waited
+   for as its registry default (the value the update set, § 10.4), and not at all
+   without one (a `cleared` value's read form is not known). (Until the run of 12-18
+   (d) a `null` change was never waited for: KMS `EnableKeyRotation` back to `false`
+   could read back `true` once the read-back had answered.)
    - Without `settle`: up to 8 reads, sleeping 0.25 s doubling to 2 s between them,
      until a read shows all waited values; the last read is answered regardless.
-   - With `settle: {reads, every}` (SQS `{6, 5}`): reads `every` seconds apart; the
+   - With `settle: {reads, every}` (SQS `{6, 5}`, KMS Key and SecretsManager Secret
+     `{5, 2}`; the type MUST declare `observe.lag`, else the first read showing the
+     values is answered, the lag being 0): reads `every` seconds apart; the
      answer is the first read that shows the values and either is the `reads`-th such
      read in a row or comes `observe.lag` or more after the read-back started; a read not
      showing them resets the count. At the latest, the read after which another would
