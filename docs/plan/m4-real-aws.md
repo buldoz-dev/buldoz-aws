@@ -94,8 +94,8 @@ On real AWS, names carry the `bdzt` prefix, roles live under `/buldoz-test/`,
 stacks are suffixed with the run id, and every object carries
 `buldoz:managed-by=<the build's store id>`, so the sweep finds whatever a crashed test
 left. The suite runs on 4 xdist workers (`-n 4 --dist loadgroup`; tests bound
-by an account quota share one: `QUOTA_GROUPS` in the conftest, EC2's 5 VPCs
-per region); `PYTEST_ARGS`, a StartBuild override, ends the command line. The contract kit's objects carry the same marker there (its samples the
+by an account quota (`quota(name)` marker, EC2: 5 VPCs) or listing the whole account (`account_wide`) share one, see `conformance/aws/conftest.py`;
+`PYTEST_ARGS`, a StartBuild override, ends the command line. The contract kit's objects carry the same marker there (its samples the
 prefix too). Floci-only tests are skipped on real AWS ◆ (`FLOCI_ONLY` in the
 conftest, each with its reason): fault injection and the Cloud Control
 recordings (the proxy fronts Floci only; a queue through Cloud Control without

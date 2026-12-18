@@ -27,8 +27,8 @@
 # janitor keeps the objects of builds still running and deletes only what its
 # guard passed. The deploy starts no build while one runs (deploy.py
 # nightly_running); a build started by hand may still overlap.
-# The suite runs on 4 workers (tests bound by a quota share one: conformance/aws
-# QUOTA_GROUPS); PYTEST_ARGS (a StartBuild override, default empty) is added to
+# The suite runs on 4 workers (tests marked quota(name) or account_wide share one:
+# conformance/aws/conftest.py); PYTEST_ARGS (a StartBuild override, default empty) is added to
 # the pytest command line, e.g. `-k lambda` or `-n 0`.
 version: 0.2
 
