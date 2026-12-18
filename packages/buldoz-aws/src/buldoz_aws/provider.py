@@ -270,8 +270,31 @@ class Plain(PlainProvider):
         return self._planned_spelling(spec, super()._create(spec, instance, planned, config, wire), planned, wire)
 
     def _update(self, spec, instance, prior, planned, config, wire):  # type: ignore[no-untyped-def]
-        return self._planned_spelling(spec, super()._update(spec, instance, prior, planned, config, wire), planned,
+        response = super()._update(spec, instance, prior, planned, config, wire)
+        return self._planned_spelling(spec, self._settled(spec, instance, prior, planned, response, wire), planned,
                                       wire)
+
+    def _settled(self, spec: TypeSpec, instance: dict[str, Any], prior: dict[str, Any], planned: dict[str, Any],
+                 response: Any, wire: str) -> Any:
+        """The SDK answers an update with one more read after its calls, not with the
+        update's own read-back, which waited for the values just set: that read may
+        still answer the old ones (eventual consistency; cloud.py ``read_after_update``).
+        It is read again while a value the update set (not a tag: those have their own
+        calls) does not show yet."""
+        if not (response.new_state.msgpack or response.new_state.json):
+            return response
+        t = self._resource_types[self.tf_name(spec.name)]
+        state = cty.plain(from_dv(response.new_state, t))
+        sent = {n: v for n, v in planned.items()
+                if v is not None and n not in spec.read_only and n != spec.tag_property and prior.get(n) != v}
+        if not isinstance(state, dict) or not sent:
+            return response
+        view = self._aws.read_after_update(instance, spec.name, {k: prior.get(k) for k in spec.primary}, sent, state)
+        if view is None:
+            return response
+        settled = self._respond(spec, view, prior, wire)
+        settled.diagnostics.extend(response.diagnostics)
+        return settled
 
     def _planned_spelling(self, spec: TypeSpec, response: Any, planned: dict[str, Any], wire: str) -> Any:
         if not (response.new_state.msgpack or response.new_state.json):
@@ -285,18 +308,34 @@ class Plain(PlainProvider):
         return response
 
     def _equivalent(self, spec: TypeSpec, state: dict[str, Any], known: dict[str, Any] | None) -> dict[str, Any]:
-        """``state`` where a normalized property equals ``known``'s once normalized: ``known``'s value."""
+        """``state`` where a normalized property, or one with nested defaults, equals
+        ``known``'s once normalized (null members left out, the nested defaults filled
+        in: a program spelling CodeBuild's ``PrivilegedMode: false``, which the read
+        leaves out): ``known``'s value."""
         if not known or not self._instance:
             return state
         ctx = Ctx(None, self._instance, spec)
+        nested = {p.split("/")[1] for p, meta in (spec.entry.get("properties") or {}).items()
+                  if p.count("/") > 1 and "default" in (meta or {})}
         out = dict(state)
         for name, value in state.items():
             have = known.get(name)
-            if value is None or have is None or value == have or not spec.meta(name).get("normalize"):
+            if value is None or have is None or value == have or not (
+                    spec.meta(name).get("normalize") or name in nested):
                 continue
-            if self._aws._normal(ctx, name, have) == self._aws._normal(ctx, name, value):
+            if self._aws._normal(ctx, name, _set_members(have)) == self._aws._normal(ctx, name, _set_members(value)):
                 out[name] = have
         return out
+
+
+def _set_members(value: Any) -> Any:
+    """``value`` without its null object members: Terraform's objects carry every
+    attribute, null when unset; the registry's values leave them out."""
+    if isinstance(value, dict):
+        return {k: _set_members(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_set_members(v) for v in value]
+    return value
 
 
 def main() -> int:

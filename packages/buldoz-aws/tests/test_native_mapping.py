@@ -366,6 +366,25 @@ def test_secret_scheduled_for_deletion_reads_as_not_found(aws):
     assert (raised.value.error_class, raised.value.code) == ("NotFound", "ResourceNotFoundException")
 
 
+def test_secret_delete_waits_until_the_secret_reads_as_gone(aws, no_sleep):
+    """Real AWS, 12-18: DescribeSecret still answered a secret right after its forced
+    DeleteSecret (no DeletedDate), so the kit's observe after the delete was not Absent.
+    The delete now waits until it reads as gone (or scheduled for deletion)."""
+    ctx, driver = ctx_for(aws, "aws:AWS::SecretsManager::Secret")
+    arn = "arn:aws:secretsmanager:eu-west-3:123456789012:secret:n-abc123"
+    sm = aws.stub("secretsmanager")
+    sm.add_response("delete_secret", {"ARN": arn, "Name": "n"}, {"SecretId": arn, "ForceDeleteWithoutRecovery": True})
+    sm.add_response("describe_secret", {"ARN": arn, "Name": "n"}, {"SecretId": arn})  # still there
+    sm.add_response("describe_secret", {"ARN": arn, "Name": "n", "DeletedDate": dt.datetime(2026, 1, 1)},
+                    {"SecretId": arn})
+    driver.delete(ctx, {"Id": arn})
+    assert no_sleep == [1.0]
+    sm.add_response("delete_secret", {"ARN": arn, "Name": "n"}, {"SecretId": arn, "ForceDeleteWithoutRecovery": True})
+    sm.add_client_error("describe_secret", "ResourceNotFoundException", http_status_code=400)
+    driver.delete(ctx, {"Id": arn})  # gone at once: no more waiting
+    assert no_sleep == [1.0]
+
+
 def test_secret_update_sends_only_changed_keys_cleared_per_property(aws):
     ctx, driver = ctx_for(aws, "aws:AWS::SecretsManager::Secret")
     aws.stub("secretsmanager").add_response("update_secret", {}, {"SecretId": "a",
@@ -838,6 +857,19 @@ def test_codebuild_project_update_and_read(aws):
                                                               {"Name": "B", "Value": "s", "Type": "SECRETS_MANAGER"}]},
                      "LogsConfig": {"CloudWatchLogs": {"Status": "ENABLED"}},
                      "Tags": [{"Key": "a", "Value": "2"}, {"Key": "z", "Value": "1"}]}
+
+
+@pytest.mark.parametrize(("answered", "read"), [(False, None), (True, True), (None, None)])
+def test_codebuild_privileged_mode_reads_false_as_unset(aws, answered, read):
+    """Run of 12-18 (b): real AWS answers privilegedMode false for a project created
+    without it (Floci leaves it out): read back unset, as programs write it."""
+    ctx, driver = ctx_for(aws, "aws:AWS::CodeBuild::Project")
+    env = {"type": "ARM_CONTAINER", "image": "img", "computeType": "BUILD_GENERAL1_SMALL"}
+    if answered is not None:
+        env["privilegedMode"] = answered
+    aws.stub("codebuild").add_response("batch_get_projects", {"projects": [{"name": "proj", "environment": env}]},
+                                       {"names": ["proj"]})
+    assert driver.read(ctx, {"Name": "proj"}).properties["Environment"].get("PrivilegedMode") == read
 
 
 def test_schedule_update_keeps_what_the_served_subset_does_not_name(aws):

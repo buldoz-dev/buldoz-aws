@@ -553,6 +553,18 @@ shows 90, `OBSERVED_TIMEOUT_MINUTES` stays 45.
 The janitor's `AccessDenied` on the bootstrap roles' policy lists are its
 known benign warnings (`BENIGN`): the night was red for the tests only.
 
+## Findings of the run of 12-18 (b) (main 97427a6)
+
+145 passed, 10 failed, all in the per-type matrix.
+
+| Finding | Cause (proved) | Fix |
+|---|---|---|
+| Lambda EventSourceMapping, every kit, plain and engine test (6): "The function execution role does not have permissions to call ReceiveMessage on SQS" | not IAM propagation: the sample's role had no policy at all (the ceiling bounds, it grants nothing; the queue has no policy). CloudTrail: each create retried for the pair's two minutes, never accepted. Floci does not check | the sample's function shares its role with a managed policy granting `sqs:ReceiveMessage`, `DeleteMessage`, `GetQueueAttributes`, attached before the mapping (samples `share`, programs `depends_on` on every need) |
+| Plain CodeBuild Project lifecycle: "no-op plan must equal the prior state" | `BatchGetProjects` answers `privilegedMode: false` for a project created without it (Floci leaves it out): the state's `Environment` differed from the configuration | read back unset; registry nested default `/Environment/PrivilegedMode: false`; the plain surface keeps a known spelling equal once nested defaults are filled |
+| Plain Secret lifecycle: `Description = 'app key'` after the update | the fix of 12-18 covers the update's read-back; the provider SDK's plain update answers one more read, which lagged | the plain surface reads again while a value set does not show (cloud.py `read_after_update`) |
+| Kit Secret `update_and_delete`: "deleted object must be Absent" | a forced `DeleteSecret` is asynchronous: `DescribeSecret` still answered the secret (no `DeletedDate`), and the cleanup's second `DeleteSecret` found it | the delete waits until the secret reads as gone or scheduled (≤ 60 s) |
+| Plain IAM Role lifecycle: import `AssumeRolePolicyDocument` principals in another order | import knows no earlier spelling: it answers IAM's (`codebuild, scheduler, lambda`), the state keeps the configuration's (`lambda, codebuild, scheduler`); equal once normalized (`iam_policy@1`) | ◆ contract kit (buldoz-python): compare the import equivalently (a driver hook over the registry normalizers), or require a no-op plan of the configuration over the imported state |
+
 ## Proposals (◆)
 
 1. Budget cap 20 USD (console, README § 2b).

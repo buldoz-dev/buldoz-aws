@@ -5,8 +5,22 @@ roles:
   # no BatchSize for the kit: provider-computed, which plain mode drops at create
   # (docs/plan/m2-lambda.md § Engine gaps)
   tagged: {BatchSize: null}
+# Lambda checks at create that the function's role may read the queue (real AWS, run of
+# 12-18 (b): "The function execution role does not have permissions to call ReceiveMessage
+# on SQS"; Floci does not check): the function and a policy granting what an SQS source
+# needs share one role, the policy attached before the mapping is made (depends_on).
 needs:
-  function: {sample: aws:AWS::Lambda::Function}
+  role: {sample: aws:AWS::IAM::Role}
+  access:
+    sample: aws:AWS::IAM::ManagedPolicy
+    share: {role: role}
+    with:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes],
+                     Resource: "arn:{partition}:sqs:{region}:{account}:*"}]
+      Roles: ["{role.RoleName}"]
+  function: {sample: aws:AWS::Lambda::Function, share: {role: role}}
   queue: {sample: aws:AWS::SQS::Queue, per_sample: true}
   other: {sample: aws:AWS::SQS::Queue}
 sample: {FunctionName: "{function.Arn}", EventSourceArn: "{queue.Arn}", BatchSize: 5}
