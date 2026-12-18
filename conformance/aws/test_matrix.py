@@ -29,6 +29,7 @@ import shutil
 import sys
 import tempfile
 import time
+import types
 import uuid
 from collections.abc import Callable
 from functools import cache
@@ -281,6 +282,60 @@ def test_kit_tests_play_the_consistency_pairs_of_what_they_created():
     assert _seconds("PT2M") == 120 and _seconds("PT30S") == 30 and _seconds("PT1H") == 3600
 
 
+@pytest.mark.offline
+def test_kit_tests_send_a_transient_answer_again():
+    """Night of 12-18 (b): an IAM CreateRole whose connection timed out (Transient)
+    failed a kit test; the engine retries it, the kit tests now too, a few times."""
+    clock = _Clock()
+    pairs = Pairs(clock, clock.sleep)
+    queue = "aws:AWS::SQS::Queue"
+    answers = iter(["Transient", "Transient", None])
+    sent: list[float] = []
+
+    def send() -> str | None:
+        sent.append(clock.now)
+        return next(answers)
+
+    assert pairs.retried(queue, send, lambda a: a, transient=True) is None
+    assert sent == [1000.0, 1001.0, 1003.0]
+    sent.clear()
+    assert pairs.retried(queue, lambda: sent.append(clock.now) or "Transient", lambda a: a, transient=True) \
+        == "Transient"
+    assert len(sent) == TRANSIENT_SENDS  # then reported
+    sent.clear()
+    assert pairs.retried(queue, lambda: sent.append(clock.now) or "Transient", lambda a: a) == "Transient"
+    assert len(sent) == 1  # a plain apply: not sent again (no client token)
+
+
+@pytest.mark.offline
+def test_kit_updates_play_the_pairs_too(monkeypatch):
+    """Night of 12-18 (b): the kit's UPDATE of a CodeBuild project, in the second
+    its create was accepted, refused with "CodeBuild is not authorized to perform:
+    sts:AssumeRole on service role" (UpdateProject sent only the timeouts and the
+    description: CodeBuild checks the role on every update). The engine's pairs
+    retry any op; the kit's update now too, with its arguments unchanged."""
+    invalid = pb.OperationResult(error=pb.Error(**{"class": pb.Error.INVALID, "message": "sts:AssumeRole"}))
+    done = pb.OperationResult(done=pb.OperationResult.Done(pid="p"))
+    answers = iter([invalid, done, invalid])
+    calls: list[tuple[int, dict[str, Any]]] = []
+
+    def apply(self: Kit, op: int, type_name: str, **kwargs: Any) -> Any:
+        calls.append((op, kwargs))
+        return next(answers)
+
+    monkeypatch.setattr(Kit, "apply", apply)
+    clock = _Clock()
+    kit = RecordingKit.__new__(RecordingKit)  # no provider: Kit.apply is the stand-in above
+    kit._objects, kit._op = types.SimpleNamespace(pairs=Pairs(clock, clock.sleep)), None
+    kit._objects.pairs.created("aws:AWS::IAM::Role")
+    project = "aws:AWS::CodeBuild::Project"
+    assert kit.apply(pb.ApplyRequest.UPDATE, project, desired={"TimeoutInMinutes": 45}) is done
+    assert calls == [(pb.ApplyRequest.UPDATE, {"desired": {"TimeoutInMinutes": 45}})] * 2
+    with kit.as_is():  # the checks of injected classes: every answer as it comes
+        assert kit.apply(pb.ApplyRequest.UPDATE, project) is invalid
+    assert len(calls) == 3
+
+
 # =========================================================================== consistency pairs
 
 
@@ -318,18 +373,35 @@ def diagnostics_class(applied: Any) -> str | None:
     return errors[0].summary.split(":", 1)[0] if errors else None
 
 
+TRANSIENT_SENDS = 4  # Pairs.retried(transient=True): a Transient answer, sent again 3 times (1, 2, 4 s)
+
+
 class Pairs:
     """The engine's consistency pairs (EN-32) for the objects a kit test creates.
 
-    The engine retries a create failing with a pair's class while the object the
+    The engine retries an action failing with a pair's class (any op: its
+    ``_consistency_retry`` looks at the action's refs only) while the object the
     pair names (``after``) was created in the same run, within the pair's window:
     on real AWS a function, project or schedule created right after its role is
     refused ("The role defined for the function cannot be assumed by Lambda",
     "CodeBuild is not authorized to perform: sts:AssumeRole on service role",
     "The execution role you provide must allow AWS EventBridge Scheduler to assume
-    the role": IAM has not propagated the role yet; night of 12-18). A kit test has
-    no engine: it creates the needs itself, so it plays the pairs itself, the same
-    way (the type's pairs, any ``after`` object this test created)."""
+    the role": IAM has not propagated the role yet; night of 12-18). So may an
+    update be, right after such a create: CodeBuild checks the project's role on
+    every ``UpdateProject``, even one sending only timeouts, and an endpoint may
+    still not see the role another one just took (night of 12-18 (b): the create
+    accepted 8 s after the role, after three refusals; the update refused in the
+    same second). A kit test has no engine: it creates the needs itself, so it
+    plays the pairs itself, the same way (the type's pairs, any ``after`` object
+    this test created), for every op.
+
+    ``transient``: a ``Transient`` answer is sent again too, up to
+    ``TRANSIENT_SENDS`` sends, as the engine's executor retries every op (05 §
+    Error taxonomy: connect timeouts, 5xx; the provider leaves botocore's retries
+    to the engine, cloud.py). The SDK's kit sends a throttled answer again only
+    (night of 12-18 (b): an IAM ``CreateRole`` whose connection timed out failed
+    ``update_and_delete``). Not for a plain apply (no client token: a create
+    whose answer was lost may have happened)."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep):
         self.clock, self.sleep = clock, sleep
@@ -350,12 +422,19 @@ class Pairs:
                         left = max(left, when + _seconds(pair.get("for", "PT1M")) - now)
         return left
 
-    def retried(self, type_name: str, send: Callable[[], Any], error_class: Callable[[Any], str | None]) -> Any:
-        """``send()`` again while its answer fails within a pair's window (backing off, 1 s to 8 s)."""
+    def retried(self, type_name: str, send: Callable[[], Any], error_class: Callable[[Any], str | None],
+                transient: bool = False) -> Any:
+        """``send()`` again while its answer fails within a pair's window (backing off, 1 s to 8 s);
+        with ``transient``, while it fails ``Transient`` too (``TRANSIENT_SENDS`` sends in all)."""
         delay = 1.0
+        sends = 0
         while True:
             answer = send()
-            left = self.window(type_name, error_class(answer))
+            sends += 1
+            cls = error_class(answer)
+            left = self.window(type_name, cls)
+            if transient and cls == "Transient" and sends < TRANSIENT_SENDS:
+                left = max(left, delay)
             if left <= 0:
                 return answer
             self.sleep(min(delay, left))
@@ -384,9 +463,10 @@ class Objects:
         self.pairs.created(type_name)
 
     def _make(self, type_name: str, props: dict[str, Any], address: str) -> dict[str, Any]:
+        token = uuid.uuid4().hex  # one per object: a retry sends it again, as the engine does
         result = self.pairs.retried(type_name, lambda: self.kit.apply(
             pb.ApplyRequest.CREATE, type_name, desired=props, tags=self.kit.markers("matrix-needs", address),
-            token=uuid.uuid4().hex), result_class)
+            token=token), result_class, transient=True)
         if result.WhichOneof("result") == "error":
             raise AssertionError(f"need {address} ({type_name}): {result.error}")
         done = self.kit.settle(type_name, result)
@@ -483,11 +563,14 @@ class RecordingKit(Kit):
         self._op: int | None = None
 
     def apply(self, op: int, type_name: str, **kwargs: Any):  # type: ignore[override]
+        """Every op plays the pairs and asks a Transient answer again (``Pairs``), with
+        the same client token, as the engine does; not within ``as_is()`` (the checks of
+        injected classes see every answer as it comes)."""
         self._op = op
-        if op != pb.ApplyRequest.CREATE:
+        if not self.retrying:
             return super().apply(op, type_name, **kwargs)
         return self._objects.pairs.retried(type_name, lambda: super(RecordingKit, self).apply(op, type_name, **kwargs),
-                                           result_class)
+                                           result_class, transient=True)
 
     def settle(self, type_name: str, result: Any, max_polls: int = 50):  # type: ignore[override]
         op, self._op = self._op, None
@@ -681,6 +764,19 @@ def kinds(result: dict[str, Any]) -> dict[str, str]:
     return {a["address"]: a["kind"] for a in result["actions"]}
 
 
+def incomplete(result: dict[str, Any]) -> bool:
+    """A ``--strict`` run refused because a read of the observation failed (engine
+    09 § refresh: a ``Partial`` concludes nothing, and ``--strict`` cannot assert
+    drift without it). The engine sends no observe request again (an apply's
+    Transient is retried, an observe page's is not) and the provider leaves
+    retries to the engine, so one failed read refuses the run: real AWS, night of
+    12-18 (b), the Lambda.EventSourceMapping drift run, refused in ~2 s after its
+    reads CloudTrail logs (Lambda, IAM, Tagging) all succeeded: the failed one was
+    an SQS read or a connection that never reached AWS. Asked again, as ``until``
+    asks a plan again; the message is shown when it stays refused."""
+    return result["status"] == "refused" and "incomplete observation" in (result.get("message") or "")
+
+
 def until(ask: Any, good: Any, timeout: float = PATIENCE) -> Any:
     """``ask()`` until ``good(answer)``: real AWS shows writes late (SQS attributes
     up to 60 s, KMS "seconds to minutes"); Floci at once (asked once)."""
@@ -761,8 +857,8 @@ def test_engine(samples, tmp_path, native_bundle):
         refresh = drift.get("refresh", "auto")
         seen = until(lambda: run(plan_only=True, refresh=refresh), lambda r: kinds(r) == want)
         assert kinds(seen) == want, f"drift {i}: {seen['actions']}"
-        strict = run(strict=True, refresh=refresh)
-        assert strict["status"] == "strict", strict
+        strict = until(lambda: run(strict=True, refresh=refresh), lambda r: not incomplete(r))
+        assert strict["status"] == "strict", f"drift {i}: {strict['status']}: {strict.get('message')}"
         reverted = finished(run(refresh=refresh))
         assert kinds(reverted) == want, f"drift {i}: {reverted['actions']}"
         if drift.get("verify"):

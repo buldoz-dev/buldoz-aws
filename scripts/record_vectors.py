@@ -1232,6 +1232,22 @@ vec(PROJECT, "update-removed-members", "update",
                         "BuildSpec": "version: 0.2\n"},
              "Environment": {**ENVIRONMENT, "PrivilegedMode": True,
                              "EnvironmentVariables": [{"Name": "MODE", "Value": "prod"}, {"Name": "OLD", "Value": "1"}]}})
+vec(PROJECT, "update-location-removed-alone", "update",
+    "Only Source.Location removed (O-20, shell part): the shell sends the source without it, the members the "
+    "program never named kept from the project (here the build spec), so the location alone is dropped",
+    [ok("codebuild", "BatchGetProjects", {"projects": [project(
+        source={"type": "S3", "location": "bucket/src.zip", "buildspec": "version: 0.2\n", "insecureSsl": False})]}),
+     ok("codebuild", "UpdateProject", {"project": project()})],
+    covers=("fn.merge", "fn.compact"), identifier={"Name": "build"},
+    patch={"Source": {"Type": "S3", "BuildSpec": "version: 0.2\n"}},
+    current={"Name": "build", "Source": {"Type": "S3", "Location": "bucket/src.zip", "BuildSpec": "version: 0.2\n"}})
+vec(PROJECT, "update-variables-removed-alone", "update",
+    "Every environment variable removed, nothing else in Environment (O-20, shell part): sent as none",
+    [ok("codebuild", "BatchGetProjects", {"projects": [project()]}),
+     ok("codebuild", "UpdateProject", {"project": project()})],
+    covers=("fn.merge", "fn.compact"), identifier={"Name": "build"},
+    patch={"Environment": {k: v for k, v in ENVIRONMENT.items() if k != "EnvironmentVariables"}},
+    current={"Name": "build", "Environment": ENVIRONMENT})
 vec(PROJECT, "update-cleared", "update",
     "None values: TimeoutInMinutes its default, Description cleared \"\", LogsConfig cleared to its API default "
     "(a structure)",

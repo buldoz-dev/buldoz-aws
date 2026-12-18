@@ -293,13 +293,23 @@ def nested_defaults(prop: str, value: Any, meta_of: Mapping[str, Mapping[str, An
     return out
 
 
-def overlay(want: Any, have: Any) -> Any:
+def overlay(want: Any, have: Any, applied: Any = None) -> Any:
     """``want`` with the members of ``have`` it leaves out, recursively through
     objects (lists are whole): a nested member the program does not name is not
     managed (engine diff: missing on both the desired and the applied side), so
-    it is never a change."""
+    it is never a change.
+
+    ``applied``: the same value as the engine applied it last (``Prior.applied``),
+    when known. A member there that ``want`` leaves out was removed by the program
+    (engine 03 § three-way diff, ``D=· A≠·``): it is not kept from ``have``. Only
+    its presence counts (a sensitive one is an HMAC). Where ``applied`` is not an
+    object (unknown, never applied, a value of another shape, an HMAC marker),
+    every member of ``have`` is kept, as without it."""
     if isinstance(want, Mapping) and isinstance(have, Mapping):
-        return {**have, **{k: overlay(v, have.get(k)) for k, v in want.items()}}
+        named = applied if isinstance(applied, Mapping) and "$t" not in applied else {}
+        out = {k: v for k, v in have.items() if k in want or named.get(k) is None}
+        out.update({k: overlay(v, have.get(k), named.get(k)) for k, v in want.items()})
+        return out
     return want
 
 

@@ -39,7 +39,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, unquote
 
 from buldoz_provider.errors import CloudError
-from buldoz_provider.registry import Registry, TypeSpec
+from buldoz_provider.registry import Registry, TypeSpec, strip_paths
 
 from . import cloudcontrol, generic, normalize, tagindex
 from . import types as drivers
@@ -323,7 +323,9 @@ class AwsCloud:
     # -- operations ----------------------------------------------------------------
 
     def op_config(self, instance: dict[str, Any] | None = None) -> dict[str, Any]:
-        return {"extension": True, "profile": "aws", "owned_types": self.owned_types_mode is not None}
+        # update_applied: op_update takes the prior applied inputs (_changes, O-20)
+        return {"extension": True, "profile": "aws", "owned_types": self.owned_types_mode is not None,
+                "update_applied": True}
 
     def op_whoami(self, credentials: dict[str, Any] | None = None) -> dict[str, Any]:
         credentials = credentials or {}
@@ -500,16 +502,17 @@ class AwsCloud:
         return self._cc_progress(ctx, event, "update", identifier)
 
     def _cc_update(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any],
-                   properties: dict[str, Any]) -> dict[str, Any]:
+                   properties: dict[str, Any], applied: dict[str, Any] | None = None) -> dict[str, Any]:
         """``UpdateResource`` with the JSON Patch from the current model to the
-        desired one (generic.json_patch); nothing sent when nothing changed."""
+        desired one (generic.json_patch); nothing sent when nothing changed.
+        ``applied``: the prior applied inputs (``_changes``)."""
         spec = ctx.spec
         current = driver.read(ctx, identifier)
         # read-only paths are never patched; a write-only property is never read back:
         # re-sent when updatable, left alone when create-only (the planner replaces on a change)
         props = {k: v for k, v in properties.items() if k not in spec.read_only
                  and not (k in spec.write_only and k in spec.create_only and k not in current.properties)}
-        patch = generic.json_patch(spec, current.properties, self._changes(ctx, props, current))
+        patch = generic.json_patch(spec, current.properties, self._changes(ctx, props, current, applied))
         if not patch:
             return {"done": self.view(ctx, current)}
         event = self._cc_send(ctx, "update_resource", {
@@ -533,7 +536,8 @@ class AwsCloud:
             "Identifier": cloudcontrol.cc_identifier(ctx.spec.primary, identifier)})
         return self._cc_progress(ctx, event, "delete", identifier)
 
-    def _changes(self, ctx: Ctx, patch: dict[str, Any], current: Found) -> dict[str, Any]:
+    def _changes(self, ctx: Ctx, patch: dict[str, Any], current: Found,
+                 applied: dict[str, Any] | None = None) -> dict[str, Any]:
         """Keys of ``patch`` whose value differs from the current object, compared
         as the engine's diff compares them (``_same``: registry normalizers and
         nested defaults; ``None`` is the registry default; tags compare as maps; a
@@ -551,7 +555,17 @@ class AwsCloud:
         § three-way diff); a plain-mode plan marks such properties unknown on
         every update, and the kit passes what it observed as "applied". Resetting
         there sent a needless ``PutKeyPolicy`` with KMS's default policy (12-16
-        night: the runner may not change key policies, policies.py)."""
+        night: the runner may not change key policies, policies.py).
+
+        ``applied``: the prior applied inputs (``Prior.applied``; None when the
+        engine knows none, after a rebuild or an import). A nested member there
+        that the program leaves out was removed by it (03 § three-way diff,
+        ``D=· A≠·``): a change, sent without it, so the mapping drops it or sets
+        the API's default (O-20: removing only ``Source.Location`` sent nothing
+        before). A member never applied is another's: kept, and sent back as the
+        object has it, so an update of a sibling never wipes it. Without
+        ``applied`` every member the program leaves out is kept from the object
+        for the comparison and the program's value is sent, as before."""
         spec = ctx.spec
         out = {}
         for key, value in patch.items():
@@ -560,18 +574,21 @@ class AwsCloud:
                 continue
             want = value if value is not None else meta.get("default")
             have = current.properties.get(key)
-            if self._same(ctx, key, want, have):
+            prior = (applied or {}).get(key)
+            if self._same(ctx, key, want, have, prior):
                 continue
             paths = [p for p in spec.entry.get("create_only") or [] if p and p[0] == key]
             if paths and not normalize.exact(meta):
                 continue  # the engine's diff (CEL normalizers) planned an update: not a create-only change
-            full = normalize.overlay(want, have)
+            full = normalize.overlay(want, have, prior)
             for path in paths:
                 if len(path) == 1 or normalize.values_at(self._normal(ctx, key, full), path[1:]) \
                         != normalize.values_at(self._normal(ctx, key, have), path[1:]):
                     raise cloud_error("Invalid", "CreateOnly",
                                       f"{spec.name}.{'.'.join(map(str, path))} cannot change after create")
-            out[key] = value
+            # the members kept from the object, never a provider-assigned one (read-only)
+            out[key] = value if applied is None or value is None else \
+                strip_paths({key: full}, spec.nested_read_only)[key]
         return out
 
     @staticmethod
@@ -582,22 +599,27 @@ class AwsCloud:
         filled = normalize.nested_defaults(key, value, ctx.spec.entry.get("properties") or {})
         return normalize.normalize_property(filled, ctx.spec.meta(key), norm_ctx)
 
-    def _same(self, ctx: Ctx, key: str, want: Any, have: Any) -> bool:
+    def _same(self, ctx: Ctx, key: str, want: Any, have: Any, applied: Any = None) -> bool:
+        """``applied``: ``key``'s prior applied value (``normalize.overlay``)."""
         if want == have or (want is None and have in (None, [], {})):
             return True
         if key == ctx.spec.tag_property:
             return generic.tags_from(want) == generic.tags_from(have)
         if want is None:
             return False
-        return self._normal(ctx, key, normalize.overlay(want, have)) == self._normal(ctx, key, have)
+        return self._normal(ctx, key, normalize.overlay(want, have, applied)) == self._normal(ctx, key, have)
 
     def op_update(self, instance: dict[str, Any], type: str, identifier: dict[str, Any],  # noqa: A002
-                  properties: dict[str, Any], step: str | None = None, etag: str | None = None) -> dict[str, Any]:
+                  properties: dict[str, Any], step: str | None = None, etag: str | None = None,
+                  applied: dict[str, Any] | None = None) -> dict[str, Any]:
+        """``applied``: the engine's prior applied inputs when it knows them (the
+        SDK's ``update``; engine 05 § apply, Nested members): ``_changes``. A
+        composite step sends its covered properties whole and needs none."""
         ctx, driver = self._ctx(instance, type)
         if isinstance(driver, CloudControlDriver):
             if step:
                 raise cloud_error("Invalid", "NoSteps", f"{type} is not composite through Cloud Control")
-            return self._cc_update(ctx, driver, identifier, properties)
+            return self._cc_update(ctx, driver, identifier, properties, applied)
         current = driver.read(ctx, identifier)
         if ctx.spec.steps:
             if not step:
@@ -605,13 +627,14 @@ class AwsCloud:
             driver.update_step(ctx, identifier, step, properties, current)
         else:
             patch = {k: v for k, v in properties.items() if k != ctx.spec.tag_property}
-            changes = self._changes(ctx, patch, current)
+            changes = self._changes(ctx, patch, current, applied)
             if changes:
                 driver.update(ctx, identifier, changes, current)
-                return {"done": self.view(ctx, self._read_updated(ctx, driver, identifier, changes))}
+                return {"done": self.view(ctx, self._read_updated(ctx, driver, identifier, changes, applied))}
         return {"done": self.view(ctx, self._read_back(ctx, driver, identifier))}
 
-    def _read_updated(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any], changes: dict[str, Any]) -> Found:
+    def _read_updated(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any], changes: dict[str, Any],
+                      applied: dict[str, Any] | None = None) -> Found:
         """The read-back of an update, read again (≈10 s at most) while it still
         answers another value for a property just set: reads are eventually
         consistent after an update too (Secrets Manager's DescribeSecret answered
@@ -621,23 +644,27 @@ class AwsCloud:
         default) and compared exactly (no normalizer the provider cannot apply)
         are waited for, never a write-only one; still different at
         the end, the last read is answered (the engine's next read sees the object).
-        A type whose mapping declares ``settle`` waits longer (``_read_settled``)."""
+        A type whose mapping declares ``settle`` waits longer (``_read_settled``).
+        A nested member removed (in ``applied``, not sent) is waited for gone."""
         waited = self._waited(ctx, changes)
         settle = getattr(driver, "settle", None)
         if settle and waited:
-            return self._read_settled(ctx, driver, identifier, waited, settle)
+            return self._read_settled(ctx, driver, identifier, waited, settle, applied)
         delay = 0.25
         for attempt in range(_READ_AFTER_UPDATE_TRIES):
             found = self._read_back(ctx, driver, identifier)
-            if attempt == _READ_AFTER_UPDATE_TRIES - 1 or all(
-                    self._same(ctx, k, v, found.properties.get(k)) for k, v in waited.items()):
+            if attempt == _READ_AFTER_UPDATE_TRIES - 1 or self._shows(ctx, waited, found, applied):
                 return found
             time.sleep(delay)
             delay = min(delay * 2, 2.0)
         raise AssertionError("unreachable")
 
+    def _shows(self, ctx: Ctx, waited: dict[str, Any], found: Found, applied: dict[str, Any] | None) -> bool:
+        """``found`` holds every value ``waited`` for (``_same``)."""
+        return all(self._same(ctx, k, v, found.properties.get(k), (applied or {}).get(k)) for k, v in waited.items())
+
     def _read_settled(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any], waited: dict[str, Any],
-                      settle: Mapping[str, Any]) -> Found:
+                      settle: Mapping[str, Any], applied: dict[str, Any] | None = None) -> Found:
         """The read-back of an update on a type whose writes propagate for a while
         (mapping ``settle``, registry ``observe.lag``): meanwhile its reads answer
         the old and the new value in turn, so one read showing the values just set
@@ -660,7 +687,7 @@ class AwsCloud:
         in_row = 0
         while True:
             found = self._read_back(ctx, driver, identifier)
-            if all(self._same(ctx, k, v, found.properties.get(k)) for k, v in waited.items()):
+            if self._shows(ctx, waited, found, applied):
                 in_row += 1
                 if in_row >= reads or time.monotonic() - start >= lag:
                     return found
