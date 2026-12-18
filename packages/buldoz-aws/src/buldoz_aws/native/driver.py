@@ -22,7 +22,7 @@ from botocore import xform_name
 
 from buldoz_provider.errors import CloudError
 
-from ..errors import cloud_error
+from ..errors import classify, cloud_error
 from ..types.base import Ctx, Driver, Found, Identifier, Props
 from . import hooks
 from .expr import Packer, _empty, decode, encode, evaluate, kv_list, search, tag_pairs
@@ -240,7 +240,8 @@ class MappedDriver(Driver):
             fail = spec["fail"]
             scope = {**env, "out": result}
             if _truthy(evaluate(fail["if"], scope)):
-                raise cloud_error(fail.get("class") or "Invalid", fail.get("code") or "Unexpected",
+                failed = str(evaluate(fail.get("code"), scope) or "Unexpected")
+                raise cloud_error(classify(failed) if fail.get("classify") else fail.get("class") or "Invalid", failed,
                                   evaluate(fail.get("message"), scope) or f"{self.type_name}: {fail['if']}")
         if "match" in spec:
             want = evaluate(spec["match"], env) or {}

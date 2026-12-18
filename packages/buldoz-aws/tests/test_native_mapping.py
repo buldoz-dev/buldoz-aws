@@ -453,6 +453,22 @@ def test_empty_deletes_versions_one_batch_per_page(aws):
     driver.delete_step(ctx, {"BucketName": "b"}, "empty")
 
 
+@pytest.mark.parametrize(("code", "cls"), [("AccessDenied", "Forbidden"), ("InternalError", "Transient")])
+def test_empty_fails_on_the_objects_it_could_not_delete(aws, code, cls):
+    """Review 12-18, finding 7: DeleteObjects (quiet) answers 200 with the objects it
+    could not delete; the step reported "emptied" and DeleteBucket then retried
+    BucketNotEmpty until the deadline."""
+    ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
+    s3 = aws.stub("s3")
+    s3.add_response("list_object_versions", {"Versions": [{"Key": "a", "VersionId": "1", "Size": 3}]}, {"Bucket": "b"})
+    s3.add_response("delete_objects", {"Errors": [{"Key": "a", "VersionId": "1", "Code": code, "Message": "locked"}]},
+                    {"Bucket": "b", "Delete": {"Quiet": True, "Objects": [{"Key": "a", "VersionId": "1"}]}})
+    with pytest.raises(CloudError) as raised:
+        driver.delete_step(ctx, {"BucketName": "b"}, "empty")
+    assert (raised.value.error_class, raised.value.code) == (cls, code)
+    assert "a (1): locked" in raised.value.message
+
+
 def test_whole_set_tag_api_merges_and_clears(aws, monkeypatch):
     ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
     monkeypatch.setattr(driver, "_current_tags", lambda ctx, identifier: {"foreign": "1", "k": "old"})

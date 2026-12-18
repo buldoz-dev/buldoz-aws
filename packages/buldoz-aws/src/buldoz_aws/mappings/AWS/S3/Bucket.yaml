@@ -75,6 +75,15 @@ delete_steps:
     batch: true
     op: DeleteObjects
     params: {Bucket: $id.BucketName, Delete: {Objects: $items, Quiet: true}}
+    # the quiet answer is a 200 listing the objects it could not delete (object lock,
+    # access denied…): the first one fails the step, never "emptied" (review 12-18)
+    fail:
+      if: $out.Errors
+      code: $out.Errors[0].Code
+      classify: true
+      message: >-
+        could not delete ${length(out.Errors)} object version(s), e.g. ${out.Errors[0].Key}
+        (${out.Errors[0].VersionId}): ${out.Errors[0].Message}
 tags:  # whole-set API: tag/untag read, merge and put the full set
   replace: {op: PutBucketTagging, params: {Bucket: $id.BucketName, Tagging: {TagSet: $tags_kv}}}
   clear: {op: DeleteBucketTagging, params: *bucket}
