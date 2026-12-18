@@ -164,3 +164,49 @@ def test_a_read_back_still_failing_answers_what_the_create_sent(monkeypatch):
     with pytest.raises(CloudError) as raised:  # anything else stands
         _create_with(monkeypatch, _Flaky(["Forbidden"]))
     assert raised.value.error_class == "Forbidden"
+
+
+class _Lagging:
+    """A secret whose reads answer the old description ``stale`` times after an update."""
+
+    def __init__(self, stale: int):
+        self.stale, self.updates = stale, []
+        self.description = "app key"
+
+    def read(self, ctx, identifier):
+        if self.updates and self.stale:
+            self.stale -= 1
+            return Found(identifier, {"Id": identifier["Id"], "Name": "ci/s", "Description": "app key"})
+        return Found(identifier, {"Id": identifier["Id"], "Name": "ci/s", "Description": self.description})
+
+    def update(self, ctx, identifier, changes, current):
+        self.updates.append(changes)
+        self.description = changes.get("Description", self.description)
+
+
+def _update_with(monkeypatch, driver, properties):
+    cloud = AwsCloud(REGISTRY)
+    slept: list[float] = []
+    monkeypatch.setattr("buldoz_aws.cloud.time.sleep", slept.append)
+    monkeypatch.setattr(cloud, "_ctx", lambda instance, type_name, tier=None: (
+        Ctx(None, INSTANCE, REGISTRY.get(type_name)), driver))
+    done = cloud.cloud("update", instance=INSTANCE, type="aws:AWS::SecretsManager::Secret",
+                       identifier={"Id": "arn:s"}, properties=properties)["done"]
+    return done, slept
+
+
+def test_an_update_answers_the_value_it_set_when_the_read_lags(monkeypatch):
+    """Night of 12-18: DescribeSecret answered the old description right after
+    UpdateSecret; the update's answer (what the engine records) is read again."""
+    driver = _Lagging(stale=2)
+    done, slept = _update_with(monkeypatch, driver, {"Name": "ci/s", "Description": "app key v2"})
+    assert driver.updates == [{"Description": "app key v2"}]
+    assert done["properties"]["Description"] == "app key v2" and len(slept) == 2
+
+
+def test_an_update_whose_read_never_shows_the_value_answers_the_last_read(monkeypatch):
+    done, slept = _update_with(monkeypatch, _Lagging(stale=100), {"Name": "ci/s", "Description": "app key v2"})
+    assert done["properties"]["Description"] == "app key" and sum(slept) < 12
+    # nothing changed: one read, no wait
+    done, slept = _update_with(monkeypatch, _Lagging(stale=0), {"Name": "ci/s", "Description": "app key"})
+    assert done["properties"]["Description"] == "app key" and slept == []
