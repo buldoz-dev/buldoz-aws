@@ -27,7 +27,7 @@ jobs:
           path: buldoz-aws
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}  # the merge base, for `changed` ('0': all history)
 
-      # The engine repository (private: read-only deploy key of buldoz-dev/buldoz),
+      # The engine repository (buldoz-dev/buldoz, public),
       # at the commit pinned in BULDOZ_REV, or main for the nightly run. The
       # lock file records the engine packages as path dependencies, so the
       # nightly run re-locks instead of `--locked`.
@@ -40,11 +40,9 @@ jobs:
         with:
           repository: buldoz-dev/buldoz
           ref: ${{ steps.pin.outputs.rev }}
-          ssh-key: ${{ secrets.BULDOZ_DEPLOY_KEY }}
           path: buldoz
 
-      # The Python packages (buldoz-dev/buldoz-python, private: its read-only
-      # deploy key), at the commit the engine commit pins in BULDOZ_PYTHON_REV.
+      # The Python packages (buldoz-dev/buldoz-python, public), at the commit the engine commit pins in BULDOZ_PYTHON_REV.
       - name: Choose the buldoz-python commit
         id: python
         run: echo "rev=$(tr -d '[:space:]' < buldoz/BULDOZ_PYTHON_REV)" >> "$GITHUB_OUTPUT"
@@ -52,7 +50,6 @@ jobs:
         with:
           repository: buldoz-dev/buldoz-python
           ref: ${{ steps.python.outputs.rev }}
-          ssh-key: ${{ secrets.BULDOZ_PYTHON_DEPLOY_KEY }}
           path: buldoz-python
 
       - uses: astral-sh/setup-uv@v6
