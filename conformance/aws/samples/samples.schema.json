@@ -96,6 +96,12 @@
           "per_sample": {
             "type": "boolean",
             "description": "contract kit: one per object the kit creates (else one per test)"
+          },
+          "share": {
+            "type": "object",
+            "description": "needs of that sample taken from needs of this file declared before this one (its key -> this file's key), not made again",
+            "propertyNames": {"pattern": "^[a-z][a-z0-9]*$"},
+            "additionalProperties": {"type": "string", "pattern": "^[a-z][a-z0-9]*$"}
           }
         }
       }

@@ -189,6 +189,59 @@ def test_placeholders():
     assert overlay({"a": 1, "b": 2}, {"b": None, "c": 3}) == {"a": 1, "c": 3}
 
 
+@pytest.mark.offline
+def test_the_mapping_function_role_reads_its_queue():
+    """Run of 12-18 (b): every Lambda.EventSourceMapping create failed on real AWS with
+    "The function execution role does not have permissions to call ReceiveMessage on
+    SQS" (retried for the pair's two minutes: CloudTrail), the sample's role having no
+    policy at all. Its function now shares a role with a policy granting the SQS
+    source's calls, which the mapping comes after."""
+    esm = SAMPLES["aws:AWS::Lambda::EventSourceMapping"]
+    base = {r["address"]: r for r in program_spec(esm, f"{NAME_PREFIX}check")["cases"]["base"]}
+    assert set(base) == {"role", "access", "function", "queue", "other", SUBJECT}  # one role, made once
+    assert base["function"]["properties"]["Role"] == {"$ref": ["role", "Arn"]}
+    assert base["access"]["properties"]["Roles"] == [{"$ref": ["role", "RoleName"]}]
+    [statement] = base["access"]["properties"]["PolicyDocument"]["Statement"]
+    assert {"sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"} <= set(statement["Action"])
+    assert base[SUBJECT]["depends_on"] == ["access", "function", "other", "queue", "role"]
+    assert base["function"]["depends_on"] == ["role"] and base["access"]["depends_on"] == ["role"]
+
+    made: list[tuple[str, str, dict[str, Any]]] = []  # the kit's order: the same role, attached first
+    objects = Objects.__new__(Objects)
+    objects.base, objects.values = f"{NAME_PREFIX}x", {}
+
+    def make(type_name: str, props: dict[str, Any], address: str) -> dict[str, Any]:
+        made.append((address, type_name, props))
+        return {**props, "Arn": f"arn:{address}", "RoleName": props.get("RoleName")}
+
+    objects._make = make
+    objects.scope(esm, f"{NAME_PREFIX}x-a")
+    assert [a for a, _, _ in made] == ["role", "access", "function", "queue", "other"]
+    role = made[0][2]["RoleName"]
+    assert made[1][2]["Roles"] == [role] and made[2][2]["Role"] == "arn:role"
+
+
+@pytest.mark.offline
+def test_a_share_names_needs_of_the_same_type_declared_before():
+    found = dict(SAMPLES)
+
+    def bad(needs: dict[str, Any]) -> str:
+        doc = {"type": "aws:AWS::Lambda::EventSourceMapping", "sample": {}, "needs": needs}
+        samples = Samples(doc["type"], Path("x.yaml"), doc)
+        with pytest.raises(matrix.SamplesError) as raised:
+            for key, need in needs.items():
+                matrix._check_share(samples, key, need, found)
+        return str(raised.value)
+
+    function = "aws:AWS::Lambda::Function"
+    assert "does not need" in bad({"role": {"sample": "aws:AWS::IAM::Role"},
+                                   "function": {"sample": function, "share": {"key": "role"}}})
+    assert "declared before" in bad({"function": {"sample": function, "share": {"role": "role"}},
+                                     "role": {"sample": "aws:AWS::IAM::Role"}})
+    assert "as its 'role'" in bad({"queue": {"sample": "aws:AWS::SQS::Queue"},
+                                   "function": {"sample": function, "share": {"role": "queue"}}})
+
+
 class _Clock:
     def __init__(self) -> None:
         self.now = 1000.0
@@ -340,16 +393,23 @@ class Objects:
         self.track(type_name, done.identifier)
         return json.loads(done.properties.value.json or b"{}")
 
-    def scope(self, samples: Samples, name: str, prefix: str = "") -> dict[str, Any]:
-        """Placeholders of ``samples`` named ``name``, its needs created first."""
+    def scope(self, samples: Samples, name: str, prefix: str = "",
+              shared: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Placeholders of ``samples`` named ``name``, its needs created first
+        (``shared``: those its needer gives it, matrix.py ``share``)."""
         out = scope(name)
         for key, need in samples.needs.items():
+            if key in (shared or {}):
+                out[key] = shared[key]
+                continue
             address = f"{prefix}{key}"
             cache_key = f"{address}@{name}" if need.get("per_sample") else address
             if cache_key not in self.values:
                 sub = SAMPLES[need["sample"]]
                 sub_name = f"{name}-{key}" if need.get("per_sample") else f"{self.base}-{address}"
-                props = resolve(overlay(sub.doc["sample"], need.get("with")), self.scope(sub, sub_name, f"{address}-"))
+                given = {k: out[v] for k, v in (need.get("share") or {}).items()}
+                props = resolve(overlay(sub.doc["sample"], need.get("with")),
+                                self.scope(sub, sub_name, f"{address}-", given))
                 self.values[cache_key] = self._make(sub.type, props, address)
             out[key] = self.values[cache_key]
         return out
@@ -493,18 +553,22 @@ def _binding(type_name: str) -> dict[str, str]:
 
 
 def program_spec(samples: Samples, base: str) -> dict[str, Any]:
-    """matrix.json: the resources of each case (fixtures/aws/matrix.py)."""
+    """matrix.json: the resources of each case (fixtures/aws/matrix.py), each
+    depending on its needs, referenced or not (matrix.py)."""
     needs = []
     for address, type_name, need in matrix.need_order(samples):
         sub = SAMPLES[type_name]
-        refs = {k: NeedRef(f"{address}-{k}") for k in sub.needs}
+        addresses = matrix.need_addresses(sub, address, need)
+        refs = {k: NeedRef(a) for k, a in addresses.items()}
         props = resolve(overlay(sub.doc["sample"], need.get("with")), {**scope(f"{base}-{address}"), **refs})
-        needs.append({"address": address, "type": type_name, **_binding(type_name), "properties": props})
+        needs.append({"address": address, "type": type_name, **_binding(type_name), "properties": props,
+                      "depends_on": sorted(set(addresses.values()))})
     refs = {k: NeedRef(k) for k in samples.needs}
 
     def subject(*layers: dict[str, Any] | None) -> list[dict[str, Any]]:
         props = resolve(overlay(samples.doc["sample"], *layers), {**scope(base), **refs})
-        return [*needs, {"address": SUBJECT, "type": samples.type, **_binding(samples.type), "properties": props}]
+        return [*needs, {"address": SUBJECT, "type": samples.type, **_binding(samples.type), "properties": props,
+                         "depends_on": sorted(samples.needs)}]
 
     cases = {"base": subject(), "empty": []}
     if samples.doc.get("update"):

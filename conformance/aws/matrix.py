@@ -19,7 +19,11 @@ A string may carry placeholders:
 A value that is exactly one placeholder resolving to nothing (``{boundary}`` on
 Floci) removes its key. ``needs`` name other samples files (a Lambda function
 needs a role): the kit creates them through the provider first, a program
-declares them beside the object.
+declares them beside the object, each after its own needs (``depends_on``),
+referenced or not. A need's ``share`` maps needs of its own to needs declared
+before it in the same file, which it takes instead of making its own (an event
+source mapping's function and the policy letting it read the queue share one
+role: ``{role: role}``).
 
 **Drift** entries make out-of-band ``calls``, then expect the next run to plan
 ``expect`` (``revert`` by default; ``create`` when the calls deleted the
@@ -205,26 +209,53 @@ def load_all() -> dict[str, Samples]:
         for key, need in samples.needs.items():
             if need["sample"] not in found:
                 raise SamplesError(f"{samples.short}: need {key!r} names {need['sample']}, which has no samples file")
+            _check_share(samples, key, need, found)
     for samples in found.values():  # no cycle through needs
         need_order(samples, found)
     return found
 
 
+def _check_share(samples: Samples, key: str, need: dict[str, Any], found: dict[str, Samples]) -> None:
+    """A need's ``share``: needs of its sample, taken from needs of the same type declared before it."""
+    before = list(samples.needs)[:list(samples.needs).index(key)]
+    theirs = found[need["sample"]].needs
+    for sub, mine in (need.get("share") or {}).items():
+        if sub not in theirs:
+            raise SamplesError(f"{samples.short}: need {key!r} shares {sub!r}, which {need['sample']} does not need")
+        if mine not in before:
+            raise SamplesError(f"{samples.short}: need {key!r} shares {mine!r}, not a need declared before it")
+        if samples.needs[mine]["sample"] != theirs[sub]["sample"]:
+            raise SamplesError(f"{samples.short}: need {key!r} shares {mine!r} ({samples.needs[mine]['sample']}) "
+                               f"as its {sub!r} ({theirs[sub]['sample']})")
+
+
+def need_addresses(sub: Samples, address: str, need: dict[str, Any] | None) -> dict[str, str]:
+    """The addresses of the needs of ``sub``, needed at ``address`` (``""``: the object
+    under test): ``<address>-<key>``, or the sharer's own need for a shared one."""
+    if not address:
+        return {k: k for k in sub.needs}
+    prefix = address[:address.rfind("-") + 1]
+    share = (need or {}).get("share") or {}
+    return {k: f"{prefix}{share[k]}" if k in share else f"{address}-{k}" for k in sub.needs}
+
+
 def need_order(samples: Samples, every: dict[str, Samples] | None = None) -> list[tuple[str, str, dict[str, Any]]]:
     """The objects ``samples`` needs, dependencies first: ``(address, type, need)``;
-    a need of a need is addressed ``<need>-<its need>``."""
+    a need of a need is addressed ``<need>-<its need>``; a shared one is not made again."""
     every = every if every is not None else load_all()
     out: list[tuple[str, str, dict[str, Any]]] = []
 
-    def walk(current: Samples, prefix: str, seen: tuple[str, ...]) -> None:
+    def walk(current: Samples, prefix: str, seen: tuple[str, ...], shared: frozenset[str]) -> None:
         for key, need in current.needs.items():
+            if key in shared:
+                continue
             if need["sample"] in seen:
                 raise SamplesError(f"{samples.short}: needs cycle through {need['sample']}")
             address = f"{prefix}{key}"
-            walk(every[need["sample"]], f"{address}-", (*seen, need["sample"]))
+            walk(every[need["sample"]], f"{address}-", (*seen, need["sample"]), frozenset(need.get("share") or {}))
             out.append((address, need["sample"], need))
 
-    walk(samples, "", (samples.type,))
+    walk(samples, "", (samples.type,), frozenset())
     return out
 
 
