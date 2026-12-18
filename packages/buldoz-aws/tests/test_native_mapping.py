@@ -540,6 +540,31 @@ def test_type_and_call_error_tables_override_the_provider_table(aws):
     assert raised.value.error_class == "Transient"
 
 
+@pytest.mark.parametrize(("type_name", "service", "op", "call", "code", "expected"), [
+    # review 12-18, finding 6: a change or delete while the mapping is Creating / Updating
+    ("aws:AWS::Lambda::EventSourceMapping", "lambda", "delete_event_source_mapping", "delete",
+     "ResourceInUseException", "OperationInProgress"),
+    # finding 17: a concurrent change of the schedule; on create the name is taken
+    ("aws:AWS::Scheduler::Schedule", "scheduler", "delete_schedule", "delete", "ConflictException",
+     "OperationInProgress"),
+    ("aws:AWS::Scheduler::Schedule", "scheduler", "create_schedule", "create", "ConflictException", "AlreadyExists"),
+])
+def test_busy_codes_of_a_type_are_operation_in_progress(aws, no_sleep, type_name, service, op, call, code, expected):
+    ctx, driver = ctx_for(aws, type_name)
+    stub = aws.stub(service)
+    attempts = 8 if call == "delete" and service == "lambda" else 1  # the mapping's own retry first
+    for _ in range(attempts):
+        stub.add_client_error(op, code, http_status_code=409)
+    with pytest.raises(CloudError) as raised:
+        if call == "delete":
+            driver.delete(ctx, {"Id": "11111111-2222-3333-4444-555555555555"} if service == "lambda" else {"Name": "s"})
+        else:
+            driver.create(ctx, {"Name": "s", "ScheduleExpression": "rate(1 hour)", "FlexibleTimeWindow": {"Mode": "OFF"},
+                                "Target": {"Arn": "arn:aws:lambda:eu-west-3:1:function:f", "RoleArn": "arn:r"}},
+                          None, "token")
+    assert raised.value.error_class == expected
+
+
 # --------------------------------------------------------------------------- drafted: SNS topic, KMS key
 
 TOPIC = "arn:aws:sns:eu-west-3:123456789012:events"

@@ -47,6 +47,7 @@ EXACT: dict[str, str] = {
     "BucketNotEmpty": "DependencyViolation", "InvalidGroup.InUse": "DependencyViolation",
     # operation in progress
     "OperationAborted": "OperationInProgress", "IncorrectState": "OperationInProgress",
+    "OperationAbortedException": "OperationInProgress",  # CloudWatch Logs: a concurrent change of the same object
     "ConcurrentModification": "OperationInProgress", "ConcurrentModificationException": "OperationInProgress",
     "AWS.SimpleQueueService.QueueDeletedRecently": "OperationInProgress", "QueueDeletedRecently": "OperationInProgress",
     # forbidden (credentials, permissions)
@@ -62,6 +63,8 @@ EXACT: dict[str, str] = {
     "ValidationError": "Invalid", "ValidationException": "Invalid", "InvalidParameterValue": "Invalid",
     "InvalidParameterCombination": "Invalid", "InvalidParameter": "Invalid", "MissingParameter": "Invalid",
     "MalformedPolicyDocument": "Invalid", "InvalidAttributeName": "Invalid", "InvalidAttributeValue": "Invalid",
+    # KMS, also for a principal IAM has not propagated yet (registry consistency pairs retry it)
+    "MalformedPolicyDocumentException": "Invalid",
     "InvalidInput": "Invalid", "InvalidBucketName": "Invalid", "InvalidArgument": "Invalid",
     "InvalidRequest": "Invalid", "MalformedXML": "Invalid", "IllegalLocationConstraintException": "Invalid",
     "InvalidLocationConstraint": "Invalid", "AWS.SimpleQueueService.InvalidAttributeName": "Invalid",
@@ -95,6 +98,16 @@ PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\.Duplicate$|AlreadyExists"), "AlreadyExists"),
     (re.compile(r"LimitExceeded$"), "QuotaExceeded"),
     (re.compile(r"\.Malformed$|^Invalid"), "Invalid"),
+]
+
+# Codes whose meaning only the message tells (code, words of the message, class): checked
+# after the tables. SNS answers CreateTopic on an existing name with other tags or
+# attributes "Invalid parameter: Tags Reason: Topic already exists with different tags";
+# Secrets Manager refuses a name still "scheduled for deletion" (a forced delete is
+# asynchronous: it frees the name shortly).
+MESSAGES: list[tuple[str, str, str]] = [
+    ("InvalidParameter", "already exists", "AlreadyExists"),
+    ("InvalidRequestException", "scheduled for deletion", "OperationInProgress"),
 ]
 
 # Retry-after hints where AWS documents a fixed wait (SQS forbids reusing a
@@ -142,6 +155,9 @@ def from_botocore(exc: BaseException) -> CloudError:
             # CreateEventSourceMapping with the code it also uses for "an update is in
             # progress" (retryable): only the message tells them apart.
             error_class = "AlreadyExists"
+        for rule_code, words, rule_class in MESSAGES:
+            if code == rule_code and words in message.lower():
+                error_class = rule_class
         return cloud_error(error_class, code or str(status), message, http_status=status,
                            request_id=exc.response.get("ResponseMetadata", {}).get("RequestId", ""), **extra)
     if isinstance(exc, (EndpointConnectionError, ConnectTimeoutError, ReadTimeoutError, ConnectionClosedError)):

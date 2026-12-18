@@ -5,6 +5,9 @@
 format: 1
 type: aws:AWS::Scheduler::Schedule
 service: scheduler
+# ConflictException (409): a concurrent change of the schedule, busy (the create's own
+# call says what it means there: the name is taken)
+errors: {ConflictException: OperationInProgress}
 x-schedule: &schedule
   GroupName: default
   Name: $props.Name
