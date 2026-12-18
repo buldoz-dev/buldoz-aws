@@ -25,9 +25,11 @@ they carry access keys.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -76,6 +78,29 @@ def identifier_from_pid(spec: TypeSpec, pid: str) -> dict[str, Any]:
     """Inverse of ``pid_for``: the primary identifier from a pid's last segment."""
     values = [unquote(v) for v in pid.rsplit("/", 1)[1].split("|")]
     return dict(zip(sorted(spec.primary), values, strict=True))
+
+
+# SSM tag values: letters, numbers, spaces and _.:/=+-@ only, 256 characters at most.
+# A pid has "%" (URL-encoded identifiers) and "|" (compound ones): such a value is
+# written as "b64:" + URL-safe base64 (an alphabet SSM takes) and read back decoded.
+_SSM_TAG_VALUE = re.compile(r"^[\w .:/=+\-@]*$")
+_SSM_ENCODED = "b64:"
+
+
+def _ssm_tag_value(value: str) -> str:
+    if _SSM_TAG_VALUE.match(value) and not value.startswith(_SSM_ENCODED):
+        return value
+    return _SSM_ENCODED + base64.urlsafe_b64encode(value.encode()).decode().rstrip("=")
+
+
+def _ssm_tag_value_of(value: str) -> str:
+    if not value.startswith(_SSM_ENCODED):
+        return value
+    data = value[len(_SSM_ENCODED):]
+    try:
+        return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)).decode()
+    except ValueError:
+        return value
 
 
 class _Guarded:
@@ -680,7 +705,7 @@ class AwsCloud:
         out = ssm.put_parameter(Name=name, Value=value, Type="SecureString", Overwrite=True)
         if tags:
             ssm.add_tags_to_resource(ResourceType="Parameter", ResourceId=name,
-                                     Tags=[{"Key": k, "Value": v} for k, v in sorted(tags.items())])
+                                     Tags=[{"Key": k, "Value": _ssm_tag_value(v)} for k, v in sorted(tags.items())])
         return {"version": out["Version"]}
 
     def op_secret_meta(self, uri: str, instance: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -694,7 +719,7 @@ class AwsCloud:
             raise
         tags = ssm.list_tags_for_resource(ResourceType="Parameter", ResourceId=name).get("TagList") or []
         return {"exists": True, "version": param.get("Version"),
-                "tags": {t["Key"]: t["Value"] for t in tags}}
+                "tags": {t["Key"]: _ssm_tag_value_of(t["Value"]) for t in tags}}
 
     def op_get_secret(self, uri: str, instance: dict[str, Any] | None = None) -> dict[str, Any]:
         """10 § Phases (`secrets`), step 12: ``ssm:<parameter>`` (SecureString,

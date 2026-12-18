@@ -135,3 +135,44 @@ def test_identity_checks_never_share_a_credential_set():
         out = cloud.op_whoami({"access_key_id": account, "secret_access_key": "s"})
         assert out["identity"]["account"] == account
     assert sorted(seen.values()) == ["111111111111", "222222222222"]  # two sets, each its own keys
+
+
+def test_secret_sink_tags_are_written_in_a_form_ssm_takes(monkeypatch):
+    """Review 12-18, finding 16: the ``buldoz:pid`` tag of a secret sink is a pid,
+    with ``%`` (URL-encoded identifiers) and ``|`` (compound ones), which SSM's tag
+    values refuse: PutSecret failed after the value was written. Such values are
+    written base64-encoded and read back decoded."""
+    import re
+
+    import botocore.session
+    from botocore.stub import Stubber
+
+    from buldoz_aws.cloud import AwsCloud, _Guarded
+
+    raw = botocore.session.Session().create_client("ssm", region_name="eu-west-3", aws_access_key_id="k",
+                                                   aws_secret_access_key="s")
+    cloud = AwsCloud(Registry(BUNDLE))
+    monkeypatch.setattr(cloud, "clients", lambda instance, credentials=None: type(
+        "C", (), {"get": lambda self, service: _Guarded(raw)})())
+    pid = "aws/aws/123456789012/eu-west-3/AWS::Logs::LogStream/g%2Fa|s"
+    tags = {"buldoz:pid": pid, "buldoz:generation": "3", "buldoz:stack": "app"}
+    with Stubber(raw) as stub:
+        stub.add_response("put_parameter", {"Version": 1}, {"Name": "/app/key", "Value": "v", "Type": "SecureString",
+                                                            "Overwrite": True})
+        written: list = []
+
+        def capture(params, **kwargs):
+            written.extend(params.get("Tags") or [])
+
+        raw.meta.events.register("provide-client-params.ssm.AddTagsToResource", capture)
+        stub.add_response("add_tags_to_resource", {})
+        cloud.cloud("put_secret", uri="ssm:/app/key", value="v", tags=tags)
+        ssm_value = re.compile(r"^[\w .:/=+\-@]{0,256}$")
+        assert written and all(ssm_value.match(t["Value"]) for t in written), written
+        assert {t["Key"]: t["Value"] for t in written}["buldoz:stack"] == "app"  # a plain value stays as it is
+        stub.add_response("get_parameter", {"Parameter": {"Name": "/app/key", "Version": 1}},
+                          {"Name": "/app/key", "WithDecryption": False})
+        stub.add_response("list_tags_for_resource", {"TagList": written},
+                          {"ResourceType": "Parameter", "ResourceId": "/app/key"})
+        meta = cloud.cloud("secret_meta", uri="ssm:/app/key")
+    assert meta["tags"] == tags
