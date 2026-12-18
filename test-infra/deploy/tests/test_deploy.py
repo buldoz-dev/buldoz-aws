@@ -19,6 +19,8 @@ REPO = "buldoz-dev/buldoz-aws"
 SHA, ENGINE = "c" * 40, "d" * 40
 STORE = "s3://buldoz-bootstrap-state-123456789012/test-infra?region=eu-west-1"
 
+PLAN_HASH = "sha256:abababababababababababababababababababababababababababababababab"
+
 
 class FakeS3:
     def __init__(self, keys: int):
@@ -49,6 +51,7 @@ class FakeBdz:
                 code = self.plan_exit
             else:
                 out = json.dumps({"event": "plan", "status": "planned", "plan_path": "/tmp/p/test-infra.0.bdz-plan",
+                                  "plan_hash": PLAN_HASH,
                                   "actions": self.actions, "summary": {"blocked": self.blocked}})
         elif verb == "show":
             out = "Stack test-infra\n  ~ update runner-policy\n"
@@ -86,7 +89,9 @@ def test_first_run_initialises_the_store_with_the_fixed_id():
     assert s3.calls == [{"Bucket": "buldoz-bootstrap-state-123456789012", "Prefix": "test-infra/", "MaxKeys": 1}]
     assert bdz.commands[0] == ["state", "init", "--store-id", "m2gza2chktjdn7z6vmuvdztsad"]
     assert bdz.verbs() == ["state", "plan", "show", "apply"]
-    assert bdz.commands[-1] == ["--json", "apply", "/tmp/p/test-infra.0.bdz-plan"]  # the plan file, as logged
+    # the plan file, as logged, and the hash this build reviewed (a keyless store writes no .auth)
+    assert bdz.commands[-1][:3] == ["--json", "apply", "/tmp/p/test-infra.0.bdz-plan"]
+    assert bdz.commands[-1][3:] == ["--expect-hash", PLAN_HASH]
     assert outcome["ok"] and outcome["summary"] == "applied: 2 create"
 
 

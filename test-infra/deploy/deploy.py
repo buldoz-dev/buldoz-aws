@@ -158,7 +158,11 @@ def deploy(*, bdz: list[str], s3: Any, store_url: str, allow_destructive: bool =
         if problems:
             raise DeployFailed("guard", f"refused ({ALLOW_DESTRUCTIVE}=1 allows deletes and replaces): "
                                         + "; ".join(problems), actions)
-        proc = run([*bdz, "--json", "apply", path], ROOT)
+        # --expect-hash: the plan this build made and just showed, so apply checks the file
+        # still hashes to it. Needed since engine #47 when the store has no HMAC key (the
+        # test-infra store is keyless): no .auth sidecar is written, and apply refuses an
+        # unauthenticated plan unless the reviewed hash is given.
+        proc = run([*bdz, "--json", "apply", path, "--expect-hash", plan["plan_hash"]], ROOT)
         applied = last_event(proc.stdout, "apply") or {}
         if proc.returncode:
             raise DeployFailed("apply", applied.get("message") or _failure(proc), actions)
