@@ -38,7 +38,8 @@
           "type": "object", "additionalProperties": false,
           "properties": {
             "code": {"type": "string"},
-            "read": {"type": "array", "items": {"type": "string"}, "description": "read calls (by `as`) that yield the tag property"}
+            "read": {"type": "array", "items": {"type": "string"}, "description": "read calls (by `as`) that yield the tag property"},
+            "before": {"$ref": "#/$defs/expr", "description": "when it holds, check before the create call (the API answers success on an existing object and changes it, so a check after is too late); the identifier needs no `out`"}
           }
         }
       }

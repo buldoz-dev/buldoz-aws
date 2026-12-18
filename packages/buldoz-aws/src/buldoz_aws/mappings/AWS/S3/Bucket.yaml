@@ -16,6 +16,10 @@ create:
         Tags: $tags_kv
       ObjectLockEnabledForBucket: $when(props.ObjectLockEnabled, `true`)
   identifier: {BucketName: $props.BucketName}
+  # us-east-1 answers 200 to a CreateBucket of a bucket the account already owns (no
+  # BucketAlreadyOwnedByYou) and applies the request to it (tags replaced): look first,
+  # refuse a bucket without our markers (review 12-18)
+  returns_existing: {code: BucketAlreadyOwnedByYou, read: [tagging], before: "$instance.region == 'us-east-1'"}
 read:
   calls:
     - {op: HeadBucket, params: *bucket}  # NotFound (404) when the bucket is gone

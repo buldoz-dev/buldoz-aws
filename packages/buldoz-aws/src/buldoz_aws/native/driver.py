@@ -63,6 +63,13 @@ def _truthy(value: Any) -> bool:
     return not _empty(value) and value is not False
 
 
+def _whole_set(current: Mapping[str, str], wanted: Mapping[str, str]) -> dict[str, str]:
+    """The full tag set to put through a whole-set tag API: the current tags (a
+    foreign one survives, 03) with ``wanted`` over them. AWS's own ``aws:`` tags
+    are never sent: no caller may write them (S3 refuses the whole set)."""
+    return {k: v for k, v in {**current, **wanted}.items() if not k.startswith("aws:")}
+
+
 def _key(value: Any) -> Any:
     """Hashable form of a collection item (strings stay strings)."""
     return value if isinstance(value, str | int | float | bool) else json.dumps(value, sort_keys=True)
@@ -273,6 +280,9 @@ class MappedDriver(Driver):
         env = self._env(ctx, props=props, wire=wire, tags=dict(tags) if tags else None,
                         tags_kv=kv_list(tags) if tags else None, client_token=client_token)
         env["__packer__"] = Packer(wire)
+        existing = spec.get("returns_existing")
+        if existing and "before" in existing and _truthy(evaluate(existing["before"], env)):
+            self._check_not_foreign(ctx, evaluate(spec["identifier"], env), tags, existing, before=True)
         try:
             env["out"] = self.run(ctx, spec["call"], env)
         except CloudError as exc:
@@ -280,8 +290,8 @@ class MappedDriver(Driver):
                 raise self._rolled_back(ctx, spec, env, exc) from None
             raise
         identifier = evaluate(spec["identifier"], env)
-        if spec.get("returns_existing"):
-            self._check_not_foreign(ctx, identifier, tags, spec["returns_existing"])
+        if existing and "before" not in existing:
+            self._check_not_foreign(ctx, identifier, tags, existing)
         if not ctx.spec.steps:  # composites: the engine runs the other steps itself
             current: Props = {}
             for entry in self.entries:
@@ -319,22 +329,34 @@ class MappedDriver(Driver):
         return identifier
 
     def _check_not_foreign(self, ctx: Ctx, identifier: Identifier, tags: dict[str, str] | None,
-                           rule: Mapping[str, Any]) -> None:
+                           rule: Mapping[str, Any], before: bool = False) -> None:
         """The create API answered with an existing object instead of failing (SQS
         CreateQueue, SNS CreateTopic: same name). Only a retry of our own create may
         land there — its ownership markers then match; anything else is foreign and
-        surfaces as AlreadyExists (adoption is explicit), never claimed."""
+        surfaces as AlreadyExists (adoption is explicit), never claimed.
+
+        ``before``: the check runs ahead of the create call, because that call
+        answers success on an existing object *and changes it* (S3 CreateBucket in
+        us-east-1 rewrites the tags): an object that is not there passes; one that
+        is there passes only with our markers (none to compare: never)."""
         wanted = {k: v for k, v in (tags or {}).items() if k.startswith(OWNER_PREFIX)}
-        if not wanted:
+        if not wanted and not before:
             return
         env = self._id_env(ctx, identifier)
         wanted_calls = set(rule.get("read") or [])
-        for call in self.doc["read"]["calls"]:
-            if call.get("as") in wanted_calls:
-                env[call["as"]] = self.call(ctx, call, env)
+        try:
+            for call in self.doc["read"]["calls"]:
+                if call.get("as") in wanted_calls:
+                    env[call["as"]] = self.call(ctx, call, env)
+        except CloudError as exc:
+            # nothing there: the create makes it; not ours to read (another account's
+            # bucket): the create answers for it (BucketAlreadyExists)
+            if before and exc.error_class in ("NotFound", "Forbidden"):
+                return
+            raise
         tag_prop = ctx.spec.tag_property
         existing = tag_pairs(evaluate(self.doc["read"]["properties"][tag_prop], env))
-        if any(existing.get(k) != v for k, v in wanted.items()):
+        if not wanted or any(existing.get(k) != v for k, v in wanted.items()):
             raise cloud_error("AlreadyExists", rule.get("code") or "AlreadyExists",
                               f"{self.type_name} {identifier} already exists and is not owned by this address")
 
@@ -515,6 +537,10 @@ class MappedDriver(Driver):
         steps = {s["name"]: {p[0] for p in s.get("covers") or []} for s in ctx.spec.steps}
         if step not in steps:
             raise cloud_error("Invalid", "UnknownStep", f"{self.type_name} has no step {step!r}")
+        tag_prop = ctx.spec.tag_property
+        if tag_prop in props and "tag" not in (self.doc.get("tags") or {"tag": None}):
+            # a whole-set tag API (S3 PutBucketTagging) as a step: foreign tags survive (03)
+            props = {**props, tag_prop: kv_list(_whole_set(self._tags_of(ctx, current), tag_pairs(props[tag_prop])))}
         for entry in self.entries:
             keys = [k for k in entry["covers"] if k in steps[step]]
             if keys:
@@ -539,13 +565,17 @@ class MappedDriver(Driver):
             raise cloud_error("Invalid", "TagsUnsupported", f"{self.type_name} has no tags")
         return spec
 
+    @staticmethod
+    def _tags_of(ctx: Ctx, found: Found) -> dict[str, str]:
+        return tag_pairs(found.properties.get(ctx.spec.tag_property))
+
     def _current_tags(self, ctx: Ctx, identifier: Identifier) -> dict[str, str]:
-        return tag_pairs(self.read(ctx, identifier).properties.get(ctx.spec.tag_property))
+        return self._tags_of(ctx, self.read(ctx, identifier))
 
     def tag(self, ctx: Ctx, identifier: Identifier, tags: dict[str, str]) -> None:
         spec = self._tags_spec()
         if "tag" not in spec:  # whole-set API: merge into the current set (S3 PutBucketTagging)
-            tags = {**self._current_tags(ctx, identifier), **tags}
+            tags = _whole_set(self._current_tags(ctx, identifier), tags)
         env = self._id_env(ctx, identifier, tags=dict(tags), tags_kv=kv_list(tags))
         self.run(ctx, spec.get("tag") or spec["replace"], env)
 
@@ -554,7 +584,7 @@ class MappedDriver(Driver):
         if "untag" in spec:
             self.run(ctx, spec["untag"], self._id_env(ctx, identifier, keys=list(keys)))
             return
-        kept = {k: v for k, v in self._current_tags(ctx, identifier).items() if k not in keys}
+        kept = {k: v for k, v in _whole_set(self._current_tags(ctx, identifier), {}).items() if k not in keys}
         env = self._id_env(ctx, identifier, tags=kept, tags_kv=kv_list(kept))
         self.run(ctx, spec["replace"] if kept else spec["clear"], env)
 

@@ -466,6 +466,58 @@ def test_whole_set_tag_api_merges_and_clears(aws, monkeypatch):
     driver.untag(ctx, {"BucketName": "b"}, ["foreign", "k"])
 
 
+def test_the_tags_step_keeps_foreign_tags_and_never_sends_aws_ones(aws, monkeypatch):
+    """Review 12-18, finding 4: the composite tags step sends the program's tags and
+    the markers; through a whole-set API the current foreign tags stay, and AWS's own
+    ``aws:`` tags (which S3 refuses from callers) are never sent back."""
+    ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
+    s3 = aws.stub("s3")
+    s3.add_response("put_bucket_tagging", {}, {"Bucket": "b", "Tagging": {"TagSet": [
+        {"Key": "buldoz:stack", "Value": "app"}, {"Key": "env", "Value": "b"}, {"Key": "team", "Value": "x"}]}})
+    current = Found({}, {"Tags": [{"Key": "aws:cloudformation:stack-name", "Value": "s"},
+                                  {"Key": "buldoz:stack", "Value": "app"}, {"Key": "env", "Value": "a"},
+                                  {"Key": "team", "Value": "x"}]})
+    driver.update_step(ctx, {"BucketName": "b"}, "tags",
+                       {"Tags": [{"Key": "buldoz:stack", "Value": "app"}, {"Key": "env", "Value": "b"}]}, current)
+    s3.add_response("put_bucket_tagging", {}, {"Bucket": "b", "Tagging": {"TagSet": [
+        {"Key": "env", "Value": "a"}, {"Key": "k", "Value": "v"}]}})
+    monkeypatch.setattr(driver, "_current_tags", lambda ctx, identifier: {"aws:cloudformation:stack-name": "s",
+                                                                          "env": "a"})
+    driver.tag(ctx, {"BucketName": "b"}, {"k": "v"})
+
+
+def _east(aws):
+    return Ctx(aws, {**INSTANCE, "region": "us-east-1"}, REGISTRY.get("aws:AWS::S3::Bucket")), MAPPED["aws:AWS::S3::Bucket"]
+
+
+def test_a_bucket_create_in_us_east_1_looks_first(aws):
+    """Review 12-18, finding 2: us-east-1 answers 200 to CreateBucket on a bucket the
+    account owns and replaces its tags: a bucket there without our markers is refused
+    before the create; none there, or ours (a retried create), goes on."""
+    ctx, driver = _east(aws)
+    s3 = aws.stub("s3")
+    s3.add_response("get_bucket_tagging", {"TagSet": [{"Key": "team", "Value": "x"}]}, {"Bucket": "b"})
+    with pytest.raises(CloudError) as caught:
+        driver.create(ctx, {"BucketName": "b"}, MARKERS, None)
+    assert caught.value.error_class == "AlreadyExists"
+    for answer in ({"service_error_code": "NoSuchBucket", "http_status_code": 404},
+                   {"service_error_code": "AccessDenied", "http_status_code": 403}):  # another account's: the create says
+        s3.add_client_error("get_bucket_tagging", expected_params={"Bucket": "b"}, **answer)
+        s3.add_response("create_bucket", {}, {"Bucket": "b", "CreateBucketConfiguration": {
+            "Tags": [{"Key": k, "Value": v} for k, v in sorted(MARKERS.items())]}})
+        assert driver.create(ctx, {"BucketName": "b"}, MARKERS, None) == {"BucketName": "b"}
+    s3.add_response("get_bucket_tagging", {"TagSet": [{"Key": k, "Value": v} for k, v in MARKERS.items()]},
+                    {"Bucket": "b"})
+    s3.add_response("create_bucket", {}, {"Bucket": "b", "CreateBucketConfiguration": {
+        "Tags": [{"Key": k, "Value": v} for k, v in sorted(MARKERS.items())]}})
+    driver.create(ctx, {"BucketName": "b"}, MARKERS, None)
+    # elsewhere CreateBucket answers BucketAlreadyOwnedByYou itself: no look first
+    ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
+    s3.add_response("create_bucket", {}, {"Bucket": "b", "CreateBucketConfiguration": {
+        "LocationConstraint": "eu-west-3", "Tags": [{"Key": k, "Value": v} for k, v in sorted(MARKERS.items())]}})
+    driver.create(ctx, {"BucketName": "b"}, MARKERS, None)
+
+
 # --------------------------------------------------------------------------- error meaning
 
 
