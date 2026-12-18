@@ -65,31 +65,42 @@ read:
   created_at: $epoch(p.created)
 update:
   # one UpdateProject with the changed properties only; back to no value: the registry
-  # default, else "" (clears) or the API's default logs configuration
+  # default, else "" (clears) or the API's default logs configuration. UpdateProject
+  # replaces source, environment and logsConfig whole: what the served subset does not
+  # name (image pull credentials, a certificate, S3 logs, source auth…) is sent back as
+  # the project has it, so it is never wiped.
   - covers: [Description, ServiceRole, TimeoutInMinutes, QueuedTimeoutInMinutes, SourceVersion, Source, Artifacts,
              Environment, LogsConfig]
     cleared: {Description: "", SourceVersion: "", LogsConfig: {CloudWatchLogs: {Status: ENABLED}}}
     call:
-      op: UpdateProject
-      params:
-        name: $id.Name
-        description: $patch.Description
-        serviceRole: $patch.ServiceRole
-        timeoutInMinutes: $patch.TimeoutInMinutes
-        queuedTimeoutInMinutes: $patch.QueuedTimeoutInMinutes
-        sourceVersion: $patch.SourceVersion
-        source: {type: $patch.Source.Type, location: $patch.Source.Location, buildspec: $patch.Source.BuildSpec,
-                 gitCloneDepth: $patch.Source.GitCloneDepth}
-        artifacts: {type: $patch.Artifacts.Type}
-        environment:
-          type: $patch.Environment.Type
-          image: $patch.Environment.Image
-          computeType: $patch.Environment.ComputeType
-          privilegedMode: $patch.Environment.PrivilegedMode
-          environmentVariables: "$compact(patch.Environment.EnvironmentVariables[].{name: Name, value: Value, type: Type})"
-        logsConfig: {cloudWatchLogs: {status: $patch.LogsConfig.CloudWatchLogs.Status,
-                                      groupName: $patch.LogsConfig.CloudWatchLogs.GroupName,
-                                      streamName: $patch.LogsConfig.CloudWatchLogs.StreamName}}
+      - op: BatchGetProjects
+        params: {names: [$id.Name]}
+        items: projects
+        match: {name: $id.Name}
+        not_found: ResourceNotFoundException
+        as: raw
+        when: "$patch.Source || patch.Environment || patch.LogsConfig"
+      - op: UpdateProject
+        params:
+          name: $id.Name
+          description: $patch.Description
+          serviceRole: $patch.ServiceRole
+          timeoutInMinutes: $patch.TimeoutInMinutes
+          queuedTimeoutInMinutes: $patch.QueuedTimeoutInMinutes
+          sourceVersion: $patch.SourceVersion
+          source: >-
+            $patch.Source && merge(raw.source || `{}`, compact({type: patch.Source.Type, location: patch.Source.Location,
+            buildspec: patch.Source.BuildSpec, gitCloneDepth: patch.Source.GitCloneDepth}))
+          artifacts: {type: $patch.Artifacts.Type}
+          environment: >-
+            $patch.Environment && merge(raw.environment || `{}`, compact({type: patch.Environment.Type,
+            image: patch.Environment.Image, computeType: patch.Environment.ComputeType,
+            privilegedMode: patch.Environment.PrivilegedMode,
+            environmentVariables: patch.Environment.EnvironmentVariables[].{name: Name, value: Value, type: Type}}))
+          logsConfig: >-
+            $patch.LogsConfig && merge(raw.logsConfig || `{}`, {cloudWatchLogs: compact({
+            status: patch.LogsConfig.CloudWatchLogs.Status, groupName: patch.LogsConfig.CloudWatchLogs.GroupName,
+            streamName: patch.LogsConfig.CloudWatchLogs.StreamName})})
 delete: {op: DeleteProject, params: {name: $id.Name}}
 tags:
   replace: {op: UpdateProject, params: {name: $id.Name, tags: "$kv_list(tags, 'key', 'value')"}}

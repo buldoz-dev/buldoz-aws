@@ -39,7 +39,7 @@ from botocore.config import Config
 from buldoz_provider.errors import CloudError
 from buldoz_provider.registry import Registry, TypeSpec
 
-from . import cloudcontrol, generic, tagindex
+from . import cloudcontrol, generic, normalize, tagindex
 from .errors import cloud_error, from_botocore
 from .generic import READ_CONCURRENCY, CloudControlDriver
 from .types import DRIVERS
@@ -110,15 +110,6 @@ class _GuardedPaginator:
             raise
         except Exception as exc:
             raise from_botocore(exc) from exc
-
-
-def _at(value: Any, path: list[Any]) -> Any:
-    """The value at ``path`` inside ``value`` (``None`` when absent)."""
-    for segment in path:
-        if not isinstance(value, dict):
-            return None
-        value = value.get(segment)
-    return value
 
 
 class Clients:
@@ -413,10 +404,16 @@ class AwsCloud:
         return self._cc_progress(ctx, event, "delete", identifier)
 
     def _changes(self, ctx: Ctx, patch: dict[str, Any], current: Found) -> dict[str, Any]:
-        """Keys of ``patch`` whose value differs from the current object (``None``
-        compares as the registry default; tags compare as maps). A create-only
-        change is refused: the planner replaces instead (03 § replace). A nested
-        create-only path (``/Budget/BudgetName``) refuses only when that path changed.
+        """Keys of ``patch`` whose value differs from the current object, compared
+        as the engine's diff compares them (``_same``: registry normalizers and
+        nested defaults; ``None`` is the registry default; tags compare as maps; a
+        nested member the program leaves out is not a change). The engine sends the
+        whole program on every update, so a property AWS spells differently is
+        neither refused nor sent again. A create-only change is refused: the
+        planner replaces instead (03 § replace). A nested create-only path
+        (``/Budget/BudgetName``) refuses only when that path changed. A create-only
+        property whose normalizer the provider cannot apply (a ``cel`` one) is
+        left to the engine's diff: never refused, never sent.
 
         ``None`` for a provider-computed property without a registry default is
         the provider's own value: left alone, never reset. The engine never
@@ -425,22 +422,44 @@ class AwsCloud:
         every update, and the kit passes what it observed as "applied". Resetting
         there sent a needless ``PutKeyPolicy`` with KMS's default policy (12-16
         night: the runner may not change key policies, policies.py)."""
+        spec = ctx.spec
         out = {}
         for key, value in patch.items():
-            if value is None and key in ctx.spec.provider_computed and ctx.spec.meta(key).get("default") is None:
+            meta = spec.meta(key)
+            if value is None and key in spec.provider_computed and meta.get("default") is None:
                 continue
-            want = value if value is not None else ctx.spec.meta(key).get("default")
+            want = value if value is not None else meta.get("default")
             have = current.properties.get(key)
-            if want == have or (want is None and have in (None, [], {})):
+            if self._same(ctx, key, want, have):
                 continue
-            if key == ctx.spec.tag_property and generic.tags_from(want) == generic.tags_from(have):
-                continue
-            for path in ctx.spec.entry.get("create_only") or []:
-                if path and path[0] == key and (len(path) == 1 or _at(want, path[1:]) != _at(have, path[1:])):
+            paths = [p for p in spec.entry.get("create_only") or [] if p and p[0] == key]
+            if paths and not normalize.exact(meta):
+                continue  # the engine's diff (CEL normalizers) planned an update: not a create-only change
+            full = normalize.overlay(want, have)
+            for path in paths:
+                if len(path) == 1 or normalize.values_at(self._normal(ctx, key, full), path[1:]) \
+                        != normalize.values_at(self._normal(ctx, key, have), path[1:]):
                     raise cloud_error("Invalid", "CreateOnly",
-                                      f"{ctx.spec.name}.{'.'.join(map(str, path))} cannot change after create")
+                                      f"{spec.name}.{'.'.join(map(str, path))} cannot change after create")
             out[key] = value
         return out
+
+    @staticmethod
+    def _normal(ctx: Ctx, key: str, value: Any) -> Any:
+        """``value`` of ``key`` as the engine's diff sees it: nested defaults filled, normalized."""
+        norm_ctx = {"partition": ctx.instance.get("partition", "aws"), "account": ctx.instance.get("account", ""),
+                    "region": ctx.instance.get("region", "")}
+        filled = normalize.nested_defaults(key, value, ctx.spec.entry.get("properties") or {})
+        return normalize.normalize_property(filled, ctx.spec.meta(key), norm_ctx)
+
+    def _same(self, ctx: Ctx, key: str, want: Any, have: Any) -> bool:
+        if want == have or (want is None and have in (None, [], {})):
+            return True
+        if key == ctx.spec.tag_property:
+            return generic.tags_from(want) == generic.tags_from(have)
+        if want is None:
+            return False
+        return self._normal(ctx, key, normalize.overlay(want, have)) == self._normal(ctx, key, have)
 
     def op_update(self, instance: dict[str, Any], type: str, identifier: dict[str, Any],  # noqa: A002
                   properties: dict[str, Any], step: str | None = None, etag: str | None = None) -> dict[str, Any]:

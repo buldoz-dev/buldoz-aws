@@ -662,11 +662,26 @@ def test_codebuild_project_update_and_read(aws):
     logs configuration; environment variables read back without the default PLAINTEXT."""
     ctx, driver = ctx_for(aws, "aws:AWS::CodeBuild::Project")
     codebuild = aws.stub("codebuild")
+    # UpdateProject replaces environment and logsConfig whole: what the served subset
+    # does not name is sent back as the project has it (review 12-18, finding 1)
+    codebuild.add_response("batch_get_projects", {"projects": [{
+        "name": "nightly", "environment": {"type": "LINUX_CONTAINER", "image": "old",
+                                           "computeType": "BUILD_GENERAL1_SMALL",
+                                           "imagePullCredentialsType": "SERVICE_ROLE",
+                                           "registryCredential": {"credential": "arn:aws:secretsmanager:x",
+                                                                  "credentialProvider": "SECRETS_MANAGER"}},
+        "logsConfig": {"cloudWatchLogs": {"status": "DISABLED"},
+                       "s3Logs": {"status": "ENABLED", "location": "logs-bucket/nightly"}}}]},
+        {"names": ["nightly"]})
     codebuild.add_response("update_project", {}, {
         "name": "nightly", "description": "", "timeoutInMinutes": 60,
-        "logsConfig": {"cloudWatchLogs": {"status": "ENABLED"}},
+        "logsConfig": {"cloudWatchLogs": {"status": "ENABLED"},
+                       "s3Logs": {"status": "ENABLED", "location": "logs-bucket/nightly"}},
         "environment": {"type": "ARM_CONTAINER", "image": "img", "computeType": "BUILD_GENERAL1_SMALL",
-                        "privilegedMode": False, "environmentVariables": [{"name": "STAGE", "value": "x"}]}})
+                        "privilegedMode": False, "environmentVariables": [{"name": "STAGE", "value": "x"}],
+                        "imagePullCredentialsType": "SERVICE_ROLE",
+                        "registryCredential": {"credential": "arn:aws:secretsmanager:x",
+                                               "credentialProvider": "SECRETS_MANAGER"}}})
     driver.update(ctx, {"Name": "nightly"}, {"Description": None, "TimeoutInMinutes": None, "LogsConfig": None,
                                              "Environment": {"Type": "ARM_CONTAINER", "Image": "img",
                                                              "ComputeType": "BUILD_GENERAL1_SMALL",
@@ -688,6 +703,50 @@ def test_codebuild_project_update_and_read(aws):
                                                               {"Name": "B", "Value": "s", "Type": "SECRETS_MANAGER"}]},
                      "LogsConfig": {"CloudWatchLogs": {"Status": "ENABLED"}},
                      "Tags": [{"Key": "a", "Value": "2"}, {"Key": "z", "Value": "1"}]}
+
+
+def test_schedule_update_keeps_what_the_served_subset_does_not_name(aws):
+    """UpdateSchedule replaces the whole definition: the target's retry policy and
+    dead-letter queue, the dates and the KMS key are sent back as the schedule has
+    them (review 12-18, finding 1)."""
+    ctx, driver = ctx_for(aws, "aws:AWS::Scheduler::Schedule")
+    scheduler = aws.stub("scheduler")
+    start = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
+    target = {"Arn": "arn:aws:lambda:eu-west-3:123456789012:function:f", "RoleArn": "arn:aws:iam::1:role/r"}
+    kept = {"RetryPolicy": {"MaximumEventAgeInSeconds": 3600, "MaximumRetryAttempts": 3},
+            "DeadLetterConfig": {"Arn": "arn:aws:sqs:eu-west-3:123456789012:dlq"}}
+    scheduler.add_response("get_schedule", {"Name": "s", "GroupName": "default", "ScheduleExpression": "rate(1 hour)",
+                                            "FlexibleTimeWindow": {"Mode": "OFF"}, "StartDate": start,
+                                            "KmsKeyArn": "arn:aws:kms:eu-west-3:123456789012:key/k",
+                                            "Target": {**target, **kept, "Input": "old"}},
+                           {"Name": "s", "GroupName": "default"})
+    scheduler.add_response("update_schedule", {"ScheduleArn": "arn:s"}, {
+        "GroupName": "default", "Name": "s", "ScheduleExpression": "rate(2 hours)",
+        "FlexibleTimeWindow": {"Mode": "OFF"}, "Target": {**target, **kept, "Input": "new"}, "StartDate": start,
+        "KmsKeyArn": "arn:aws:kms:eu-west-3:123456789012:key/k"})
+    current = {"Name": "s", "ScheduleExpression": "rate(1 hour)", "FlexibleTimeWindow": {"Mode": "OFF"},
+               "Target": {**target, "RetryPolicy": kept["RetryPolicy"], "Input": "old"}}
+    driver.update(ctx, {"Name": "s"}, {"ScheduleExpression": "rate(2 hours)", "Target": {**target, "Input": "new"}},
+                  Found({"Name": "s"}, current))
+
+
+def test_budget_update_keeps_what_the_served_subset_does_not_name(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::Budgets::Budget")
+    budgets = aws.stub("budgets")
+    account = INSTANCE["account"]
+    period = {"Start": dt.datetime(2026, 1, 1, tzinfo=dt.UTC), "End": dt.datetime(2087, 6, 15, tzinfo=dt.UTC)}
+    budget = {"BudgetName": "b", "BudgetType": "COST", "TimeUnit": "MONTHLY"}
+    costs = {"IncludeTax": False, "IncludeCredit": False}
+    filters = {"Service": ["Amazon Simple Storage Service"]}
+    budgets.add_response("describe_budget", {"Budget": {**budget, "BudgetLimit": {"Amount": "10.0", "Unit": "USD"},
+                                                        "TimePeriod": period, "CostTypes": costs,
+                                                        "CostFilters": filters}},
+                         {"AccountId": account, "BudgetName": "b"})
+    budgets.add_response("update_budget", {}, {"AccountId": account, "NewBudget": {
+        **budget, "BudgetLimit": {"Amount": "20", "Unit": "USD"}, "TimePeriod": period, "CostTypes": costs,
+        "CostFilters": filters}})
+    driver.update(ctx, {"Id": "b"}, {"Budget": {**budget, "BudgetLimit": {"Amount": 20, "Unit": "USD"}}},
+                  Found({"Id": "b"}, {"Budget": {**budget, "BudgetLimit": {"Amount": 10, "Unit": "USD"}}}))
 
 
 def test_codebuild_projects_are_listed_a_page_per_batch(aws):
@@ -757,7 +816,8 @@ def test_ingress_children_and_a_create_answering_two_rules(aws):
         {"SecurityGroupRuleId": "sgr-2", "GroupId": "sg-1", "IsEgress": True, "IpProtocol": "-1"}]},
         {"Filters": [{"Name": "group-id", "Values": ["sg-1"]}]})
     (rule,) = driver.children(ctx, "sg-1")
-    assert rule.properties == {"Id": "sgr-1", "GroupId": "sg-1", "IpProtocol": "-1", "CidrIp": "10.0.0.0/8"}
+    assert rule.properties == {"Id": "sgr-1", "GroupId": "sg-1", "IpProtocol": "-1", "CidrIp": "10.0.0.0/8",
+                               "FromPort": -1, "ToPort": -1}  # as AWS answers them
     ec2.add_response("authorize_security_group_ingress", {"Return": True, "SecurityGroupRules": [
         {"SecurityGroupRuleId": "sgr-3"}, {"SecurityGroupRuleId": "sgr-4"}]}, {
         "GroupId": "sg-1", "IpPermissions": [{"IpProtocol": "tcp", "FromPort": 443, "ToPort": 443,
