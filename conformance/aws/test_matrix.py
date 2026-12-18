@@ -24,11 +24,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 import time
 import uuid
+from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -37,7 +40,9 @@ import pytest
 import adapter
 from buldoz_provider import contract_kit
 from buldoz_provider.contract_kit import Kit, PlainKit, Sample
+from buldoz_provider.extension import ERROR_CLASSES
 from buldoz_provider.gen.buldoz.v1 import extension_pb2 as pb
+from buldoz_provider.gen.tfplugin6 import tfplugin6_pb2 as tf
 
 from . import matrix
 from .conftest import (
@@ -184,6 +189,126 @@ def test_placeholders():
     assert overlay({"a": 1, "b": 2}, {"b": None, "c": 3}) == {"a": 1, "c": 3}
 
 
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+@pytest.mark.offline
+def test_kit_tests_play_the_consistency_pairs_of_what_they_created():
+    """Night of 12-18: a function, project or schedule created by a kit test right
+    after its role need was refused (IAM not propagated); the engine's pairs retry
+    that, the kit tests now too, within the pair's window and for its classes only."""
+    clock = _Clock()
+    pairs = Pairs(clock, clock.sleep)
+    function, project = "aws:AWS::Lambda::Function", "aws:AWS::CodeBuild::Project"
+    assert pairs.window(function, "Invalid") == 0  # no role created by this test
+    pairs.created("aws:AWS::IAM::Role")
+    assert pairs.window(function, "Invalid") == 120 and pairs.window(project, "Invalid") == 60
+    assert pairs.window(function, "Forbidden") == 0 and pairs.window("aws:AWS::SQS::Queue", "Invalid") == 0
+    answers = iter(["Invalid", "Invalid", None])
+    sent: list[float] = []
+
+    def send() -> str | None:
+        sent.append(clock.now)
+        return next(answers)
+
+    assert pairs.retried(function, send, lambda a: a) is None
+    assert sent == [1000.0, 1001.0, 1003.0]  # retried, backing off
+    clock.now += 200  # past the window: the same error is reported at once
+    sent.clear()
+    assert pairs.retried(function, lambda: sent.append(clock.now) or "Invalid", lambda a: a) == "Invalid"
+    assert len(sent) == 1
+    assert _seconds("PT2M") == 120 and _seconds("PT30S") == 30 and _seconds("PT1H") == 3600
+
+
+# =========================================================================== consistency pairs
+
+
+def _seconds(duration: str) -> float:
+    """``PT2M``, ``PT30S``, ``PT1H``: the registry's windows."""
+    match = re.fullmatch(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?", duration or "")
+    if not match:
+        raise ValueError(f"not a PT duration: {duration!r}")
+    hours, minutes, seconds = (float(g or 0) for g in match.groups())
+    return hours * 3600 + minutes * 60 + seconds
+
+
+@cache
+def consistency_pairs(type_name: str) -> tuple[dict[str, Any], ...]:
+    """The type's registry consistency pairs (11, EN-32): ``{after, retry, for}``."""
+    from buldoz_core.registry import Bundle
+
+    properties = Bundle.open(BUNDLE).entry(type_name).get("properties") or {}
+    return tuple(meta["consistency"] for meta in properties.values() if (meta or {}).get("consistency"))
+
+
+_CLASS_NAMES = {value: name for name, value in ERROR_CLASSES.items()}
+
+
+def result_class(result: Any) -> str | None:
+    """The error class (registry spelling) of an extension ``OperationResult``, None when it is no error."""
+    if result.WhichOneof("result") != "error":
+        return None
+    return _CLASS_NAMES.get(getattr(result.error, "class"), "Fatal")
+
+
+def diagnostics_class(applied: Any) -> str | None:
+    """The error class of a plain ``ApplyResourceChange`` (its first error's summary: ``Invalid: <code>``)."""
+    errors = [d for d in applied.diagnostics if d.severity == tf.Diagnostic.ERROR]
+    return errors[0].summary.split(":", 1)[0] if errors else None
+
+
+class Pairs:
+    """The engine's consistency pairs (EN-32) for the objects a kit test creates.
+
+    The engine retries a create failing with a pair's class while the object the
+    pair names (``after``) was created in the same run, within the pair's window:
+    on real AWS a function, project or schedule created right after its role is
+    refused ("The role defined for the function cannot be assumed by Lambda",
+    "CodeBuild is not authorized to perform: sts:AssumeRole on service role",
+    "The execution role you provide must allow AWS EventBridge Scheduler to assume
+    the role": IAM has not propagated the role yet; night of 12-18). A kit test has
+    no engine: it creates the needs itself, so it plays the pairs itself, the same
+    way (the type's pairs, any ``after`` object this test created)."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep):
+        self.clock, self.sleep = clock, sleep
+        self.made: list[tuple[str, float]] = []  # (type, when) of every object this test created
+
+    def created(self, type_name: str) -> None:
+        self.made.append((type_name, self.clock()))
+
+    def window(self, type_name: str, error_class: str | None) -> float:
+        """Seconds a create of ``type_name`` failing with ``error_class`` may still be retried."""
+        left, now = 0.0, self.clock()
+        if not type_name or not error_class:
+            return left
+        for pair in consistency_pairs(type_name):
+            if error_class in pair.get("retry", []):
+                for made, when in self.made:
+                    if made == pair.get("after"):
+                        left = max(left, when + _seconds(pair.get("for", "PT1M")) - now)
+        return left
+
+    def retried(self, type_name: str, send: Callable[[], Any], error_class: Callable[[Any], str | None]) -> Any:
+        """``send()`` again while its answer fails within a pair's window (backing off, 1 s to 8 s)."""
+        delay = 1.0
+        while True:
+            answer = send()
+            left = self.window(type_name, error_class(answer))
+            if left <= 0:
+                return answer
+            self.sleep(min(delay, left))
+            delay = min(delay * 2, 8.0)
+
+
 # =========================================================================== contract kit
 
 
@@ -199,13 +324,16 @@ class Objects:
         self.values: dict[str, dict[str, Any]] = {}
         self.created: list[tuple[str, Any]] = []  # (type, identifier JsonValue | plain state)
         self.plain: list[tuple[Any, str, dict[str, Any]]] = []
+        self.pairs = Pairs()
 
     def track(self, type_name: str, identifier: Any) -> None:
         self.created.append((type_name, identifier))
+        self.pairs.created(type_name)
 
     def _make(self, type_name: str, props: dict[str, Any], address: str) -> dict[str, Any]:
-        result = self.kit.apply(pb.ApplyRequest.CREATE, type_name, desired=props,
-                                tags=self.kit.markers("matrix-needs", address), token=uuid.uuid4().hex)
+        result = self.pairs.retried(type_name, lambda: self.kit.apply(
+            pb.ApplyRequest.CREATE, type_name, desired=props, tags=self.kit.markers("matrix-needs", address),
+            token=uuid.uuid4().hex), result_class)
         if result.WhichOneof("result") == "error":
             raise AssertionError(f"need {address} ({type_name}): {result.error}")
         done = self.kit.settle(type_name, result)
@@ -296,7 +424,10 @@ class RecordingKit(Kit):
 
     def apply(self, op: int, type_name: str, **kwargs: Any):  # type: ignore[override]
         self._op = op
-        return super().apply(op, type_name, **kwargs)
+        if op != pb.ApplyRequest.CREATE:
+            return super().apply(op, type_name, **kwargs)
+        return self._objects.pairs.retried(type_name, lambda: super(RecordingKit, self).apply(op, type_name, **kwargs),
+                                           result_class)
 
     def settle(self, type_name: str, result: Any, max_polls: int = 50):  # type: ignore[override]
         op, self._op = self._op, None
@@ -310,13 +441,18 @@ class RecordingPlainKit(PlainKit):
     def __init__(self, channel: Any, driver: MatrixDriver) -> None:
         super().__init__(channel, driver, encoding="msgpack")
         self._objects = driver.objects
+        self._types = {driver.tf_type(t): t for t in SAMPLES}
 
     def apply(self, tf_type: str, prior: dict | None, plan: Any, config: dict | None) -> Any:
-        applied = super().apply(tf_type, prior, plan, config)
-        if prior is None and config is not None:
-            state = self.value(applied.new_state, "resource", tf_type)
-            if isinstance(state, dict):
-                self._objects.plain.append((self, tf_type, state))
+        if prior is not None or config is None:
+            return super().apply(tf_type, prior, plan, config)
+        type_name = self._types.get(tf_type, "")
+        applied = self._objects.pairs.retried(
+            type_name, lambda: super(RecordingPlainKit, self).apply(tf_type, prior, plan, config), diagnostics_class)
+        state = self.value(applied.new_state, "resource", tf_type)
+        if isinstance(state, dict):
+            self._objects.plain.append((self, tf_type, state))
+            self._objects.pairs.created(type_name)
         return applied
 
 
