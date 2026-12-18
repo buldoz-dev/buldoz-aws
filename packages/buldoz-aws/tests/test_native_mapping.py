@@ -17,6 +17,7 @@ from botocore.stub import Stubber
 
 from buldoz_aws.cloud import _Guarded
 from buldoz_aws.native import MAPPINGS, MappingError, check, load_all, schema
+from buldoz_aws.native import driver as native_driver
 from buldoz_aws.native.driver import MappedDriver
 from buldoz_aws.native.hooks import HOOKS
 from buldoz_aws.provider import BUNDLE
@@ -58,7 +59,10 @@ class Clients:
 
 
 @pytest.fixture
-def aws():
+def aws(monkeypatch):
+    # the Stubber answers in order: listed objects are read one at a time here
+    # (test_listing_reads_concurrently covers READ_CONCURRENCY)
+    monkeypatch.setattr(native_driver, "READ_CONCURRENCY", 1)
     clients = Clients()
     yield clients
     clients.done()
@@ -1473,3 +1477,102 @@ def test_eventually_consistent_types_declare_their_lag_and_pairs():
     for name, prop in (("KMS::Key", "KeyPolicy"), ("IAM::Role", "AssumeRolePolicyDocument")):
         pair = REGISTRY.get(f"aws:AWS::{name}").meta(prop)["consistency"]
         assert pair["after"] == "aws:AWS::IAM::Role" and "Invalid" in pair["retry"], name
+
+
+# --------------------------------------------------------------------------- owner listings (DX audit A5)
+
+OTHER_QUEUE = "https://sqs.eu-west-3.amazonaws.com/123456789012/leftover"
+QUEUE_ARN = "arn:aws:sqs:eu-west-3:123456789012:jobs"
+OWNER = {"buldoz:managed-by": "store", "buldoz:stack": "app"}
+
+
+def test_owner_listing_reads_the_tags_first(aws):
+    """DX audit A5: ``by_owner`` with the client tag filter read every queue of
+    the account in full (~300 leftovers on Floci: 2.7 s of a 4.3 s plan). The
+    tags come first (``list.tag_reads``); only the owner's objects are read in
+    full. A queue whose tags cannot be read is read in full (the read decides)."""
+    ctx, driver = ctx_for(aws, "aws:AWS::SQS::Queue")
+    sqs = aws.stub("sqs")
+    sqs.add_response("list_queues", {"QueueUrls": [OTHER_QUEUE, QUEUE]}, {"MaxResults": 1000})
+    sqs.add_response("list_queue_tags", {"Tags": {"team": "x"}}, {"QueueUrl": OTHER_QUEUE})
+    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
+    sqs.add_response("get_queue_attributes", {"Attributes": {}}, {"QueueUrl": QUEUE, "AttributeNames": ["All"]})
+    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
+    assert [f.identifier for f in driver.list_tagged(ctx, OWNER)] == [{"QueueUrl": QUEUE}]
+
+
+def test_every_tag_read_is_a_read_call_of_the_mapping():
+    good = yaml.safe_load((MAPPINGS / "AWS/SQS/Queue.yaml").read_text())
+    with pytest.raises(MappingError, match="no read call binds it"):
+        check({**good, "list": {**good["list"], "tag_reads": ["tags"]}})
+    clients = {path.relative_to(MAPPINGS).as_posix() for path in FILES
+               if (yaml.safe_load(path.read_text()).get("list") or {}).get("tag_reads")}
+    assert {"AWS/SQS/Queue.yaml", "AWS/S3/Bucket.yaml", "AWS/Lambda/Function.yaml", "AWS/IAM/Role.yaml"} <= clients
+
+
+def _cloud(clients: Clients, mode):
+    from buldoz_aws.cloud import AwsCloud
+
+    cloud = AwsCloud(REGISTRY)
+    cloud.owned_types_mode = mode
+    cloud.clients = lambda instance, credentials=None: clients
+    return cloud
+
+
+def test_owner_listing_through_the_tag_index(aws):
+    """Where the Tagging API's index is trusted for the type (tagindex.py), the
+    owner's queues come from ``GetResources`` on the owner's tags: no ListQueues,
+    no read of another queue. An ARN the index still holds after a delete is skipped."""
+    sqs, tagging = aws.stub("sqs"), aws.stub("resourcegroupstaggingapi")
+    gone_arn = QUEUE_ARN + "-gone"
+    tagging.add_response("get_resources", {"ResourceTagMappingList": [
+        {"ResourceARN": QUEUE_ARN, "Tags": [{"Key": k, "Value": v} for k, v in MARKERS.items()]},
+        {"ResourceARN": gone_arn, "Tags": [{"Key": k, "Value": v} for k, v in OWNER.items()]}]}, {
+        "TagFilters": [{"Key": k, "Values": [v]} for k, v in sorted(OWNER.items())],
+        "ResourceTypeFilters": ["sqs"], "ResourcesPerPage": 100})
+    sqs.add_response("get_queue_url", {"QueueUrl": QUEUE}, {"QueueName": "jobs"})
+    sqs.add_response("get_queue_attributes", {"Attributes": {}}, {"QueueUrl": QUEUE, "AttributeNames": ["All"]})
+    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
+    sqs.add_client_error("get_queue_url", "AWS.SimpleQueueService.NonExistentQueue", http_status_code=400,
+                         expected_params={"QueueName": "jobs-gone"})
+    out = _cloud(aws, frozenset({"sqs"})).op_list(INSTANCE, "aws:AWS::SQS::Queue", {"by_owner": {"tags": OWNER}})
+    assert [item["identifier"] for item in out["items"]] == [{"QueueUrl": QUEUE}]
+
+
+@pytest.mark.parametrize("why", ["off", "denied", "untrusted"])
+def test_owner_listing_lists_without_a_trusted_index(aws, why):
+    """No index (an emulator by default), one not trusted for the namespace, or
+    ``tag:GetResources`` denied: the queues are listed, tags first."""
+    sqs = aws.stub("sqs")
+    mode = {"off": None, "denied": "aws", "untrusted": frozenset({"sns"})}[why]
+    if why == "denied":
+        aws.stub("resourcegroupstaggingapi").add_client_error("get_resources", "AccessDeniedException",
+                                                              http_status_code=400)
+    sqs.add_response("list_queues", {"QueueUrls": [QUEUE]}, {"MaxResults": 1000})
+    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
+    sqs.add_response("get_queue_attributes", {"Attributes": {}}, {"QueueUrl": QUEUE, "AttributeNames": ["All"]})
+    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
+    out = _cloud(aws, mode).op_list(INSTANCE, "aws:AWS::SQS::Queue", {"by_owner": {"tags": OWNER}})
+    assert [item["identifier"] for item in out["items"]] == [{"QueueUrl": QUEUE}]
+
+
+def test_listing_reads_concurrently_in_order_under_the_deadline(monkeypatch):
+    import threading
+    import time
+
+    from buldoz_aws.native.driver import _each, _engine_deadline, call_deadline
+
+    monkeypatch.setattr(native_driver, "READ_CONCURRENCY", 8)
+    seen: list[tuple[str, float | None]] = []
+
+    def read(i: int) -> int:
+        time.sleep(0.05)
+        seen.append((threading.current_thread().name, _engine_deadline()))
+        return i * 10
+
+    start = time.monotonic()
+    with call_deadline(1000.0):
+        assert _each(list(range(16)), read) == [i * 10 for i in range(16)]
+    assert time.monotonic() - start < 0.5  # 16 reads of 50 ms, 8 at a time
+    assert len({name for name, _ in seen}) > 1
+    assert {at for _, at in seen} == {1000.0 - native_driver.DEADLINE_MARGIN}

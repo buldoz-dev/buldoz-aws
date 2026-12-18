@@ -113,6 +113,7 @@ api_calls:
   - sqs:ListQueueTags
   - sqs:GetQueueAttributes
   - sqs:GetQueueUrl  # by_natural_key (buldoz_aws mapping `lookup`): ListQueues lags CreateQueue
+  - tag:GetResources  # by_owner from the tag index where trusted (buldoz_aws mapping `list.owned`)
   read:
   - sqs:GetQueueAttributes
   - sqs:ListQueueTags

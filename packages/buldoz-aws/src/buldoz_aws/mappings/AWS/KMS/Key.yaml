@@ -68,5 +68,6 @@ tags:
 list:  # pending-deletion and AWS-managed keys read as gone and are skipped
   call: {op: ListKeys, items: Keys, page_size: 1000}
   identifier: {KeyId: $item.KeyId}
+  tag_reads: [tags]  # by_owner: the tags first, a full read for the owner's objects only
   # a foreign object a key or resource policy keeps from us: skipped unless its tags say ours
   unreadable: [tags]

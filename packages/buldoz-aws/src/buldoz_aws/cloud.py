@@ -26,6 +26,7 @@ they carry access keys.
 from __future__ import annotations
 
 import base64
+import functools
 import hashlib
 import json
 import os
@@ -55,6 +56,12 @@ if TYPE_CHECKING:
 # (AwsCloud.warm_up): the go-plugin handshake does not wait for them (DX audit A6).
 
 MARKER_PREFIXES = ("buldoz:", "buldoz-")
+
+
+@functools.cache
+def _complete_for(coverage: frozenset[str] | str) -> frozenset[str]:
+    """The types a Tagging API answer is complete for under ``coverage`` (tagindex.py)."""
+    return frozenset(tagindex.load().complete_for(coverage))
 _READ_AFTER_WRITE_TRIES = 6  # eventual consistency right after a create (≈3 s in total)
 _READ_AFTER_UPDATE_TRIES = 8  # an update's read-back still answering the old value (≈10 s in total)
 _ISO_DURATION = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$")
@@ -724,7 +731,9 @@ class AwsCloud:
         if kind == "by_ids":
             found, absent = driver.read_many(ctx, list(value))
         elif kind == "by_owner":
-            found = list(driver.list_tagged(ctx, dict(value["tags"])))
+            tags = dict(value["tags"])
+            arns = self._indexed(ctx, driver, tags)
+            found = list(driver.list_tagged(ctx, tags)) if arns is None else driver.read_owned(ctx, arns, tags)
         elif kind == "by_natural_key":
             found = driver.find_by_natural_key(ctx, [dict(k) for k in value])
         elif kind == "children_of":
@@ -764,6 +773,37 @@ class AwsCloud:
             raise
         return self._cc_progress(ctx, event, lro["op"], lro["identifier"], markers=lro["markers"],
                                  late_tags=lro["late_tags"], attempt=lro["attempt"])
+
+    def _indexed(self, ctx: Ctx, driver: Driver, tags: dict[str, str]) -> list[str] | None:
+        """``by_owner`` from the Tagging API's index (DX audit A5): the ARNs of the
+        type's objects carrying ``tags``, from ``GetResources`` filtered on them and
+        the mapping's resource type, instead of listing every object of the account
+        and reading each. Only where the index is trusted for the type
+        (``tagindex``: ``complete_for`` under ``BULDOZ_AWS_OWNED_TYPES``, the
+        verified types against AWS, none on an emulator unless named) and the
+        mapping says how an ARN becomes an identifier (``list.owned``); None
+        otherwise, or when ``tag:GetResources`` is denied: the type is listed."""
+        resource_type = getattr(driver, "owned_resource_type", lambda: None)()
+        if resource_type is None or self.owned_types_mode is None or not tags:
+            return None
+        if ctx.spec.name not in _complete_for(self.owned_types_mode):
+            return None
+        tagging = ctx.client("resourcegroupstaggingapi")
+        arns: list[str] = []
+        try:
+            for page in tagging.get_paginator("get_resources").paginate(
+                    TagFilters=[{"Key": k, "Values": [v]} for k, v in sorted(tags.items())],
+                    ResourceTypeFilters=[resource_type], ResourcesPerPage=100):
+                for item in page.get("ResourceTagMappingList") or []:
+                    have = {t["Key"]: t["Value"] for t in item.get("Tags") or []}
+                    if "Tags" in item and any(have.get(k) != v for k, v in tags.items()):
+                        continue  # filters are ANDed by AWS; an emulator answering more is filtered here
+                    arns.append(item["ResourceARN"])
+        except CloudError as exc:
+            if exc.error_class == "Forbidden":
+                return None
+            raise
+        return arns
 
     def op_owned_types(self, instance: dict[str, Any], tags: dict[str, str]) -> dict[str, Any]:
         """05 § owned_types (proposal): the types holding objects that carry every

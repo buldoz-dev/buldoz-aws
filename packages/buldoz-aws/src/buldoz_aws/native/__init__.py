@@ -59,6 +59,7 @@ def _walk_calls(doc: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     for calls in (doc.get("tags") or {}).values():
         add(calls)
     add((doc.get("list") or {}).get("call"))
+    add(((doc.get("list") or {}).get("owned") or {}).get("call"))
     add((doc.get("lookup") or {}).get("call"))
     return found
 
@@ -85,9 +86,17 @@ def check(doc: Mapping[str, Any], source: str = "") -> None:
             compile_expr(call["items"])
     for items in _list_items(doc):
         compile_expr(items)
-    for selector in ((doc.get("list") or {}).get("params") or {}):
+    listing = doc.get("list") or {}
+    for selector in (listing.get("params") or {}):
         if selector not in ("by_ids", "by_owner", "children_of"):
             raise MappingError(f"{source}: list.params serves by_ids, by_owner or children_of, not {selector!r}")
+    bound = {call.get("as") for call in (doc.get("read") or {}).get("calls") or []}
+    for key in ("unreadable", "tag_reads"):
+        for name in listing.get(key) or []:
+            if name not in bound:
+                raise MappingError(f"{source}: list.{key} names {name!r}, no read call binds it")
+    if listing.get("tag_reads") and "by_owner" in (listing.get("params") or {}):
+        raise MappingError(f"{source}: list.tag_reads is for the client tag filter, by_owner is served server-side")
     for expression in expressions_in({k: v for k, v in doc.items() if k != "codecs"}):
         try:
             compile_expr(expression)

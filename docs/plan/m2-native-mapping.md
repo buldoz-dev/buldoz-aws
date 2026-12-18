@@ -284,6 +284,26 @@ server: `params.<selector>` are params added to the list call for `by_ids`
 back), `by_owner` (`tags`: EC2 `tag:<key>` filters, `observe.tag_filter:
 server`) and `children_of` (`parent_id`: a group's rules).
 
+The listed objects are read 8 at a time, in order (`READ_CONCURRENCY`, as
+the Cloud Control tier). Two additive keys (format 1) make `by_owner`
+cheaper on the client tag filter (DX audit A5: an account's ~300 leftover
+queues read one by one took 2.7 s of a 4.3 s plan):
+
+- `tag_reads: [t]`: the read calls (by `as`) that yield the tag property run
+  first for every listed object; the full read only for the objects carrying
+  the owner's tags (a tag read that is Forbidden leaves the decision to the
+  full read and `unreadable`). Floci, 326 queues, 2 owned: 0.9 s → 0.3 s.
+- `owned: {resource_type, call?, identifier}`: where the provider trusts the
+  Tagging API's index for the type (`tagindex.complete_for` under
+  `BULDOZ_AWS_OWNED_TYPES`: the verified types against AWS, none on an
+  emulator unless its namespace is named), `by_owner` asks `GetResources` on
+  the owner's tags and `resource_type`, turns each ARN (`arn`) into an
+  identifier through the call(s) (`out`), and reads those objects alone; an
+  ARN the index still holds after a delete (NotFound) or whose object no
+  longer carries the tags is left out; `tag:GetResources` denied falls back
+  to the listing. SQS: `GetQueueUrl` from the ARN's name; Floci, same
+  account: 20 ms.
+
 ### `lookup` (natural key without listing)
 
 ```yaml

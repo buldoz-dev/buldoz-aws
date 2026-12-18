@@ -91,3 +91,4 @@ tags:
 list:
   call: {op: ListFunctions, items: Functions, page_size: 50}
   identifier: {FunctionName: $item.FunctionName}
+  tag_reads: [t]  # by_owner: the tags first, a full read for the owner's objects only

@@ -14,7 +14,8 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from typing import Any
 
@@ -23,7 +24,7 @@ from botocore import xform_name
 from buldoz_provider.errors import CloudError
 
 from ..errors import classify, cloud_error
-from ..types.base import Ctx, Driver, Found, Identifier, Props
+from ..types.base import Ctx, Driver, Found, Identifier, Props, owned_tags
 from . import hooks
 from .expr import Packer, _empty, decode, encode, evaluate, kv_list, search, tag_pairs
 
@@ -51,6 +52,27 @@ def call_deadline(at: float | None) -> Iterator[None]:
 def _engine_deadline() -> float | None:
     at = getattr(_engine, "at", None)
     return None if at is None else at - DEADLINE_MARGIN
+
+
+# Reads of the listed objects in flight per listing (generic.py's READ_CONCURRENCY for
+# Cloud Control): an account's 300 queues read one after the other took 2.7 s of a
+# 4.3 s plan (DX audit A5).
+READ_CONCURRENCY = 8
+
+
+def _each[T, R](items: Sequence[T], fn: Callable[[T], R]) -> list[R]:
+    """``fn`` over ``items``, ``READ_CONCURRENCY`` at a time, results in order; the
+    first failure raises. The workers run under this thread's engine deadline."""
+    if len(items) <= 1 or READ_CONCURRENCY <= 1:
+        return [fn(i) for i in items]
+    at = getattr(_engine, "at", None)
+
+    def run(item: T) -> R:
+        with call_deadline(at):
+            return fn(item)
+
+    with ThreadPoolExecutor(max_workers=min(READ_CONCURRENCY, len(items))) as pool:
+        return list(pool.map(run, items))
 
 
 def _calls(spec: Any) -> list[dict[str, Any]]:
@@ -419,10 +441,57 @@ class MappedDriver(Driver):
 
     def list_tagged(self, ctx: Ctx, tags: dict[str, str]) -> Iterator[Found]:
         params = self._selector("by_owner")
-        if params is None:
+        if params is not None:
+            yield from self._list(ctx, params, tags=dict(tags))  # observe.tag_filter: server
+            return
+        spec = self.doc.get("list") or {}
+        if not spec.get("tag_reads"):
             yield from super().list_tagged(ctx, tags)
             return
-        yield from self._list(ctx, params, tags=dict(tags))  # observe.tag_filter: server
+
+        # observe.tag_filter: client, the tags first (DX audit A5): an account's other
+        # objects cost their tag reads only, not a full read each
+        def carries(scope: dict[str, Any]) -> bool:
+            try:
+                have = self._listed_tags(ctx, spec, scope, spec["tag_reads"])
+            except CloudError as exc:
+                if exc.error_class == "NotFound":
+                    return False  # gone between list and read
+                if exc.error_class == "Forbidden":
+                    return True  # the full read decides (``unreadable``)
+                raise
+            return all(have.get(k) == v for k, v in tags.items())
+
+        for found in self._list(ctx, keep=carries):
+            current = owned_tags(ctx.spec, found.properties)
+            if all(current.get(k) == v for k, v in tags.items()):
+                yield found
+
+    def owned_resource_type(self) -> str | None:
+        """``list.owned.resource_type``: the type can serve ``by_owner`` from the
+        Tagging API's index (``read_owned``); None when it cannot."""
+        return ((self.doc.get("list") or {}).get("owned") or {}).get("resource_type")
+
+    def read_owned(self, ctx: Ctx, arns: list[str], tags: dict[str, str]) -> list[Found]:
+        """``by_owner`` from the ARNs the Tagging API answered for ``tags``
+        (``list.owned``): each ARN to its identifier, then a full read; an object
+        gone, or no longer carrying the tags (the index lags), is left out."""
+        spec = self.doc["list"]["owned"]
+
+        def one(arn: str) -> Found | None:
+            env = self._env(ctx, arn=arn)
+            try:
+                if "call" in spec:
+                    env["out"] = self.run(ctx, spec["call"], env)
+                found = self.read(ctx, evaluate(spec["identifier"], env))
+            except CloudError as exc:
+                if exc.error_class == "NotFound":
+                    return None
+                raise
+            current = owned_tags(ctx.spec, found.properties)
+            return found if all(current.get(k) == v for k, v in tags.items()) else None
+
+        return [f for f in _each(arns, one) if f is not None]
 
     def children(self, ctx: Ctx, parent_id: str) -> Iterator[Found]:
         params = self._selector("children_of")
@@ -431,7 +500,10 @@ class MappedDriver(Driver):
             return
         yield from self._list(ctx, params, parent_id=parent_id)
 
-    def _list(self, ctx: Ctx, params: Mapping[str, Any] | None = None, **values: Any) -> Iterator[Found]:
+    def _list(self, ctx: Ctx, params: Mapping[str, Any] | None = None,
+              keep: Callable[[dict[str, Any]], bool] | None = None, **values: Any) -> Iterator[Found]:
+        """The list call, then a read of each listed object, ``READ_CONCURRENCY`` at a
+        time, in order; ``keep`` (a listed object's scope) skips objects before their read."""
         spec = self.doc["list"]
         env = self._env(ctx, **values)
         call = spec["call"]
@@ -440,24 +512,45 @@ class MappedDriver(Driver):
         result = self.call(ctx, call, env)
         if "items" in spec:  # the items inside the call's result (a batched for_each: "[].out[]")
             result = search(spec["items"], result)
-        for item in result or []:
-            scope = {**env, "item": item}
-            if "where" in spec and not _truthy(evaluate(spec["where"], scope)):
-                continue
+        scopes = [{**env, "item": item} for item in result or []]
+        if "where" in spec:
+            scopes = [s for s in scopes if _truthy(evaluate(spec["where"], s))]
+
+        def one(scope: dict[str, Any]) -> Found | None:
+            if keep is not None and not keep(scope):
+                return None
             try:
                 if "as" in spec:
-                    found = self._found(self._read_env(ctx, None, seed=(spec["as"], item)))
+                    found = self._found(self._read_env(ctx, None, seed=(spec["as"], scope["item"])))
                 else:
                     found = self.read(ctx, evaluate(spec["identifier"], scope))
             except CloudError as exc:
                 if exc.error_class == "NotFound":
-                    continue  # gone between list and read
+                    return None  # gone between list and read
                 if exc.error_class == "Forbidden" and "unreadable" in spec and not self._marked(ctx, spec, scope):
-                    continue  # a foreign object we may not read (a key or resource policy)
+                    return None  # a foreign object we may not read (a key or resource policy)
                 raise
             if "created_at" in spec:
                 found.created_at = evaluate(spec["created_at"], scope)
-            yield found
+            return found
+
+        for found in _each(scopes, one):
+            if found is not None:
+                yield found
+
+    def _listed_tags(self, ctx: Ctx, spec: Mapping[str, Any], scope: dict[str, Any], calls: list[str]) -> dict[str, str]:
+        """A listed object's tags, through the read calls ``calls`` alone."""
+        if "as" in spec:
+            env = {**scope, spec["as"]: scope["item"]}
+            env["id"] = evaluate(self.doc["read"]["identifier"], env)
+        else:
+            env = self._env(ctx, id=evaluate(spec["identifier"], scope))
+        self._lets(env)
+        wanted = set(calls)
+        for call in self.doc["read"]["calls"]:
+            if call.get("as") in wanted:
+                env[call["as"]] = self.call(ctx, call, env)
+        return tag_pairs(evaluate(self.doc["read"]["properties"].get(ctx.spec.tag_property or ""), env))
 
     def _marked(self, ctx: Ctx, spec: Mapping[str, Any], scope: dict[str, Any]) -> bool:
         """Might a listed object whose full read is Forbidden be ours? Read through
@@ -466,24 +559,14 @@ class MappedDriver(Driver):
         fails as before): skipping them would hide every object of the type from
         an owner search when the caller lacks a permission, and the engine would
         create them again."""
-        if "as" in spec:
-            env = {**scope, spec["as"]: scope["item"]}
-            env["id"] = evaluate(self.doc["read"]["identifier"], env)
-        else:
-            env = self._env(ctx, id=evaluate(spec["identifier"], scope))
-        self._lets(env)
-        wanted = set(spec["unreadable"])
         try:
-            for call in self.doc["read"]["calls"]:
-                if call.get("as") in wanted:
-                    env[call["as"]] = self.call(ctx, call, env)
+            tags = self._listed_tags(ctx, spec, scope, spec["unreadable"])
         except CloudError as exc:
             if exc.error_class == "NotFound":
                 return False  # gone meanwhile
             if exc.error_class == "Forbidden":
                 return True
             raise
-        tags = tag_pairs(evaluate(self.doc["read"]["properties"].get(ctx.spec.tag_property or ""), env))
         return any(k.startswith((OWNER_PREFIX, "buldoz-")) for k in tags)
 
 

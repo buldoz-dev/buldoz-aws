@@ -44,8 +44,15 @@ tags:
 list:  # no bulk describe: list the URLs, read each (tag_filter: client)
   call: {op: ListQueues, items: QueueUrls, page_size: 1000}
   identifier: {QueueUrl: $item}
+  tag_reads: [t]  # by_owner: the tags first, a full read for the owner's objects only
   # a foreign object a key or resource policy keeps from us: skipped unless its tags say ours
   unreadable: [t]
+  # by_owner from the Tagging API's index where it is trusted (cloud.py _indexed): the tagged
+  # queues only, not every queue of the account read one by one (DX audit A5)
+  owned:
+    resource_type: sqs
+    call: {op: GetQueueUrl, params: {QueueName: "$last_segment(arn, ':')"}}
+    identifier: {QueueUrl: $out.QueueUrl}
 lookup:  # by_natural_key by name: ListQueues lags CreateQueue by up to a minute, GetQueueUrl does not
   # (M4 nights of 12-16 and 12-17: a rebuild right after the create missed the queue)
   call: {op: GetQueueUrl, params: {QueueName: $key.QueueName}}

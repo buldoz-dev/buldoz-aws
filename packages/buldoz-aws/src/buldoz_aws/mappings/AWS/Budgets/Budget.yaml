@@ -72,3 +72,4 @@ tags:
 list:
   call: {op: DescribeBudgets, params: {AccountId: $instance.account}, items: Budgets}
   as: b
+  tag_reads: [tags]  # by_owner: the tags first, a full read for the owner's objects only

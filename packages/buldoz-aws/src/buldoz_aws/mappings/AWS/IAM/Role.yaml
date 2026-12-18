@@ -54,3 +54,4 @@ list:
   call: {op: ListRoles, items: Roles}
   where: "$!starts_with(item.Path || '/', '/aws-service-role/')"  # service-linked roles belong to AWS
   identifier: {RoleName: $item.RoleName}
+  tag_reads: [tags]  # by_owner: the tags first, a full read for the owner's objects only
