@@ -247,6 +247,16 @@ class AwsDriver:
     def __init__(self) -> None:
         self.suffix = uuid.uuid4().hex[:6]
 
+    @staticmethod
+    def missing_identifier(type_name: str, identifier: dict) -> dict:
+        """An identifier of the same shape that names no object (contract kit hook, used
+        once buldoz-python's kit calls it): an ARN stays an ARN (SNS rejects anything
+        else as InvalidParameter) and a name keeps the test prefix (the nightly runner
+        may only read names carrying it; anything else is AccessDenied). Night of 12-18."""
+        tag = "-kitmissing" + uuid.uuid4().hex[:6]
+        return {k: (v + tag if isinstance(v, str) and (v.startswith("arn:") or NAME_PREFIX in v)
+                    else f"{NAME_PREFIX}kit-missing{tag}") for k, v in identifier.items()}
+
     def samples(self) -> dict[str, Sample]:
         # Floci keeps its state across tests and runs (like a real account): every name
         # carries a suffix unique to this driver (one per test), or a fixed sample name
