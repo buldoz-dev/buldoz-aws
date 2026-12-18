@@ -946,28 +946,31 @@ def test_codebuild_privileged_mode_reads_false_as_unset(aws, answered, read):
 
 
 def test_schedule_update_keeps_what_the_served_subset_does_not_name(aws):
-    """UpdateSchedule replaces the whole definition: the target's retry policy and
-    dead-letter queue, the dates and the KMS key are sent back as the schedule has
-    them (review 12-18, finding 1)."""
+    """UpdateSchedule replaces the whole definition: the target's dead-letter queue,
+    the dates and the KMS key are sent back as the schedule has them (review 12-18,
+    finding 1). The retry policy is served, so the program's alone: kept when the
+    program names it, not sent back when it leaves it out (mapping-format O-20)."""
     ctx, driver = ctx_for(aws, "aws:AWS::Scheduler::Schedule")
     scheduler = aws.stub("scheduler")
     start = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
     target = {"Arn": "arn:aws:lambda:eu-west-3:123456789012:function:f", "RoleArn": "arn:aws:iam::1:role/r"}
-    kept = {"RetryPolicy": {"MaximumEventAgeInSeconds": 3600, "MaximumRetryAttempts": 3},
-            "DeadLetterConfig": {"Arn": "arn:aws:sqs:eu-west-3:123456789012:dlq"}}
-    scheduler.add_response("get_schedule", {"Name": "s", "GroupName": "default", "ScheduleExpression": "rate(1 hour)",
-                                            "FlexibleTimeWindow": {"Mode": "OFF"}, "StartDate": start,
-                                            "KmsKeyArn": "arn:aws:kms:eu-west-3:123456789012:key/k",
-                                            "Target": {**target, **kept, "Input": "old"}},
-                           {"Name": "s", "GroupName": "default"})
-    scheduler.add_response("update_schedule", {"ScheduleArn": "arn:s"}, {
-        "GroupName": "default", "Name": "s", "ScheduleExpression": "rate(2 hours)",
-        "FlexibleTimeWindow": {"Mode": "OFF"}, "Target": {**target, **kept, "Input": "new"}, "StartDate": start,
-        "KmsKeyArn": "arn:aws:kms:eu-west-3:123456789012:key/k"})
-    current = {"Name": "s", "ScheduleExpression": "rate(1 hour)", "FlexibleTimeWindow": {"Mode": "OFF"},
-               "Target": {**target, "RetryPolicy": kept["RetryPolicy"], "Input": "old"}}
-    driver.update(ctx, {"Name": "s"}, {"ScheduleExpression": "rate(2 hours)", "Target": {**target, "Input": "new"}},
-                  Found({"Name": "s"}, current))
+    retry = {"RetryPolicy": {"MaximumEventAgeInSeconds": 3600, "MaximumRetryAttempts": 3}}
+    kept = {"DeadLetterConfig": {"Arn": "arn:aws:sqs:eu-west-3:123456789012:dlq"}}
+    for wanted in ({**target, **retry, "Input": "new"}, {**target, "Input": "new"}):
+        scheduler.add_response("get_schedule", {"Name": "s", "GroupName": "default",
+                                                "ScheduleExpression": "rate(1 hour)",
+                                                "FlexibleTimeWindow": {"Mode": "OFF"}, "StartDate": start,
+                                                "KmsKeyArn": "arn:aws:kms:eu-west-3:123456789012:key/k",
+                                                "Target": {**target, **retry, **kept, "Input": "old"}},
+                               {"Name": "s", "GroupName": "default"})
+        scheduler.add_response("update_schedule", {"ScheduleArn": "arn:s"}, {
+            "GroupName": "default", "Name": "s", "ScheduleExpression": "rate(2 hours)",
+            "FlexibleTimeWindow": {"Mode": "OFF"}, "Target": {**wanted, **kept}, "StartDate": start,
+            "KmsKeyArn": "arn:aws:kms:eu-west-3:123456789012:key/k"})
+        current = {"Name": "s", "ScheduleExpression": "rate(1 hour)", "FlexibleTimeWindow": {"Mode": "OFF"},
+                   "Target": {**target, **retry, "Input": "old"}}
+        driver.update(ctx, {"Name": "s"}, {"ScheduleExpression": "rate(2 hours)", "Target": wanted},
+                      Found({"Name": "s"}, current))
 
 
 def test_budget_update_keeps_what_the_served_subset_does_not_name(aws):

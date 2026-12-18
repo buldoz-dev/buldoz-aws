@@ -1,0 +1,265 @@
+{
+  "format": 1,
+  "description": "Members the program removed are not kept from the project (O-20): privilegedMode back to its default false, only the listed variable, the source's location and clone depth dropped; what the subset does not serve (image pull credentials, insecureSsl) is still sent back",
+  "covers": [
+    "fn.merge",
+    "fn.compact"
+  ],
+  "mapping": {
+    "path": "AWS/CodeBuild/Project.yaml",
+    "type": "aws:AWS::CodeBuild::Project",
+    "sha256": "a603c6d8ce0222f2e05002b39bff23cf8c2f8e65e00d84cd19664c56a478d274"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "QueuedTimeoutInMinutes": 480,
+      "TimeoutInMinutes": 60
+    },
+    "create_only": [
+      "Name"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Name": "build"
+    },
+    "patch": {
+      "Source": {
+        "Type": "NO_SOURCE",
+        "BuildSpec": "version: 0.2\n"
+      },
+      "Environment": {
+        "Type": "LINUX_CONTAINER",
+        "Image": "aws/codebuild/standard:7.0",
+        "ComputeType": "BUILD_GENERAL1_SMALL",
+        "EnvironmentVariables": [
+          {
+            "Name": "MODE",
+            "Value": "prod"
+          }
+        ]
+      }
+    },
+    "current": {
+      "Name": "build",
+      "Source": {
+        "Type": "GITHUB",
+        "Location": "https://github.com/o/r",
+        "GitCloneDepth": 1,
+        "BuildSpec": "version: 0.2\n"
+      },
+      "Environment": {
+        "Type": "LINUX_CONTAINER",
+        "Image": "aws/codebuild/standard:7.0",
+        "ComputeType": "BUILD_GENERAL1_SMALL",
+        "EnvironmentVariables": [
+          {
+            "Name": "MODE",
+            "Value": "prod"
+          },
+          {
+            "Name": "OLD",
+            "Value": "1"
+          }
+        ],
+        "PrivilegedMode": true
+      }
+    }
+  },
+  "calls": [
+    {
+      "service": "codebuild",
+      "op": "BatchGetProjects",
+      "params": {
+        "names": [
+          "build"
+        ]
+      },
+      "response": {
+        "output": {
+          "projects": [
+            {
+              "name": "build",
+              "arn": "arn:aws:codebuild:eu-west-3:123456789012:project/build",
+              "description": "builds",
+              "source": {
+                "type": "GITHUB",
+                "location": "https://github.com/o/r",
+                "gitCloneDepth": 1,
+                "buildspec": "version: 0.2\n",
+                "insecureSsl": false
+              },
+              "artifacts": {
+                "type": "NO_ARTIFACTS"
+              },
+              "environment": {
+                "type": "LINUX_CONTAINER",
+                "image": "aws/codebuild/standard:7.0",
+                "computeType": "BUILD_GENERAL1_SMALL",
+                "privilegedMode": true,
+                "imagePullCredentialsType": "CODEBUILD",
+                "environmentVariables": [
+                  {
+                    "name": "MODE",
+                    "value": "prod",
+                    "type": "PLAINTEXT"
+                  },
+                  {
+                    "name": "OLD",
+                    "value": "1",
+                    "type": "PLAINTEXT"
+                  }
+                ]
+              },
+              "serviceRole": "arn:aws:iam::123456789012:role/worker",
+              "timeoutInMinutes": 60,
+              "queuedTimeoutInMinutes": 480,
+              "tags": [
+                {
+                  "key": "buldoz:address",
+                  "value": "jobs"
+                },
+                {
+                  "key": "buldoz:managed-by",
+                  "value": "store"
+                },
+                {
+                  "key": "buldoz:stack",
+                  "value": "app"
+                },
+                {
+                  "key": "team",
+                  "value": "platform"
+                }
+              ],
+              "created": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              },
+              "lastModified": {
+                "$timestamp": "2026-02-03T04:05:06.789Z"
+              },
+              "logsConfig": {
+                "cloudWatchLogs": {
+                  "status": "ENABLED"
+                },
+                "s3Logs": {
+                  "status": "DISABLED"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "codebuild",
+      "op": "UpdateProject",
+      "params": {
+        "name": "build",
+        "source": {
+          "type": "NO_SOURCE",
+          "buildspec": "version: 0.2\n",
+          "insecureSsl": false
+        },
+        "environment": {
+          "type": "LINUX_CONTAINER",
+          "image": "aws/codebuild/standard:7.0",
+          "computeType": "BUILD_GENERAL1_SMALL",
+          "privilegedMode": false,
+          "imagePullCredentialsType": "CODEBUILD",
+          "environmentVariables": [
+            {
+              "name": "MODE",
+              "value": "prod"
+            }
+          ]
+        }
+      },
+      "response": {
+        "output": {
+          "project": {
+            "name": "build",
+            "arn": "arn:aws:codebuild:eu-west-3:123456789012:project/build",
+            "description": "builds",
+            "source": {
+              "type": "NO_SOURCE",
+              "buildspec": "version: 0.2\n",
+              "insecureSsl": false
+            },
+            "artifacts": {
+              "type": "NO_ARTIFACTS"
+            },
+            "environment": {
+              "type": "LINUX_CONTAINER",
+              "image": "aws/codebuild/standard:7.0",
+              "computeType": "BUILD_GENERAL1_SMALL",
+              "privilegedMode": false,
+              "imagePullCredentialsType": "CODEBUILD",
+              "environmentVariables": [
+                {
+                  "name": "MODE",
+                  "value": "prod",
+                  "type": "PLAINTEXT"
+                },
+                {
+                  "name": "TOKEN",
+                  "value": "/app/token",
+                  "type": "PARAMETER_STORE"
+                }
+              ]
+            },
+            "serviceRole": "arn:aws:iam::123456789012:role/worker",
+            "timeoutInMinutes": 60,
+            "queuedTimeoutInMinutes": 480,
+            "tags": [
+              {
+                "key": "buldoz:address",
+                "value": "jobs"
+              },
+              {
+                "key": "buldoz:managed-by",
+                "value": "store"
+              },
+              {
+                "key": "buldoz:stack",
+                "value": "app"
+              },
+              {
+                "key": "team",
+                "value": "platform"
+              }
+            ],
+            "created": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            },
+            "lastModified": {
+              "$timestamp": "2026-02-03T04:05:06.789Z"
+            },
+            "logsConfig": {
+              "cloudWatchLogs": {
+                "status": "ENABLED"
+              },
+              "s3Logs": {
+                "status": "DISABLED"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

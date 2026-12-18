@@ -10,7 +10,7 @@
   "mapping": {
     "path": "AWS/CodeBuild/Project.yaml",
     "type": "aws:AWS::CodeBuild::Project",
-    "sha256": "4bf0b66736464be6bcb40b0f4a1415e55956f45004dd4d06c1002ac333b05970"
+    "sha256": "a603c6d8ce0222f2e05002b39bff23cf8c2f8e65e00d84cd19664c56a478d274"
   },
   "registry": {
     "tag_property": "Tags",
