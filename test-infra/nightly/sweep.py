@@ -118,7 +118,9 @@ url = "sqlite:.buldoz/state.db"
 aws = {{ path = "{bundle}" }}
 
 [providers]
-aws = {{ command = ["python", "-m", "buldoz_aws.provider"] }}
+# pass_env: a `command` provider gets only what it is given (engine 13 § Provider
+# environment); AWS_* carries CodeBuild's container credentials and the region
+aws = {{ command = ["python", "-m", "buldoz_aws.provider"], pass_env = ["AWS_*"] }}
 '''
 
 
