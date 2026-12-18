@@ -207,3 +207,43 @@ def test_build_cli_writes_the_tracked_files_only_when_asked(monkeypatch, tmp_pat
             aws_build.main(wrong)
         assert raised.value.code == 2
     assert len(calls) == 2
+
+
+def _bundle_with_root(directory, root: str):
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "manifest.json").write_text(json.dumps({"root": root}))
+    return directory
+
+
+def test_a_stale_bundle_is_refused(monkeypatch, tmp_path, capsys):
+    """DX audit A3: a checkout's bundle built before a registry change (the Lambda
+    Function autoname missing) served programs until they failed at apply. The
+    provider refuses to start on a bundle whose root is not the one the report
+    records, and ``build --verify`` refuses a wheel shipping one."""
+    import zipfile
+
+    from buldoz_aws import provider
+    from buldoz_aws.registry import WHEEL_MANIFEST, bundle_root, recorded_root, stale
+    from buldoz_aws.registry import build as aws_build
+
+    want = recorded_root()
+    assert want == aws_build.expected_root()
+    assert stale(BUNDLE) is None  # the session's bundle (conftest.py)
+    old = _bundle_with_root(tmp_path / "old", "sha256:" + "0" * 64)
+    assert "is stale" in stale(old) and want in stale(old)
+    assert "no registry bundle" in stale(tmp_path / "missing")
+    assert stale(old, report=tmp_path / "no-report.json") is None  # an installed wheel: nothing to compare with
+
+    monkeypatch.delenv(provider.REGISTRY_ENV, raising=False)
+    monkeypatch.setattr(provider, "BUNDLE", old)
+    assert provider.main() == 1
+    assert "buldoz-aws: the registry bundle in" in capsys.readouterr().err
+
+    for name, root, code in (("good", want, 0), ("stale", "sha256:" + "1" * 64, 1)):
+        wheel = tmp_path / f"buldoz_aws-{name}-py3-none-any.whl"
+        with zipfile.ZipFile(wheel, "w") as archive:
+            archive.writestr(WHEEL_MANIFEST, json.dumps({"root": root}))
+        assert bundle_root(wheel) == root
+        assert aws_build.main(["--verify", str(wheel)]) == code
+    assert aws_build.main(["--verify", str(_bundle_with_root(tmp_path / "fresh", want))]) == 0
+    assert "is stale" in capsys.readouterr().err

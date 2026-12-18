@@ -61,7 +61,10 @@ uv run python -m buldoz_aws.registry.build --check          # does a clean build
 
 The registry bundle (`src/buldoz_aws/bundle`, ~30 MB) is built, not checked
 in: the test session builds it when it is missing or stale (`conftest.py`),
-and a wheel build needs it built first. A change to the registry sources, the
+and a wheel build needs it built first. A stale bundle cannot run or ship: the
+provider refuses to start from a checkout whose bundle is not the build the
+report records (rebuild it), and CI checks that the wheel carries that build
+(`--verify`). A change to the registry sources, the
 importer or the build tool that moves the bundle's root fails the tests until
 `registry/aws/generated-report.json` is regenerated and its diff reviewed.
 

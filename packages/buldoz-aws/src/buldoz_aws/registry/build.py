@@ -3,6 +3,7 @@
     uv run python -m buldoz_aws.registry.build                  # writes src/buldoz_aws/bundle
     uv run python -m buldoz_aws.registry.build --write-report   # … and the tracked report + tag index table
     uv run python -m buldoz_aws.registry.build --check          # rebuilds in a temp dir, compares with the report
+    uv run python -m buldoz_aws.registry.build --verify dist/buldoz_aws-*.whl   # the wheel ships the recorded build
     uv run python -m buldoz_aws.registry.build --help
 
 Layers, in order (11 § Layers):
@@ -47,14 +48,13 @@ from buldoz_registry.build import BuildResult, cfn_layer, load_layer
 from buldoz_registry.build import build as build_layers
 
 from .. import tagindex
+from . import REPO, REPORT, bundle_root, stale
 
 HERE = Path(__file__).resolve().parent
 BUNDLE = HERE.parent / "bundle"
-REPO = HERE.parents[4]  # packages/buldoz-aws/src/buldoz_aws/registry → repository root
 UPSTREAM = REPO / "registry" / "upstream" / "cloudformation"
 ARCHIVE = REPO / "registry" / "upstream" / "cloudformation-archive" / "CloudformationSchema.zip"
 CURATED = REPO / "registry" / "aws" / "curated"
-REPORT = REPO / "registry" / "aws" / "generated-report.json"
 VERSION = "2026.12.2"
 
 
@@ -167,6 +167,9 @@ def _parser() -> argparse.ArgumentParser:
                            "table (exit 1 when they differ); writes nothing")
     mode.add_argument("--write-report", action="store_true",
                       help="also write the report and the tag index table")
+    mode.add_argument("--verify", type=Path, metavar="PATH",
+                      help="check that a bundle directory or a wheel holds the build the report records "
+                           "(exit 1 when not: a stale bundle must not ship); builds nothing")
     parser.add_argument("--out", type=Path, default=BUNDLE, metavar="DIR",
                         help="bundle directory, replaced (default: src/buldoz_aws/bundle)")
     return parser
@@ -193,10 +196,17 @@ def check() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
+    if (args.check or args.verify) and args.out != BUNDLE:
+        parser.error("--check and --verify write no bundle: no --out")
     if args.check:
-        if args.out != BUNDLE:
-            parser.error("--check builds in a temporary directory: no --out")
         return check()
+    if args.verify:
+        why = stale(args.verify)
+        if why:
+            print(why, file=sys.stderr)
+            return 1
+        print(bundle_root(args.verify))
+        return 0
     if args.write_report:
         print(build(args.out))
         return 0

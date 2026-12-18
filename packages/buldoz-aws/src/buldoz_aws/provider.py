@@ -42,6 +42,7 @@ from buldoz_provider.tags import tag_map
 
 from .cloud import MAX_INFLIGHT, AwsCloud, identifier_from_pid, pid_for
 from .native.driver import call_deadline
+from .registry import stale as registry_stale
 from .types import DRIVERS
 from .types.base import Ctx
 
@@ -340,6 +341,13 @@ def _set_members(value: Any) -> Any:
 
 def main() -> int:
     bundle = Path(os.environ.get(REGISTRY_ENV) or BUNDLE)
+    if not os.environ.get(REGISTRY_ENV):
+        # a checkout's bundle must be the build its report records (registry/__init__.py);
+        # a bundle named by BULDOZ_AWS_REGISTRY is taken as it is
+        why = registry_stale(bundle)
+        if why:
+            print(f"buldoz-aws: {why}", file=sys.stderr)
+            return 1
     registry = Registry(bundle)
     index = json.loads((bundle / "index.json").read_text("utf-8"))
     index = index.get("types", index)
