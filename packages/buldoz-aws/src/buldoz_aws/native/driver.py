@@ -620,12 +620,18 @@ class MappedDriver(Driver):
 
         if "add" in entry or "remove" in entry:
             (key,) = entry["covers"]
-            want = {_key(v): v for v in props.get(key) or []}
-            have = {_key(v): v for v in current.get(key) or []}
+
+            def keyed(items: Any) -> dict[Any, Any]:
+                if "key" not in entry:
+                    return {_key(v): v for v in items or []}
+                return {_key(evaluate(entry["key"], {**env, "item": v})): v for v in items or []}
+
+            want, have = keyed(props.get(key)), keyed(current.get(key))
             for k in sorted(set(have) - set(want)):
                 self.run(ctx, entry.get("remove"), {**env, "item": have[k]})
-            for k in sorted(set(want) - set(have)):
-                self.run(ctx, entry.get("add"), {**env, "item": want[k]})
+            for k in sorted(want):  # new, or (keyed) changed: `add` upserts
+                if k not in have or _key(want[k]) != _key(have[k]):
+                    self.run(ctx, entry.get("add"), {**env, "item": want[k]})
             return
         if entry.get("per_property"):
             for key in changes:

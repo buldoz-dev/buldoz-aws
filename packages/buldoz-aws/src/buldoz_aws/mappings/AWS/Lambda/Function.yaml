@@ -31,6 +31,7 @@ create:
       Timeout: $props.Timeout
       Description: $props.Description
       Environment: $props.Environment
+      VpcConfig: $props.VpcConfig
       Architectures: $props.Architectures
       Tags: $tags
     wait:
@@ -55,20 +56,24 @@ read:
     Timeout: $f.Configuration.Timeout
     Description: $nonempty(f.Configuration.Description)
     Environment: {Variables: $nonempty(f.Configuration.Environment.Variables)}  # no variables = no environment
+    # no subnets = no VPC (Lambda answers empty lists, or nothing, for a function outside one)
+    VpcConfig: {SubnetIds: $nonempty(f.Configuration.VpcConfig.SubnetIds),
+                SecurityGroupIds: $nonempty(f.Configuration.VpcConfig.SecurityGroupIds),
+                Ipv6AllowedForDualStack: "$f.Configuration.VpcConfig.SubnetIds[0] && f.Configuration.VpcConfig.Ipv6AllowedForDualStack"}
     Architectures: $f.Configuration.Architectures
     ReservedConcurrentExecutions: $f.Concurrency.ReservedConcurrentExecutions
     CodeSha256: $f.Configuration.CodeSha256
     Tags: $tag_list(t.Tags)
 update:  # configuration, then code: two calls, each waited for
-  - covers: [Role, Runtime, Handler, MemorySize, Timeout, Description, Environment]
+  - covers: [Role, Runtime, Handler, MemorySize, Timeout, Description, Environment, VpcConfig]
     call:
       op: UpdateFunctionConfiguration
       params: {FunctionName: $id.FunctionName, Role: $patch.Role, Runtime: $patch.Runtime, Handler: $patch.Handler,
                MemorySize: $patch.MemorySize, Timeout: $patch.Timeout, Description: $patch.Description,
-               Environment: $patch.Environment}
+               Environment: $patch.Environment, VpcConfig: $patch.VpcConfig}
       retry: *busy
       wait: *settled
-    cleared: {Description: "", Environment: {Variables: {}}}
+    cleared: {Description: "", Environment: {Variables: {}}, VpcConfig: {SubnetIds: [], SecurityGroupIds: []}}
   - covers: [Code, Architectures]
     call:
       op: UpdateFunctionCode

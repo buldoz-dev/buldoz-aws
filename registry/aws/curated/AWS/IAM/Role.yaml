@@ -1,6 +1,6 @@
 # Curated overlay for aws:AWS::IAM::Role on the generated CloudFormation layer (11 § Overlay files).
 type: aws:AWS::IAM::Role
-description: 'M2 slice: inline Policies and ManagedPolicyArns are not served yet (docs/plan/m2-aws.md).'
+description: 'Native mapping (mappings/AWS/IAM/Role.yaml): trust policy, description, session duration, path, permissions boundary, managed policy attachments (ManagedPolicyArns), inline policies (Policies) and tags.'
 schema:
   type: object
   additionalProperties: false
@@ -19,6 +19,19 @@ schema:
         Value:
           type: string
           maxLength: 256
+    Policy:
+      type: object
+      required:
+      - PolicyName
+      - PolicyDocument
+      additionalProperties: false
+      properties:
+        PolicyName:
+          type: string
+          minLength: 1
+          maxLength: 128
+        PolicyDocument:
+          type: object
   required:
   - AssumeRolePolicyDocument
   properties:
@@ -38,6 +51,15 @@ schema:
       type: string
     PermissionsBoundary:
       type: string
+    ManagedPolicyArns:
+      type: array
+      uniqueItems: true
+      items:
+        type: string
+    Policies:
+      type: array
+      items:
+        $ref: '#/definitions/Policy'
     Tags:
       type: array
       uniqueItems: true
@@ -84,22 +106,38 @@ api_calls:
   - iam:ListRoles
   - iam:GetRole
   - iam:ListRoleTags
+  - iam:ListAttachedRolePolicies
+  - iam:ListRolePolicies
+  - iam:GetRolePolicy
   read:
   - iam:GetRole
   - iam:ListRoleTags
+  - iam:ListAttachedRolePolicies
+  - iam:ListRolePolicies
+  - iam:GetRolePolicy
   create:
   - iam:CreateRole
   - iam:TagRole
+  - iam:AttachRolePolicy
+  - iam:PutRolePolicy
   update:tags:
   - iam:TagRole
   - iam:UntagRole
   delete:
+  - iam:ListAttachedRolePolicies
+  - iam:DetachRolePolicy
+  - iam:ListRolePolicies
+  - iam:DeleteRolePolicy
   - iam:DeleteRole
   update:attributes:
   - iam:UpdateAssumeRolePolicy
   - iam:UpdateRole
   - iam:PutRolePermissionsBoundary
   - iam:DeleteRolePermissionsBoundary
+  - iam:AttachRolePolicy
+  - iam:DetachRolePolicy
+  - iam:PutRolePolicy
+  - iam:DeleteRolePolicy
 timeouts:
   create: PT2M
   update: PT2M
@@ -133,6 +171,27 @@ properties:
   /RoleId:
     classic_aliases: [unique_id]
     provider_computed: true
+  /ManagedPolicyArns:  # computed too (Terraform: Optional+Computed): read back [] when none
+    provider_computed: true
+    normalize:
+    - set@1
+    # a customer-managed policy created in the same run: AttachRolePolicy answers
+    # NoSuchEntity until IAM propagates it
+    consistency:
+      after: aws:AWS::IAM::ManagedPolicy
+      retry:
+      - NotFound
+      for: PT1M
+  /Policies:
+    classic_aliases: [inline_policy, inline_policies]
+    provider_computed: true
+    normalize:
+    - set@1
+    set_key:
+    - PolicyName
+  /Policies/*/PolicyDocument:
+    normalize:
+    - iam_policy@1
 overrides:
   description:
     base: sha256:b5e25cb84e68e85a22639cac761598c48355d6751b3ab2a3b4bba9e6468b63b0

@@ -1576,3 +1576,87 @@ def test_listing_reads_concurrently_in_order_under_the_deadline(monkeypatch):
     assert time.monotonic() - start < 0.5  # 16 reads of 50 ms, 8 at a time
     assert len({name for name, _ in seen}) > 1
     assert {at for _, at in seen} == {1000.0 - native_driver.DEADLINE_MARGIN}
+
+
+# --------------------------------------------------------------------------- served since the DX audit (A4)
+
+POLICY_DOC = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "sqs:*", "Resource": "*"}]}
+
+
+def test_role_attachments_and_inline_policies_are_diffed(aws):
+    """Role ``ManagedPolicyArns``: detach the ARNs gone, attach the new ones.
+    ``Policies`` (keyed by name, ``key``): delete the names gone, put the new
+    and the changed ones, with no removal in between (PutRolePolicy replaces)."""
+    ctx, driver = ctx_for(aws, "aws:AWS::IAM::Role")
+    iam = aws.stub("iam")
+    old_arn, new_arn = "arn:aws:iam::123456789012:policy/old", "arn:aws:iam::123456789012:policy/new"
+    changed = {**POLICY_DOC, "Statement": [{**POLICY_DOC["Statement"][0], "Action": "sqs:SendMessage"}]}
+    current = Found({"RoleName": "r"}, {"ManagedPolicyArns": [old_arn, "arn:aws:iam::aws:policy/kept"],
+                                        "Policies": [{"PolicyName": "gone", "PolicyDocument": POLICY_DOC},
+                                                     {"PolicyName": "same", "PolicyDocument": POLICY_DOC},
+                                                     {"PolicyName": "edit", "PolicyDocument": POLICY_DOC}]})
+    iam.add_response("detach_role_policy", {}, {"RoleName": "r", "PolicyArn": old_arn})
+    iam.add_response("attach_role_policy", {}, {"RoleName": "r", "PolicyArn": new_arn})
+    iam.add_response("delete_role_policy", {}, {"RoleName": "r", "PolicyName": "gone"})
+    iam.add_response("put_role_policy", {}, {"RoleName": "r", "PolicyName": "edit",
+                                             "PolicyDocument": json.dumps(changed)})
+    iam.add_response("put_role_policy", {}, {"RoleName": "r", "PolicyName": "new",
+                                             "PolicyDocument": json.dumps(POLICY_DOC)})
+    driver.update(ctx, {"RoleName": "r"}, {
+        "ManagedPolicyArns": ["arn:aws:iam::aws:policy/kept", new_arn],
+        "Policies": [{"PolicyName": "same", "PolicyDocument": POLICY_DOC},
+                     {"PolicyName": "edit", "PolicyDocument": changed},
+                     {"PolicyName": "new", "PolicyDocument": POLICY_DOC}]}, current)
+
+
+def test_role_reads_its_policies_and_goes_without_them(aws):
+    """Read: the attached ARNs (sorted) and the inline documents (URL-encoded JSON
+    decoded); none read as empty lists. Delete: IAM refuses a role that still has
+    policies (DeleteConflict), so they are detached and deleted first."""
+    from urllib.parse import quote
+
+    A_ARN, B_ARN = "arn:aws:iam::aws:policy/a-policy", "arn:aws:iam::aws:policy/b-policy"
+
+    ctx, driver = ctx_for(aws, "aws:AWS::IAM::Role")
+    iam = aws.stub("iam")
+    role = {"RoleName": "r", "RoleId": "AROA1234567890ABCD", "Arn": "arn:aws:iam::123456789012:role/r", "Path": "/",
+            "CreateDate": dt.datetime(2026, 12, 18), "AssumeRolePolicyDocument": quote(json.dumps(POLICY_DOC))}
+    for attached, names in (([{"PolicyArn": B_ARN}, {"PolicyArn": A_ARN}], ["q"]), ([], [])):
+        iam.add_response("get_role", {"Role": dict(role)}, {"RoleName": "r"})
+        iam.add_response("list_role_tags", {"Tags": []}, {"RoleName": "r"})
+        iam.add_response("list_attached_role_policies", {"AttachedPolicies": attached}, {"RoleName": "r"})
+        iam.add_response("list_role_policies", {"PolicyNames": names}, {"RoleName": "r"})
+        for name in names:
+            iam.add_response("get_role_policy", {"RoleName": "r", "PolicyName": name,
+                                                 "PolicyDocument": quote(json.dumps(POLICY_DOC))},
+                             {"RoleName": "r", "PolicyName": name})
+        props = driver.read(ctx, {"RoleName": "r"}).properties
+        if names:
+            assert props["ManagedPolicyArns"] == [A_ARN, B_ARN]
+            assert props["Policies"] == [{"PolicyName": "q", "PolicyDocument": POLICY_DOC}]
+        else:
+            assert props["ManagedPolicyArns"] == [] and props["Policies"] == []
+    iam.add_response("list_attached_role_policies", {"AttachedPolicies": [{"PolicyArn": A_ARN}]}, {"RoleName": "r"})
+    iam.add_response("detach_role_policy", {}, {"RoleName": "r", "PolicyArn": A_ARN})
+    iam.add_response("list_role_policies", {"PolicyNames": ["q"]}, {"RoleName": "r"})
+    iam.add_response("delete_role_policy", {}, {"RoleName": "r", "PolicyName": "q"})
+    iam.add_response("delete_role", {}, {"RoleName": "r"})
+    driver.delete(ctx, {"RoleName": "r"})
+
+
+def test_function_vpc_config_is_sent_read_and_cleared(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    doc = driver.doc
+    assert "VpcConfig" in doc["create"]["call"]["params"]
+    [config] = [e for e in doc["update"] if "VpcConfig" in e["covers"]]
+    assert config["cleared"]["VpcConfig"] == {"SubnetIds": [], "SecurityGroupIds": []}
+    lam = aws.stub("lambda")
+    arn = "arn:aws:lambda:eu-west-3:123456789012:function:f"
+    for vpc, want in (({"SubnetIds": ["s-1"], "SecurityGroupIds": ["g-1"], "VpcId": "v",
+                        "Ipv6AllowedForDualStack": False},
+                       {"SubnetIds": ["s-1"], "SecurityGroupIds": ["g-1"], "Ipv6AllowedForDualStack": False}),
+                      ({"SubnetIds": [], "SecurityGroupIds": [], "VpcId": ""}, None), (None, None)):
+        configuration = {"FunctionName": "f", "FunctionArn": arn, **({"VpcConfig": vpc} if vpc else {})}
+        lam.add_response("get_function", {"Configuration": configuration}, {"FunctionName": "f"})
+        lam.add_response("list_tags", {"Tags": {}}, {"Resource": arn})
+        assert driver.read(ctx, {"FunctionName": "f"}).properties.get("VpcConfig") == want

@@ -95,6 +95,8 @@ FLOCI_ONLY = {
     "test_generic.py::test_vpc_lifecycle_and_rebuild_through_list_resources":
         "records the calls through the fault proxy, which only fronts Floci (M3)",
     "test_lambda": "injects through the fault proxy (M3)",
+    "test_served": "a VPC function's network interfaces outlive it for up to ~20 minutes on AWS (its subnets "
+                   "and groups cannot go before), and a test role may attach the tests' own policies only",
     "test_s3_bucket": "creates raw buckets (no ownership markers) in us-east-1 the nightly sweep could not find",
 }
 

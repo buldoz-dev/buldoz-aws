@@ -236,6 +236,7 @@ An ordered list of entries; each covers properties:
 | `cleared` | the wire value sent for a property set back to "no value" when the API has no unset call (scalar for all covered, or per property; may be a template: the KMS default key policy) |
 | `per_property` | one call per changed property, with `name`, `value` (`SetTopicAttributes`) |
 | `add` / `remove` | collection diff (one covered list property): `remove` per item gone, then `add` per new item (`DetachRolePolicy` / `AttachRolePolicy`) |
+| `key` | with `add` / `remove`: items compared by this key (`$item.PolicyName`): `remove` per key gone, `add` per key new or whose item changed, nothing removed in between (an upsert: IAM `PutRolePolicy`; 12-18, DX audit A4) |
 | `after_create` | also run after the create call (above) |
 
 Semantics:

@@ -8,7 +8,7 @@
 # EventBridge rule or an API granting itself invoke), which an exclusive
 # collection would delete as drift (docs/plan/m2-lambda.md § Ownership).
 type: aws:AWS::Lambda::Permission
-description: 'Native mapping (docs/plan/m2-lambda.md): one statement of a function''s resource-based policy. Unlike CloudFormation, the statement id (Id) is an input, autonamed when absent, so the identity is known at plan. InvokedViaFunctionUrl is not served.'
+description: 'Native mapping (docs/plan/m2-lambda.md): one statement of a function''s resource-based policy. Unlike CloudFormation, the statement id (Id) is an input, autonamed when absent, so the identity is known at plan.'
 schema:
   type: object
   additionalProperties: false

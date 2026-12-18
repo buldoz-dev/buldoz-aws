@@ -202,7 +202,8 @@
         "cleared": {"description": "wire value sent for a property set back to 'no value' (scalar = every covered property)"},
         "per_property": {"type": "boolean", "description": "one call per changed property (`name`, `value`)"},
         "add": {"$ref": "#/$defs/calls"},
-        "remove": {"$ref": "#/$defs/calls"}
+        "remove": {"$ref": "#/$defs/calls"},
+        "key": {"$ref": "#/$defs/expr", "description": "collection diff by this key of each item (`item`): `remove` per key gone, `add` per key new or whose item changed (an upsert: IAM PutRolePolicy); without it items compare whole"}
       },
       "oneOf": [
         {"required": ["call"], "not": {"anyOf": [{"required": ["add"]}, {"required": ["remove"]}]}},

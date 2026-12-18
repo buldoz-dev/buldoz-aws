@@ -37,6 +37,7 @@ and checked the same way. Both tracked files are written only with
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
 import shutil
@@ -67,8 +68,61 @@ def layers() -> list[Any]:
     generated.source = " + ".join(p.relative_to(REPO).as_posix() for p in (UPSTREAM, ARCHIVE))
     curated = load_layer("curated", CURATED)
     curated.source = CURATED.relative_to(REPO).as_posix()  # manifest: same bytes in every checkout
-    describe(generated, curated, tagindex._schemas(UPSTREAM, ARCHIVE))  # noqa: SLF001
+    docs = upstream_schemas()
+    describe(generated, curated, docs)
+    note_unserved(generated, curated, docs)
     return [generated, curated]
+
+
+@functools.cache
+def upstream_schemas() -> dict[str, dict[str, Any]]:
+    """The CloudFormation schemas by registry type (pinned files first, then the archive)."""
+    return tagindex._schemas(UPSTREAM, ARCHIVE)  # noqa: SLF001
+
+
+# --------------------------------------------------------------------------- unserved properties
+#
+# A native type's curated schema is the subset its mapping serves; the CloudFormation
+# properties left out were listed in prose in the type's description, by hand (DX audit
+# A4). They are now computed: every writable top-level property of the upstream schema
+# that the type's schema lacks. The report records them per type (a reviewed diff when a
+# mapping serves one more), and the type's description ends with them in the program's
+# spelling, which the front-end shows when a name has no other explanation ("type
+# notes"). A field of their own in the entry (`unserved`) needs the entry schema (02/11).
+
+
+def unserved(schema: Mapping[str, Any], doc: Mapping[str, Any]) -> list[str]:
+    """The writable top-level properties of the CloudFormation schema ``doc`` that
+    ``schema`` (a registry entry's) does not have, sorted."""
+    read_only = {p.removeprefix("/properties/") for p in doc.get("readOnlyProperties") or []}
+    have = set(schema.get("properties") or {})
+    return sorted(p for p in doc.get("properties") or {} if p not in read_only and p not in have)
+
+
+def unserved_note(props: list[str]) -> str:
+    from buldoz_core.naming import property_name
+    from buldoz_registry.paths import snake_case
+
+    return "Not served by the native mapping: " + ", ".join(property_name(snake_case(p)) for p in props) + "."
+
+
+def note_unserved(generated: Any, curated: Any, docs: Mapping[str, Mapping[str, Any]]) -> None:
+    """End the description of each native type whose curated schema leaves properties
+    out with them (the layer whose description wins: curated when it sets one)."""
+    from ..types import DRIVERS
+
+    lower = {o.doc["type"]: o.doc for o in generated.overlays}
+    for overlay in curated.overlays:
+        doc = overlay.doc
+        if not isinstance(doc, Mapping) or doc.get("type") not in DRIVERS or not isinstance(doc.get("schema"), dict):
+            continue
+        props = unserved(doc["schema"], docs.get(doc["type"]) or {})
+        if not props:
+            continue
+        target = doc if "description" in doc else lower.get(doc["type"])
+        if target is None or not isinstance(target.get("description"), str):
+            continue
+        target["description"] = f"{target['description'].rstrip()} {unserved_note(props)}".lstrip()
 
 
 # --------------------------------------------------------------------------- descriptions
@@ -196,6 +250,9 @@ def report_of(built: BuildResult, bundle_dir: Path | None = None) -> dict[str, A
             "skipped_by_reason": dict(sorted(reasons.items())),
         },
         "skipped": built.skipped,
+        # DX audit A4: what each native type's schema leaves out of CloudFormation's
+        "unserved": {t: props for t in sorted(set(DRIVERS) & set(built.entries))
+                     if (props := unserved(built.entries[t]["schema"], upstream_schemas().get(t) or {}))},
     }
     if bundle_dir is not None:
         files = [p for p in bundle_dir.rglob("*") if p.is_file()]

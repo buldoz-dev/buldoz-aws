@@ -21,11 +21,12 @@ drivers themselves are now mappings.
 
 Function subset: zip packages from inline source (`Code.ZipFile`) or an S3
 object (`Code.S3Bucket`/`S3Key`/`S3ObjectVersion`), `Role`, `Runtime`,
-`Handler`, `MemorySize`, `Timeout`, `Description`, `Environment`,
+`Handler`, `MemorySize`, `Timeout`, `Description`, `Environment`, `VpcConfig`
+(12-18, DX audit A4; subnets and groups compared as sets),
 `Architectures`, `ReservedConcurrentExecutions`, `Tags`; `Arn` (derived, known
 at plan) and `CodeSha256` (read-only, not a CloudFormation attribute) back.
 Not served yet: container images (`PackageType: Image`, `Code.ImageUri`),
-layers, VPC, file systems, SnapStart, dead-letter/tracing/logging config,
+layers, file systems, SnapStart, dead-letter/tracing/logging config,
 versions and aliases.
 
 Event source mapping subset: `FunctionName`, `EventSourceArn`, `BatchSize`,

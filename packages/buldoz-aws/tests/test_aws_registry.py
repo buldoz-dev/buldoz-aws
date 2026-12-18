@@ -331,7 +331,8 @@ def test_descriptions_ship_in_the_bundle():
     props = queue["schema"]["properties"]
     assert props["VisibilityTimeout"]["description"].startswith("The length of time during which a message")
     assert props["RedrivePolicy"]["description"].endswith(".")
-    assert queue["description"] == "The ``AWS::SQS::Queue`` resource creates an SQS standard or FIFO queue."
+    assert queue["description"].startswith(  # then what it leaves out (test_unserved_properties_are_data)
+        "The ``AWS::SQS::Queue`` resource creates an SQS standard or FIFO queue. Not served")
 
     function = bundle.entry("aws:AWS::Lambda::Function")
     schema = function["schema"]
@@ -348,3 +349,40 @@ def test_descriptions_ship_in_the_bundle():
     assert instance["description"] == "Resource Type definition for AWS::EC2::Instance"
     assert instance["schema"]["properties"]["InstanceType"]["description"] == "The instance type."
     assert all(node.get("description") for node in instance["schema"]["properties"].values())
+
+
+def test_unserved_properties_are_data(tmp_path):
+    """DX audit A4: what a native type's schema leaves out of CloudFormation's was
+    prose written by hand in its description. It is computed by the build (every
+    writable top-level upstream property the schema lacks), recorded in the report
+    per type, and ends the type's description in the program's spelling: the
+    front-end shows it when no spelling explains a name."""
+    import pytest
+
+    from buldoz import BuldozError
+    from buldoz.testing import synth
+    from buldoz_aws.registry import REPORT
+    from buldoz_aws.registry.build import unserved, upstream_schemas
+
+    bundle = Bundle.open(BUNDLE)
+    recorded = json.loads(REPORT.read_text())["unserved"]
+    for type_name in DRIVERS:
+        entry = bundle.entry(type_name)
+        props = unserved(entry["schema"], upstream_schemas()[type_name])
+        assert recorded.get(type_name, []) == props, type_name
+        if props:
+            assert entry["description"].endswith("."), type_name
+            assert "Not served by the native mapping: " in entry["description"], type_name
+    # served since the audit: Lambda VpcConfig, IAM Role ManagedPolicyArns and Policies
+    assert "VpcConfig" not in recorded["aws:AWS::Lambda::Function"]
+    assert "aws:AWS::IAM::Role" not in recorded
+    assert "Layers" in recorded["aws:AWS::Lambda::Function"]
+    assert "SecretString" in recorded["aws:AWS::SecretsManager::Secret"]  # by design (out of band)
+
+    program = tmp_path / "main.py"
+    program.write_text("from buldoz.providers import aws\n"
+                       "aws.sqs.Queue('q', sqs_managed_sse_enabled=True)\n")
+    with pytest.raises(BuldozError) as raised:
+        synth(program, config={"aws:region": "eu-west-1", "aws:account": "123456789012"}, registries={"aws": BUNDLE})
+    assert "Not served by the native mapping: " in str(raised.value)
+    assert "sqs_managed_sse_enabled" in str(raised.value).split("type notes:", 1)[1]

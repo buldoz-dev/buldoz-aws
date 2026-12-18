@@ -1,7 +1,7 @@
 # Curated overlay for aws:AWS::Lambda::EventSourceMapping on the generated CloudFormation layer (11 § Overlay files).
 # Native mapping: mappings/AWS/Lambda/EventSourceMapping.yaml (docs/plan/m2-lambda.md).
 type: aws:AWS::Lambda::EventSourceMapping
-description: 'Native mapping (docs/plan/m2-lambda.md): a queue or stream polled for a function (SQS, Kinesis, DynamoDB streams): batch size and window, enabled, partial batch responses, starting position, tags. Filters, destinations, Kafka/MQ/DocumentDB sources, scaling and metrics configuration are not served.'
+description: 'Native mapping (docs/plan/m2-lambda.md): a queue or stream polled for a function (SQS, Kinesis, DynamoDB streams): batch size and window, enabled, partial batch responses, starting position, tags.'
 schema:
   type: object
   additionalProperties: false

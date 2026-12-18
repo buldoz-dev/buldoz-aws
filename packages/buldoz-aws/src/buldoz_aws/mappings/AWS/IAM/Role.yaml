@@ -2,8 +2,10 @@
 # PermissionsBoundary (a managed policy ARN) is set by CreateRole, changed by
 # Put/DeleteRolePermissionsBoundary, read by GetRole only (ListRoles leaves it out, so
 # listing reads each role). Policy documents come back URL-encoded (iam_json); the
-# registry normalizes them with iam_policy@1. AWS::IAM::ManagedPolicy attaches itself
-# (its Roles); a role's own attachments and inline policies are not served yet.
+# registry normalizes them with iam_policy@1. ManagedPolicyArns (attachments) and
+# Policies (inline policies) are set after the create; a program that leaves one out
+# leaves what others attached alone (AWS::IAM::ManagedPolicy attaches itself through its
+# Roles: setting both on one pair makes each the other's drift, as in Terraform).
 format: 1
 type: aws:AWS::IAM::Role
 service: iam
@@ -19,6 +21,11 @@ read:
   calls:
     - {op: GetRole, params: {RoleName: $id.RoleName}, as: r}
     - {op: ListRoleTags, params: {RoleName: $id.RoleName}, items: Tags, as: tags}
+    - {op: ListAttachedRolePolicies, params: {RoleName: $id.RoleName}, items: AttachedPolicies, as: attached}
+    - for_each: {op: ListRolePolicies, params: {RoleName: $id.RoleName}, items: PolicyNames}
+      op: GetRolePolicy
+      params: {RoleName: $id.RoleName, PolicyName: $item}
+      as: inline
   identifier: {RoleName: $r.Role.RoleName}
   properties:
     RoleName: $r.Role.RoleName
@@ -30,6 +37,10 @@ read:
     Description: $nonempty(r.Role.Description)
     PermissionsBoundary: $nonempty(r.Role.PermissionsBoundary.PermissionsBoundaryArn)
     Tags: $tag_list(tags)
+    # none: an empty list, what a program detaching them all sends (one that leaves them out
+    # leaves them alone: the engine ignores what a program never set)
+    ManagedPolicyArns: "$sort(attached[].PolicyArn || `[]`)"
+    Policies: "$inline[].{PolicyName: out.PolicyName, PolicyDocument: iam_json(out.PolicyDocument)} || `[]`"
   created_at: $epoch(r.Role.CreateDate)
 update:
   - covers: [AssumeRolePolicyDocument]
@@ -46,7 +57,23 @@ update:
   - covers: [PermissionsBoundary]
     call: {op: PutRolePermissionsBoundary, params: {RoleName: $id.RoleName, PermissionsBoundary: $props.PermissionsBoundary}}
     unset: {op: DeleteRolePermissionsBoundary, params: {RoleName: $id.RoleName}}
-delete: {op: DeleteRole, params: {RoleName: $id.RoleName}}
+  - covers: [ManagedPolicyArns]
+    after_create: true
+    remove: {op: DetachRolePolicy, params: {RoleName: $id.RoleName, PolicyArn: $item}}
+    add:  # a policy created in the same run may not be visible to IAM yet
+      {op: AttachRolePolicy, params: {RoleName: $id.RoleName, PolicyArn: $item}, retry: {classes: [NotFound], attempts: 7}}
+  - covers: [Policies]
+    after_create: true
+    key: $item.PolicyName  # PutRolePolicy replaces a policy of that name: no removal in between
+    remove: {op: DeleteRolePolicy, params: {RoleName: $id.RoleName, PolicyName: $item.PolicyName}}
+    add: {op: PutRolePolicy, params: {RoleName: $id.RoleName, PolicyName: $item.PolicyName,
+                                      PolicyDocument: $json_encode(item.PolicyDocument)}}
+delete:  # IAM refuses to delete a role with policies (DeleteConflict): they go first
+  - {for_each: {op: ListAttachedRolePolicies, params: {RoleName: $id.RoleName}, items: AttachedPolicies},
+     op: DetachRolePolicy, params: {RoleName: $id.RoleName, PolicyArn: $item.PolicyArn}}
+  - {for_each: {op: ListRolePolicies, params: {RoleName: $id.RoleName}, items: PolicyNames},
+     op: DeleteRolePolicy, params: {RoleName: $id.RoleName, PolicyName: $item}}
+  - {op: DeleteRole, params: {RoleName: $id.RoleName}}
 tags:
   tag: {op: TagRole, params: {RoleName: $id.RoleName, Tags: $tags_kv}}
   untag: {op: UntagRole, params: {RoleName: $id.RoleName, TagKeys: $keys}}
