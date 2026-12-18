@@ -22,6 +22,9 @@ from .expr import CODECS, compile_expr, expressions_in
 FORMAT = 1  # mapping format version this interpreter serves
 MAPPINGS = Path(__file__).resolve().parent.parent / "mappings"
 SCHEMA_PATH = Path(__file__).resolve().parent / "mapping.schema.json"
+# libyaml when present: the provider parses every mapping at start, ~7x faster than
+# PyYAML's pure-Python loader (same documents: test_native_mapping.py)
+LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
 class MappingError(ValueError):
@@ -93,7 +96,7 @@ def check(doc: Mapping[str, Any], source: str = "") -> None:
 
 
 def load(path: Path) -> MappedDriver:
-    doc = yaml.safe_load(path.read_text("utf-8"))
+    doc = yaml.load(path.read_text("utf-8"), Loader=LOADER)
     source = path.relative_to(MAPPINGS).as_posix() if path.is_relative_to(MAPPINGS) else str(path)
     check(doc, source)
     return MappedDriver(doc, source)

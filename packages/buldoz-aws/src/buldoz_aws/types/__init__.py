@@ -8,6 +8,8 @@ A type may not have both.
 
 from __future__ import annotations
 
+import threading
+
 from .base import Driver
 
 # Hand-written drivers (a module here per family): none left since every native type
@@ -26,6 +28,7 @@ def _drivers() -> dict[str, dict[str, Driver]]:
 
 
 _loaded: dict[str, dict[str, Driver]] = {}
+_lock = threading.Lock()  # the provider's warm-up thread and its first call may both load them
 
 
 def __getattr__(name: str) -> dict[str, Driver]:
@@ -33,5 +36,7 @@ def __getattr__(name: str) -> dict[str, Driver]:
     if name not in ("DRIVERS", "MAPPED"):
         raise AttributeError(name)
     if not _loaded:
-        _loaded.update(_drivers())
+        with _lock:
+            if not _loaded:
+                _loaded.update(_drivers())
     return _loaded[name]

@@ -34,21 +34,25 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, unquote
-
-import botocore.session
-from botocore.config import Config
 
 from buldoz_provider.errors import CloudError
 from buldoz_provider.registry import Registry, TypeSpec
 
 from . import cloudcontrol, generic, normalize, tagindex
+from . import types as drivers
 from .errors import cloud_error, from_botocore
 from .generic import READ_CONCURRENCY, CloudControlDriver
 from .native.driver import _engine_deadline
-from .types import DRIVERS
 from .types.base import Ctx, Driver, Found
+
+if TYPE_CHECKING:
+    import botocore.session
+
+# botocore (~0.1-0.3 s to import botocore.session and botocore.config) and the native
+# mappings load on first use, or in the background from the provider's start
+# (AwsCloud.warm_up): the go-plugin handshake does not wait for them (DX audit A6).
 
 MARKER_PREFIXES = ("buldoz:", "buldoz-")
 _READ_AFTER_WRITE_TRIES = 6  # eventual consistency right after a create (≈3 s in total)
@@ -172,6 +176,8 @@ class Clients:
         with self._lock:
             client = self._clients.get(service)
             if client is None:
+                from botocore.config import Config
+
                 endpoint = os.environ.get("AWS_ENDPOINT_URL")
                 config = Config(
                     retries={"total_max_attempts": 1},  # the engine retries (05 § error taxonomy, AIMD)
@@ -196,7 +202,7 @@ class AwsCloud:
 
     def __init__(self, registry: Registry):
         self._registry = registry
-        self._session = botocore.session.Session()
+        self._botocore: botocore.session.Session | None = None  # created on first use (session())
         self._clients: dict[tuple[str, str], Clients] = {}
         self._credentials: dict[str, dict[str, Any]] = {}  # credential set name → material
         self._lock = threading.Lock()
@@ -210,6 +216,21 @@ class AwsCloud:
         self.owned_types_mode = tagindex.mode()
 
     # -- plumbing ------------------------------------------------------------------
+
+    def session(self) -> botocore.session.Session:
+        """The botocore session every client of this process comes from (created on first use)."""
+        with self._session_lock:
+            if self._botocore is None:
+                import botocore.session
+
+                self._botocore = botocore.session.Session()
+            return self._botocore
+
+    def warm_up(self) -> None:
+        """Load the native mappings (Describe needs them), import botocore and create the
+        session (the first AWS call does): done in the background while the engine connects."""
+        drivers.DRIVERS  # noqa: B018 - loads the mappings
+        self.session()
 
     def set_credentials(self, name: str, credentials: dict[str, Any] | None) -> None:
         with self._lock:
@@ -240,7 +261,7 @@ class AwsCloud:
         with self._lock:
             clients = self._clients.get(key)
             if clients is None:
-                clients = self._clients[key] = Clients(self._session, instance.get("region") or "us-east-1",
+                clients = self._clients[key] = Clients(self.session(), instance.get("region") or "us-east-1",
                                                        self._credentials.get(credentials), self._session_lock)
             return clients
 
@@ -252,7 +273,7 @@ class AwsCloud:
 
     def tier(self, instance: dict[str, Any], spec: TypeSpec) -> str:
         """``native`` or ``cloudcontrol`` for ``spec`` in this backend instance (cloudcontrol.mode)."""
-        return cloudcontrol.mode(instance, spec.name, native=spec.name in DRIVERS, composite=bool(spec.steps))
+        return cloudcontrol.mode(instance, spec.name, native=spec.name in drivers.DRIVERS, composite=bool(spec.steps))
 
     def generic_driver(self, spec: TypeSpec) -> CloudControlDriver:
         with self._lock:
@@ -265,7 +286,7 @@ class AwsCloud:
         """The call context and the driver of the type's tier (``tier`` forces one: a poll)."""
         spec = self._spec(type_name)
         tier = tier or self.tier(instance, spec)
-        driver = self.generic_driver(spec) if tier == "cloudcontrol" else DRIVERS[type_name]
+        driver = self.generic_driver(spec) if tier == "cloudcontrol" else drivers.DRIVERS[type_name]
         return Ctx(self.clients(instance), instance, spec), driver
 
     def view(self, ctx: Ctx, found: Found) -> dict[str, Any]:
@@ -364,7 +385,7 @@ class AwsCloud:
 
     def _cc_create(self, ctx: Ctx, props: dict[str, Any], tags: dict[str, str] | None,
                    client_token: str | None, late_tags: dict[str, str] | None) -> dict[str, Any]:
-        native = DRIVERS.get(ctx.spec.name)  # a native type forced to Cloud Control keeps its create quirks
+        native = drivers.DRIVERS.get(ctx.spec.name)  # a native type forced to Cloud Control keeps its create quirks
         desired = native.cc_desired(ctx, props, tags) if native else generic.desired_state(ctx.spec, props, tags)
         params: dict[str, Any] = {"TypeName": local_type(ctx.spec.name),
                                   "DesiredState": json.dumps(desired, sort_keys=True)}
