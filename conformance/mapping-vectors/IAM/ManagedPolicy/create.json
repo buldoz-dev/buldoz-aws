@@ -1,0 +1,138 @@
+{
+  "format": 1,
+  "description": "CreatePolicy with the document through iam_json (JSON text), tags as [{Key, Value}]; then Roles (after_create, add/remove from nothing): one AttachRolePolicy per role, in sorted order",
+  "covers": [
+    "codec.iam_json",
+    "update.add_remove",
+    "update.after_create"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/ManagedPolicy.yaml",
+    "type": "aws:AWS::IAM::ManagedPolicy",
+    "sha256": "d7d17726cd6763a1923e3be0691abde5264e6c619238a524c15fde6ee980afbb"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "Description",
+      "ManagedPolicyName",
+      "Path"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "ManagedPolicyName": "jobs-policy",
+      "Path": "/app/",
+      "Description": "jobs",
+      "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:SendMessage",
+            "Resource": "*"
+          }
+        ]
+      },
+      "Roles": [
+        "worker",
+        "api"
+      ]
+    },
+    "tags": {
+      "team": "platform",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "CreatePolicy",
+      "params": {
+        "PolicyName": "jobs-policy",
+        "PolicyDocument": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"sqs:SendMessage\", \"Resource\": \"*\"}]}",
+        "Path": "/app/",
+        "Description": "jobs",
+        "Tags": [
+          {
+            "Key": "buldoz:address",
+            "Value": "jobs"
+          },
+          {
+            "Key": "buldoz:managed-by",
+            "Value": "store"
+          },
+          {
+            "Key": "buldoz:stack",
+            "Value": "app"
+          },
+          {
+            "Key": "team",
+            "Value": "platform"
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "Policy": {
+            "PolicyName": "jobs-policy",
+            "PolicyId": "ANPAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+            "Path": "/app/",
+            "DefaultVersionId": "v1",
+            "AttachmentCount": 1,
+            "IsAttachable": true,
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            },
+            "UpdateDate": {
+              "$timestamp": "2026-02-03T04:05:06.789Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "AttachRolePolicy",
+      "params": {
+        "RoleName": "api",
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "AttachRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+    },
+    "sleeps": []
+  }
+}

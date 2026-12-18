@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "description": "us-east-1: an existing bucket without our markers is refused before CreateBucket could change it",
+  "covers": [
+    "create.returns_existing.before"
+  ],
+  "mapping": {
+    "path": "AWS/S3/Bucket.yaml",
+    "type": "aws:AWS::S3::Bucket",
+    "sha256": "1112b44a49b672f2668a618381719c094fa1815aa0e1c4042f2696b65d0a5a89"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {
+      "create": [
+        "BucketName",
+        "ObjectLockEnabled"
+      ],
+      "tags": [
+        "Tags"
+      ],
+      "ownership_controls": [
+        "OwnershipControls"
+      ],
+      "public_access_block": [
+        "PublicAccessBlockConfiguration"
+      ],
+      "encryption": [
+        "BucketEncryption"
+      ],
+      "versioning": [
+        "VersioningConfiguration"
+      ]
+    },
+    "defaults": {
+      "BucketEncryption": {
+        "ServerSideEncryptionConfiguration": [
+          {
+            "BucketKeyEnabled": false,
+            "ServerSideEncryptionByDefault": {
+              "SSEAlgorithm": "AES256"
+            }
+          }
+        ]
+      },
+      "ObjectLockEnabled": false,
+      "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "BlockPublicPolicy": true,
+        "IgnorePublicAcls": true,
+        "RestrictPublicBuckets": true
+      }
+    },
+    "create_only": [
+      "BucketName",
+      "ObjectLockEnabled"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "us-east-1"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "BucketName": "app-bucket"
+    },
+    "tags": {
+      "team": "platform",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "s3",
+      "op": "GetBucketTagging",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TagSet": [
+            {
+              "Key": "team",
+              "Value": "other"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "AlreadyExists",
+      "code": "BucketAlreadyOwnedByYou"
+    },
+    "sleeps": []
+  }
+}

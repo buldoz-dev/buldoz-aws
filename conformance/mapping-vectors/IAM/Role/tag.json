@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "description": "TagRole",
+  "mapping": {
+    "path": "AWS/IAM/Role.yaml",
+    "type": "aws:AWS::IAM::Role",
+    "sha256": "3fb98944f8db594f8e25a8d2bad0de9d5d300062d14958bbc9189663e862ce4a"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "MaxSessionDuration": 3600,
+      "Path": "/"
+    },
+    "create_only": [
+      "Path",
+      "RoleName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "tag",
+  "input": {
+    "identifier": {
+      "RoleName": "worker"
+    },
+    "tags": {
+      "env": "prod"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "TagRole",
+      "params": {
+        "RoleName": "worker",
+        "Tags": [
+          {
+            "Key": "env",
+            "Value": "prod"
+          }
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

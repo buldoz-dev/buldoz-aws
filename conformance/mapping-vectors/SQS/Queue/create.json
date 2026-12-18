@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "description": "Attributes travel as strings through the codecs ($pack keeps the set ones); a standard queue omits the FIFO flags; None properties are dropped; the create answer is checked for our markers (returns_existing)",
+  "covers": [
+    "create.omit",
+    "codec.int_string",
+    "codec.json_string",
+    "$pack",
+    "create.returns_existing"
+  ],
+  "mapping": {
+    "path": "AWS/SQS/Queue.yaml",
+    "type": "aws:AWS::SQS::Queue",
+    "sha256": "f17c0aa22c695519a48205aab2d75f6757b430055325ee89ebbd7f980a179c96"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "ContentBasedDeduplication": false,
+      "DelaySeconds": 0,
+      "FifoQueue": false,
+      "MaximumMessageSize": 262144,
+      "MessageRetentionPeriod": 345600,
+      "ReceiveMessageWaitTimeSeconds": 0,
+      "VisibilityTimeout": 30
+    },
+    "create_only": [
+      "FifoQueue",
+      "QueueName"
+    ],
+    "write_only": [],
+    "observe_lag": "PT1M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "QueueName": "jobs",
+      "VisibilityTimeout": 60,
+      "FifoQueue": false,
+      "ContentBasedDeduplication": false,
+      "RedrivePolicy": {
+        "maxReceiveCount": 3,
+        "deadLetterTargetArn": "arn:aws:sqs:eu-west-3:123456789012:jobs-dlq"
+      },
+      "DelaySeconds": null
+    },
+    "tags": {
+      "team": "platform",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "jobs"
+    },
+    "client_token": "tok-1"
+  },
+  "calls": [
+    {
+      "service": "sqs",
+      "op": "CreateQueue",
+      "params": {
+        "QueueName": "jobs",
+        "Attributes": {
+          "VisibilityTimeout": "60",
+          "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:eu-west-3:123456789012:jobs-dlq\",\"maxReceiveCount\":3}"
+        },
+        "tags": {
+          "team": "platform",
+          "buldoz:managed-by": "store",
+          "buldoz:stack": "app",
+          "buldoz:address": "jobs"
+        }
+      },
+      "response": {
+        "output": {
+          "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "ListQueueTags",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+    },
+    "sleeps": []
+  }
+}

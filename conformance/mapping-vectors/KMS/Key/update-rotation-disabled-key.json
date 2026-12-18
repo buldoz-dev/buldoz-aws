@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "description": "Rotation on a key that is and stays disabled: enable, rotate, disable again (calls gated by `when`)",
+  "covers": [
+    "call.when"
+  ],
+  "mapping": {
+    "path": "AWS/KMS/Key.yaml",
+    "type": "aws:AWS::KMS::Key",
+    "sha256": "dcaa46dddd4d6a8c75b3cc61d4c6c9299cd4a95dba6fe99780aad4d8d731f2e2"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "EnableKeyRotation": false,
+      "Enabled": true,
+      "KeySpec": "SYMMETRIC_DEFAULT",
+      "KeyUsage": "ENCRYPT_DECRYPT"
+    },
+    "create_only": [
+      "KeySpec",
+      "KeyUsage"
+    ],
+    "write_only": [],
+    "observe_lag": "PT1M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+    },
+    "patch": {
+      "EnableKeyRotation": true
+    },
+    "current": {
+      "Enabled": false,
+      "EnableKeyRotation": false
+    }
+  },
+  "calls": [
+    {
+      "service": "kms",
+      "op": "EnableKey",
+      "params": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "kms",
+      "op": "EnableKeyRotation",
+      "params": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "kms",
+      "op": "DisableKey",
+      "params": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

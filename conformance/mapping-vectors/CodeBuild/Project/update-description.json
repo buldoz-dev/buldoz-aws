@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "description": "Only the description: the raw read is skipped (`when`), UpdateProject carries name and description only",
+  "covers": [
+    "call.when",
+    "value.drop_null"
+  ],
+  "mapping": {
+    "path": "AWS/CodeBuild/Project.yaml",
+    "type": "aws:AWS::CodeBuild::Project",
+    "sha256": "4bf0b66736464be6bcb40b0f4a1415e55956f45004dd4d06c1002ac333b05970"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "QueuedTimeoutInMinutes": 480,
+      "TimeoutInMinutes": 60
+    },
+    "create_only": [
+      "Name"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Name": "build"
+    },
+    "patch": {
+      "Description": "new"
+    },
+    "current": {
+      "Name": "build"
+    }
+  },
+  "calls": [
+    {
+      "service": "codebuild",
+      "op": "UpdateProject",
+      "params": {
+        "name": "build",
+        "description": "new"
+      },
+      "response": {
+        "output": {
+          "project": {
+            "name": "build",
+            "arn": "arn:aws:codebuild:eu-west-3:123456789012:project/build",
+            "description": "builds",
+            "source": {
+              "type": "NO_SOURCE",
+              "buildspec": "version: 0.2\n",
+              "insecureSsl": false
+            },
+            "artifacts": {
+              "type": "NO_ARTIFACTS"
+            },
+            "environment": {
+              "type": "LINUX_CONTAINER",
+              "image": "aws/codebuild/standard:7.0",
+              "computeType": "BUILD_GENERAL1_SMALL",
+              "privilegedMode": false,
+              "imagePullCredentialsType": "CODEBUILD",
+              "environmentVariables": [
+                {
+                  "name": "MODE",
+                  "value": "prod",
+                  "type": "PLAINTEXT"
+                },
+                {
+                  "name": "TOKEN",
+                  "value": "/app/token",
+                  "type": "PARAMETER_STORE"
+                }
+              ]
+            },
+            "serviceRole": "arn:aws:iam::123456789012:role/worker",
+            "timeoutInMinutes": 60,
+            "queuedTimeoutInMinutes": 480,
+            "tags": [
+              {
+                "key": "buldoz:address",
+                "value": "jobs"
+              },
+              {
+                "key": "buldoz:managed-by",
+                "value": "store"
+              },
+              {
+                "key": "buldoz:stack",
+                "value": "app"
+              },
+              {
+                "key": "team",
+                "value": "platform"
+              }
+            ],
+            "created": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            },
+            "lastModified": {
+              "$timestamp": "2026-02-03T04:05:06.789Z"
+            },
+            "logsConfig": {
+              "cloudWatchLogs": {
+                "status": "ENABLED"
+              },
+              "s3Logs": {
+                "status": "DISABLED"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

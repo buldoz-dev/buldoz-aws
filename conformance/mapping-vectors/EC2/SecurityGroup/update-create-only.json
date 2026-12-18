@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "No update entry at all (only tags change in place): any patch is NotUpdatable",
+  "mapping": {
+    "path": "AWS/EC2/SecurityGroup.yaml",
+    "type": "aws:AWS::EC2::SecurityGroup",
+    "sha256": "79bb153a1dd4050b08d30dfc40daacbef7a0eb378815c01ecc822c25193ee22e"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "GroupDescription",
+      "GroupName",
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Id": "sg-0a1"
+    },
+    "patch": {
+      "GroupDescription": "x"
+    },
+    "current": {}
+  },
+  "calls": [],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "NotUpdatable"
+    },
+    "sleeps": []
+  }
+}

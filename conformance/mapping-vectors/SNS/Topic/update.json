@@ -1,0 +1,103 @@
+{
+  "format": 1,
+  "description": "per_property: one SetTopicAttributes per changed property in covers order, wire values; None → registry default, else cleared",
+  "covers": [
+    "update.per_property",
+    "update.cleared",
+    "update.default"
+  ],
+  "mapping": {
+    "path": "AWS/SNS/Topic.yaml",
+    "type": "aws:AWS::SNS::Topic",
+    "sha256": "f816f90f1195455f9a266d541030187f3f4949dc1364d94935f0bac1960e1347"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "ContentBasedDeduplication": false,
+      "FifoTopic": false
+    },
+    "create_only": [
+      "FifoTopic",
+      "TopicName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events"
+    },
+    "patch": {
+      "TracingConfig": null,
+      "DisplayName": "Events",
+      "ContentBasedDeduplication": null,
+      "KmsMasterKeyId": null
+    },
+    "current": {
+      "TracingConfig": "Active",
+      "KmsMasterKeyId": "alias/k"
+    }
+  },
+  "calls": [
+    {
+      "service": "sns",
+      "op": "SetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events",
+        "AttributeName": "DisplayName",
+        "AttributeValue": "Events"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "sns",
+      "op": "SetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events",
+        "AttributeName": "KmsMasterKeyId",
+        "AttributeValue": ""
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "sns",
+      "op": "SetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events",
+        "AttributeName": "ContentBasedDeduplication",
+        "AttributeValue": "false"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "sns",
+      "op": "SetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events",
+        "AttributeName": "TracingConfig",
+        "AttributeValue": "PassThrough"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

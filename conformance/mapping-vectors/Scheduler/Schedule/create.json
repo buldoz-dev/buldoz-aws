@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "description": "CreateSchedule from the YAML-merged definition; the client token truncated to the API's 64 characters",
+  "covers": [
+    "fn.truncate",
+    "yaml.merge"
+  ],
+  "mapping": {
+    "path": "AWS/Scheduler/Schedule.yaml",
+    "type": "aws:AWS::Scheduler::Schedule",
+    "sha256": "26a75fe094c60e77f1948c7a9b7b831c91238a9e7e6980798fd5dd4c0e810c6c"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "State": "ENABLED"
+    },
+    "create_only": [
+      "Name"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "Name": "nightly",
+      "ScheduleExpression": "cron(0 3 * * ? *)",
+      "ScheduleExpressionTimezone": "Europe/Paris",
+      "FlexibleTimeWindow": {
+        "Mode": "OFF"
+      },
+      "Target": {
+        "Arn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+        "RoleArn": "arn:aws:iam::123456789012:role/worker",
+        "Input": "{}"
+      }
+    },
+    "client_token": "tttttttttttttttttttttttttttttttttttttttt-0123456789abcdef0123456789"
+  },
+  "calls": [
+    {
+      "service": "scheduler",
+      "op": "CreateSchedule",
+      "params": {
+        "GroupName": "default",
+        "Name": "nightly",
+        "ScheduleExpression": "cron(0 3 * * ? *)",
+        "ScheduleExpressionTimezone": "Europe/Paris",
+        "FlexibleTimeWindow": {
+          "Mode": "OFF"
+        },
+        "Target": {
+          "Arn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "RoleArn": "arn:aws:iam::123456789012:role/worker",
+          "Input": "{}"
+        },
+        "ClientToken": "tttttttttttttttttttttttttttttttttttttttt-0123456789abcdef0123456"
+      },
+      "response": {
+        "output": {
+          "ScheduleArn": "arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "Name": "nightly"
+    },
+    "sleeps": []
+  }
+}

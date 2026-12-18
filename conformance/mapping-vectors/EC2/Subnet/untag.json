@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "description": "DeleteTags",
+  "mapping": {
+    "path": "AWS/EC2/Subnet.yaml",
+    "type": "aws:AWS::EC2::Subnet",
+    "sha256": "06cd52cadcf80480a9e8bdd204e6d4835c80a79c0bb1adce709303ddcdb0223c"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "MapPublicIpOnLaunch": false
+    },
+    "create_only": [
+      "AvailabilityZone",
+      "CidrBlock",
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "untag",
+  "input": {
+    "identifier": {
+      "SubnetId": "subnet-0a1"
+    },
+    "keys": [
+      "env"
+    ]
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DeleteTags",
+      "params": {
+        "Resources": [
+          "subnet-0a1"
+        ],
+        "Tags": [
+          {
+            "Key": "env"
+          }
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

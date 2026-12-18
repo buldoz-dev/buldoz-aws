@@ -1,0 +1,145 @@
+{
+  "format": 1,
+  "description": "GetFunction + ListTags on the let ARN; empty Description and no variables read as unset",
+  "covers": [
+    "fn.nonempty",
+    "value.drop_null"
+  ],
+  "mapping": {
+    "path": "AWS/Lambda/Function.yaml",
+    "type": "aws:AWS::Lambda::Function",
+    "sha256": "e04907430152337bdad84ed042ae22aa936907ff4e368a8707e0afd67ad18085"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Architectures": [
+        "x86_64"
+      ],
+      "MemorySize": 128,
+      "Timeout": 3
+    },
+    "create_only": [
+      "FunctionName"
+    ],
+    "write_only": [
+      "Code"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "FunctionName": "jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "GetFunction",
+      "params": {
+        "FunctionName": "jobs"
+      },
+      "response": {
+        "output": {
+          "Configuration": {
+            "FunctionName": "jobs",
+            "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+            "Runtime": "python3.12",
+            "Role": "arn:aws:iam::123456789012:role/worker",
+            "Handler": "index.handler",
+            "CodeSize": 300,
+            "Description": "",
+            "Timeout": 10,
+            "MemorySize": 256,
+            "LastModified": "2026-01-02T03:04:05.000+0000",
+            "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+            "Version": "$LATEST",
+            "State": "Active",
+            "LastUpdateStatus": "Successful",
+            "Architectures": [
+              "arm64"
+            ]
+          },
+          "Code": {
+            "RepositoryType": "S3",
+            "Location": "https://x"
+          },
+          "Concurrency": {
+            "ReservedConcurrentExecutions": 5
+          },
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "ListTags",
+      "params": {
+        "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "FunctionName": "jobs"
+      },
+      "properties": {
+        "FunctionName": "jobs",
+        "Arn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+        "Role": "arn:aws:iam::123456789012:role/worker",
+        "Runtime": "python3.12",
+        "Handler": "index.handler",
+        "MemorySize": 256,
+        "Timeout": 10,
+        "Architectures": [
+          "arm64"
+        ],
+        "ReservedConcurrentExecutions": 5,
+        "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+        "Tags": [
+          {
+            "Key": "buldoz:address",
+            "Value": "jobs"
+          },
+          {
+            "Key": "buldoz:managed-by",
+            "Value": "store"
+          },
+          {
+            "Key": "buldoz:stack",
+            "Value": "app"
+          },
+          {
+            "Key": "team",
+            "Value": "platform"
+          }
+        ]
+      },
+      "created_at": null
+    },
+    "sleeps": []
+  }
+}

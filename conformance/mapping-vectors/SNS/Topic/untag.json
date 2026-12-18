@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "description": "UntagResource",
+  "mapping": {
+    "path": "AWS/SNS/Topic.yaml",
+    "type": "aws:AWS::SNS::Topic",
+    "sha256": "f816f90f1195455f9a266d541030187f3f4949dc1364d94935f0bac1960e1347"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "ContentBasedDeduplication": false,
+      "FifoTopic": false
+    },
+    "create_only": [
+      "FifoTopic",
+      "TopicName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "untag",
+  "input": {
+    "identifier": {
+      "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events"
+    },
+    "keys": [
+      "env"
+    ]
+  },
+  "calls": [
+    {
+      "service": "sns",
+      "op": "UntagResource",
+      "params": {
+        "ResourceArn": "arn:aws:sns:eu-west-3:123456789012:events",
+        "TagKeys": [
+          "env"
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

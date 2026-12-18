@@ -1,0 +1,92 @@
+{
+  "format": 1,
+  "description": "AuthorizeSecurityGroupIngress with one permission; the identifier is the one rule id answered",
+  "covers": [
+    "fn.to_string"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/SecurityGroupIngress.yaml",
+    "type": "aws:AWS::EC2::SecurityGroupIngress",
+    "sha256": "ea4acee673cf31217a3d4d45f1fd4128c6d3f58ea487631f2ec5a63c080e8e65"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "CidrIp",
+      "CidrIpv6",
+      "FromPort",
+      "GroupId",
+      "IpProtocol",
+      "SourcePrefixListId",
+      "SourceSecurityGroupId",
+      "ToPort"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "GroupId": "sg-0a1",
+      "IpProtocol": "tcp",
+      "FromPort": 443,
+      "ToPort": 443,
+      "CidrIp": "10.0.0.0/8",
+      "Description": "https"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "AuthorizeSecurityGroupIngress",
+      "params": {
+        "GroupId": "sg-0a1",
+        "IpPermissions": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "IpRanges": [
+              {
+                "CidrIp": "10.0.0.0/8",
+                "Description": "https"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "Return": true,
+          "SecurityGroupRules": [
+            {
+              "SecurityGroupRuleId": "sgr-0a1",
+              "GroupId": "sg-0a1",
+              "GroupOwnerId": "123456789012",
+              "IsEgress": false,
+              "IpProtocol": "tcp",
+              "FromPort": 443,
+              "ToPort": 443,
+              "CidrIpv4": "10.0.0.0/8",
+              "Description": "https",
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "Id": "sgr-0a1"
+    },
+    "sleeps": []
+  }
+}

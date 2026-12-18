@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "EventSourceArn is create-only: NotUpdatable",
+  "mapping": {
+    "path": "AWS/Lambda/EventSourceMapping.yaml",
+    "type": "aws:AWS::Lambda::EventSourceMapping",
+    "sha256": "e66f9e527f27d2b5449dfc5db03e1ceb1cef0d30b27d6b0c0098cae5e4949733"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Enabled": true
+    },
+    "create_only": [
+      "EventSourceArn",
+      "StartingPosition"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Id": "11111111-2222-3333-4444-555555555555"
+    },
+    "patch": {
+      "EventSourceArn": "arn:x"
+    },
+    "current": {}
+  },
+  "calls": [],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "NotUpdatable"
+    },
+    "sleeps": []
+  }
+}

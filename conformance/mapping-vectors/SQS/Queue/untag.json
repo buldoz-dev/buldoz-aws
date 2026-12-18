@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "description": "Incremental untag API with the keys",
+  "mapping": {
+    "path": "AWS/SQS/Queue.yaml",
+    "type": "aws:AWS::SQS::Queue",
+    "sha256": "f17c0aa22c695519a48205aab2d75f6757b430055325ee89ebbd7f980a179c96"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "ContentBasedDeduplication": false,
+      "DelaySeconds": 0,
+      "FifoQueue": false,
+      "MaximumMessageSize": 262144,
+      "MessageRetentionPeriod": 345600,
+      "ReceiveMessageWaitTimeSeconds": 0,
+      "VisibilityTimeout": 30
+    },
+    "create_only": [
+      "FifoQueue",
+      "QueueName"
+    ],
+    "write_only": [],
+    "observe_lag": "PT1M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "untag",
+  "input": {
+    "identifier": {
+      "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+    },
+    "keys": [
+      "env",
+      "team"
+    ]
+  },
+  "calls": [
+    {
+      "service": "sqs",
+      "op": "UntagQueue",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "TagKeys": [
+          "env",
+          "team"
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

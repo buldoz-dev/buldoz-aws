@@ -1,0 +1,188 @@
+{
+  "format": 1,
+  "description": "for_each: detach every role, user and group, drop the non-default versions (filtered by the items expression), then DeletePolicy",
+  "covers": [
+    "call.for_each"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/ManagedPolicy.yaml",
+    "type": "aws:AWS::IAM::ManagedPolicy",
+    "sha256": "d7d17726cd6763a1923e3be0691abde5264e6c619238a524c15fde6ee980afbb"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "Description",
+      "ManagedPolicyName",
+      "Path"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "ListEntitiesForPolicy",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+        "EntityFilter": "Role"
+      },
+      "response": {
+        "output": {
+          "PolicyGroups": [],
+          "PolicyUsers": [],
+          "PolicyRoles": [
+            {
+              "RoleName": "worker"
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DetachRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListEntitiesForPolicy",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+        "EntityFilter": "User"
+      },
+      "response": {
+        "output": {
+          "PolicyGroups": [],
+          "PolicyUsers": [
+            {
+              "UserName": "alice"
+            }
+          ],
+          "PolicyRoles": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DetachUserPolicy",
+      "params": {
+        "UserName": "alice",
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListEntitiesForPolicy",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+        "EntityFilter": "Group"
+      },
+      "response": {
+        "output": {
+          "PolicyGroups": [],
+          "PolicyUsers": [],
+          "PolicyRoles": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListPolicyVersions",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {
+          "Versions": [
+            {
+              "VersionId": "v1",
+              "IsDefaultVersion": false,
+              "CreateDate": {
+                "$timestamp": "2026-01-06T03:04:05Z"
+              }
+            },
+            {
+              "VersionId": "v2",
+              "IsDefaultVersion": false,
+              "CreateDate": {
+                "$timestamp": "2026-01-03T03:04:05Z"
+              }
+            },
+            {
+              "VersionId": "v3",
+              "IsDefaultVersion": true,
+              "CreateDate": {
+                "$timestamp": "2026-01-07T03:04:05Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeletePolicyVersion",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+        "VersionId": "v1"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeletePolicyVersion",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+        "VersionId": "v2"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeletePolicy",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

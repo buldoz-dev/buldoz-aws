@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "description": "TagPolicy with [{Key, Value}] sorted by key",
+  "mapping": {
+    "path": "AWS/IAM/ManagedPolicy.yaml",
+    "type": "aws:AWS::IAM::ManagedPolicy",
+    "sha256": "d7d17726cd6763a1923e3be0691abde5264e6c619238a524c15fde6ee980afbb"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "Description",
+      "ManagedPolicyName",
+      "Path"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "tag",
+  "input": {
+    "identifier": {
+      "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+    },
+    "tags": {
+      "b": "2",
+      "a": "1"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "TagPolicy",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+        "Tags": [
+          {
+            "Key": "a",
+            "Value": "1"
+          },
+          {
+            "Key": "b",
+            "Value": "2"
+          }
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

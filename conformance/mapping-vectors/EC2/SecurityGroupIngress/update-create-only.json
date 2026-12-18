@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "description": "CidrIp is create-only: NotUpdatable",
+  "mapping": {
+    "path": "AWS/EC2/SecurityGroupIngress.yaml",
+    "type": "aws:AWS::EC2::SecurityGroupIngress",
+    "sha256": "ea4acee673cf31217a3d4d45f1fd4128c6d3f58ea487631f2ec5a63c080e8e65"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "CidrIp",
+      "CidrIpv6",
+      "FromPort",
+      "GroupId",
+      "IpProtocol",
+      "SourcePrefixListId",
+      "SourceSecurityGroupId",
+      "ToPort"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Id": "sgr-0a1"
+    },
+    "patch": {
+      "CidrIp": "0.0.0.0/0"
+    },
+    "current": {}
+  },
+  "calls": [],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "NotUpdatable"
+    },
+    "sleeps": []
+  }
+}

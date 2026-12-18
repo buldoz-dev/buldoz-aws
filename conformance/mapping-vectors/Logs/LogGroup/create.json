@@ -1,0 +1,75 @@
+{
+  "format": 1,
+  "description": "CreateLogGroup with tags as a map, then the after_create entry for the retention set",
+  "covers": [
+    "update.after_create"
+  ],
+  "mapping": {
+    "path": "AWS/Logs/LogGroup.yaml",
+    "type": "aws:AWS::Logs::LogGroup",
+    "sha256": "720b3b85160541896f787855e0d2ebcf09302f14f90c77f2bb5223a4ca4799d0"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "LogGroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "LogGroupName": "/app/jobs",
+      "RetentionInDays": 14
+    },
+    "tags": {
+      "team": "platform",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "logs",
+      "op": "CreateLogGroup",
+      "params": {
+        "logGroupName": "/app/jobs",
+        "tags": {
+          "team": "platform",
+          "buldoz:managed-by": "store",
+          "buldoz:stack": "app",
+          "buldoz:address": "jobs"
+        }
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "logs",
+      "op": "PutRetentionPolicy",
+      "params": {
+        "logGroupName": "/app/jobs",
+        "retentionInDays": 14
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "LogGroupName": "/app/jobs"
+    },
+    "sleeps": []
+  }
+}

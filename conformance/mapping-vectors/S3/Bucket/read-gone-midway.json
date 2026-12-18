@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "description": "NoSuchBucket from a configuration read is in `gone`: the bucket itself is gone, not an unset sub-resource",
+  "covers": [
+    "gone"
+  ],
+  "mapping": {
+    "path": "AWS/S3/Bucket.yaml",
+    "type": "aws:AWS::S3::Bucket",
+    "sha256": "1112b44a49b672f2668a618381719c094fa1815aa0e1c4042f2696b65d0a5a89"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {
+      "create": [
+        "BucketName",
+        "ObjectLockEnabled"
+      ],
+      "tags": [
+        "Tags"
+      ],
+      "ownership_controls": [
+        "OwnershipControls"
+      ],
+      "public_access_block": [
+        "PublicAccessBlockConfiguration"
+      ],
+      "encryption": [
+        "BucketEncryption"
+      ],
+      "versioning": [
+        "VersioningConfiguration"
+      ]
+    },
+    "defaults": {
+      "BucketEncryption": {
+        "ServerSideEncryptionConfiguration": [
+          {
+            "BucketKeyEnabled": false,
+            "ServerSideEncryptionByDefault": {
+              "SSEAlgorithm": "AES256"
+            }
+          }
+        ]
+      },
+      "ObjectLockEnabled": false,
+      "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "BlockPublicPolicy": true,
+        "IgnorePublicAcls": true,
+        "RestrictPublicBuckets": true
+      }
+    },
+    "create_only": [
+      "BucketName",
+      "ObjectLockEnabled"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "BucketName": "app-bucket"
+    }
+  },
+  "calls": [
+    {
+      "service": "s3",
+      "op": "HeadBucket",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "BucketRegion": "eu-west-3",
+          "AccessPointAlias": false
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketTagging",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchBucket",
+          "http_status": 404
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "NoSuchBucket"
+    },
+    "sleeps": []
+  }
+}

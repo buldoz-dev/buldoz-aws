@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "description": "An AWS principal (no Service) reads as its ARN",
+  "mapping": {
+    "path": "AWS/Lambda/Permission.yaml",
+    "type": "aws:AWS::Lambda::Permission",
+    "sha256": "1916ab263daaaabed13eacfb89c4e5be7f6a8a7cf6022eac7c0fb08f11cb14fc"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "Action",
+      "EventSourceToken",
+      "FunctionName",
+      "FunctionUrlAuthType",
+      "Id",
+      "Principal",
+      "PrincipalOrgID",
+      "SourceAccount",
+      "SourceArn"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "FunctionName": "jobs",
+      "Id": "allow-account"
+    }
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "GetPolicy",
+      "params": {
+        "FunctionName": "jobs"
+      },
+      "response": {
+        "output": {
+          "Policy": "{\"Version\": \"2012-10-17\", \"Id\": \"default\", \"Statement\": [{\"Sid\": \"allow-account\", \"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws:iam::123456789012:root\"}, \"Action\": \"lambda:InvokeFunction\", \"Resource\": \"arn:aws:lambda:eu-west-3:123456789012:function:jobs\"}]}",
+          "RevisionId": "r1"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "FunctionName": "jobs",
+        "Id": "allow-account"
+      },
+      "properties": {
+        "FunctionName": "jobs",
+        "Id": "allow-account",
+        "Action": "lambda:InvokeFunction",
+        "Principal": "arn:aws:iam::123456789012:root"
+      },
+      "created_at": null
+    },
+    "sleeps": []
+  }
+}

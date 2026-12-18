@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "description": "DeleteProject",
+  "mapping": {
+    "path": "AWS/CodeBuild/Project.yaml",
+    "type": "aws:AWS::CodeBuild::Project",
+    "sha256": "4bf0b66736464be6bcb40b0f4a1415e55956f45004dd4d06c1002ac333b05970"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "QueuedTimeoutInMinutes": 480,
+      "TimeoutInMinutes": 60
+    },
+    "create_only": [
+      "Name"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "Name": "build"
+    }
+  },
+  "calls": [
+    {
+      "service": "codebuild",
+      "op": "DeleteProject",
+      "params": {
+        "name": "build"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

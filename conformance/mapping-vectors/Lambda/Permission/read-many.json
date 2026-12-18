@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "description": "No list.params.by_ids: one read per identifier, NotFound ones answered absent",
+  "mapping": {
+    "path": "AWS/Lambda/Permission.yaml",
+    "type": "aws:AWS::Lambda::Permission",
+    "sha256": "1916ab263daaaabed13eacfb89c4e5be7f6a8a7cf6022eac7c0fb08f11cb14fc"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "Action",
+      "EventSourceToken",
+      "FunctionName",
+      "FunctionUrlAuthType",
+      "Id",
+      "Principal",
+      "PrincipalOrgID",
+      "SourceAccount",
+      "SourceArn"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read_many",
+  "input": {
+    "identifiers": [
+      {
+        "FunctionName": "jobs",
+        "Id": "allow-s3"
+      },
+      {
+        "FunctionName": "jobs",
+        "Id": "gone"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "GetPolicy",
+      "params": {
+        "FunctionName": "jobs"
+      },
+      "response": {
+        "output": {
+          "Policy": "{\"Version\": \"2012-10-17\", \"Id\": \"default\", \"Statement\": [{\"Sid\": \"allow-s3\", \"Effect\": \"Allow\", \"Principal\": {\"Service\": \"s3.amazonaws.com\"}, \"Action\": \"lambda:InvokeFunction\", \"Resource\": \"arn:aws:lambda:eu-west-3:123456789012:function:jobs\", \"Condition\": {\"ArnLike\": {\"AWS:SourceArn\": \"arn:aws:s3:::app-bucket\"}, \"StringEquals\": {\"AWS:SourceAccount\": \"123456789012\"}}}]}",
+          "RevisionId": "r1"
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetPolicy",
+      "params": {
+        "FunctionName": "jobs"
+      },
+      "response": {
+        "output": {
+          "Policy": "{\"Version\": \"2012-10-17\", \"Id\": \"default\", \"Statement\": [{\"Sid\": \"allow-s3\", \"Effect\": \"Allow\", \"Principal\": {\"Service\": \"s3.amazonaws.com\"}, \"Action\": \"lambda:InvokeFunction\", \"Resource\": \"arn:aws:lambda:eu-west-3:123456789012:function:jobs\", \"Condition\": {\"ArnLike\": {\"AWS:SourceArn\": \"arn:aws:s3:::app-bucket\"}, \"StringEquals\": {\"AWS:SourceAccount\": \"123456789012\"}}}]}",
+          "RevisionId": "r1"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "found": [
+        {
+          "identifier": {
+            "FunctionName": "jobs",
+            "Id": "allow-s3"
+          },
+          "properties": {
+            "FunctionName": "jobs",
+            "Id": "allow-s3",
+            "Action": "lambda:InvokeFunction",
+            "Principal": "s3.amazonaws.com",
+            "SourceArn": "arn:aws:s3:::app-bucket",
+            "SourceAccount": "123456789012"
+          },
+          "created_at": null
+        }
+      ],
+      "absent": [
+        {
+          "FunctionName": "jobs",
+          "Id": "gone"
+        }
+      ]
+    },
+    "sleeps": []
+  }
+}

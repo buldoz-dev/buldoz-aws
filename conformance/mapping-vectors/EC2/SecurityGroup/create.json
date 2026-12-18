@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "description": "CreateSecurityGroup with TagSpecifications",
+  "mapping": {
+    "path": "AWS/EC2/SecurityGroup.yaml",
+    "type": "aws:AWS::EC2::SecurityGroup",
+    "sha256": "79bb153a1dd4050b08d30dfc40daacbef7a0eb378815c01ecc822c25193ee22e"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "GroupDescription",
+      "GroupName",
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "GroupName": "app",
+      "GroupDescription": "app servers",
+      "VpcId": "vpc-0a1"
+    },
+    "tags": {
+      "team": "platform",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "CreateSecurityGroup",
+      "params": {
+        "GroupName": "app",
+        "Description": "app servers",
+        "VpcId": "vpc-0a1",
+        "TagSpecifications": [
+          {
+            "ResourceType": "security-group",
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "jobs"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              },
+              {
+                "Key": "team",
+                "Value": "platform"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "GroupId": "sg-0a1"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "Id": "sg-0a1"
+    },
+    "sleeps": []
+  }
+}

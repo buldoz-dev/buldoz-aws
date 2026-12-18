@@ -1,0 +1,137 @@
+{
+  "format": 1,
+  "description": "UpdateSchedule replaces the definition: read raw first; unserved fields (start date: a timestamp, KMS key, the target's dead-letter queue via merge) are sent back",
+  "covers": [
+    "value.timestamp",
+    "fn.merge"
+  ],
+  "mapping": {
+    "path": "AWS/Scheduler/Schedule.yaml",
+    "type": "aws:AWS::Scheduler::Schedule",
+    "sha256": "26a75fe094c60e77f1948c7a9b7b831c91238a9e7e6980798fd5dd4c0e810c6c"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "State": "ENABLED"
+    },
+    "create_only": [
+      "Name"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Name": "nightly"
+    },
+    "patch": {
+      "ScheduleExpression": "rate(2 hours)"
+    },
+    "current": {
+      "Name": "nightly",
+      "ScheduleExpression": "cron(0 3 * * ? *)",
+      "ScheduleExpressionTimezone": "Europe/Paris",
+      "State": "ENABLED",
+      "FlexibleTimeWindow": {
+        "Mode": "OFF"
+      },
+      "Target": {
+        "Arn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+        "RoleArn": "arn:aws:iam::123456789012:role/worker",
+        "Input": "{}"
+      }
+    }
+  },
+  "calls": [
+    {
+      "service": "scheduler",
+      "op": "GetSchedule",
+      "params": {
+        "Name": "nightly",
+        "GroupName": "default"
+      },
+      "response": {
+        "output": {
+          "Arn": "arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly",
+          "GroupName": "default",
+          "Name": "nightly",
+          "ScheduleExpression": "cron(0 3 * * ? *)",
+          "ScheduleExpressionTimezone": "Europe/Paris",
+          "State": "ENABLED",
+          "FlexibleTimeWindow": {
+            "Mode": "OFF"
+          },
+          "Target": {
+            "Arn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+            "RoleArn": "arn:aws:iam::123456789012:role/worker",
+            "Input": "{}",
+            "RetryPolicy": {
+              "MaximumEventAgeInSeconds": 86400,
+              "MaximumRetryAttempts": 185
+            },
+            "DeadLetterConfig": {
+              "Arn": "arn:aws:sqs:eu-west-3:123456789012:jobs-dlq"
+            }
+          },
+          "CreationDate": {
+            "$timestamp": "2026-01-02T03:04:05Z"
+          },
+          "LastModificationDate": {
+            "$timestamp": "2026-02-03T04:05:06.789Z"
+          },
+          "StartDate": {
+            "$timestamp": "2026-01-02T03:04:05Z"
+          },
+          "KmsKeyArn": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+        }
+      }
+    },
+    {
+      "service": "scheduler",
+      "op": "UpdateSchedule",
+      "params": {
+        "GroupName": "default",
+        "Name": "nightly",
+        "ScheduleExpression": "rate(2 hours)",
+        "ScheduleExpressionTimezone": "Europe/Paris",
+        "State": "ENABLED",
+        "FlexibleTimeWindow": {
+          "Mode": "OFF"
+        },
+        "Target": {
+          "Arn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "RoleArn": "arn:aws:iam::123456789012:role/worker",
+          "Input": "{}",
+          "RetryPolicy": {
+            "MaximumEventAgeInSeconds": 86400,
+            "MaximumRetryAttempts": 185
+          },
+          "DeadLetterConfig": {
+            "Arn": "arn:aws:sqs:eu-west-3:123456789012:jobs-dlq"
+          }
+        },
+        "StartDate": {
+          "$timestamp": "2026-01-02T03:04:05Z"
+        },
+        "KmsKeyArn": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+      },
+      "response": {
+        "output": {
+          "ScheduleArn": "arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

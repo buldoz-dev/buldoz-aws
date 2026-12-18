@@ -1,0 +1,170 @@
+{
+  "format": 1,
+  "description": "natural_key [$Budget.BudgetName]: list everything (DescribeBudgets items as the read call) and compare inside the nested property",
+  "covers": [
+    "natural_key",
+    "list.as"
+  ],
+  "mapping": {
+    "path": "AWS/Budgets/Budget.yaml",
+    "type": "aws:AWS::Budgets::Budget",
+    "sha256": "b751481c937debaa378a8d4633f8c0ddd8e2ce32a22d8ed5c95390c81a647cb4"
+  },
+  "registry": {
+    "tag_property": "ResourceTags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "NotificationsWithSubscribers"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "find_by_natural_key",
+  "input": {
+    "keys": [
+      {
+        "Budget": {
+          "BudgetName": "monthly",
+          "TimeUnit": "ANNUALLY"
+        }
+      }
+    ]
+  },
+  "calls": [
+    {
+      "service": "budgets",
+      "op": "DescribeBudgets",
+      "params": {
+        "AccountId": "123456789012"
+      },
+      "response": {
+        "output": {
+          "Budgets": [
+            {
+              "BudgetName": "monthly",
+              "BudgetLimit": {
+                "Amount": "20.0",
+                "Unit": "USD"
+              },
+              "TimeUnit": "MONTHLY",
+              "BudgetType": "COST",
+              "TimePeriod": {
+                "Start": {
+                  "$timestamp": "2026-01-02T03:04:05Z"
+                },
+                "End": {
+                  "$timestamp": "2087-06-15T00:00:00Z"
+                }
+              },
+              "CostTypes": {
+                "IncludeTax": true,
+                "IncludeCredit": false
+              }
+            },
+            {
+              "BudgetName": "yearly",
+              "BudgetLimit": {
+                "Amount": "20.0",
+                "Unit": "USD"
+              },
+              "TimeUnit": "MONTHLY",
+              "BudgetType": "COST",
+              "TimePeriod": {
+                "Start": {
+                  "$timestamp": "2026-01-02T03:04:05Z"
+                },
+                "End": {
+                  "$timestamp": "2087-06-15T00:00:00Z"
+                }
+              },
+              "CostTypes": {
+                "IncludeTax": true,
+                "IncludeCredit": false
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "budgets",
+      "op": "DescribeNotificationsForBudget",
+      "params": {
+        "AccountId": "123456789012",
+        "BudgetName": "monthly"
+      },
+      "response": {
+        "output": {
+          "Notifications": []
+        }
+      }
+    },
+    {
+      "service": "budgets",
+      "op": "ListTagsForResource",
+      "params": {
+        "ResourceARN": "arn:aws:budgets::123456789012:budget/monthly"
+      },
+      "response": {
+        "output": {
+          "ResourceTags": []
+        }
+      }
+    },
+    {
+      "service": "budgets",
+      "op": "DescribeNotificationsForBudget",
+      "params": {
+        "AccountId": "123456789012",
+        "BudgetName": "yearly"
+      },
+      "response": {
+        "output": {
+          "Notifications": []
+        }
+      }
+    },
+    {
+      "service": "budgets",
+      "op": "ListTagsForResource",
+      "params": {
+        "ResourceARN": "arn:aws:budgets::123456789012:budget/yearly"
+      },
+      "response": {
+        "output": {
+          "ResourceTags": []
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "Id": "monthly"
+        },
+        "properties": {
+          "Budget": {
+            "BudgetName": "monthly",
+            "BudgetType": "COST",
+            "TimeUnit": "MONTHLY",
+            "BudgetLimit": {
+              "Amount": 20,
+              "Unit": "USD"
+            }
+          },
+          "ResourceTags": [],
+          "Id": "monthly"
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}

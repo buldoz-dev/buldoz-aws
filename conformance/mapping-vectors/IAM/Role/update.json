@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "description": "Entries in order: the trust policy; one UpdateRole for Description (cleared \"\") and MaxSessionDuration (back to its default); the boundary removed runs its unset call",
+  "covers": [
+    "update.cleared",
+    "update.default",
+    "update.unset"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/Role.yaml",
+    "type": "aws:AWS::IAM::Role",
+    "sha256": "3fb98944f8db594f8e25a8d2bad0de9d5d300062d14958bbc9189663e862ce4a"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "MaxSessionDuration": 3600,
+      "Path": "/"
+    },
+    "create_only": [
+      "Path",
+      "RoleName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "RoleName": "worker"
+    },
+    "patch": {
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "lambda.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "Description": null,
+      "MaxSessionDuration": null,
+      "PermissionsBoundary": null
+    },
+    "current": {
+      "RoleName": "worker",
+      "Description": "old",
+      "MaxSessionDuration": 7200,
+      "PermissionsBoundary": "arn:aws:iam::123456789012:policy/boundary"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "UpdateAssumeRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyDocument": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"Service\": \"lambda.amazonaws.com\"}, \"Action\": \"sts:AssumeRole\"}]}"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "UpdateRole",
+      "params": {
+        "RoleName": "worker",
+        "Description": "",
+        "MaxSessionDuration": 3600
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteRolePermissionsBoundary",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

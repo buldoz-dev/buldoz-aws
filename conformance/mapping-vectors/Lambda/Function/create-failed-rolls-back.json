@@ -1,0 +1,134 @@
+{
+  "format": 1,
+  "description": "The create's wait reaches fail_if (State Failed): the function is deleted, the error carries the poll's code and message",
+  "covers": [
+    "wait.fail_if",
+    "create.rollback"
+  ],
+  "mapping": {
+    "path": "AWS/Lambda/Function.yaml",
+    "type": "aws:AWS::Lambda::Function",
+    "sha256": "e04907430152337bdad84ed042ae22aa936907ff4e368a8707e0afd67ad18085"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Architectures": [
+        "x86_64"
+      ],
+      "MemorySize": 128,
+      "Timeout": 3
+    },
+    "create_only": [
+      "FunctionName"
+    ],
+    "write_only": [
+      "Code"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "FunctionName": "jobs",
+      "Role": "arn:aws:iam::123456789012:role/worker",
+      "Runtime": "python3.12",
+      "Handler": "index.handler",
+      "Code": {
+        "S3Bucket": "artifacts",
+        "S3Key": "jobs.zip"
+      }
+    }
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "CreateFunction",
+      "params": {
+        "FunctionName": "jobs",
+        "Role": "arn:aws:iam::123456789012:role/worker",
+        "Runtime": "python3.12",
+        "Handler": "index.handler",
+        "Code": {
+          "S3Bucket": "artifacts",
+          "S3Key": "jobs.zip"
+        }
+      },
+      "response": {
+        "output": {
+          "FunctionName": "jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "Runtime": "python3.12",
+          "Role": "arn:aws:iam::123456789012:role/worker",
+          "Handler": "index.handler",
+          "CodeSize": 300,
+          "Description": "",
+          "Timeout": 10,
+          "MemorySize": 256,
+          "LastModified": "2026-01-02T03:04:05.000+0000",
+          "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+          "Version": "$LATEST",
+          "State": "Pending",
+          "LastUpdateStatus": "Successful",
+          "Architectures": [
+            "arm64"
+          ]
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetFunctionConfiguration",
+      "params": {
+        "FunctionName": "jobs"
+      },
+      "response": {
+        "output": {
+          "FunctionName": "jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "Runtime": "python3.12",
+          "Role": "arn:aws:iam::123456789012:role/worker",
+          "Handler": "index.handler",
+          "CodeSize": 300,
+          "Description": "",
+          "Timeout": 10,
+          "MemorySize": 256,
+          "LastModified": "2026-01-02T03:04:05.000+0000",
+          "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+          "Version": "$LATEST",
+          "State": "Failed",
+          "LastUpdateStatus": "Successful",
+          "Architectures": [
+            "arm64"
+          ],
+          "StateReasonCode": "EniLimitExceeded",
+          "StateReason": "ENI limit reached"
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "DeleteFunction",
+      "params": {
+        "FunctionName": "jobs"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "EniLimitExceeded",
+      "message": "ENI limit reached"
+    },
+    "sleeps": []
+  }
+}

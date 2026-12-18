@@ -1,0 +1,180 @@
+{
+  "format": 1,
+  "description": "UpdateFunctionConfiguration with the changed keys (cleared Description and Environment), retried once on a busy function (409 update in progress), then waited until LastUpdateStatus leaves InProgress",
+  "covers": [
+    "call.retry",
+    "wait",
+    "update.cleared"
+  ],
+  "mapping": {
+    "path": "AWS/Lambda/Function.yaml",
+    "type": "aws:AWS::Lambda::Function",
+    "sha256": "e04907430152337bdad84ed042ae22aa936907ff4e368a8707e0afd67ad18085"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Architectures": [
+        "x86_64"
+      ],
+      "MemorySize": 128,
+      "Timeout": 3
+    },
+    "create_only": [
+      "FunctionName"
+    ],
+    "write_only": [
+      "Code"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "FunctionName": "jobs"
+    },
+    "patch": {
+      "Timeout": 30,
+      "Description": null,
+      "Environment": null
+    },
+    "current": {
+      "FunctionName": "jobs",
+      "Runtime": "python3.12",
+      "Timeout": 10,
+      "Description": "d",
+      "Environment": {
+        "Variables": {
+          "MODE": "prod"
+        }
+      },
+      "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+      "Architectures": [
+        "arm64"
+      ]
+    }
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "UpdateFunctionConfiguration",
+      "params": {
+        "FunctionName": "jobs",
+        "Timeout": 30,
+        "Description": "",
+        "Environment": {
+          "Variables": {}
+        }
+      },
+      "response": {
+        "error": {
+          "code": "ResourceConflictException",
+          "http_status": 409,
+          "message": "The operation cannot be performed at this time. An update is in progress for resource: arn:aws:lambda:eu-west-3:123456789012:function:jobs"
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "UpdateFunctionConfiguration",
+      "params": {
+        "FunctionName": "jobs",
+        "Timeout": 30,
+        "Description": "",
+        "Environment": {
+          "Variables": {}
+        }
+      },
+      "response": {
+        "output": {
+          "FunctionName": "jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "Runtime": "python3.12",
+          "Role": "arn:aws:iam::123456789012:role/worker",
+          "Handler": "index.handler",
+          "CodeSize": 300,
+          "Description": "",
+          "Timeout": 10,
+          "MemorySize": 256,
+          "LastModified": "2026-01-02T03:04:05.000+0000",
+          "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+          "Version": "$LATEST",
+          "State": "Active",
+          "LastUpdateStatus": "InProgress",
+          "Architectures": [
+            "arm64"
+          ]
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetFunctionConfiguration",
+      "params": {
+        "FunctionName": "jobs"
+      },
+      "response": {
+        "output": {
+          "FunctionName": "jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "Runtime": "python3.12",
+          "Role": "arn:aws:iam::123456789012:role/worker",
+          "Handler": "index.handler",
+          "CodeSize": 300,
+          "Description": "",
+          "Timeout": 10,
+          "MemorySize": 256,
+          "LastModified": "2026-01-02T03:04:05.000+0000",
+          "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+          "Version": "$LATEST",
+          "State": "Active",
+          "LastUpdateStatus": "InProgress",
+          "Architectures": [
+            "arm64"
+          ]
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetFunctionConfiguration",
+      "params": {
+        "FunctionName": "jobs"
+      },
+      "response": {
+        "output": {
+          "FunctionName": "jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "Runtime": "python3.12",
+          "Role": "arn:aws:iam::123456789012:role/worker",
+          "Handler": "index.handler",
+          "CodeSize": 300,
+          "Description": "",
+          "Timeout": 10,
+          "MemorySize": 256,
+          "LastModified": "2026-01-02T03:04:05.000+0000",
+          "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+          "Version": "$LATEST",
+          "State": "Active",
+          "LastUpdateStatus": "Successful",
+          "Architectures": [
+            "arm64"
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": [
+      1.0,
+      1.0
+    ]
+  }
+}

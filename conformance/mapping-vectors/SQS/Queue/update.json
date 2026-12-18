@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "description": "One SetQueueAttributes with the changed attributes only: a property back to None is sent as its registry default, else as the entry's cleared value",
+  "covers": [
+    "update.default",
+    "update.cleared",
+    "$pack"
+  ],
+  "mapping": {
+    "path": "AWS/SQS/Queue.yaml",
+    "type": "aws:AWS::SQS::Queue",
+    "sha256": "f17c0aa22c695519a48205aab2d75f6757b430055325ee89ebbd7f980a179c96"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "ContentBasedDeduplication": false,
+      "DelaySeconds": 0,
+      "FifoQueue": false,
+      "MaximumMessageSize": 262144,
+      "MessageRetentionPeriod": 345600,
+      "ReceiveMessageWaitTimeSeconds": 0,
+      "VisibilityTimeout": 30
+    },
+    "create_only": [
+      "FifoQueue",
+      "QueueName"
+    ],
+    "write_only": [],
+    "observe_lag": "PT1M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+    },
+    "patch": {
+      "VisibilityTimeout": 45,
+      "DelaySeconds": null,
+      "KmsMasterKeyId": null,
+      "RedrivePolicy": {
+        "maxReceiveCount": 3,
+        "deadLetterTargetArn": "arn:aws:sqs:eu-west-3:123456789012:jobs-dlq"
+      }
+    },
+    "current": {
+      "QueueName": "jobs",
+      "VisibilityTimeout": 30,
+      "DelaySeconds": 5,
+      "KmsMasterKeyId": "alias/k"
+    }
+  },
+  "calls": [
+    {
+      "service": "sqs",
+      "op": "SetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "Attributes": {
+          "DelaySeconds": "0",
+          "VisibilityTimeout": "45",
+          "KmsMasterKeyId": "",
+          "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:eu-west-3:123456789012:jobs-dlq\",\"maxReceiveCount\":3}"
+        }
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

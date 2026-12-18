@@ -1,0 +1,496 @@
+{
+  "format": 1,
+  "description": "settle {reads: 6, every: 5}: after SetQueueAttributes the read-back needs 6 reads in a row showing the value set; an old value read in between restarts the count",
+  "covers": [
+    "settle",
+    "shell.read_back"
+  ],
+  "mapping": {
+    "path": "AWS/SQS/Queue.yaml",
+    "type": "aws:AWS::SQS::Queue",
+    "sha256": "f17c0aa22c695519a48205aab2d75f6757b430055325ee89ebbd7f980a179c96"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "ContentBasedDeduplication": false,
+      "DelaySeconds": 0,
+      "FifoQueue": false,
+      "MaximumMessageSize": 262144,
+      "MessageRetentionPeriod": 345600,
+      "ReceiveMessageWaitTimeSeconds": 0,
+      "VisibilityTimeout": 30
+    },
+    "create_only": [
+      "FifoQueue",
+      "QueueName"
+    ],
+    "write_only": [],
+    "observe_lag": "PT1M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "apply_update",
+  "input": {
+    "identifier": {
+      "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+    },
+    "properties": {
+      "QueueName": "jobs",
+      "VisibilityTimeout": 60
+    }
+  },
+  "calls": [
+    {
+      "service": "sqs",
+      "op": "GetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "AttributeNames": [
+          "All"
+        ]
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "QueueArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+            "ApproximateNumberOfMessages": "0",
+            "CreatedTimestamp": "1767323045",
+            "LastModifiedTimestamp": "1767323045",
+            "VisibilityTimeout": "30",
+            "MaximumMessageSize": "262144",
+            "MessageRetentionPeriod": "345600",
+            "DelaySeconds": "0",
+            "ReceiveMessageWaitTimeSeconds": "0",
+            "SqsManagedSseEnabled": "true"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "ListQueueTags",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "SetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "Attributes": {
+          "VisibilityTimeout": "60"
+        }
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "GetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "AttributeNames": [
+          "All"
+        ]
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "QueueArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+            "ApproximateNumberOfMessages": "0",
+            "CreatedTimestamp": "1767323045",
+            "LastModifiedTimestamp": "1767323045",
+            "VisibilityTimeout": "60",
+            "MaximumMessageSize": "262144",
+            "MessageRetentionPeriod": "345600",
+            "DelaySeconds": "0",
+            "ReceiveMessageWaitTimeSeconds": "0",
+            "SqsManagedSseEnabled": "true"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "ListQueueTags",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "GetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "AttributeNames": [
+          "All"
+        ]
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "QueueArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+            "ApproximateNumberOfMessages": "0",
+            "CreatedTimestamp": "1767323045",
+            "LastModifiedTimestamp": "1767323045",
+            "VisibilityTimeout": "30",
+            "MaximumMessageSize": "262144",
+            "MessageRetentionPeriod": "345600",
+            "DelaySeconds": "0",
+            "ReceiveMessageWaitTimeSeconds": "0",
+            "SqsManagedSseEnabled": "true"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "ListQueueTags",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "GetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "AttributeNames": [
+          "All"
+        ]
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "QueueArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+            "ApproximateNumberOfMessages": "0",
+            "CreatedTimestamp": "1767323045",
+            "LastModifiedTimestamp": "1767323045",
+            "VisibilityTimeout": "60",
+            "MaximumMessageSize": "262144",
+            "MessageRetentionPeriod": "345600",
+            "DelaySeconds": "0",
+            "ReceiveMessageWaitTimeSeconds": "0",
+            "SqsManagedSseEnabled": "true"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "ListQueueTags",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "GetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "AttributeNames": [
+          "All"
+        ]
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "QueueArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+            "ApproximateNumberOfMessages": "0",
+            "CreatedTimestamp": "1767323045",
+            "LastModifiedTimestamp": "1767323045",
+            "VisibilityTimeout": "60",
+            "MaximumMessageSize": "262144",
+            "MessageRetentionPeriod": "345600",
+            "DelaySeconds": "0",
+            "ReceiveMessageWaitTimeSeconds": "0",
+            "SqsManagedSseEnabled": "true"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "ListQueueTags",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "GetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "AttributeNames": [
+          "All"
+        ]
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "QueueArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+            "ApproximateNumberOfMessages": "0",
+            "CreatedTimestamp": "1767323045",
+            "LastModifiedTimestamp": "1767323045",
+            "VisibilityTimeout": "60",
+            "MaximumMessageSize": "262144",
+            "MessageRetentionPeriod": "345600",
+            "DelaySeconds": "0",
+            "ReceiveMessageWaitTimeSeconds": "0",
+            "SqsManagedSseEnabled": "true"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "ListQueueTags",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "GetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "AttributeNames": [
+          "All"
+        ]
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "QueueArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+            "ApproximateNumberOfMessages": "0",
+            "CreatedTimestamp": "1767323045",
+            "LastModifiedTimestamp": "1767323045",
+            "VisibilityTimeout": "60",
+            "MaximumMessageSize": "262144",
+            "MessageRetentionPeriod": "345600",
+            "DelaySeconds": "0",
+            "ReceiveMessageWaitTimeSeconds": "0",
+            "SqsManagedSseEnabled": "true"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "ListQueueTags",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "GetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "AttributeNames": [
+          "All"
+        ]
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "QueueArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+            "ApproximateNumberOfMessages": "0",
+            "CreatedTimestamp": "1767323045",
+            "LastModifiedTimestamp": "1767323045",
+            "VisibilityTimeout": "60",
+            "MaximumMessageSize": "262144",
+            "MessageRetentionPeriod": "345600",
+            "DelaySeconds": "0",
+            "ReceiveMessageWaitTimeSeconds": "0",
+            "SqsManagedSseEnabled": "true"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "ListQueueTags",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "GetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "AttributeNames": [
+          "All"
+        ]
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "QueueArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+            "ApproximateNumberOfMessages": "0",
+            "CreatedTimestamp": "1767323045",
+            "LastModifiedTimestamp": "1767323045",
+            "VisibilityTimeout": "60",
+            "MaximumMessageSize": "262144",
+            "MessageRetentionPeriod": "345600",
+            "DelaySeconds": "0",
+            "ReceiveMessageWaitTimeSeconds": "0",
+            "SqsManagedSseEnabled": "true"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "ListQueueTags",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "properties": {
+        "DelaySeconds": 0,
+        "MaximumMessageSize": 262144,
+        "MessageRetentionPeriod": 345600,
+        "ReceiveMessageWaitTimeSeconds": 0,
+        "VisibilityTimeout": 60,
+        "FifoQueue": false,
+        "ContentBasedDeduplication": false,
+        "QueueName": "jobs",
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "Arn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+        "Tags": [
+          {
+            "Key": "buldoz:address",
+            "Value": "jobs"
+          },
+          {
+            "Key": "buldoz:managed-by",
+            "Value": "store"
+          },
+          {
+            "Key": "buldoz:stack",
+            "Value": "app"
+          },
+          {
+            "Key": "team",
+            "Value": "platform"
+          }
+        ]
+      },
+      "created_at": 1767323045.0
+    },
+    "sleeps": [
+      5.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0
+    ]
+  }
+}

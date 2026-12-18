@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "description": "Under the quota the hook deletes nothing",
+  "covers": [
+    "hook.iam_policy_version_room"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/ManagedPolicy.yaml",
+    "type": "aws:AWS::IAM::ManagedPolicy",
+    "sha256": "d7d17726cd6763a1923e3be0691abde5264e6c619238a524c15fde6ee980afbb"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "Description",
+      "ManagedPolicyName",
+      "Path"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+    },
+    "patch": {
+      "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "current": {
+      "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:SendMessage",
+            "Resource": "*"
+          }
+        ]
+      }
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "ListPolicyVersions",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {
+          "Versions": [
+            {
+              "VersionId": "v1",
+              "IsDefaultVersion": false,
+              "CreateDate": {
+                "$timestamp": "2026-01-06T03:04:05Z"
+              }
+            },
+            {
+              "VersionId": "v2",
+              "IsDefaultVersion": false,
+              "CreateDate": {
+                "$timestamp": "2026-01-03T03:04:05Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "CreatePolicyVersion",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+        "PolicyDocument": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"sqs:*\", \"Resource\": \"*\"}]}",
+        "SetAsDefault": true
+      },
+      "response": {
+        "output": {
+          "PolicyVersion": {
+            "VersionId": "v6",
+            "IsDefaultVersion": true
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}
