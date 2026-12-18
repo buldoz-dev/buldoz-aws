@@ -234,3 +234,45 @@ def test_control_rejects_bad_rule(env):
         fc.add({"kind": "explode"})
     with pytest.raises(Exception, match="400"):
         fc.add({"kind": "error"}, {"colour": "red"})
+
+
+def test_rest_json_scheduler(env):
+    """Review 12-18, finding 20: Scheduler speaks REST-JSON too; its faults went out
+    as XML bodies botocore could not read, and its actions had no names."""
+    _, proxy, fc = env
+    call(proxy, "scheduler", method="POST", path="/schedules/s-1", body=b"{}")
+    call(proxy, "scheduler", method="GET", path="/schedules/s-1?groupName=default", body=b"")
+    call(proxy, "scheduler", method="PUT", path="/schedules/s-1", body=b"{}")
+    call(proxy, "scheduler", method="DELETE", path="/schedules/s-1?groupName=default", body=b"")
+    call(proxy, "scheduler", method="GET", path="/schedules?ScheduleGroup=default", body=b"")
+    assert [e["action"] for e in fc.log()] == ["CreateSchedule", "GetSchedule", "UpdateSchedule", "DeleteSchedule",
+                                              "ListSchedules"]
+    fc.error(409, {"service": "scheduler", "action": "UpdateSchedule"}, code="ConflictException")
+    status, headers, body = call(proxy, "scheduler", method="PUT", path="/schedules/s-1", body=b"{}")
+    assert status == 409 and headers["x-amzn-ErrorType"] == "ConflictException" and json.loads(body)["Message"]
+
+
+def test_error_messages_are_escaped_in_xml(env):
+    _, proxy, fc = env
+    fc.error(400, {"service": "iam"}, code="ValidationError", message="a <b> & 'c'")
+    _, _, body = call(proxy, "iam", form="Action=CreateRole")
+    assert b"<Message>a &lt;b&gt; &amp; 'c'</Message>" in body
+
+
+def test_an_upstream_that_refuses_or_resets_is_a_bad_gateway():
+    """A refused or reset upstream connection is answered 502 and logged as the
+    upstream's failure, not as the client gone."""
+    import socket
+
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+    listener.close()  # nothing listens there: refused
+    proxy = FaultProxy(f"http://127.0.0.1:{port}").start()
+    try:
+        status, headers, body = call(proxy, "sqs", "AmazonSQS.CreateQueue")
+        assert status == 502 and json.loads(body)["__type"] == "BadGateway"
+        (entry,) = FaultClient(proxy.url).log()
+        assert entry["status"] == 502 and "ConnectionRefusedError" in entry["upstream_error"]
+    finally:
+        proxy.stop()

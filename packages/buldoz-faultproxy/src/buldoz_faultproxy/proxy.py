@@ -37,7 +37,9 @@ A rule is ``{"match": {...}, "fault": {...}, "times": n, "skip": n}``:
              released); raises an event per token on its first rewrite.
 
 Every proxied request is logged (``log``) with its service, action, status,
-the rule that touched it and, for Cloud Control, the request token.
+the rule that touched it and, for Cloud Control, the request token. An
+upstream that refuses or breaks the exchange is answered 502 ``BadGateway``
+(logged with ``upstream_error``); ``client_gone`` is the client leaving.
 """
 
 from __future__ import annotations
@@ -52,6 +54,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
+from xml.sax.saxutils import escape as xml_escape
 
 CONTROL_PREFIX = "/__faults"
 HOP_BY_HOP = {"connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer",
@@ -87,6 +90,14 @@ _REST_JSON_ACTIONS: dict[str, list[tuple[str, re.Pattern[str], str]]] = {
         ("GET", r"^/2017-03-31/tags/.+$", "ListTags"),
         ("POST", r"^/2017-03-31/tags/.+$", "TagResource"),
         ("DELETE", r"^/2017-03-31/tags/.+$", "UntagResource"),
+    )],
+    # EventBridge Scheduler (the AWS provider's Schedule mapping), routes from botocore's model
+    "scheduler": [(m, re.compile(p), a) for m, p, a in (
+        ("GET", r"^/schedules/?$", "ListSchedules"),
+        ("POST", r"^/schedules/[^/?]+$", "CreateSchedule"),
+        ("GET", r"^/schedules/[^/?]+$", "GetSchedule"),
+        ("PUT", r"^/schedules/[^/?]+$", "UpdateSchedule"),
+        ("DELETE", r"^/schedules/[^/?]+$", "DeleteSchedule"),
     )],
 }
 _DEFAULT_CODES = {  # protocol → status → code
@@ -136,6 +147,9 @@ class RequestInfo:
             self.protocol, self.action = "s3", _s3_action(method, split.path, split.query)
         elif self.service in _REST_JSON_ACTIONS:
             self.protocol, self.action = "rest-json", _rest_json_action(self.service, method, split.path)
+        elif content_type.startswith("application/json"):
+            # another REST-JSON service: no action name, but an error body its client can read
+            self.protocol, self.action = "rest-json", ""
         else:
             self.protocol = "ec2" if self.service == "ec2" else "query"
             fields = parse_qs(body.decode("utf-8", "replace")) if "x-www-form-urlencoded" in content_type else {}
@@ -348,6 +362,7 @@ class FaultProxy:
         return json.dumps(doc).encode(), token
 
     def _error_body(self, info: RequestInfo, status: int, code: str, message: str) -> tuple[list[tuple[str, str]], bytes]:
+        code_xml, message_xml = xml_escape(code), xml_escape(message)
         if info.protocol == "json":
             return ([("Content-Type", "application/x-amz-json-1.0"), ("x-amzn-ErrorType", code),
                      ("x-amzn-RequestId", "faultproxy")], json.dumps({"__type": code, "message": message}).encode())
@@ -356,13 +371,15 @@ class FaultProxy:
                      ("x-amzn-RequestId", "faultproxy")],
                     json.dumps({"Type": "User" if status < 500 else "Service", "Message": message}).encode())
         if info.protocol == "ec2":
-            xml = (f"<Response><Errors><Error><Code>{code}</Code><Message>{message}</Message></Error></Errors>"
-                   "<RequestID>faultproxy</RequestID></Response>")
+            xml = (f"<Response><Errors><Error><Code>{code_xml}</Code><Message>{message_xml}</Message></Error>"
+                   "</Errors><RequestID>faultproxy</RequestID></Response>")
         elif info.protocol == "s3":
-            xml = f"<Error><Code>{code}</Code><Message>{message}</Message><RequestId>faultproxy</RequestId></Error>"
+            xml = (f"<Error><Code>{code_xml}</Code><Message>{message_xml}</Message>"
+                   "<RequestId>faultproxy</RequestId></Error>")
         else:
-            xml = (f"<ErrorResponse><Error><Type>{'Sender' if status < 500 else 'Receiver'}</Type><Code>{code}</Code>"
-                   f"<Message>{message}</Message></Error><RequestId>faultproxy</RequestId></ErrorResponse>")
+            xml = (f"<ErrorResponse><Error><Type>{'Sender' if status < 500 else 'Receiver'}</Type>"
+                   f"<Code>{code_xml}</Code><Message>{message_xml}</Message></Error>"
+                   "<RequestId>faultproxy</RequestId></ErrorResponse>")
         return [("Content-Type", "text/xml"), ("x-amzn-RequestId", "faultproxy")], xml.encode()
 
     def _handler_class(self) -> type[BaseHTTPRequestHandler]:
@@ -472,7 +489,17 @@ class FaultProxy:
                         recorded = proxy._record(**entry)
                         self._send(status, headers, data)
                         return
-                    status, headers, data = proxy._forward(self.command, self.path, self.headers, body)
+                    try:
+                        status, headers, data = proxy._forward(self.command, self.path, self.headers, body)
+                    except (OSError, http.client.HTTPException) as exc:
+                        # the upstream refused, reset or broke the exchange (not the client):
+                        # a gateway error in the request's protocol, logged as such
+                        entry["upstream_error"] = f"{type(exc).__name__}: {exc}"
+                        headers, data = proxy._error_body(info, 502, "BadGateway", f"upstream: {entry['upstream_error']}")
+                        entry["status"] = 502
+                        recorded = proxy._record(**entry)
+                        self._send(502, headers, data)
+                        return
                     entry["upstream_status"] = status
                     if kind == "lro":
                         data, token = proxy._lro_rewrite(rule, info, status, data)
