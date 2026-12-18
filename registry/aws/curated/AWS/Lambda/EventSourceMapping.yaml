@@ -88,6 +88,7 @@ api_calls:
   - lambda:GetEventSourceMapping
   - lambda:ListTags
   create:
+  - lambda:ListEventSourceMappings  # a mapping of the source still Deleting is waited out first
   - lambda:CreateEventSourceMapping
   - lambda:GetEventSourceMapping
   update:attributes:

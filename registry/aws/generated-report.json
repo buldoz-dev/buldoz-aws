@@ -5,7 +5,7 @@
     "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
   },
   "bundle": {
-    "bytes": 32185179,
+    "bytes": 32185212,
     "files": 1702
   },
   "counts": {
@@ -26,7 +26,7 @@
     },
     "types": 1698
   },
-  "root": "sha256:4bcaa533b961d5c0d932caffcf602706352c0324f3b0581b6d308d28bed3d9ec",
+  "root": "sha256:68ece6426b9398c235e65c5e480af48d7902bc3d3391e1311332a2d8352d8a25",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"

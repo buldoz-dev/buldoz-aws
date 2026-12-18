@@ -1348,6 +1348,8 @@ def test_event_source_mapping_waits_while_moving_and_delete_waits_until_gone(aws
     ctx, driver = ctx_for(aws, "aws:AWS::Lambda::EventSourceMapping")
     lam = aws.stub("lambda")
     queue = "arn:aws:sqs:eu-west-3:123456789012:jobs"
+    for _ in range(2):  # no mapping of the source Deleting: the list, its first poll
+        lam.add_response("list_event_source_mappings", {"EventSourceMappings": []}, {"EventSourceArn": queue})
     lam.add_response("create_event_source_mapping", {"UUID": ESM, "State": "Creating"}, {
         "FunctionName": FN, "EventSourceArn": queue, "BatchSize": 5, "Tags": {"t": "1"}})
     lam.add_response("get_event_source_mapping", {"UUID": ESM, "State": "Creating"}, {"UUID": ESM})
@@ -1394,17 +1396,18 @@ def test_event_source_mapping_reads_enabled_only_from_states_that_say_it(aws, st
 def test_bad_waits_are_refused():
     good = yaml.safe_load((MAPPINGS / "AWS/Lambda/Function.yaml").read_text())
     wait = good["create"]["call"]["wait"]
-    with pytest.raises(MappingError, match="until"):
+    # (create.call takes one call or a list: a bad one is "not valid under any of the given schemas")
+    with pytest.raises(MappingError, match="until|not valid under any"):
         check({**good, "create": {**good["create"], "call": {**good["create"]["call"], "wait": {"call": wait["call"]}}}})
     with pytest.raises(MappingError, match="bad expression"):
         check({**good, "create": {**good["create"], "call": {**good["create"]["call"],
                                                              "wait": {**wait, "until": "$poll.["}}}})
     # a wait follows one API call: on a for_each or a hook the driver would never run it
     looped = {**good["create"]["call"], "for_each": {"op": "ListFunctions", "items": "Functions"}}
-    with pytest.raises(MappingError, match="should not be valid under"):
+    with pytest.raises(MappingError, match="should not be valid under|not valid under any"):
         check({**good, "create": {**good["create"], "call": looped}})
     hooked = {"hook": next(iter(HOOKS)), "wait": wait}
-    with pytest.raises(MappingError, match="should not be valid under"):
+    with pytest.raises(MappingError, match="should not be valid under|not valid under any"):
         check({**good, "create": {**good["create"], "call": hooked}})
 
 
@@ -1660,3 +1663,83 @@ def test_function_vpc_config_is_sent_read_and_cleared(aws):
         lam.add_response("get_function", {"Configuration": configuration}, {"FunctionName": "f"})
         lam.add_response("list_tags", {"Tags": {}}, {"Resource": arn})
         assert driver.read(ctx, {"FunctionName": "f"}).properties.get("VpcConfig") == want
+
+
+# --------------------------------------------------------------------------- real AWS run of 12-18 (e)
+
+OLD_ESM = "0f1e2d3c-0000-4000-8000-000000000002"
+
+
+def test_event_source_mapping_create_waits_out_a_mapping_being_deleted(aws, no_sleep):
+    """Real AWS: a drift deleted the mapping and its function out of band; the
+    revert created the function, then the mapping 14 s after the delete, while
+    the old one was still Deleting: ResourceConflictException "already exists
+    ... UUID <old>", classified AlreadyExists, never ours. The create now waits
+    until no mapping of the source is Deleting."""
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::EventSourceMapping")
+    lam = aws.stub("lambda")
+    queue = "arn:aws:sqs:eu-west-3:123456789012:jobs"
+    deleting = {"EventSourceMappings": [{"UUID": OLD_ESM, "State": "Deleting", "EventSourceArn": queue}]}
+    lam.add_response("list_event_source_mappings", deleting, {"EventSourceArn": queue})
+    lam.add_response("list_event_source_mappings", deleting, {"EventSourceArn": queue})  # first poll
+    lam.add_response("list_event_source_mappings", {"EventSourceMappings": []}, {"EventSourceArn": queue})
+    lam.add_response("create_event_source_mapping", {"UUID": ESM, "State": "Creating"}, {
+        "FunctionName": FN, "EventSourceArn": queue, "Tags": {"t": "1"}})
+    lam.add_response("get_event_source_mapping", {"UUID": ESM, "State": "Enabled"}, {"UUID": ESM})
+    assert driver.create(ctx, {"FunctionName": FN, "EventSourceArn": queue}, {"t": "1"}, None) == {"Id": ESM}
+
+
+ROLE_DOC = {"Version": "2012-10-17", "Statement": []}
+
+
+def _role(name: str) -> dict:
+    from urllib.parse import quote
+
+    return {"RoleName": name, "RoleId": "AROA1234567890ABCD", "Arn": f"arn:aws:iam::123456789012:role/{name}",
+            "Path": "/", "CreateDate": dt.datetime(2026, 12, 18), "AssumeRolePolicyDocument": quote(json.dumps(ROLE_DOC))}
+
+
+def test_role_listings_need_no_policy_reads_on_foreign_roles(aws):
+    """Since the Role reads its policies (A4), a full read of a role the caller
+    may not read the policies of (the nightly's bootstrap roles) is Forbidden.
+    by_owner reads the tags first (no policy read on a foreign role); a listing
+    that reads every role (unowned_since, inventory) skips such a role when its
+    tags say it is not ours (``unreadable``), and fails as before when they do."""
+    ctx, driver = ctx_for(aws, "aws:AWS::IAM::Role")
+    iam = aws.stub("iam")
+    # by_owner: the foreign role costs its tags only
+    iam.add_response("list_roles", {"Roles": [_role("buldoz-bootstrap-deploy")]}, {})
+    iam.add_response("list_role_tags", {"Tags": [{"Key": "team", "Value": "infra"}]},
+                     {"RoleName": "buldoz-bootstrap-deploy"})
+    assert list(driver.list_tagged(ctx, OWNER)) == []
+    # every role: the denied foreign one is skipped
+    for marked, fails in (([{"Key": "team", "Value": "infra"}], False), ([{"Key": "buldoz:stack", "Value": "app"}], True)):
+        iam.add_response("list_roles", {"Roles": [_role("buldoz-bootstrap-deploy")]}, {})
+        iam.add_response("get_role", {"Role": _role("buldoz-bootstrap-deploy")}, {"RoleName": "buldoz-bootstrap-deploy"})
+        iam.add_response("list_role_tags", {"Tags": marked}, {"RoleName": "buldoz-bootstrap-deploy"})
+        iam.add_client_error("list_attached_role_policies", "AccessDenied", http_status_code=403)
+        iam.add_response("list_role_tags", {"Tags": marked}, {"RoleName": "buldoz-bootstrap-deploy"})  # unreadable
+        if fails:
+            with pytest.raises(CloudError) as raised:
+                list(driver.list_all(ctx))
+            assert raised.value.error_class == "Forbidden"
+        else:
+            assert list(driver.list_all(ctx)) == []
+
+
+def test_role_natural_key_reads_the_named_role_alone(aws):
+    """by_natural_key asks GetRole for the name (``lookup``) instead of reading every
+    role in full; a role of that name whose policies are denied is answered by its
+    tags (another's: the engine then says AlreadyExists)."""
+    ctx, driver = ctx_for(aws, "aws:AWS::IAM::Role")
+    iam = aws.stub("iam")
+    name = "buldoz-bootstrap-reader"
+    iam.add_response("get_role", {"Role": _role(name)}, {"RoleName": name})  # lookup
+    iam.add_response("get_role", {"Role": _role(name)}, {"RoleName": name})  # read
+    iam.add_response("list_role_tags", {"Tags": [{"Key": "team", "Value": "infra"}]}, {"RoleName": name})
+    iam.add_client_error("list_attached_role_policies", "AccessDenied", http_status_code=403)
+    iam.add_response("list_role_tags", {"Tags": [{"Key": "team", "Value": "infra"}]}, {"RoleName": name})
+    iam.add_client_error("get_role", "NoSuchEntity", http_status_code=404, expected_params={"RoleName": "none"})
+    [found] = driver.find_by_natural_key(ctx, [{"RoleName": name}, {"RoleName": "none"}])
+    assert found.identifier == {"RoleName": name}
+    assert found.properties == {"RoleName": name, "Tags": [{"Key": "team", "Value": "infra"}]}

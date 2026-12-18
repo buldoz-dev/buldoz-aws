@@ -82,3 +82,10 @@ list:
   where: "$!starts_with(item.Path || '/', '/aws-service-role/')"  # service-linked roles belong to AWS
   identifier: {RoleName: $item.RoleName}
   tag_reads: [tags]  # by_owner: the tags first, a full read for the owner's objects only
+  # A full read lists the role's policies, which a caller may not read on roles that are
+  # not its own (the nightly's bootstrap roles: AccessDenied): a role whose full read is
+  # Forbidden is read through its tags alone, and skipped unless they say ours
+  unreadable: [tags]
+lookup:  # by_natural_key: the named role alone, not every role of the account read in full
+  call: {op: GetRole, params: {RoleName: $key.RoleName}}
+  identifier: {RoleName: $out.Role.RoleName}

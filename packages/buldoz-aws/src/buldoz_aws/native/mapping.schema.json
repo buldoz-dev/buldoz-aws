@@ -32,7 +32,7 @@
             "properties": {"props": {"$ref": "#/$defs/props"}, "unless": {"$ref": "#/$defs/expr"}}
           }
         },
-        "call": {"$ref": "#/$defs/call"},
+        "call": {"$ref": "#/$defs/calls", "description": "one call, or a list run in order (`out`: the last one's result)"},
         "identifier": {"$ref": "#/$defs/identifier"},
         "returns_existing": {
           "type": "object", "additionalProperties": false,

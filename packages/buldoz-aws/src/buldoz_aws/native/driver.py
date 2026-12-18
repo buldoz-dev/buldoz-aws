@@ -578,11 +578,21 @@ class MappedDriver(Driver):
         if not spec:
             return super().find_by_natural_key(ctx, keys)
         out: dict[str, Found] = {}
+        listing = self.doc.get("list") or {}
         for key in keys:
             env = self._env(ctx, key=dict(key))
             try:
                 env["out"] = self.run(ctx, spec["call"], env)
-                found = self.read(ctx, evaluate(spec["identifier"], env))
+                identifier = evaluate(spec["identifier"], env)
+                try:
+                    found = self.read(ctx, identifier)
+                except CloudError as exc:
+                    # an object of that name whose full read is denied (``list.unreadable``):
+                    # its tags alone; not ours, it is answered as such (the engine says
+                    # AlreadyExists), ours or tags unreadable, the read's error stands
+                    if exc.error_class != "Forbidden" or not listing.get("unreadable"):
+                        raise
+                    found = self._foreign(ctx, identifier, dict(key), listing["unreadable"], exc)
             except CloudError as exc:
                 if exc.error_class != "NotFound":
                     raise
@@ -590,6 +600,23 @@ class MappedDriver(Driver):
             if self.matches(found, key):
                 out.setdefault(json.dumps(found.identifier, sort_keys=True), found)
         return list(out.values())
+
+    def _foreign(self, ctx: Ctx, identifier: Identifier, key: Props, calls: list[str], denied: CloudError) -> Found:
+        """An object found by its natural key whose full read is Forbidden: its tags
+        through ``calls`` alone. Without ownership markers it is answered with its key
+        and tags (another's object); else ``denied`` is raised."""
+        env = self._id_env(ctx, identifier)
+        try:
+            for call in self.doc["read"]["calls"]:
+                if call.get("as") in calls:
+                    env[call["as"]] = self.call(ctx, call, env)
+        except CloudError:
+            raise denied from None
+        prop = ctx.spec.tag_property
+        value = evaluate(self.doc["read"]["properties"].get(prop or ""), env) if prop else None
+        if any(k.startswith((OWNER_PREFIX, "buldoz-")) for k in tag_pairs(value)):
+            raise denied
+        return Found(dict(identifier), {**key, **({prop: value} if prop and value is not None else {})})
 
     # -- update -------------------------------------------------------------------------------
 

@@ -14,12 +14,27 @@ let:
   arn: "arn:${instance.partition}:lambda:${instance.region}:${instance.account}:event-source-mapping:${id.Id}"
 create:
   call:
-    op: CreateEventSourceMapping
-    params: {FunctionName: $props.FunctionName, EventSourceArn: $props.EventSourceArn, BatchSize: $props.BatchSize,
-             Enabled: $props.Enabled, MaximumBatchingWindowInSeconds: $props.MaximumBatchingWindowInSeconds,
-             FunctionResponseTypes: $props.FunctionResponseTypes, StartingPosition: $props.StartingPosition,
-             Tags: $tags}
-    wait: *settled
+    # A mapping of this source deleted a moment ago stays Deleting for a while, and meanwhile
+    # CreateEventSourceMapping answers ResourceConflictException "... already exists ...
+    # UUID <the deleted one>" (AlreadyExists, never ours: real AWS, run of 12-18 (e): a drift
+    # deleting the mapping and its function, the revert's create 14 s later, the old mapping
+    # gone 30 s later). Wait until no mapping of the source is Deleting, then create (a wait
+    # follows a call and polls at once: two lists when none is Deleting).
+    - op: ListEventSourceMappings
+      params: {EventSourceArn: $props.EventSourceArn}
+      when: $props.EventSourceArn
+      wait:
+        call: {op: ListEventSourceMappings, params: {EventSourceArn: $props.EventSourceArn}}
+        until: "$!(poll.EventSourceMappings[?State == 'Deleting'])"
+        delay: 2
+        max_delay: 5
+        timeout: 120
+    - op: CreateEventSourceMapping
+      params: {FunctionName: $props.FunctionName, EventSourceArn: $props.EventSourceArn, BatchSize: $props.BatchSize,
+               Enabled: $props.Enabled, MaximumBatchingWindowInSeconds: $props.MaximumBatchingWindowInSeconds,
+               FunctionResponseTypes: $props.FunctionResponseTypes, StartingPosition: $props.StartingPosition,
+               Tags: $tags}
+      wait: *settled
   identifier: {Id: $out.UUID}
 read:
   calls:
