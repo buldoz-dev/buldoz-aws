@@ -32,6 +32,11 @@ update:
   - covers: *attributes
     call: {op: SetQueueAttributes, params: {QueueUrl: $id.QueueUrl, Attributes: {$pack: *attributes}}}
     cleared: ""  # an attribute without registry default is cleared with an empty string
+# SetQueueAttributes changes "can take up to 60 seconds" to propagate (registry observe.lag PT1M):
+# meanwhile GetQueueAttributes answers the old and the new value in turn, so one read showing the new
+# one proves nothing (M4 run of 12-18 (c): the next plan read VisibilityTimeout 30 again). Settled
+# when 6 reads in a row, 5 s apart, show it: Terraform's SQS waiter (waitQueueAttributesPropagated).
+settle: {reads: 6, every: 5}
 delete: {op: DeleteQueue, params: {QueueUrl: $id.QueueUrl}}
 tags:
   tag: {op: TagQueue, params: {QueueUrl: $id.QueueUrl, Tags: $tags}}

@@ -33,6 +33,7 @@ import re
 import threading
 import time
 from collections import OrderedDict
+from collections.abc import Mapping
 from typing import Any
 from urllib.parse import quote, unquote
 
@@ -45,12 +46,14 @@ from buldoz_provider.registry import Registry, TypeSpec
 from . import cloudcontrol, generic, normalize, tagindex
 from .errors import cloud_error, from_botocore
 from .generic import READ_CONCURRENCY, CloudControlDriver
+from .native.driver import _engine_deadline
 from .types import DRIVERS
 from .types.base import Ctx, Driver, Found
 
 MARKER_PREFIXES = ("buldoz:", "buldoz-")
 _READ_AFTER_WRITE_TRIES = 6  # eventual consistency right after a create (≈3 s in total)
 _READ_AFTER_UPDATE_TRIES = 8  # an update's read-back still answering the old value (≈10 s in total)
+_ISO_DURATION = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$")
 _READ_BACK_RETRIED = frozenset({"NotFound", "Throttled", "Transient", "OperationInProgress"})
 # HTTP connections per client: the engine runs up to `max_inflight` listings at once
 # (provider.py Describe), a Cloud Control listing up to READ_CONCURRENCY reads; with
@@ -60,6 +63,15 @@ POOL_CONNECTIONS = MAX_INFLIGHT * READ_CONCURRENCY
 _TAG_INDEX_RETRY_AFTER = 1.0  # the Tagging API's ThrottledException carries no wait
 _CC_REQUESTS_KEPT = 4096  # Cloud Control requests remembered for a resubmission
 _CC_RESUBMIT_DELAY = 0.5  # seconds before the first resubmission, doubled each time (max 4 s)
+
+
+def _seconds(duration: Any) -> float:
+    """An ISO 8601 duration of the registry (``PT1M``) in seconds; 0 when absent."""
+    match = _ISO_DURATION.match(duration) if isinstance(duration, str) else None
+    if match is None:
+        return 0.0
+    days, hours, minutes, secs = (float(g or 0) for g in match.groups())
+    return ((days * 24 + hours) * 60 + minutes) * 60 + secs
 
 
 def local_type(type_name: str) -> str:
@@ -579,8 +591,12 @@ class AwsCloud:
         update's answer is what the engine records as observed. Only values sent
         (not a property cleared) and compared exactly (no normalizer the provider
         cannot apply) are waited for, never a write-only one; still different at
-        the end, the last read is answered (the engine's next read sees the object)."""
+        the end, the last read is answered (the engine's next read sees the object).
+        A type whose mapping declares ``settle`` waits longer (``_read_settled``)."""
         waited = self._waited(ctx, changes)
+        settle = getattr(driver, "settle", None)
+        if settle and waited:
+            return self._read_settled(ctx, driver, identifier, waited, settle)
         delay = 0.25
         for attempt in range(_READ_AFTER_UPDATE_TRIES):
             found = self._read_back(ctx, driver, identifier)
@@ -590,6 +606,40 @@ class AwsCloud:
             time.sleep(delay)
             delay = min(delay * 2, 2.0)
         raise AssertionError("unreachable")
+
+    def _read_settled(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any], waited: dict[str, Any],
+                      settle: Mapping[str, Any]) -> Found:
+        """The read-back of an update on a type whose writes propagate for a while
+        (mapping ``settle``, registry ``observe.lag``): meanwhile its reads answer
+        the old and the new value in turn, so one read showing the values just set
+        proves nothing (SQS, M4 run of 12-18 (c): past the update's read-back
+        waiting for VisibilityTimeout 60 and the engine's own lag wait, the next
+        plan read 30 and planned the update again; its apply read 60 and sent
+        nothing: CloudTrail has one SetQueueAttributes).
+        Answered once ``reads`` reads in a row, ``every`` s apart, show them (as
+        Terraform's SQS waiter: 6 in a row, 5 s apart), or one does once the lag
+        has passed since the update; at the latest after the lag plus that many
+        reads, or at the engine's deadline: the last read (the engine's own
+        lag wait, EN-45, takes over)."""
+        reads, every = int(settle["reads"]), float(settle["every"])
+        lag = _seconds((ctx.spec.entry.get("observe") or {}).get("lag"))
+        start = time.monotonic()
+        give_up = start + lag + reads * every
+        engine = _engine_deadline()
+        if engine is not None:
+            give_up = min(give_up, engine)
+        in_row = 0
+        while True:
+            found = self._read_back(ctx, driver, identifier)
+            if all(self._same(ctx, k, v, found.properties.get(k)) for k, v in waited.items()):
+                in_row += 1
+                if in_row >= reads or time.monotonic() - start >= lag:
+                    return found
+            else:
+                in_row = 0
+            if time.monotonic() + every > give_up:
+                return found
+            time.sleep(every)
 
     @staticmethod
     def _waited(ctx: Ctx, changes: dict[str, Any]) -> dict[str, Any]:

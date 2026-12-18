@@ -85,6 +85,7 @@ class MappedDriver(Driver):
         self.errors: dict[str, str] = dict(doc.get("errors") or {})
         self.gone = set(doc.get("gone") or [])
         self.entries: list[dict[str, Any]] = list(doc.get("update") or [])
+        self.settle = doc.get("settle")
 
     def __repr__(self) -> str:
         return f"MappedDriver({self.type_name}, {self.source})"

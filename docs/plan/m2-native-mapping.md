@@ -326,6 +326,19 @@ details in [m2-lambda.md](m2-lambda.md). IAM's eventual consistency stays a
 `retry` on the call or a registry consistency pair. Long waits remain Cloud
 Control's (LRO tokens, M3).
 
+`settle: {reads, every}` (top level, additive, still `format: 1`; SQS, M4 run
+of 12-18 (c)): every update's read-back reads again while a value just set
+does not show (≈10 s at most, cloud.py `_read_updated`). A type whose writes
+propagate for a while (registry `observe.lag`) answers the old and the new
+value in turn meanwhile, so one read showing it proves nothing: with
+`settle` the read-back answers once `reads` reads in a row, `every` s apart,
+show the values set, or one does after `observe.lag` has passed since the
+update; at the latest after `observe.lag` + `reads` × `every` s or at the
+engine's deadline, with the last read (the engine's own lag wait, EN-45,
+takes over). Values compared as for `_read_updated` (registry normalizers;
+not a cleared or write-only property). It costs every update of the type
+(`reads` − 1) × `every` s at least, on Floci too.
+
 ## Escape hatches
 
 1. **Named hooks** (`hook: <name>`, `args`): Python functions in

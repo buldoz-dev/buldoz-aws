@@ -9,7 +9,7 @@ on top of these primitives.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -46,6 +46,10 @@ class Found:
 class Driver:
     type_name: str = ""
     service: str = ""  # botocore service for op families and rates
+    # An update's read-back on a type whose reads trail its writes: {reads, every}
+    # (a native mapping's `settle`; cloud.py ``_read_settled``). None: one read
+    # showing the values just set is enough.
+    settle: Mapping[str, Any] | None = None
 
     # -- required --------------------------------------------------------------
     def create(self, ctx: Ctx, props: Props, tags: dict[str, str] | None, client_token: str | None) -> Identifier:
