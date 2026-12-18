@@ -537,6 +537,22 @@ own value (`nightly started: <id> (timeout N min)`): if it still says 45, a
 build started from the console (`buldoz-test-root`) tells which; until a build
 shows 90, `OBSERVED_TIMEOUT_MINUTES` stays 45.
 
+## Findings of the night of 12-18 (main ed0f843, before review 12-18)
+
+123 passed, 31 failed, all in the per-type matrix (its first real night).
+
+| Finding | Cause (proved) | Fix |
+|---|---|---|
+| Kit and plain checks of Lambda Function / EventSourceMapping / Permission, CodeBuild Project, Scheduler Schedule (26): "The role defined for the function cannot be assumed by Lambda", "CodeBuild is not authorized to perform: sts:AssumeRole on service role", "The execution role you provide must allow AWS EventBridge Scheduler to assume the role" | IAM propagation: the kit tests create the role need and the subject seconds apart, with no engine to play the registry's consistency pairs (the engine runs of the same types got past it: CodeBuild and Scheduler passed, Lambda's create was retried 7 times, then failed on KMS below); the sample's trust names the three services and the role carries the ceiling | the kit tests play the pairs themselves for what they create (test_matrix.py `Pairs`); plain mode outside the tests has no engine: ◆ the provider SDK's plain surface could retry a pair's classes within its window (buldoz-python) |
+| Engine Lambda Function / EventSourceMapping: `kms:CreateGrant` explicit deny in the ceiling | Lambda creates a grant on `aws/lambda` with the caller's credentials when a function has environment variables; the ceiling's `NoSharing` (deployed 12-18 07:02) denies every `CreateGrant` | ◆ ceiling: deny `CreateGrant` only outside `kms:ViaService` of Lambda in the region (test-infra, proposal) |
+| IAM Role update: `iam:UpdateAssumeRolePolicy` explicit deny (runner `NoEscalation`) | IAM answered the three trust principals in another order; before review 12-18 the update sent every property that differed as-is, so a description change re-sent the trust | already fixed by review 12-18 (`_changes` compares normalized: `iam_policy@1` sorts principals); pinned by a test |
+| Plain IAM Role lifecycle: "read after create differs" | the same reordering between two `GetRole` | the plain surface keeps the known spelling of a value equal once normalized (provider.py `Plain._equivalent`) |
+| Secrets Manager Secret update / plain lifecycle: `Description = 'app key'` | CloudTrail: `UpdateSecret` "app key v2", then `DescribeSecret` the same second answered the old description | an update's read-back reads again (≈10 s at most) while a value just sent does not show (cloud.py `_read_updated`) |
+| Kit `create_and_observe` of SNS Topic and Secret: `by_ids: observations []` | the kit's missing identifier `kit-missing-…` is no ARN (`GetTopicAttributes`: `InvalidParameter`) and, for the secret, outside the runner's `*bdzt*` resources (`DescribeSecret`: `AccessDenied`, CloudTrail); one failed read fails the whole `by_ids` | ◆ contract kit (buldoz-python): derive the missing identifier from the created one |
+
+The janitor's `AccessDenied` on the bootstrap roles' policy lists are its
+known benign warnings (`BENIGN`): the night was red for the tests only.
+
 ## Proposals (◆)
 
 1. Budget cap 20 USD (console, README § 2b).

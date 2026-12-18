@@ -50,6 +50,7 @@ from .types.base import Ctx, Driver, Found
 
 MARKER_PREFIXES = ("buldoz:", "buldoz-")
 _READ_AFTER_WRITE_TRIES = 6  # eventual consistency right after a create (≈3 s in total)
+_READ_AFTER_UPDATE_TRIES = 8  # an update's read-back still answering the old value (≈10 s in total)
 _READ_BACK_RETRIED = frozenset({"NotFound", "Throttled", "Transient", "OperationInProgress"})
 # HTTP connections per client: the engine runs up to `max_inflight` listings at once
 # (provider.py Describe), a Cloud Control listing up to READ_CONCURRENCY reads; with
@@ -567,7 +568,30 @@ class AwsCloud:
             changes = self._changes(ctx, patch, current)
             if changes:
                 driver.update(ctx, identifier, changes, current)
+                return {"done": self.view(ctx, self._read_updated(ctx, driver, identifier, changes))}
         return {"done": self.view(ctx, self._read_back(ctx, driver, identifier))}
+
+    def _read_updated(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any], changes: dict[str, Any]) -> Found:
+        """The read-back of an update, read again (≈10 s at most) while it still
+        answers another value for a property just set: reads are eventually
+        consistent after an update too (Secrets Manager's DescribeSecret answered
+        the old description right after UpdateSecret, night of 12-18), and the
+        update's answer is what the engine records as observed. Only values sent
+        (not a property cleared) and compared exactly (no normalizer the provider
+        cannot apply) are waited for, never a write-only one; still different at
+        the end, the last read is answered (the engine's next read sees the object)."""
+        write_only = {p[0] for p in ctx.spec.entry.get("write_only") or [] if p}
+        waited = {k: v for k, v in changes.items()
+                  if v is not None and k not in write_only and normalize.exact(ctx.spec.meta(k))}
+        delay = 0.25
+        for attempt in range(_READ_AFTER_UPDATE_TRIES):
+            found = self._read_back(ctx, driver, identifier)
+            if attempt == _READ_AFTER_UPDATE_TRIES - 1 or all(
+                    self._same(ctx, k, v, found.properties.get(k)) for k, v in waited.items()):
+                return found
+            time.sleep(delay)
+            delay = min(delay * 2, 2.0)
+        raise AssertionError("unreachable")
 
     def op_delete(self, instance: dict[str, Any], type: str, identifier: dict[str, Any],  # noqa: A002
                   step: str | None = None) -> dict[str, Any]:

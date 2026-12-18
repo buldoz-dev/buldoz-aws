@@ -74,6 +74,20 @@ def test_an_equivalent_policy_is_not_sent_again():
                    {"RoleName": "r", "AssumeRolePolicyDocument": read, "Description": "d"}) == {}
 
 
+def test_a_trust_policy_whose_principals_iam_reordered_is_not_sent_again():
+    """Night of 12-18 (main before review 12-18): IAM answered the sample's three
+    service principals in another order, the update of the description sent
+    UpdateAssumeRolePolicy too, which the runner may never call (explicit deny)."""
+    def trust(*services):
+        return {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "sts:AssumeRole",
+                                                        "Principal": {"Service": list(services)}}]}
+    sent = trust("lambda.amazonaws.com", "codebuild.amazonaws.com", "scheduler.amazonaws.com")
+    read = trust("scheduler.amazonaws.com", "codebuild.amazonaws.com", "lambda.amazonaws.com")
+    assert changes("aws:AWS::IAM::Role", {"AssumeRolePolicyDocument": sent, "Description": "worker v2"},
+                   {"RoleName": "r", "AssumeRolePolicyDocument": read, "Description": "worker"}) == {
+        "Description": "worker v2"}
+
+
 def test_a_nested_member_the_program_leaves_out_is_no_change():
     """Schedule's Target read back with AWS's default retry policy: an update of the
     description alone does not send the target again (UpdateSchedule then keeps it)."""
@@ -164,3 +178,49 @@ def test_a_read_back_still_failing_answers_what_the_create_sent(monkeypatch):
     with pytest.raises(CloudError) as raised:  # anything else stands
         _create_with(monkeypatch, _Flaky(["Forbidden"]))
     assert raised.value.error_class == "Forbidden"
+
+
+class _Lagging:
+    """A secret whose reads answer the old description ``stale`` times after an update."""
+
+    def __init__(self, stale: int):
+        self.stale, self.updates = stale, []
+        self.description = "app key"
+
+    def read(self, ctx, identifier):
+        if self.updates and self.stale:
+            self.stale -= 1
+            return Found(identifier, {"Id": identifier["Id"], "Name": "ci/s", "Description": "app key"})
+        return Found(identifier, {"Id": identifier["Id"], "Name": "ci/s", "Description": self.description})
+
+    def update(self, ctx, identifier, changes, current):
+        self.updates.append(changes)
+        self.description = changes.get("Description", self.description)
+
+
+def _update_with(monkeypatch, driver, properties):
+    cloud = AwsCloud(REGISTRY)
+    slept: list[float] = []
+    monkeypatch.setattr("buldoz_aws.cloud.time.sleep", slept.append)
+    monkeypatch.setattr(cloud, "_ctx", lambda instance, type_name, tier=None: (
+        Ctx(None, INSTANCE, REGISTRY.get(type_name)), driver))
+    done = cloud.cloud("update", instance=INSTANCE, type="aws:AWS::SecretsManager::Secret",
+                       identifier={"Id": "arn:s"}, properties=properties)["done"]
+    return done, slept
+
+
+def test_an_update_answers_the_value_it_set_when_the_read_lags(monkeypatch):
+    """Night of 12-18: DescribeSecret answered the old description right after
+    UpdateSecret; the update's answer (what the engine records) is read again."""
+    driver = _Lagging(stale=2)
+    done, slept = _update_with(monkeypatch, driver, {"Name": "ci/s", "Description": "app key v2"})
+    assert driver.updates == [{"Description": "app key v2"}]
+    assert done["properties"]["Description"] == "app key v2" and len(slept) == 2
+
+
+def test_an_update_whose_read_never_shows_the_value_answers_the_last_read(monkeypatch):
+    done, slept = _update_with(monkeypatch, _Lagging(stale=100), {"Name": "ci/s", "Description": "app key v2"})
+    assert done["properties"]["Description"] == "app key" and sum(slept) < 12
+    # nothing changed: one read, no wait
+    done, slept = _update_with(monkeypatch, _Lagging(stale=0), {"Name": "ci/s", "Description": "app key"})
+    assert done["properties"]["Description"] == "app key" and slept == []

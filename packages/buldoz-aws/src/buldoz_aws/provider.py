@@ -27,6 +27,7 @@ from typing import Any
 
 import grpc
 
+from buldoz_provider import cty
 from buldoz_provider.errors import CloudError
 from buldoz_provider.extension import CloudSession, error_pb, from_jv, instance_of, jv
 from buldoz_provider.extension import Extension as RegistryExtension
@@ -35,12 +36,14 @@ from buldoz_provider.gen.buldoz.v1 import extension_pb2_grpc as pb_grpc
 from buldoz_provider.gen.tfplugin6 import tfplugin6_pb2_grpc
 from buldoz_provider.goplugin import serve
 from buldoz_provider.plain import Provider as PlainProvider
+from buldoz_provider.plain import from_dv
 from buldoz_provider.registry import Registry, TypeSpec
 from buldoz_provider.tags import tag_map
 
 from .cloud import MAX_INFLIGHT, AwsCloud, identifier_from_pid, pid_for
 from .native.driver import call_deadline
 from .types import DRIVERS
+from .types.base import Ctx
 
 BUNDLE = Path(__file__).resolve().parent / "bundle"
 REGISTRY_ENV = "BULDOZ_AWS_REGISTRY"
@@ -249,6 +252,51 @@ class Plain(PlainProvider):
 
     def _cloud(self) -> AwsCloud:  # type: ignore[override]
         return self._aws
+
+    # -- an equivalent answer keeps the known spelling ------------------------------------
+    # AWS answers some values in its own spelling: IAM returned the sample role's three
+    # trust principals in another order from one GetRole to the next (night of 12-18,
+    # plain lifecycle: "read after create differs"). The engine compares through the
+    # registry's normalizers; Terraform compares values as they are, so a state that
+    # changes spelling is drift on every refresh, and an apply answering other than the
+    # plan is an inconsistent result. A value equal to the known one once normalized
+    # (normalize.py, the engine's catalog) keeps the known spelling: the current state
+    # on a read or after an update, the plan after a create or an update.
+
+    def _state(self, spec: TypeSpec, view: dict[str, Any], carry: dict[str, Any] | None = None) -> dict[str, Any]:
+        return self._equivalent(spec, super()._state(spec, view, carry), carry)
+
+    def _create(self, spec, instance, planned, config, wire):  # type: ignore[no-untyped-def]
+        return self._planned_spelling(spec, super()._create(spec, instance, planned, config, wire), planned, wire)
+
+    def _update(self, spec, instance, prior, planned, config, wire):  # type: ignore[no-untyped-def]
+        return self._planned_spelling(spec, super()._update(spec, instance, prior, planned, config, wire), planned,
+                                      wire)
+
+    def _planned_spelling(self, spec: TypeSpec, response: Any, planned: dict[str, Any], wire: str) -> Any:
+        if not (response.new_state.msgpack or response.new_state.json):
+            return response
+        t = self._resource_types[self.tf_name(spec.name)]
+        state = cty.plain(from_dv(response.new_state, t))
+        if isinstance(state, dict):
+            kept = self._equivalent(spec, state, planned)
+            if kept != state:
+                response.new_state.CopyFrom(self._out(kept, t, wire))
+        return response
+
+    def _equivalent(self, spec: TypeSpec, state: dict[str, Any], known: dict[str, Any] | None) -> dict[str, Any]:
+        """``state`` where a normalized property equals ``known``'s once normalized: ``known``'s value."""
+        if not known or not self._instance:
+            return state
+        ctx = Ctx(None, self._instance, spec)
+        out = dict(state)
+        for name, value in state.items():
+            have = known.get(name)
+            if value is None or have is None or value == have or not spec.meta(name).get("normalize"):
+                continue
+            if self._aws._normal(ctx, name, have) == self._aws._normal(ctx, name, value):
+                out[name] = have
+        return out
 
 
 def main() -> int:
