@@ -97,10 +97,12 @@ timeouts:
   delete: PT2M
 properties:
   /Enabled:
+    classic_aliases: [is_enabled]
     default: true
   /EnableKeyRotation:
     default: false
   /KeyPolicy:
+    classic_aliases: [policy]
     normalize:
     - iam_policy@1
     provider_computed: true  # left out: the account's default key policy (no static default)
@@ -120,6 +122,12 @@ properties:
   /MultiRegion: null
   /BypassPolicyLockoutSafetyCheck: null
   /RotationPeriodInDays: null
+  /KeySpec:
+    default: SYMMETRIC_DEFAULT
+    override:
+      base: sha256:26106af16ed152ad567652368ffef83a998d4c8de3bbdee69d875b860bffad99
+      reason: the generated block, plus the Pulumi-classic / Terraform names (classic_aliases, DX audit A1)
+    classic_aliases: [customer_master_key_spec]
 overrides:
   description:
     base: sha256:df895de2a65dcc316d7f2b1830eafbb8c3cc9d6b4bb258404a126a5eba8fec48

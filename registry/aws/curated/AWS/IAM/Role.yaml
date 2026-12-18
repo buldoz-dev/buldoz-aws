@@ -106,12 +106,14 @@ timeouts:
   delete: PT2M
 properties:
   /RoleName:
+    classic_aliases: [name, name_prefix]
     autoname:
       charset: '[A-Za-z0-9+=,.@_-]'
       case: any
       max_len: 64
       suffix_len: 7
   /AssumeRolePolicyDocument:
+    classic_aliases: [assume_role_policy]
     normalize:
     - iam_policy@1
     # A trust policy naming another role created in the same run: IAM answers
@@ -129,6 +131,7 @@ properties:
     set_key:
     - Key
   /RoleId:
+    classic_aliases: [unique_id]
     provider_computed: true
 overrides:
   description:

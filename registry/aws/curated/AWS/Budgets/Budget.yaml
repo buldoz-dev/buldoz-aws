@@ -185,6 +185,7 @@ timeouts:
   delete: PT2M
 properties:
   /NotificationsWithSubscribers:
+    classic_aliases: [notification]
     normalize:
     - set@1
   # DescribeNotificationsForBudget leaves ThresholdType out when it is PERCENTAGE (M4

@@ -247,3 +247,59 @@ def test_a_stale_bundle_is_refused(monkeypatch, tmp_path, capsys):
         assert aws_build.main(["--verify", str(wheel)]) == code
     assert aws_build.main(["--verify", str(_bundle_with_root(tmp_path / "fresh", want))]) == 0
     assert "is stale" in capsys.readouterr().err
+
+
+def test_classic_aliases_of_the_native_types(tmp_path):
+    """DX audit A1: the Pulumi-classic / Terraform names of the native types'
+    properties (``visibility_timeout_seconds``, ``assume_role_policy``, ``name``…)
+    are registry data (``classic_aliases``, 11 § Per-property metadata), so the
+    front-end's "did you mean" names the property exactly. Each alias is a
+    snake_case top-level name that no property of the type has, and names one
+    property only."""
+    import re
+
+    from buldoz.testing import synth
+
+    bundle = Bundle.open(BUNDLE)
+    count = 0
+    for type_name in DRIVERS:
+        entry = bundle.entry(type_name)
+        top = {name for pointer, name in entry["names"].items() if pointer.count("/") == 1}
+        seen: dict[str, str] = {}
+        for pointer, meta in (entry.get("properties") or {}).items():
+            for alias in meta.get("classic_aliases", []):
+                assert pointer.count("/") == 1 and pointer[1:] in entry["schema"]["properties"], (type_name, pointer)
+                assert re.fullmatch(r"[a-z][a-z0-9_]*", alias), (type_name, alias)
+                assert alias not in top, (type_name, alias, "is the name of a property")
+                assert alias not in seen, (type_name, alias, seen.get(alias), pointer)
+                seen[alias] = pointer
+                count += 1
+    assert count >= 40
+
+    def aliases(type_name: str, prop: str) -> list[str]:
+        return bundle.entry(type_name)["properties"][f"/{prop}"]["classic_aliases"]
+
+    assert "visibility_timeout_seconds" in aliases("aws:AWS::SQS::Queue", "VisibilityTimeout")
+    assert "message_retention_seconds" in aliases("aws:AWS::SQS::Queue", "MessageRetentionPeriod")
+    assert "url" in aliases("aws:AWS::SQS::Queue", "QueueUrl")
+    assert "assume_role_policy" in aliases("aws:AWS::IAM::Role", "AssumeRolePolicyDocument")
+    assert "description" in aliases("aws:AWS::EC2::SecurityGroup", "GroupDescription")
+    assert "function" in aliases("aws:AWS::Lambda::Permission", "FunctionName")
+    for type_name, prop in (("aws:AWS::SQS::Queue", "QueueName"), ("aws:AWS::IAM::Role", "RoleName"),
+                            ("aws:AWS::Lambda::Function", "FunctionName"), ("aws:AWS::EC2::SecurityGroup", "GroupName")):
+        assert "name" in aliases(type_name, prop)
+    # the KMS KeySpec block keeps the generated default under its alias
+    assert bundle.entry("aws:AWS::KMS::Key")["properties"]["/KeySpec"]["default"] == "SYMMETRIC_DEFAULT"
+
+    program = tmp_path / "main.py"
+    program.write_text("from buldoz.providers import aws\n"
+                       "aws.sqs.Queue('q', visibility_timeout_seconds=60, message_retention_seconds=3600)\n")
+    import pytest
+
+    from buldoz import BuldozError
+
+    with pytest.raises(BuldozError) as raised:
+        synth(program, config={"aws:region": "eu-west-1", "aws:account": "123456789012"}, registries={"aws": BUNDLE})
+    text = str(raised.value)
+    assert "'visibility_timeout_seconds'; did you mean 'visibility_timeout'? (Pulumi-classic name)" in text
+    assert "'message_retention_seconds'; did you mean 'message_retention_period'? (Pulumi-classic name)" in text

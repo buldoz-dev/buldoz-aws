@@ -171,6 +171,7 @@ timeouts:  # two waits per update (configuration, then code) on real AWS
   delete: PT5M
 properties:
   /FunctionName:
+    classic_aliases: [name]
     autoname:
       charset: '[A-Za-z0-9_-]'
       case: any
@@ -199,6 +200,8 @@ properties:
     set_key:
     - Key
   /DurableConfig/RetentionPeriodInDays: null
+  /Code:
+    classic_aliases: [filename, s3_bucket, s3_key, s3_object_version]
 overrides:
   description:
     base: sha256:058f7fd74a2419365110ec64bbcafb3bb1e3a9a3ad86f6347214343fe1e91e08

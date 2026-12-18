@@ -118,12 +118,14 @@ timeouts:
   delete: PT2M
 properties:
   /ManagedPolicyName:
+    classic_aliases: [name, name_prefix]
     autoname:
       charset: '[A-Za-z0-9+=,.@_-]'
       case: any
       max_len: 128
       suffix_len: 7
   /PolicyDocument:
+    classic_aliases: [policy]
     normalize:
     - iam_policy@1
   /Roles:
@@ -141,6 +143,8 @@ properties:
     - Key
   /PolicyId:
     provider_computed: true
+  /PolicyArn:
+    classic_aliases: [arn]
 overrides:
   description:
     base: sha256:a8cc10eeaa8a1a58ba408a526c65961ae4cedd90ce7df9ffb9dfac09f8c515bc

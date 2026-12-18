@@ -92,6 +92,7 @@ timeouts:
   delete: PT2M
 properties:
   /LogGroupName:
+    classic_aliases: [name, name_prefix]
     autoname:
       charset: '[A-Za-z0-9._/#-]'
       case: any

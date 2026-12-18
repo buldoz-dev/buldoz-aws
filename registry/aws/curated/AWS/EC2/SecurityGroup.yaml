@@ -100,6 +100,7 @@ timeouts:
 write_only: null
 properties:
   /GroupName:
+    classic_aliases: [name, name_prefix]
     autoname:
       charset: '[A-Za-z0-9 ._:/()#,@\[\]+=&;{}!$*-]'
       case: any
@@ -110,6 +111,8 @@ properties:
     - set@1
     set_key:
     - Key
+  /GroupDescription:
+    classic_aliases: [description]
 overrides:
   description:
     base: sha256:0af1d4796d6724df6d4eeb0112ac4d8694bc5b4e314eacacccd4ae2b0e5ee004

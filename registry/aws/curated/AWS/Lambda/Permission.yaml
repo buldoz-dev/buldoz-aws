@@ -97,6 +97,7 @@ timeouts:
   delete: PT2M
 properties:
   /Id:
+    classic_aliases: [statement_id, statement_id_prefix]
     autoname:
       charset: '[A-Za-z0-9_.-]'
       case: any
@@ -105,6 +106,8 @@ properties:
   /Principal:
     normalize:  # an account id and its root ARN name the same principal (Lambda answers the ARN)
     - iam_principal@1
+  /FunctionName:
+    classic_aliases: [function]
 overrides:
   description:
     base: sha256:cebdc00097af81297e7d2bff79fef98e3849c028f2a1a97fe9903d4c476dd7f7
