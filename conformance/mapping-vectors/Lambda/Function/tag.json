@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "description": "TagResource on the let ARN",
+  "mapping": {
+    "path": "AWS/Lambda/Function.yaml",
+    "type": "aws:AWS::Lambda::Function",
+    "sha256": "e04907430152337bdad84ed042ae22aa936907ff4e368a8707e0afd67ad18085"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Architectures": [
+        "x86_64"
+      ],
+      "MemorySize": 128,
+      "Timeout": 3
+    },
+    "create_only": [
+      "FunctionName"
+    ],
+    "write_only": [
+      "Code"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "tag",
+  "input": {
+    "identifier": {
+      "FunctionName": "jobs"
+    },
+    "tags": {
+      "env": "prod"
+    }
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "TagResource",
+      "params": {
+        "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+        "Tags": {
+          "env": "prod"
+        }
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

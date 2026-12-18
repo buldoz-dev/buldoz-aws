@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "description": "DescribeLogGroups by prefix; match picks the exact name; without logGroupArn the tag ARN is the arn minus ':*'; created_at from milliseconds",
+  "covers": [
+    "call.match",
+    "fn.remove_suffix",
+    "fn.epoch_ms"
+  ],
+  "mapping": {
+    "path": "AWS/Logs/LogGroup.yaml",
+    "type": "aws:AWS::Logs::LogGroup",
+    "sha256": "720b3b85160541896f787855e0d2ebcf09302f14f90c77f2bb5223a4ca4799d0"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "LogGroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "LogGroupName": "/app/jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "logs",
+      "op": "DescribeLogGroups",
+      "params": {
+        "logGroupNamePrefix": "/app/jobs"
+      },
+      "response": {
+        "output": {
+          "logGroups": [
+            {
+              "logGroupName": "/app/jobs",
+              "creationTime": 1767323045123,
+              "metricFilterCount": 0,
+              "arn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/jobs:*",
+              "storedBytes": 0,
+              "retentionInDays": 14
+            },
+            {
+              "logGroupName": "/app/jobs-old",
+              "creationTime": 1767323045123,
+              "metricFilterCount": 0,
+              "arn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/jobs-old:*",
+              "storedBytes": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "logs",
+      "op": "ListTagsForResource",
+      "params": {
+        "resourceArn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/jobs"
+      },
+      "response": {
+        "output": {
+          "tags": {
+            "team": "platform",
+            "buldoz:managed-by": "store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "LogGroupName": "/app/jobs"
+      },
+      "properties": {
+        "LogGroupName": "/app/jobs",
+        "RetentionInDays": 14,
+        "Arn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/jobs:*",
+        "Tags": [
+          {
+            "Key": "buldoz:address",
+            "Value": "jobs"
+          },
+          {
+            "Key": "buldoz:managed-by",
+            "Value": "store"
+          },
+          {
+            "Key": "buldoz:stack",
+            "Value": "app"
+          },
+          {
+            "Key": "team",
+            "Value": "platform"
+          }
+        ]
+      },
+      "created_at": 1767323045.123
+    },
+    "sleeps": []
+  }
+}

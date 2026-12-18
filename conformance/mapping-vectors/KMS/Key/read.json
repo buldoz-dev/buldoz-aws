@@ -1,0 +1,176 @@
+{
+  "format": 1,
+  "description": "DescribeKey, policy (json codec decodes), rotation (only for symmetric keys), tags (TagKey/TagValue → list)",
+  "covers": [
+    "codec.json",
+    "fn.kv_map"
+  ],
+  "mapping": {
+    "path": "AWS/KMS/Key.yaml",
+    "type": "aws:AWS::KMS::Key",
+    "sha256": "dcaa46dddd4d6a8c75b3cc61d4c6c9299cd4a95dba6fe99780aad4d8d731f2e2"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "EnableKeyRotation": false,
+      "Enabled": true,
+      "KeySpec": "SYMMETRIC_DEFAULT",
+      "KeyUsage": "ENCRYPT_DECRYPT"
+    },
+    "create_only": [
+      "KeySpec",
+      "KeyUsage"
+    ],
+    "write_only": [],
+    "observe_lag": "PT1M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+    }
+  },
+  "calls": [
+    {
+      "service": "kms",
+      "op": "DescribeKey",
+      "params": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+      },
+      "response": {
+        "output": {
+          "KeyMetadata": {
+            "AWSAccountId": "123456789012",
+            "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab",
+            "Arn": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab",
+            "CreationDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            },
+            "Enabled": true,
+            "Description": "app",
+            "KeyUsage": "ENCRYPT_DECRYPT",
+            "KeyState": "Enabled",
+            "Origin": "AWS_KMS",
+            "KeyManager": "CUSTOMER",
+            "KeySpec": "SYMMETRIC_DEFAULT"
+          }
+        }
+      }
+    },
+    {
+      "service": "kms",
+      "op": "GetKeyPolicy",
+      "params": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab",
+        "PolicyName": "default"
+      },
+      "response": {
+        "output": {
+          "Policy": "{\"Version\": \"2012-10-17\", \"Id\": \"custom\", \"Statement\": [{\"Sid\": \"root\", \"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws:iam::123456789012:root\"}, \"Action\": \"kms:*\", \"Resource\": \"*\"}]}",
+          "PolicyName": "default"
+        }
+      }
+    },
+    {
+      "service": "kms",
+      "op": "GetKeyRotationStatus",
+      "params": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+      },
+      "response": {
+        "output": {
+          "KeyRotationEnabled": true,
+          "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+        }
+      }
+    },
+    {
+      "service": "kms",
+      "op": "ListResourceTags",
+      "params": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+      },
+      "response": {
+        "output": {
+          "Tags": [
+            {
+              "TagKey": "buldoz:address",
+              "TagValue": "jobs"
+            },
+            {
+              "TagKey": "buldoz:managed-by",
+              "TagValue": "store"
+            },
+            {
+              "TagKey": "buldoz:stack",
+              "TagValue": "app"
+            },
+            {
+              "TagKey": "team",
+              "TagValue": "platform"
+            }
+          ],
+          "Truncated": false
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+      },
+      "properties": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab",
+        "Arn": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab",
+        "Description": "app",
+        "Enabled": true,
+        "KeyUsage": "ENCRYPT_DECRYPT",
+        "KeySpec": "SYMMETRIC_DEFAULT",
+        "KeyPolicy": {
+          "Version": "2012-10-17",
+          "Id": "custom",
+          "Statement": [
+            {
+              "Sid": "root",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "arn:aws:iam::123456789012:root"
+              },
+              "Action": "kms:*",
+              "Resource": "*"
+            }
+          ]
+        },
+        "EnableKeyRotation": true,
+        "Tags": [
+          {
+            "Key": "buldoz:address",
+            "Value": "jobs"
+          },
+          {
+            "Key": "buldoz:managed-by",
+            "Value": "store"
+          },
+          {
+            "Key": "buldoz:stack",
+            "Value": "app"
+          },
+          {
+            "Key": "team",
+            "Value": "platform"
+          }
+        ]
+      },
+      "created_at": 1767323045.0
+    },
+    "sleeps": []
+  }
+}

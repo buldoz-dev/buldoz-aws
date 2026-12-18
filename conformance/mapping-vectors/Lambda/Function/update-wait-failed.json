@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "description": "An update whose wait reaches fail_if (LastUpdateStatus Failed): Invalid with the poll's reason; no rollback outside create",
+  "covers": [
+    "wait.fail_if"
+  ],
+  "mapping": {
+    "path": "AWS/Lambda/Function.yaml",
+    "type": "aws:AWS::Lambda::Function",
+    "sha256": "e04907430152337bdad84ed042ae22aa936907ff4e368a8707e0afd67ad18085"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Architectures": [
+        "x86_64"
+      ],
+      "MemorySize": 128,
+      "Timeout": 3
+    },
+    "create_only": [
+      "FunctionName"
+    ],
+    "write_only": [
+      "Code"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "FunctionName": "jobs"
+    },
+    "patch": {
+      "MemorySize": 512
+    },
+    "current": {
+      "MemorySize": 256
+    }
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "UpdateFunctionConfiguration",
+      "params": {
+        "FunctionName": "jobs",
+        "MemorySize": 512
+      },
+      "response": {
+        "output": {
+          "FunctionName": "jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "Runtime": "python3.12",
+          "Role": "arn:aws:iam::123456789012:role/worker",
+          "Handler": "index.handler",
+          "CodeSize": 300,
+          "Description": "",
+          "Timeout": 10,
+          "MemorySize": 256,
+          "LastModified": "2026-01-02T03:04:05.000+0000",
+          "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+          "Version": "$LATEST",
+          "State": "Active",
+          "LastUpdateStatus": "InProgress",
+          "Architectures": [
+            "arm64"
+          ]
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetFunctionConfiguration",
+      "params": {
+        "FunctionName": "jobs"
+      },
+      "response": {
+        "output": {
+          "FunctionName": "jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "Runtime": "python3.12",
+          "Role": "arn:aws:iam::123456789012:role/worker",
+          "Handler": "index.handler",
+          "CodeSize": 300,
+          "Description": "",
+          "Timeout": 10,
+          "MemorySize": 256,
+          "LastModified": "2026-01-02T03:04:05.000+0000",
+          "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+          "Version": "$LATEST",
+          "State": "Active",
+          "LastUpdateStatus": "Failed",
+          "Architectures": [
+            "arm64"
+          ],
+          "LastUpdateStatusReasonCode": "SubnetOutOfIPAddresses",
+          "LastUpdateStatusReason": "no free IP"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "SubnetOutOfIPAddresses",
+      "message": "no free IP"
+    },
+    "sleeps": []
+  }
+}

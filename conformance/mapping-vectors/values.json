@@ -1,0 +1,895 @@
+{
+  "format": 1,
+  "description": "Mapping values (§ Values), expressions and the JMESPath functions (§ Functions) evaluated against `context`; codecs (§ Codecs) both ways. `wire`: the wire values $pack draws from (absent: none in scope).",
+  "context": {
+    "props": {
+      "name": "jobs",
+      "n": 5,
+      "flag": false,
+      "empty": "",
+      "zero": 0,
+      "list": [
+        "b",
+        "a"
+      ],
+      "nested": {
+        "a": null,
+        "b": 1
+      },
+      "tags": {
+        "b": "2",
+        "a": "1"
+      }
+    },
+    "instance": {
+      "partition": "aws",
+      "account": "123456789012",
+      "region": "eu-west-3"
+    },
+    "id": {
+      "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+    },
+    "out": {
+      "CreatedAt": {
+        "$timestamp": "2026-01-02T03:04:05Z"
+      },
+      "Ms": 1767323045123,
+      "Numeric": "1767323045",
+      "Amount": "20.0",
+      "Half": "20.5",
+      "Policy": "{\"Statement\": [{\"Sid\": \"a\"}]}",
+      "TagList": [
+        {
+          "Key": "b",
+          "Value": "2"
+        },
+        {
+          "Key": "a"
+        }
+      ],
+      "KmsTags": [
+        {
+          "TagKey": "k",
+          "TagValue": "v"
+        }
+      ],
+      "Arn": "arn:aws:logs:eu-west-3:1:log-group:/a:*"
+    }
+  },
+  "cases": [
+    {
+      "description": "a plain string is itself",
+      "value": "abc",
+      "result": "abc"
+    },
+    {
+      "description": "a string without a leading $ stays literal, even with $ inside",
+      "value": "a$b",
+      "result": "a$b"
+    },
+    {
+      "description": "$$ escapes a leading $",
+      "value": "$$literal",
+      "result": "$literal"
+    },
+    {
+      "description": "$$ also disables templates",
+      "value": "$${props.name}",
+      "result": "${props.name}"
+    },
+    {
+      "description": "$ starts a JMESPath expression",
+      "value": "$props.name",
+      "result": "jobs"
+    },
+    {
+      "description": "a missing path is null",
+      "value": "$props.missing",
+      "result": null
+    },
+    {
+      "description": "JMESPath literals need backticks",
+      "value": "$`true`",
+      "result": true
+    },
+    {
+      "description": "!a.b parses as (!a).b",
+      "value": "$!props.nested.b",
+      "result": null
+    },
+    {
+      "description": "!(a.b) negates the path",
+      "value": "$!(props.nested.b)",
+      "result": false
+    },
+    {
+      "description": "|| falls back on a false value (empty string)",
+      "value": "$props.empty || 'none'",
+      "result": "none"
+    },
+    {
+      "description": "|| keeps 0 (JMESPath truthiness: 0 is true)",
+      "value": "$props.zero || `7`",
+      "result": 0
+    },
+    {
+      "description": "a template concatenates pieces",
+      "value": "arn:${instance.partition}:sqs:${instance.region}:${instance.account}:${props.name}",
+      "result": "arn:aws:sqs:eu-west-3:123456789012:jobs"
+    },
+    {
+      "description": "a template piece that is null makes the whole value null",
+      "value": "x-${props.missing}-y",
+      "result": null
+    },
+    {
+      "description": "a template piece that is a number is written in decimal",
+      "value": "n=${props.n}",
+      "result": "n=5"
+    },
+    {
+      "description": "an empty string piece is kept",
+      "value": "[${props.empty}]",
+      "result": "[]"
+    },
+    {
+      "description": "an object drops null members",
+      "value": {
+        "a": "$props.missing",
+        "b": "$props.n",
+        "c": "lit"
+      },
+      "result": {
+        "b": 5,
+        "c": "lit"
+      }
+    },
+    {
+      "description": "an object all of whose members are null is null",
+      "value": {
+        "a": "$props.missing",
+        "b": "$props.other"
+      },
+      "result": null
+    },
+    {
+      "description": "an empty object literal stays an empty object",
+      "value": {},
+      "result": {}
+    },
+    {
+      "description": "nested objects collapse bottom-up",
+      "value": {
+        "outer": {
+          "inner": "$props.missing"
+        },
+        "keep": 1
+      },
+      "result": {
+        "keep": 1
+      }
+    },
+    {
+      "description": "a list drops null items",
+      "value": [
+        "$props.missing",
+        "a",
+        "$props.n"
+      ],
+      "result": [
+        "a",
+        5
+      ]
+    },
+    {
+      "description": "an empty list stays an empty list",
+      "value": [],
+      "result": []
+    },
+    {
+      "description": "a list whose items are all null is an empty list, not null",
+      "value": [
+        "$props.missing"
+      ],
+      "result": []
+    },
+    {
+      "description": "an object member that is an empty list is kept",
+      "value": {
+        "a": []
+      },
+      "result": {
+        "a": []
+      }
+    },
+    {
+      "description": "non-string literals are themselves",
+      "value": {
+        "i": 5,
+        "f": 1.5,
+        "t": true,
+        "f2": false
+      },
+      "result": {
+        "i": 5,
+        "f": 1.5,
+        "t": true,
+        "f2": false
+      }
+    },
+    {
+      "description": "false and 0 are values, never dropped",
+      "value": {
+        "a": "$props.flag",
+        "b": "$props.zero"
+      },
+      "result": {
+        "a": false,
+        "b": 0
+      }
+    },
+    {
+      "description": "tag_list from a map: sorted [{Key, Value}]",
+      "value": "$tag_list(props.tags)",
+      "result": [
+        {
+          "Key": "a",
+          "Value": "1"
+        },
+        {
+          "Key": "b",
+          "Value": "2"
+        }
+      ]
+    },
+    {
+      "description": "tag_list from a list: a missing Value is \"\"",
+      "value": "$tag_list(out.TagList)",
+      "result": [
+        {
+          "Key": "a",
+          "Value": ""
+        },
+        {
+          "Key": "b",
+          "Value": "2"
+        }
+      ]
+    },
+    {
+      "description": "tag_list of null is []",
+      "value": "$tag_list(props.missing)",
+      "result": []
+    },
+    {
+      "description": "tag_map from a list",
+      "value": "$tag_map(out.TagList)",
+      "result": {
+        "b": "2",
+        "a": ""
+      }
+    },
+    {
+      "description": "tag_map of null is {}",
+      "value": "$tag_map(props.missing)",
+      "result": {}
+    },
+    {
+      "description": "kv_list with other member names",
+      "value": "$kv_list(props.tags, 'TagKey', 'TagValue')",
+      "result": [
+        {
+          "TagKey": "a",
+          "TagValue": "1"
+        },
+        {
+          "TagKey": "b",
+          "TagValue": "2"
+        }
+      ]
+    },
+    {
+      "description": "kv_map with other member names",
+      "value": "$kv_map(out.KmsTags, 'TagKey', 'TagValue')",
+      "result": {
+        "k": "v"
+      }
+    },
+    {
+      "description": "json_encode: insertion order, ', ' and ': ' separators",
+      "value": "$json_encode(`{\"b\": 1, \"a\": [1, 2]}`)",
+      "result": "{\"b\": 1, \"a\": [1, 2]}"
+    },
+    {
+      "description": "json_encode escapes non-ASCII",
+      "value": "$json_encode('é')",
+      "result": "\"\\u00e9\""
+    },
+    {
+      "description": "json_encode of null is null",
+      "value": "$json_encode(props.missing)",
+      "result": null
+    },
+    {
+      "description": "json_decode parses a string",
+      "value": "$json_decode(out.Policy)",
+      "result": {
+        "Statement": [
+          {
+            "Sid": "a"
+          }
+        ]
+      }
+    },
+    {
+      "description": "json_decode of \"\" is null",
+      "value": "$json_decode(props.empty)",
+      "result": null
+    },
+    {
+      "description": "json_decode leaves a non-string as is",
+      "value": "$json_decode(props.tags)",
+      "result": {
+        "b": "2",
+        "a": "1"
+      }
+    },
+    {
+      "description": "epoch of a timestamp: seconds (float)",
+      "value": "$epoch(out.CreatedAt)",
+      "result": 1767323045.0
+    },
+    {
+      "description": "epoch of a numeric string",
+      "value": "$epoch(out.Numeric)",
+      "result": 1767323045.0
+    },
+    {
+      "description": "epoch of a number",
+      "value": "$epoch(out.Ms)",
+      "result": 1767323045123.0
+    },
+    {
+      "description": "epoch of \"\" is null",
+      "value": "$epoch(props.empty)",
+      "result": null
+    },
+    {
+      "description": "epoch_ms divides by 1000",
+      "value": "$epoch_ms(out.Ms)",
+      "result": 1767323045.123
+    },
+    {
+      "description": "epoch_ms of null is null",
+      "value": "$epoch_ms(props.missing)",
+      "result": null
+    },
+    {
+      "description": "when: the value when the condition is truthy",
+      "value": "$when(props.name, 'yes')",
+      "result": "yes"
+    },
+    {
+      "description": "when: 0 is truthy",
+      "value": "$when(props.zero, 'yes')",
+      "result": "yes"
+    },
+    {
+      "description": "when: \"\" is not",
+      "value": "$when(props.empty, 'yes')",
+      "result": null
+    },
+    {
+      "description": "when: false is not",
+      "value": "$when(props.flag, 'yes')",
+      "result": null
+    },
+    {
+      "description": "when: [] is not",
+      "value": "$when(`[]`, 'yes')",
+      "result": null
+    },
+    {
+      "description": "nonempty: \"\" is null",
+      "value": "$nonempty(props.empty)",
+      "result": null
+    },
+    {
+      "description": "nonempty: [] is null",
+      "value": "$nonempty(`[]`)",
+      "result": null
+    },
+    {
+      "description": "nonempty: {} is null",
+      "value": "$nonempty(`{}`)",
+      "result": null
+    },
+    {
+      "description": "nonempty keeps 0",
+      "value": "$nonempty(props.zero)",
+      "result": 0
+    },
+    {
+      "description": "nonempty keeps false",
+      "value": "$nonempty(props.flag)",
+      "result": false
+    },
+    {
+      "description": "to_bool of a non-empty string is true, even 'false'",
+      "value": "$to_bool('false')",
+      "result": true
+    },
+    {
+      "description": "to_bool of 0 is false",
+      "value": "$to_bool(props.zero)",
+      "result": false
+    },
+    {
+      "description": "to_bool of null is false",
+      "value": "$to_bool(props.missing)",
+      "result": false
+    },
+    {
+      "description": "to_bool of \"\" is false",
+      "value": "$to_bool(props.empty)",
+      "result": false
+    },
+    {
+      "description": "last_segment",
+      "value": "$last_segment(id.QueueUrl, '/')",
+      "result": "jobs"
+    },
+    {
+      "description": "last_segment ignores a trailing separator",
+      "value": "$last_segment('a/b/c/', '/')",
+      "result": "c"
+    },
+    {
+      "description": "last_segment without separator is the whole string",
+      "value": "$last_segment('abc', '/')",
+      "result": "abc"
+    },
+    {
+      "description": "last_segment of null is null",
+      "value": "$last_segment(props.missing, '/')",
+      "result": null
+    },
+    {
+      "description": "remove_suffix",
+      "value": "$remove_suffix(out.Arn, ':*')",
+      "result": "arn:aws:logs:eu-west-3:1:log-group:/a"
+    },
+    {
+      "description": "remove_suffix without the suffix",
+      "value": "$remove_suffix('abc', ':*')",
+      "result": "abc"
+    },
+    {
+      "description": "remove_suffix of null is null",
+      "value": "$remove_suffix(props.missing, ':*')",
+      "result": null
+    },
+    {
+      "description": "number: a whole value is an integer",
+      "value": "$number(out.Amount)",
+      "result": 20
+    },
+    {
+      "description": "number: a fraction stays a float",
+      "value": "$number(out.Half)",
+      "result": 20.5
+    },
+    {
+      "description": "number of a number",
+      "value": "$number(`3`)",
+      "result": 3
+    },
+    {
+      "description": "number of \"\" is null",
+      "value": "$number(props.empty)",
+      "result": null
+    },
+    {
+      "description": "number of an exponent string",
+      "value": "$number('1e3')",
+      "result": 1000
+    },
+    {
+      "description": "truncate",
+      "value": "$truncate('abcdef', `3`)",
+      "result": "abc"
+    },
+    {
+      "description": "truncate counts characters (code points), not bytes",
+      "value": "$truncate('héllo', `2`)",
+      "result": "hé"
+    },
+    {
+      "description": "truncate of null is null",
+      "value": "$truncate(props.missing, `3`)",
+      "result": null
+    },
+    {
+      "description": "compact drops null members recursively, keeps null list items",
+      "value": "$compact(`{\"a\": null, \"b\": {\"c\": null, \"d\": 1}, \"e\": [null, {\"f\": null}]}`)",
+      "result": {
+        "b": {
+          "d": 1
+        },
+        "e": [
+          null,
+          {}
+        ]
+      }
+    },
+    {
+      "description": "inline_zip: a Python runtime packages index.py",
+      "value": "$inline_zip('python3.12', 'print(1)\\n')",
+      "result": {
+        "$bytes": "UEsDBBQAAAAAAAAAIQArHbZ9CgAAAAoAAAAIAAAAaW5kZXgucHlwcmludCgxKVxuUEsBAhQDFAAAAAAAAAAhACsdtn0KAAAACgAAAAgAAAAAAAAAAAAAAKSBAAAAAGluZGV4LnB5UEsFBgAAAAABAAEANgAAADAAAAAAAA=="
+      }
+    },
+    {
+      "description": "inline_zip: any other runtime packages index.js",
+      "value": "$inline_zip('nodejs20.x', 'x')",
+      "result": {
+        "$bytes": "UEsDBBQAAAAAAAAAIQCDFtyMAQAAAAEAAAAIAAAAaW5kZXguanN4UEsBAhQDFAAAAAAAAAAhAIMW3IwBAAAAAQAAAAgAAAAAAAAAAAAAAKSBAAAAAGluZGV4LmpzUEsFBgAAAAABAAEANgAAACcAAAAAAA=="
+      }
+    },
+    {
+      "description": "inline_zip: no runtime is index.js",
+      "value": "$inline_zip(props.missing, 'x')",
+      "result": {
+        "$bytes": "UEsDBBQAAAAAAAAAIQCDFtyMAQAAAAEAAAAIAAAAaW5kZXguanN4UEsBAhQDFAAAAAAAAAAhAIMW3IwBAAAAAQAAAAgAAAAAAAAAAAAAAKSBAAAAAGluZGV4LmpzUEsFBgAAAAABAAEANgAAACcAAAAAAA=="
+      }
+    },
+    {
+      "description": "inline_zip without source is null",
+      "value": "$inline_zip('python3.12', props.missing)",
+      "result": null
+    },
+    {
+      "description": "sha256_base64 of a string (UTF-8)",
+      "value": "$sha256_base64('abc')",
+      "result": "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+    },
+    {
+      "description": "sha256_base64 of bytes",
+      "value": "$sha256_base64(inline_zip('python3.12', 'print(1)\\n'))",
+      "result": "GNo95fQHfiYsy4/z0wVNstWWF8EVOh9OE3S/NimXD/U="
+    },
+    {
+      "description": "sha256_base64 of null is null",
+      "value": "$sha256_base64(props.missing)",
+      "result": null
+    },
+    {
+      "description": "built-in to_string of a string is itself",
+      "value": "$to_string('x')",
+      "result": "x"
+    },
+    {
+      "description": "built-in to_string of an integer",
+      "value": "$to_string(props.n)",
+      "result": "5"
+    },
+    {
+      "description": "built-in to_string of a float",
+      "value": "$to_string(`20.5`)",
+      "result": "20.5"
+    },
+    {
+      "description": "built-in merge: later wins",
+      "value": "$merge(`{\"a\": 1, \"b\": 1}`, `{\"b\": 2}`)",
+      "result": {
+        "a": 1,
+        "b": 2
+      }
+    },
+    {
+      "description": "built-in contains on a list",
+      "value": "$contains(['Enabled', 'Enabling'], 'Enabling')",
+      "result": true
+    },
+    {
+      "description": "built-in starts_with",
+      "value": "$starts_with('/aws-service-role/x', '/aws-service-role/')",
+      "result": true
+    },
+    {
+      "description": "built-in sort",
+      "value": "$sort(props.list)",
+      "result": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "description": "a projection with a multiselect hash",
+      "value": "$out.TagList[].{k: Key, v: Value}",
+      "result": [
+        {
+          "k": "b",
+          "v": "2"
+        },
+        {
+          "k": "a",
+          "v": null
+        }
+      ]
+    },
+    {
+      "description": "a filter",
+      "value": "$out.TagList[?Value == '2'].Key",
+      "result": [
+        "b"
+      ]
+    },
+    {
+      "description": "a timestamp passes through unchanged",
+      "value": "$out.CreatedAt",
+      "result": {
+        "$timestamp": "2026-01-02T03:04:05Z"
+      }
+    },
+    {
+      "description": "a timestamp is truthy",
+      "value": "$when(out.CreatedAt, 'yes')",
+      "result": "yes"
+    },
+    {
+      "description": "epoch of a non-numeric string fails",
+      "value": "$epoch('soon')",
+      "raises": true
+    },
+    {
+      "description": "epoch_ms of a string fails",
+      "value": "$epoch_ms('1000')",
+      "raises": true
+    },
+    {
+      "description": "number of a non-numeric string fails",
+      "value": "$number('abc')",
+      "raises": true
+    },
+    {
+      "description": "last_segment of a number fails (type)",
+      "value": "$last_segment(`5`, '/')",
+      "raises": true
+    },
+    {
+      "description": "an unknown function fails",
+      "value": "$no_such_function('x')",
+      "raises": true
+    },
+    {
+      "description": "$pack: the listed properties' wire values that are set",
+      "value": {
+        "$pack": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      "result": {
+        "A": "30"
+      },
+      "wire": {
+        "A": "30",
+        "B": null,
+        "D": "x"
+      }
+    },
+    {
+      "description": "$pack with nothing set is {} (not null)",
+      "value": {
+        "$pack": [
+          "A"
+        ]
+      },
+      "result": {},
+      "wire": {}
+    },
+    {
+      "description": "$pack outside create/update (no wire values) is {}",
+      "value": {
+        "$pack": [
+          "A"
+        ]
+      },
+      "result": {}
+    },
+    {
+      "description": "$pack inside an object: an empty pack is kept",
+      "value": {
+        "Name": "q",
+        "Attributes": {
+          "$pack": [
+            "A"
+          ]
+        }
+      },
+      "result": {
+        "Name": "q",
+        "Attributes": {}
+      },
+      "wire": {}
+    }
+  ],
+  "codecs": [
+    {
+      "codec": "int_string",
+      "direction": "encode",
+      "value": 30,
+      "result": "30"
+    },
+    {
+      "codec": "int_string",
+      "direction": "decode",
+      "value": "45",
+      "result": 45
+    },
+    {
+      "codec": "int_string",
+      "direction": "decode",
+      "value": "",
+      "result": null
+    },
+    {
+      "codec": "int_string",
+      "direction": "decode",
+      "value": 7,
+      "result": 7
+    },
+    {
+      "codec": "bool_string",
+      "direction": "encode",
+      "value": true,
+      "result": "true"
+    },
+    {
+      "codec": "bool_string",
+      "direction": "encode",
+      "value": false,
+      "result": "false"
+    },
+    {
+      "codec": "bool_string",
+      "direction": "decode",
+      "value": "true",
+      "result": true
+    },
+    {
+      "codec": "bool_string",
+      "direction": "decode",
+      "value": "TRUE",
+      "result": true
+    },
+    {
+      "codec": "bool_string",
+      "direction": "decode",
+      "value": "false",
+      "result": false
+    },
+    {
+      "codec": "bool_string",
+      "direction": "decode",
+      "value": "",
+      "result": null
+    },
+    {
+      "codec": "bool_string",
+      "direction": "decode",
+      "value": true,
+      "result": true
+    },
+    {
+      "codec": "json_string",
+      "direction": "encode",
+      "value": {
+        "b": 2,
+        "a": {
+          "d": 1,
+          "c": [
+            1,
+            "é"
+          ]
+        }
+      },
+      "result": "{\"a\":{\"c\":[1,\"\\u00e9\"],\"d\":1},\"b\":2}"
+    },
+    {
+      "codec": "json_string",
+      "direction": "decode",
+      "value": "{\"a\":1}",
+      "result": {
+        "a": 1
+      }
+    },
+    {
+      "codec": "json_string",
+      "direction": "decode",
+      "value": "",
+      "result": null
+    },
+    {
+      "codec": "json_string",
+      "direction": "decode",
+      "value": {
+        "a": 1
+      },
+      "result": {
+        "a": 1
+      }
+    },
+    {
+      "codec": "json",
+      "direction": "encode",
+      "value": {
+        "b": 2,
+        "a": 1.5
+      },
+      "result": "{\"b\": 2, \"a\": 1.5}"
+    },
+    {
+      "codec": "json",
+      "direction": "decode",
+      "value": "{\"b\": 2, \"a\": 1}",
+      "result": {
+        "b": 2,
+        "a": 1
+      }
+    },
+    {
+      "codec": "json",
+      "direction": "decode",
+      "value": "",
+      "result": null
+    },
+    {
+      "codec": "iam_json",
+      "direction": "encode",
+      "value": {
+        "Version": "2012-10-17",
+        "Statement": []
+      },
+      "result": "{\"Version\": \"2012-10-17\", \"Statement\": []}"
+    },
+    {
+      "codec": "iam_json",
+      "direction": "decode",
+      "value": "%7B%22Version%22%3A%20%222012-10-17%22%7D",
+      "result": {
+        "Version": "2012-10-17"
+      }
+    },
+    {
+      "codec": "iam_json",
+      "direction": "decode",
+      "value": {
+        "Version": "2012-10-17"
+      },
+      "result": {
+        "Version": "2012-10-17"
+      }
+    },
+    {
+      "codec": "iam_json",
+      "direction": "decode",
+      "value": "",
+      "result": null
+    },
+    {
+      "codec": "int_string",
+      "direction": "encode",
+      "value": null,
+      "result": null
+    },
+    {
+      "codec": "json",
+      "direction": "decode",
+      "value": null,
+      "result": null
+    }
+  ]
+}

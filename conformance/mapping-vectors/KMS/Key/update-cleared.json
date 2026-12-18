@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "description": "Description back to None: cleared \"\"; KeyPolicy back to None (no default): the cleared template, KMS's default policy, sent as is (a cleared value is already wire form)",
+  "covers": [
+    "update.cleared",
+    "template"
+  ],
+  "mapping": {
+    "path": "AWS/KMS/Key.yaml",
+    "type": "aws:AWS::KMS::Key",
+    "sha256": "dcaa46dddd4d6a8c75b3cc61d4c6c9299cd4a95dba6fe99780aad4d8d731f2e2"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "EnableKeyRotation": false,
+      "Enabled": true,
+      "KeySpec": "SYMMETRIC_DEFAULT",
+      "KeyUsage": "ENCRYPT_DECRYPT"
+    },
+    "create_only": [
+      "KeySpec",
+      "KeyUsage"
+    ],
+    "write_only": [],
+    "observe_lag": "PT1M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+    },
+    "patch": {
+      "Description": null,
+      "KeyPolicy": null
+    },
+    "current": {
+      "Description": "app",
+      "KeyPolicy": {
+        "Version": "2012-10-17",
+        "Id": "custom",
+        "Statement": [
+          {
+            "Sid": "root",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::123456789012:root"
+            },
+            "Action": "kms:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    }
+  },
+  "calls": [
+    {
+      "service": "kms",
+      "op": "UpdateKeyDescription",
+      "params": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab",
+        "Description": ""
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "kms",
+      "op": "PutKeyPolicy",
+      "params": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab",
+        "PolicyName": "default",
+        "Policy": "{\"Version\":\"2012-10-17\",\"Id\":\"key-default\",\"Statement\":[{\"Sid\":\"Enable IAM User Permissions\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::123456789012:root\"},\"Action\":\"kms:*\",\"Resource\":\"*\"}]}"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

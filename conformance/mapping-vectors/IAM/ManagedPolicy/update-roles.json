@@ -1,0 +1,89 @@
+{
+  "format": 1,
+  "description": "Collection diff: remove per item gone (sorted), then add per new item (sorted)",
+  "covers": [
+    "update.add_remove"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/ManagedPolicy.yaml",
+    "type": "aws:AWS::IAM::ManagedPolicy",
+    "sha256": "d7d17726cd6763a1923e3be0691abde5264e6c619238a524c15fde6ee980afbb"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "Description",
+      "ManagedPolicyName",
+      "Path"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+    },
+    "patch": {
+      "Roles": [
+        "worker",
+        "batch"
+      ]
+    },
+    "current": {
+      "Roles": [
+        "worker",
+        "old-b",
+        "old-a"
+      ]
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "DetachRolePolicy",
+      "params": {
+        "RoleName": "old-a",
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DetachRolePolicy",
+      "params": {
+        "RoleName": "old-b",
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "AttachRolePolicy",
+      "params": {
+        "RoleName": "batch",
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

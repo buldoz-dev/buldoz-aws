@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "description": "RemovePermission",
+  "mapping": {
+    "path": "AWS/Lambda/Permission.yaml",
+    "type": "aws:AWS::Lambda::Permission",
+    "sha256": "1916ab263daaaabed13eacfb89c4e5be7f6a8a7cf6022eac7c0fb08f11cb14fc"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "Action",
+      "EventSourceToken",
+      "FunctionName",
+      "FunctionUrlAuthType",
+      "Id",
+      "Principal",
+      "PrincipalOrgID",
+      "SourceAccount",
+      "SourceArn"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "FunctionName": "jobs",
+      "Id": "allow-s3"
+    }
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "RemovePermission",
+      "params": {
+        "FunctionName": "jobs",
+        "StatementId": "allow-s3"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

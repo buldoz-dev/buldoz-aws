@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "description": "Versioning removed while Suspended: the unset call's `when` is false, nothing sent",
+  "covers": [
+    "call.when"
+  ],
+  "mapping": {
+    "path": "AWS/S3/Bucket.yaml",
+    "type": "aws:AWS::S3::Bucket",
+    "sha256": "1112b44a49b672f2668a618381719c094fa1815aa0e1c4042f2696b65d0a5a89"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {
+      "create": [
+        "BucketName",
+        "ObjectLockEnabled"
+      ],
+      "tags": [
+        "Tags"
+      ],
+      "ownership_controls": [
+        "OwnershipControls"
+      ],
+      "public_access_block": [
+        "PublicAccessBlockConfiguration"
+      ],
+      "encryption": [
+        "BucketEncryption"
+      ],
+      "versioning": [
+        "VersioningConfiguration"
+      ]
+    },
+    "defaults": {
+      "BucketEncryption": {
+        "ServerSideEncryptionConfiguration": [
+          {
+            "BucketKeyEnabled": false,
+            "ServerSideEncryptionByDefault": {
+              "SSEAlgorithm": "AES256"
+            }
+          }
+        ]
+      },
+      "ObjectLockEnabled": false,
+      "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "BlockPublicPolicy": true,
+        "IgnorePublicAcls": true,
+        "RestrictPublicBuckets": true
+      }
+    },
+    "create_only": [
+      "BucketName",
+      "ObjectLockEnabled"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update_step",
+  "input": {
+    "identifier": {
+      "BucketName": "app-bucket"
+    },
+    "step": "versioning",
+    "properties": {},
+    "current": {
+      "VersioningConfiguration": {
+        "Status": "Suspended"
+      }
+    }
+  },
+  "calls": [],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

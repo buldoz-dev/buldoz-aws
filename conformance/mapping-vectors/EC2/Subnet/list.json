@@ -1,0 +1,138 @@
+{
+  "format": 1,
+  "description": "where drops default subnets",
+  "covers": [
+    "list.where"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/Subnet.yaml",
+    "type": "aws:AWS::EC2::Subnet",
+    "sha256": "06cd52cadcf80480a9e8bdd204e6d4835c80a79c0bb1adce709303ddcdb0223c"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "MapPublicIpOnLaunch": false
+    },
+    "create_only": [
+      "AvailabilityZone",
+      "CidrBlock",
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeSubnets",
+      "params": {},
+      "response": {
+        "output": {
+          "Subnets": [
+            {
+              "SubnetId": "subnet-def",
+              "VpcId": "vpc-0a1",
+              "CidrBlock": "10.0.1.0/24",
+              "AvailabilityZone": "eu-west-3a",
+              "AvailableIpAddressCount": 251,
+              "State": "available",
+              "DefaultForAz": true,
+              "MapPublicIpOnLaunch": false,
+              "Tags": [
+                {
+                  "Key": "buldoz:address",
+                  "Value": "jobs"
+                },
+                {
+                  "Key": "buldoz:managed-by",
+                  "Value": "store"
+                },
+                {
+                  "Key": "buldoz:stack",
+                  "Value": "app"
+                },
+                {
+                  "Key": "team",
+                  "Value": "platform"
+                }
+              ]
+            },
+            {
+              "SubnetId": "subnet-0a1",
+              "VpcId": "vpc-0a1",
+              "CidrBlock": "10.0.1.0/24",
+              "AvailabilityZone": "eu-west-3a",
+              "AvailableIpAddressCount": 251,
+              "State": "available",
+              "DefaultForAz": false,
+              "MapPublicIpOnLaunch": false,
+              "Tags": [
+                {
+                  "Key": "buldoz:address",
+                  "Value": "jobs"
+                },
+                {
+                  "Key": "buldoz:managed-by",
+                  "Value": "store"
+                },
+                {
+                  "Key": "buldoz:stack",
+                  "Value": "app"
+                },
+                {
+                  "Key": "team",
+                  "Value": "platform"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "SubnetId": "subnet-0a1"
+        },
+        "properties": {
+          "SubnetId": "subnet-0a1",
+          "VpcId": "vpc-0a1",
+          "CidrBlock": "10.0.1.0/24",
+          "AvailabilityZone": "eu-west-3a",
+          "MapPublicIpOnLaunch": false,
+          "Tags": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ]
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}

@@ -1,0 +1,235 @@
+{
+  "format": 1,
+  "description": "ListFunctions (page_size 50 → MaxItems; Marker/NextMarker), one read per function",
+  "covers": [
+    "pagination",
+    "call.page_size"
+  ],
+  "mapping": {
+    "path": "AWS/Lambda/Function.yaml",
+    "type": "aws:AWS::Lambda::Function",
+    "sha256": "e04907430152337bdad84ed042ae22aa936907ff4e368a8707e0afd67ad18085"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Architectures": [
+        "x86_64"
+      ],
+      "MemorySize": 128,
+      "Timeout": 3
+    },
+    "create_only": [
+      "FunctionName"
+    ],
+    "write_only": [
+      "Code"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "ListFunctions",
+      "params": {
+        "MaxItems": 50
+      },
+      "response": {
+        "output": {
+          "Functions": [
+            {
+              "FunctionName": "jobs",
+              "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+              "Runtime": "python3.12",
+              "Role": "arn:aws:iam::123456789012:role/worker",
+              "Handler": "index.handler",
+              "CodeSize": 300,
+              "Description": "",
+              "Timeout": 10,
+              "MemorySize": 256,
+              "LastModified": "2026-01-02T03:04:05.000+0000",
+              "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+              "Version": "$LATEST",
+              "State": "Active",
+              "LastUpdateStatus": "Successful",
+              "Architectures": [
+                "arm64"
+              ]
+            }
+          ],
+          "NextMarker": "m2"
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "ListFunctions",
+      "params": {
+        "MaxItems": 50,
+        "Marker": "m2"
+      },
+      "response": {
+        "output": {
+          "Functions": [
+            {
+              "FunctionName": "other",
+              "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:other",
+              "Runtime": "python3.12",
+              "Role": "arn:aws:iam::123456789012:role/worker",
+              "Handler": "index.handler",
+              "CodeSize": 300,
+              "Description": "",
+              "Timeout": 10,
+              "MemorySize": 256,
+              "LastModified": "2026-01-02T03:04:05.000+0000",
+              "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+              "Version": "$LATEST",
+              "State": "Active",
+              "LastUpdateStatus": "Successful",
+              "Architectures": [
+                "arm64"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetFunction",
+      "params": {
+        "FunctionName": "jobs"
+      },
+      "response": {
+        "output": {
+          "Configuration": {
+            "FunctionName": "jobs",
+            "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+            "Runtime": "python3.12",
+            "Role": "arn:aws:iam::123456789012:role/worker",
+            "Handler": "index.handler",
+            "CodeSize": 300,
+            "Description": "",
+            "Timeout": 10,
+            "MemorySize": 256,
+            "LastModified": "2026-01-02T03:04:05.000+0000",
+            "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+            "Version": "$LATEST",
+            "State": "Active",
+            "LastUpdateStatus": "Successful",
+            "Architectures": [
+              "arm64"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "ListTags",
+      "params": {
+        "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {}
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetFunction",
+      "params": {
+        "FunctionName": "other"
+      },
+      "response": {
+        "output": {
+          "Configuration": {
+            "FunctionName": "other",
+            "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:other",
+            "Runtime": "python3.12",
+            "Role": "arn:aws:iam::123456789012:role/worker",
+            "Handler": "index.handler",
+            "CodeSize": 300,
+            "Description": "",
+            "Timeout": 10,
+            "MemorySize": 256,
+            "LastModified": "2026-01-02T03:04:05.000+0000",
+            "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+            "Version": "$LATEST",
+            "State": "Active",
+            "LastUpdateStatus": "Successful",
+            "Architectures": [
+              "arm64"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "ListTags",
+      "params": {
+        "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:other"
+      },
+      "response": {
+        "output": {
+          "Tags": {}
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "FunctionName": "jobs"
+        },
+        "properties": {
+          "FunctionName": "jobs",
+          "Arn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "Role": "arn:aws:iam::123456789012:role/worker",
+          "Runtime": "python3.12",
+          "Handler": "index.handler",
+          "MemorySize": 256,
+          "Timeout": 10,
+          "Architectures": [
+            "arm64"
+          ],
+          "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+          "Tags": []
+        },
+        "created_at": null
+      },
+      {
+        "identifier": {
+          "FunctionName": "other"
+        },
+        "properties": {
+          "FunctionName": "other",
+          "Arn": "arn:aws:lambda:eu-west-3:123456789012:function:other",
+          "Role": "arn:aws:iam::123456789012:role/worker",
+          "Runtime": "python3.12",
+          "Handler": "index.handler",
+          "MemorySize": 256,
+          "Timeout": 10,
+          "Architectures": [
+            "arm64"
+          ],
+          "CodeSha256": "YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=",
+          "Tags": []
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}

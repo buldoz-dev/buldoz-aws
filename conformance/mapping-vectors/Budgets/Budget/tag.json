@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "description": "TagResource on the let ARN",
+  "mapping": {
+    "path": "AWS/Budgets/Budget.yaml",
+    "type": "aws:AWS::Budgets::Budget",
+    "sha256": "b751481c937debaa378a8d4633f8c0ddd8e2ce32a22d8ed5c95390c81a647cb4"
+  },
+  "registry": {
+    "tag_property": "ResourceTags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "NotificationsWithSubscribers"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "tag",
+  "input": {
+    "identifier": {
+      "Id": "monthly"
+    },
+    "tags": {
+      "env": "prod"
+    }
+  },
+  "calls": [
+    {
+      "service": "budgets",
+      "op": "TagResource",
+      "params": {
+        "ResourceARN": "arn:aws:budgets::123456789012:budget/monthly",
+        "ResourceTags": [
+          {
+            "Key": "env",
+            "Value": "prod"
+          }
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

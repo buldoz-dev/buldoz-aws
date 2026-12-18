@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "description": "Every page of the prefix search is read (nextToken); no item matches the name: NotFound with the mapping's not_found code",
+  "covers": [
+    "call.match",
+    "call.not_found",
+    "pagination"
+  ],
+  "mapping": {
+    "path": "AWS/Logs/LogGroup.yaml",
+    "type": "aws:AWS::Logs::LogGroup",
+    "sha256": "720b3b85160541896f787855e0d2ebcf09302f14f90c77f2bb5223a4ca4799d0"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "LogGroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "LogGroupName": "/app/jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "logs",
+      "op": "DescribeLogGroups",
+      "params": {
+        "logGroupNamePrefix": "/app/jobs"
+      },
+      "response": {
+        "output": {
+          "logGroups": [
+            {
+              "logGroupName": "/app/jobs-a",
+              "creationTime": 1767323045123,
+              "metricFilterCount": 0,
+              "arn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/jobs-a:*",
+              "storedBytes": 0
+            }
+          ],
+          "nextToken": "t2"
+        }
+      }
+    },
+    {
+      "service": "logs",
+      "op": "DescribeLogGroups",
+      "params": {
+        "logGroupNamePrefix": "/app/jobs",
+        "nextToken": "t2"
+      },
+      "response": {
+        "output": {
+          "logGroups": [
+            {
+              "logGroupName": "/app/jobsx",
+              "creationTime": 1767323045123,
+              "metricFilterCount": 0,
+              "arn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/jobsx:*",
+              "storedBytes": 0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "ResourceNotFoundException"
+    },
+    "sleeps": []
+  }
+}

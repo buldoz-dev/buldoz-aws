@@ -1,0 +1,103 @@
+{
+  "format": 1,
+  "description": "DeleteEventSourceMapping, then waited until gone (delay 2): a NotFound poll binds null",
+  "covers": [
+    "wait"
+  ],
+  "mapping": {
+    "path": "AWS/Lambda/EventSourceMapping.yaml",
+    "type": "aws:AWS::Lambda::EventSourceMapping",
+    "sha256": "e66f9e527f27d2b5449dfc5db03e1ceb1cef0d30b27d6b0c0098cae5e4949733"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Enabled": true
+    },
+    "create_only": [
+      "EventSourceArn",
+      "StartingPosition"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "Id": "11111111-2222-3333-4444-555555555555"
+    }
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "DeleteEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "output": {
+          "UUID": "11111111-2222-3333-4444-555555555555",
+          "BatchSize": 10,
+          "MaximumBatchingWindowInSeconds": 0,
+          "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "LastModified": {
+            "$timestamp": "2026-01-02T03:04:05Z"
+          },
+          "State": "Deleting",
+          "StateTransitionReason": "USER_INITIATED",
+          "FunctionResponseTypes": [],
+          "EventSourceMappingArn": "arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555"
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "output": {
+          "UUID": "11111111-2222-3333-4444-555555555555",
+          "BatchSize": 10,
+          "MaximumBatchingWindowInSeconds": 0,
+          "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "LastModified": {
+            "$timestamp": "2026-01-02T03:04:05Z"
+          },
+          "State": "Deleting",
+          "StateTransitionReason": "USER_INITIATED",
+          "FunctionResponseTypes": [],
+          "EventSourceMappingArn": "arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555"
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "error": {
+          "code": "ResourceNotFoundException",
+          "http_status": 404
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": [
+      2.0
+    ]
+  }
+}

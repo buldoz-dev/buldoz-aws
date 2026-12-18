@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "The ARN comes from the create answer: unknown at plan",
+  "mapping": {
+    "path": "AWS/IAM/ManagedPolicy.yaml",
+    "type": "aws:AWS::IAM::ManagedPolicy",
+    "sha256": "d7d17726cd6763a1923e3be0691abde5264e6c619238a524c15fde6ee980afbb"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "Description",
+      "ManagedPolicyName",
+      "Path"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "plan_identifier",
+  "input": {
+    "properties": {
+      "ManagedPolicyName": "jobs-policy",
+      "Path": "/app/"
+    }
+  },
+  "calls": [],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

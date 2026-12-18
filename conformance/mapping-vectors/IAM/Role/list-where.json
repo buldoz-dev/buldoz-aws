@@ -1,0 +1,141 @@
+{
+  "format": 1,
+  "description": "where drops service-linked roles (path /aws-service-role/) before any read",
+  "covers": [
+    "list.where"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/Role.yaml",
+    "type": "aws:AWS::IAM::Role",
+    "sha256": "3fb98944f8db594f8e25a8d2bad0de9d5d300062d14958bbc9189663e862ce4a"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "MaxSessionDuration": 3600,
+      "Path": "/"
+    },
+    "create_only": [
+      "Path",
+      "RoleName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "iam",
+      "op": "ListRoles",
+      "params": {},
+      "response": {
+        "output": {
+          "Roles": [
+            {
+              "Path": "/aws-service-role/support.amazonaws.com/",
+              "RoleName": "AWSServiceRoleForSupport",
+              "RoleId": "AROAEXAMPLE1234567",
+              "Arn": "arn:aws:iam::123456789012:role/aws-service-role/support.amazonaws.com/AWSServiceRoleForSupport",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            },
+            {
+              "Path": "/",
+              "RoleName": "worker",
+              "RoleId": "AROAEXAMPLE1234567",
+              "Arn": "arn:aws:iam::123456789012:role/worker",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetRole",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "Role": {
+            "Path": "/",
+            "RoleName": "worker",
+            "RoleId": "AROAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:role/worker",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            },
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Principal": {
+                    "Service": "lambda.amazonaws.com"
+                  },
+                  "Action": "sts:AssumeRole"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListRoleTags",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "Tags": [],
+          "IsTruncated": false
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "RoleName": "worker"
+        },
+        "properties": {
+          "RoleName": "worker",
+          "Arn": "arn:aws:iam::123456789012:role/worker",
+          "RoleId": "AROAEXAMPLE1234567",
+          "Path": "/",
+          "AssumeRolePolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Principal": {
+                  "Service": "lambda.amazonaws.com"
+                },
+                "Action": "sts:AssumeRole"
+              }
+            ]
+          },
+          "MaxSessionDuration": 3600,
+          "Tags": []
+        },
+        "created_at": 1767323045.0
+      }
+    ],
+    "sleeps": []
+  }
+}

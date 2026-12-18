@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "description": "DeleteSchedule in the default group",
+  "mapping": {
+    "path": "AWS/Scheduler/Schedule.yaml",
+    "type": "aws:AWS::Scheduler::Schedule",
+    "sha256": "26a75fe094c60e77f1948c7a9b7b831c91238a9e7e6980798fd5dd4c0e810c6c"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "State": "ENABLED"
+    },
+    "create_only": [
+      "Name"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "Name": "nightly"
+    }
+  },
+  "calls": [
+    {
+      "service": "scheduler",
+      "op": "DeleteSchedule",
+      "params": {
+        "Name": "nightly",
+        "GroupName": "default"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

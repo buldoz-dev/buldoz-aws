@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "description": "Two sources give two rules, which this type cannot be: `fail` (Fatal UnexpectedRules), message from the mapping",
+  "covers": [
+    "call.fail",
+    "template"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/SecurityGroupIngress.yaml",
+    "type": "aws:AWS::EC2::SecurityGroupIngress",
+    "sha256": "ea4acee673cf31217a3d4d45f1fd4128c6d3f58ea487631f2ec5a63c080e8e65"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "CidrIp",
+      "CidrIpv6",
+      "FromPort",
+      "GroupId",
+      "IpProtocol",
+      "SourcePrefixListId",
+      "SourceSecurityGroupId",
+      "ToPort"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "GroupId": "sg-0a1",
+      "IpProtocol": "-1",
+      "CidrIp": "10.0.0.0/8",
+      "CidrIpv6": "::/0"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "AuthorizeSecurityGroupIngress",
+      "params": {
+        "GroupId": "sg-0a1",
+        "IpPermissions": [
+          {
+            "IpProtocol": "-1",
+            "IpRanges": [
+              {
+                "CidrIp": "10.0.0.0/8"
+              }
+            ],
+            "Ipv6Ranges": [
+              {
+                "CidrIpv6": "::/0"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "Return": true,
+          "SecurityGroupRules": [
+            {
+              "SecurityGroupRuleId": "sgr-0a1",
+              "GroupId": "sg-0a1",
+              "GroupOwnerId": "123456789012",
+              "IsEgress": false,
+              "IpProtocol": "tcp",
+              "FromPort": 443,
+              "ToPort": 443,
+              "CidrIpv4": "10.0.0.0/8",
+              "Description": "https",
+              "Tags": []
+            },
+            {
+              "SecurityGroupRuleId": "sgr-0b2",
+              "GroupId": "sg-0a1",
+              "GroupOwnerId": "123456789012",
+              "IsEgress": false,
+              "IpProtocol": "tcp",
+              "FromPort": 443,
+              "ToPort": 443,
+              "Description": "https",
+              "Tags": [],
+              "CidrIpv6": "::/0"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "Fatal",
+      "code": "UnexpectedRules",
+      "message": "authorize returned 2 rules, expected 1"
+    },
+    "sleeps": []
+  }
+}

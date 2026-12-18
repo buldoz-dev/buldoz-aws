@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "description": "Retention back to None (no default, no cleared): the unset call, since it was set",
+  "covers": [
+    "update.unset"
+  ],
+  "mapping": {
+    "path": "AWS/Logs/LogGroup.yaml",
+    "type": "aws:AWS::Logs::LogGroup",
+    "sha256": "720b3b85160541896f787855e0d2ebcf09302f14f90c77f2bb5223a4ca4799d0"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "LogGroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "LogGroupName": "/app/jobs"
+    },
+    "patch": {
+      "RetentionInDays": null
+    },
+    "current": {
+      "LogGroupName": "/app/jobs",
+      "RetentionInDays": 14
+    }
+  },
+  "calls": [
+    {
+      "service": "logs",
+      "op": "DeleteRetentionPolicy",
+      "params": {
+        "logGroupName": "/app/jobs"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

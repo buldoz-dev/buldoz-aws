@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "description": "Only the description changes in place: ModifySecurityGroupRules with the whole rule (group from current)",
+  "mapping": {
+    "path": "AWS/EC2/SecurityGroupIngress.yaml",
+    "type": "aws:AWS::EC2::SecurityGroupIngress",
+    "sha256": "ea4acee673cf31217a3d4d45f1fd4128c6d3f58ea487631f2ec5a63c080e8e65"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "CidrIp",
+      "CidrIpv6",
+      "FromPort",
+      "GroupId",
+      "IpProtocol",
+      "SourcePrefixListId",
+      "SourceSecurityGroupId",
+      "ToPort"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Id": "sgr-0a1"
+    },
+    "patch": {
+      "Description": null
+    },
+    "current": {
+      "GroupId": "sg-0a1",
+      "IpProtocol": "tcp",
+      "FromPort": 443,
+      "ToPort": 443,
+      "CidrIp": "10.0.0.0/8",
+      "Description": "https"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "ModifySecurityGroupRules",
+      "params": {
+        "GroupId": "sg-0a1",
+        "SecurityGroupRules": [
+          {
+            "SecurityGroupRuleId": "sgr-0a1",
+            "SecurityGroupRule": {
+              "IpProtocol": "tcp",
+              "FromPort": 443,
+              "ToPort": 443,
+              "CidrIpv4": "10.0.0.0/8",
+              "Description": ""
+            }
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "Return": true
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

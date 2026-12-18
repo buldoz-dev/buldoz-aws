@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "description": "InvalidGroup.NotFound: NotFound",
+  "mapping": {
+    "path": "AWS/EC2/SecurityGroup.yaml",
+    "type": "aws:AWS::EC2::SecurityGroup",
+    "sha256": "79bb153a1dd4050b08d30dfc40daacbef7a0eb378815c01ecc822c25193ee22e"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "GroupDescription",
+      "GroupName",
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "sg-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeSecurityGroups",
+      "params": {
+        "GroupIds": [
+          "sg-0a1"
+        ]
+      },
+      "response": {
+        "error": {
+          "code": "InvalidGroup.NotFound",
+          "http_status": 400
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "InvalidGroup.NotFound"
+    },
+    "sleeps": []
+  }
+}

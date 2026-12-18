@@ -1,0 +1,89 @@
+{
+  "format": 1,
+  "description": "absent_if: the default VPC is AWS's: gone",
+  "covers": [
+    "call.absent_if"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/VPC.yaml",
+    "type": "aws:AWS::EC2::VPC",
+    "sha256": "26872f5577feb895b755968cd1f7cceeaf8146c0be497f03c131b70d3f1a38d8"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "EnableDnsHostnames": false,
+      "EnableDnsSupport": true,
+      "InstanceTenancy": "default"
+    },
+    "create_only": [
+      "CidrBlock",
+      "InstanceTenancy"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "VpcId": "vpc-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeVpcs",
+      "params": {
+        "VpcIds": [
+          "vpc-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "Vpcs": [
+            {
+              "VpcId": "vpc-0a1",
+              "CidrBlock": "10.0.0.0/16",
+              "State": "available",
+              "DhcpOptionsId": "dopt-1",
+              "InstanceTenancy": "default",
+              "IsDefault": true,
+              "OwnerId": "123456789012",
+              "Tags": [
+                {
+                  "Key": "buldoz:address",
+                  "Value": "jobs"
+                },
+                {
+                  "Key": "buldoz:managed-by",
+                  "Value": "store"
+                },
+                {
+                  "Key": "buldoz:stack",
+                  "Value": "app"
+                },
+                {
+                  "Key": "team",
+                  "Value": "platform"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "InvalidVpcID.NotFound"
+    },
+    "sleeps": []
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "description": "Another store's topic answered back: AlreadyExists TopicAlreadyExists",
+  "covers": [
+    "create.returns_existing"
+  ],
+  "mapping": {
+    "path": "AWS/SNS/Topic.yaml",
+    "type": "aws:AWS::SNS::Topic",
+    "sha256": "f816f90f1195455f9a266d541030187f3f4949dc1364d94935f0bac1960e1347"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "ContentBasedDeduplication": false,
+      "FifoTopic": false
+    },
+    "create_only": [
+      "FifoTopic",
+      "TopicName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "TopicName": "events"
+    },
+    "tags": {
+      "team": "platform",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "sns",
+      "op": "CreateTopic",
+      "params": {
+        "Name": "events",
+        "Attributes": {},
+        "Tags": [
+          {
+            "Key": "buldoz:address",
+            "Value": "jobs"
+          },
+          {
+            "Key": "buldoz:managed-by",
+            "Value": "store"
+          },
+          {
+            "Key": "buldoz:stack",
+            "Value": "app"
+          },
+          {
+            "Key": "team",
+            "Value": "platform"
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events"
+        }
+      }
+    },
+    {
+      "service": "sns",
+      "op": "ListTagsForResource",
+      "params": {
+        "ResourceArn": "arn:aws:sns:eu-west-3:123456789012:events"
+      },
+      "response": {
+        "output": {
+          "Tags": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "other-store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "AlreadyExists",
+      "code": "TopicAlreadyExists"
+    },
+    "sleeps": []
+  }
+}

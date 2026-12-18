@@ -1,0 +1,170 @@
+{
+  "format": 1,
+  "description": "ListPolicies (Scope Local), one full read per policy",
+  "mapping": {
+    "path": "AWS/IAM/ManagedPolicy.yaml",
+    "type": "aws:AWS::IAM::ManagedPolicy",
+    "sha256": "d7d17726cd6763a1923e3be0691abde5264e6c619238a524c15fde6ee980afbb"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "Description",
+      "ManagedPolicyName",
+      "Path"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "iam",
+      "op": "ListPolicies",
+      "params": {
+        "Scope": "Local"
+      },
+      "response": {
+        "output": {
+          "Policies": [
+            {
+              "PolicyName": "jobs-policy",
+              "PolicyId": "ANPAEXAMPLE1234567",
+              "Arn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+              "Path": "/app/",
+              "DefaultVersionId": "v2",
+              "AttachmentCount": 1,
+              "IsAttachable": true,
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              },
+              "UpdateDate": {
+                "$timestamp": "2026-02-03T04:05:06.789Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetPolicy",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {
+          "Policy": {
+            "PolicyName": "jobs-policy",
+            "PolicyId": "ANPAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+            "Path": "/app/",
+            "DefaultVersionId": "v2",
+            "AttachmentCount": 1,
+            "IsAttachable": true,
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            },
+            "UpdateDate": {
+              "$timestamp": "2026-02-03T04:05:06.789Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetPolicyVersion",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+        "VersionId": "v2"
+      },
+      "response": {
+        "output": {
+          "PolicyVersion": {
+            "Document": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sqs:SendMessage",
+                  "Resource": "*"
+                }
+              ]
+            },
+            "VersionId": "v2",
+            "IsDefaultVersion": true
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListPolicyTags",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "output": {
+          "Tags": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListEntitiesForPolicy",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+        "EntityFilter": "Role"
+      },
+      "response": {
+        "output": {
+          "PolicyGroups": [],
+          "PolicyUsers": [],
+          "PolicyRoles": [],
+          "IsTruncated": false
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+        },
+        "properties": {
+          "ManagedPolicyName": "jobs-policy",
+          "Path": "/app/",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "sqs:SendMessage",
+                "Resource": "*"
+              }
+            ]
+          },
+          "Tags": [],
+          "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+          "PolicyId": "ANPAEXAMPLE1234567"
+        },
+        "created_at": 1767323045.0
+      }
+    ],
+    "sleeps": []
+  }
+}

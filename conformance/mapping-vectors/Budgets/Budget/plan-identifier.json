@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "description": "The identifier is the nested name",
+  "mapping": {
+    "path": "AWS/Budgets/Budget.yaml",
+    "type": "aws:AWS::Budgets::Budget",
+    "sha256": "b751481c937debaa378a8d4633f8c0ddd8e2ce32a22d8ed5c95390c81a647cb4"
+  },
+  "registry": {
+    "tag_property": "ResourceTags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "NotificationsWithSubscribers"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "plan_identifier",
+  "input": {
+    "properties": {
+      "Budget": {
+        "BudgetName": "monthly",
+        "BudgetType": "COST",
+        "TimeUnit": "MONTHLY",
+        "BudgetLimit": {
+          "Amount": 20,
+          "Unit": "USD"
+        }
+      }
+    }
+  },
+  "calls": [],
+  "expect": {
+    "result": {
+      "Id": "monthly"
+    },
+    "sleeps": []
+  }
+}

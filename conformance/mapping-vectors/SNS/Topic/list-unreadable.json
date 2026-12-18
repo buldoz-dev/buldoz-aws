@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "description": "A topic whose attributes are Forbidden and whose tags are Forbidden too counts as possibly ours: the listing fails",
+  "covers": [
+    "list.unreadable"
+  ],
+  "mapping": {
+    "path": "AWS/SNS/Topic.yaml",
+    "type": "aws:AWS::SNS::Topic",
+    "sha256": "f816f90f1195455f9a266d541030187f3f4949dc1364d94935f0bac1960e1347"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "ContentBasedDeduplication": false,
+      "FifoTopic": false
+    },
+    "create_only": [
+      "FifoTopic",
+      "TopicName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "sns",
+      "op": "ListTopics",
+      "params": {},
+      "response": {
+        "output": {
+          "Topics": [
+            {
+              "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "sns",
+      "op": "GetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events"
+      },
+      "response": {
+        "error": {
+          "code": "AuthorizationError",
+          "http_status": 403
+        }
+      }
+    },
+    {
+      "service": "sns",
+      "op": "ListTagsForResource",
+      "params": {
+        "ResourceArn": "arn:aws:sns:eu-west-3:123456789012:events"
+      },
+      "response": {
+        "error": {
+          "code": "AuthorizationError",
+          "http_status": 403
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "Forbidden",
+      "code": "AuthorizationError"
+    },
+    "sleeps": []
+  }
+}

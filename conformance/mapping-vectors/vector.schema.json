@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://buldoz.dev/schemas/aws-mapping-vector-1.json",
+  "title": "Buldoz AWS native mapping, test vector (format 1)",
+  "description": "One interpreter operation on one mapping: inputs, the AWS calls it must make in order with their answers, the expected outcome. Semantics: docs/specs/mapping-format.md § Conformance. Values use the vector value model: JSON plus {\"$timestamp\": ISO-8601 UTC} and {\"$bytes\": base64}.",
+  "type": "object",
+  "required": ["format", "description", "mapping", "registry", "instance", "operation", "input", "calls", "expect"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": 1},
+    "description": {"type": "string", "minLength": 1, "description": "what the vector pins, for a human reviewer"},
+    "covers": {"type": "array", "items": {"type": "string"}, "description": "spec constructs exercised (§ references), for coverage reports"},
+    "mapping": {
+      "type": "object",
+      "required": ["path", "type", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "pattern": "^AWS/[A-Za-z0-9]+/[A-Za-z0-9]+\\.yaml$", "description": "relative to buldoz_aws/mappings"},
+        "type": {"type": "string", "pattern": "^aws:AWS::[A-Za-z0-9]+::[A-Za-z0-9]+$"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "sha256 of the mapping's data model as canonical JSON (sorted keys, no spaces, UTF-8)"}
+      }
+    },
+    "registry": {
+      "type": "object",
+      "description": "the registry facts the operation uses (the replay checks they still hold)",
+      "required": ["tag_property", "steps", "defaults", "create_only", "write_only", "observe_lag"],
+      "additionalProperties": false,
+      "properties": {
+        "tag_property": {"type": ["string", "null"]},
+        "steps": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+        "defaults": {"type": "object"},
+        "create_only": {"type": "array", "items": {"type": "string"}},
+        "write_only": {"type": "array", "items": {"type": "string"}},
+        "observe_lag": {"type": ["string", "null"], "description": "ISO 8601 duration (observe.lag)"}
+      }
+    },
+    "instance": {
+      "type": "object",
+      "required": ["account", "region"],
+      "properties": {"partition": {"type": "string"}, "account": {"type": "string"}, "region": {"type": "string"}}
+    },
+    "operation": {
+      "enum": ["create", "plan_identifier", "read", "update", "update_step", "delete", "delete_step", "tag", "untag",
+               "list", "list_by_owner", "read_many", "children", "find_by_natural_key", "apply_update"]
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "properties": {"type": "object", "description": "create / plan_identifier: desired properties; update_step: the step's desired values; apply_update: the program's properties"},
+        "tags": {"type": ["object", "null"], "additionalProperties": {"type": "string"}, "description": "create, tag, list_by_owner: tags as a map"},
+        "client_token": {"type": ["string", "null"]},
+        "identifier": {"type": "object"},
+        "current": {"type": "object", "description": "update, update_step: the observed properties"},
+        "patch": {"type": "object", "description": "update: changed properties (null = back to the default)"},
+        "step": {"type": "string"},
+        "keys": {"type": "array", "description": "untag: tag keys; find_by_natural_key: natural keys (objects)"},
+        "identifiers": {"type": "array", "items": {"type": "object"}},
+        "parent_id": {"type": "string"},
+        "deadline": {"type": "number", "description": "the engine's deadline for the call, seconds after the start"}
+      }
+    },
+    "calls": {"type": "array", "items": {"$ref": "#/$defs/call"}},
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sleeps"],
+      "properties": {
+        "result": {"description": "the operation's result (null for update, delete, tag…)"},
+        "error": {
+          "type": "object",
+          "required": ["class", "code"],
+          "additionalProperties": false,
+          "properties": {
+            "class": {"enum": ["Transient", "Throttled", "AlreadyExists", "PreconditionFailed", "DependencyViolation",
+                               "OperationInProgress", "NotFound", "Invalid", "Forbidden", "QuotaExceeded", "Fatal"]},
+            "code": {"type": "string"},
+            "message": {"type": "string", "description": "present only when the mapping defines the message (normative); other messages are not compared"}
+          }
+        },
+        "sleeps": {"type": "array", "items": {"type": "number", "minimum": 0}, "description": "every sleep, in seconds, in order (retries, waits, settle)"}
+      },
+      "not": {"required": ["result", "error"]}
+    }
+  },
+  "$defs": {
+    "call": {
+      "type": "object",
+      "required": ["service", "op", "params", "response"],
+      "additionalProperties": false,
+      "properties": {
+        "service": {"type": "string", "description": "botocore service name"},
+        "op": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]+$"},
+        "params": {"type": "object", "description": "the parameters the interpreter passes to the SDK, before the SDK's own additions"},
+        "response": {
+          "oneOf": [
+            {"type": "object", "required": ["output"], "additionalProperties": false,
+             "properties": {"output": {"type": "object", "description": "the parsed answer, as the SDK hands it over"}}},
+            {"type": "object", "required": ["error"], "additionalProperties": false,
+             "properties": {"error": {"type": "object", "required": ["code"], "additionalProperties": false,
+                                      "properties": {"code": {"type": "string"}, "message": {"type": "string"},
+                                                     "http_status": {"type": "integer"}}}}},
+            {"type": "object", "required": ["sdk_error"], "additionalProperties": false,
+             "properties": {"sdk_error": {"enum": ["ParamValidationError", "KeyError", "EndpointConnectionError",
+                                                   "ConnectTimeoutError", "ReadTimeoutError"],
+                                          "description": "the SDK fails the call itself: ParamValidationError before sending (the parameters break the model's constraints), the others while sending or parsing"}}}
+          ]
+        }
+      }
+    }
+  }
+}

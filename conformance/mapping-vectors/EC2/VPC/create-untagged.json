@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "description": "No tags: TagSpecifications is null (when) and dropped; no DNS property set: no after_create call",
+  "covers": [
+    "fn.when",
+    "value.drop_null"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/VPC.yaml",
+    "type": "aws:AWS::EC2::VPC",
+    "sha256": "26872f5577feb895b755968cd1f7cceeaf8146c0be497f03c131b70d3f1a38d8"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "EnableDnsHostnames": false,
+      "EnableDnsSupport": true,
+      "InstanceTenancy": "default"
+    },
+    "create_only": [
+      "CidrBlock",
+      "InstanceTenancy"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "CidrBlock": "10.0.0.0/16"
+    },
+    "tags": null
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "CreateVpc",
+      "params": {
+        "CidrBlock": "10.0.0.0/16"
+      },
+      "response": {
+        "output": {
+          "Vpc": {
+            "VpcId": "vpc-0a1",
+            "CidrBlock": "10.0.0.0/16",
+            "State": "available",
+            "DhcpOptionsId": "dopt-1",
+            "InstanceTenancy": "default",
+            "IsDefault": false,
+            "OwnerId": "123456789012",
+            "Tags": []
+          }
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "DescribeVpcs",
+      "params": {
+        "VpcIds": [
+          "vpc-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "Vpcs": [
+            {
+              "VpcId": "vpc-0a1",
+              "CidrBlock": "10.0.0.0/16",
+              "State": "available",
+              "DhcpOptionsId": "dopt-1",
+              "InstanceTenancy": "default",
+              "IsDefault": false,
+              "OwnerId": "123456789012",
+              "Tags": [
+                {
+                  "Key": "buldoz:address",
+                  "Value": "jobs"
+                },
+                {
+                  "Key": "buldoz:managed-by",
+                  "Value": "store"
+                },
+                {
+                  "Key": "buldoz:stack",
+                  "Value": "app"
+                },
+                {
+                  "Key": "team",
+                  "Value": "platform"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "VpcId": "vpc-0a1"
+    },
+    "sleeps": []
+  }
+}

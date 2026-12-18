@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "description": "list.as: each listed group is the read call bound as `group`; only the other read calls run",
+  "covers": [
+    "list.as"
+  ],
+  "mapping": {
+    "path": "AWS/Logs/LogGroup.yaml",
+    "type": "aws:AWS::Logs::LogGroup",
+    "sha256": "720b3b85160541896f787855e0d2ebcf09302f14f90c77f2bb5223a4ca4799d0"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "LogGroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "logs",
+      "op": "DescribeLogGroups",
+      "params": {},
+      "response": {
+        "output": {
+          "logGroups": [
+            {
+              "logGroupName": "/app/a",
+              "creationTime": 1767323045123,
+              "metricFilterCount": 0,
+              "arn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/a:*",
+              "storedBytes": 0,
+              "logGroupArn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/a"
+            },
+            {
+              "logGroupName": "/app/b",
+              "creationTime": 1767323045123,
+              "metricFilterCount": 0,
+              "arn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/b:*",
+              "storedBytes": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "logs",
+      "op": "ListTagsForResource",
+      "params": {
+        "resourceArn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/a"
+      },
+      "response": {
+        "output": {
+          "tags": {
+            "team": "a"
+          }
+        }
+      }
+    },
+    {
+      "service": "logs",
+      "op": "ListTagsForResource",
+      "params": {
+        "resourceArn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/b"
+      },
+      "response": {
+        "output": {
+          "tags": {}
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "LogGroupName": "/app/a"
+        },
+        "properties": {
+          "LogGroupName": "/app/a",
+          "Arn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/a:*",
+          "Tags": [
+            {
+              "Key": "team",
+              "Value": "a"
+            }
+          ]
+        },
+        "created_at": 1767323045.123
+      },
+      {
+        "identifier": {
+          "LogGroupName": "/app/b"
+        },
+        "properties": {
+          "LogGroupName": "/app/b",
+          "Arn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/b:*",
+          "Tags": []
+        },
+        "created_at": 1767323045.123
+      }
+    ],
+    "sleeps": []
+  }
+}

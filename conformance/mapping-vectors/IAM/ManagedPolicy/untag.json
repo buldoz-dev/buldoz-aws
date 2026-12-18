@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "description": "UntagPolicy",
+  "mapping": {
+    "path": "AWS/IAM/ManagedPolicy.yaml",
+    "type": "aws:AWS::IAM::ManagedPolicy",
+    "sha256": "d7d17726cd6763a1923e3be0691abde5264e6c619238a524c15fde6ee980afbb"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "Description",
+      "ManagedPolicyName",
+      "Path"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "untag",
+  "input": {
+    "identifier": {
+      "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+    },
+    "keys": [
+      "a"
+    ]
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "UntagPolicy",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy",
+        "TagKeys": [
+          "a"
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

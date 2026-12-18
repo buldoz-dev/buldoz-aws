@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "description": "A FIFO topic sends its flags as bool_string",
+  "covers": [
+    "codec.bool_string"
+  ],
+  "mapping": {
+    "path": "AWS/SNS/Topic.yaml",
+    "type": "aws:AWS::SNS::Topic",
+    "sha256": "f816f90f1195455f9a266d541030187f3f4949dc1364d94935f0bac1960e1347"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "ContentBasedDeduplication": false,
+      "FifoTopic": false
+    },
+    "create_only": [
+      "FifoTopic",
+      "TopicName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "TopicName": "events.fifo",
+      "FifoTopic": true,
+      "ContentBasedDeduplication": true
+    }
+  },
+  "calls": [
+    {
+      "service": "sns",
+      "op": "CreateTopic",
+      "params": {
+        "Name": "events.fifo",
+        "Attributes": {
+          "FifoTopic": "true",
+          "ContentBasedDeduplication": "true"
+        }
+      },
+      "response": {
+        "output": {
+          "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events.fifo"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events.fifo"
+    },
+    "sleeps": []
+  }
+}

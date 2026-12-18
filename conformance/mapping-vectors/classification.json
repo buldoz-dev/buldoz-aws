@@ -1,0 +1,973 @@
+{
+  "format": 1,
+  "description": "AWS error (code, HTTP status, message) → 05 class, as the provider's table classifies it before any mapping `errors` (§ Errors). `as_code`: the code the error carries (the status when the answer has none). `sdk`: failures of the SDK itself.",
+  "cases": [
+    {
+      "code": "404",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "404"
+    },
+    {
+      "code": "AWS.SimpleQueueService.InvalidAttributeName",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "AWS.SimpleQueueService.InvalidAttributeName"
+    },
+    {
+      "code": "AWS.SimpleQueueService.NonExistentQueue",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "AWS.SimpleQueueService.NonExistentQueue"
+    },
+    {
+      "code": "AWS.SimpleQueueService.QueueDeletedRecently",
+      "http_status": 400,
+      "message": "",
+      "class": "OperationInProgress",
+      "as_code": "AWS.SimpleQueueService.QueueDeletedRecently",
+      "retry_after": 60.0
+    },
+    {
+      "code": "AccessDenied",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "AccessDenied"
+    },
+    {
+      "code": "AccessDeniedException",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "AccessDeniedException"
+    },
+    {
+      "code": "AllAccessDisabled",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "AllAccessDisabled"
+    },
+    {
+      "code": "AlreadyExistsException",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "AlreadyExistsException"
+    },
+    {
+      "code": "AuthFailure",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "AuthFailure"
+    },
+    {
+      "code": "BucketAlreadyExists",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "BucketAlreadyExists"
+    },
+    {
+      "code": "BucketAlreadyOwnedByYou",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "BucketAlreadyOwnedByYou"
+    },
+    {
+      "code": "BucketNotEmpty",
+      "http_status": 400,
+      "message": "",
+      "class": "DependencyViolation",
+      "as_code": "BucketNotEmpty"
+    },
+    {
+      "code": "ClientTokenConflictException",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "ClientTokenConflictException"
+    },
+    {
+      "code": "ConcurrentModification",
+      "http_status": 400,
+      "message": "",
+      "class": "OperationInProgress",
+      "as_code": "ConcurrentModification"
+    },
+    {
+      "code": "ConcurrentModificationException",
+      "http_status": 400,
+      "message": "",
+      "class": "OperationInProgress",
+      "as_code": "ConcurrentModificationException"
+    },
+    {
+      "code": "ConcurrentOperationException",
+      "http_status": 400,
+      "message": "",
+      "class": "OperationInProgress",
+      "as_code": "ConcurrentOperationException"
+    },
+    {
+      "code": "DeleteConflict",
+      "http_status": 400,
+      "message": "",
+      "class": "DependencyViolation",
+      "as_code": "DeleteConflict"
+    },
+    {
+      "code": "DependencyViolation",
+      "http_status": 400,
+      "message": "",
+      "class": "DependencyViolation",
+      "as_code": "DependencyViolation"
+    },
+    {
+      "code": "DryRunOperation",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "DryRunOperation"
+    },
+    {
+      "code": "DuplicateRecordException",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "DuplicateRecordException"
+    },
+    {
+      "code": "EntityAlreadyExists",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "EntityAlreadyExists"
+    },
+    {
+      "code": "ExpiredToken",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "ExpiredToken"
+    },
+    {
+      "code": "ExpiredTokenException",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "ExpiredTokenException"
+    },
+    {
+      "code": "GeneralServiceException",
+      "http_status": 400,
+      "message": "",
+      "class": "Fatal",
+      "as_code": "GeneralServiceException"
+    },
+    {
+      "code": "HandlerFailureException",
+      "http_status": 400,
+      "message": "",
+      "class": "Fatal",
+      "as_code": "HandlerFailureException"
+    },
+    {
+      "code": "HandlerInternalFailureException",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "HandlerInternalFailureException"
+    },
+    {
+      "code": "IdempotentParameterMismatch",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "IdempotentParameterMismatch"
+    },
+    {
+      "code": "IllegalLocationConstraintException",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "IllegalLocationConstraintException"
+    },
+    {
+      "code": "IncorrectState",
+      "http_status": 400,
+      "message": "",
+      "class": "OperationInProgress",
+      "as_code": "IncorrectState"
+    },
+    {
+      "code": "InternalError",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "InternalError"
+    },
+    {
+      "code": "InternalFailure",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "InternalFailure"
+    },
+    {
+      "code": "InternalServerError",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "InternalServerError"
+    },
+    {
+      "code": "InternalServiceException",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "InternalServiceException"
+    },
+    {
+      "code": "InvalidAccessKeyId",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "InvalidAccessKeyId"
+    },
+    {
+      "code": "InvalidArgument",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidArgument"
+    },
+    {
+      "code": "InvalidAttributeName",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidAttributeName"
+    },
+    {
+      "code": "InvalidAttributeValue",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidAttributeValue"
+    },
+    {
+      "code": "InvalidBucketName",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidBucketName"
+    },
+    {
+      "code": "InvalidCidrBlock",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidCidrBlock"
+    },
+    {
+      "code": "InvalidClientTokenId",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "InvalidClientTokenId"
+    },
+    {
+      "code": "InvalidCredentialsException",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "InvalidCredentialsException"
+    },
+    {
+      "code": "InvalidGroup.Duplicate",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "InvalidGroup.Duplicate"
+    },
+    {
+      "code": "InvalidGroup.InUse",
+      "http_status": 400,
+      "message": "",
+      "class": "DependencyViolation",
+      "as_code": "InvalidGroup.InUse"
+    },
+    {
+      "code": "InvalidInput",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidInput"
+    },
+    {
+      "code": "InvalidLocationConstraint",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidLocationConstraint"
+    },
+    {
+      "code": "InvalidParameter",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidParameter"
+    },
+    {
+      "code": "InvalidParameterCombination",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidParameterCombination"
+    },
+    {
+      "code": "InvalidParameterException",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidParameterException"
+    },
+    {
+      "code": "InvalidParameterValue",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidParameterValue"
+    },
+    {
+      "code": "InvalidPermission.Duplicate",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "InvalidPermission.Duplicate"
+    },
+    {
+      "code": "InvalidRequest",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidRequest"
+    },
+    {
+      "code": "InvalidRequestException",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidRequestException"
+    },
+    {
+      "code": "InvalidSubnet.Conflict",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidSubnet.Conflict"
+    },
+    {
+      "code": "InvalidSubnet.Range",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidSubnet.Range"
+    },
+    {
+      "code": "InvalidVpcRange",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidVpcRange"
+    },
+    {
+      "code": "LimitExceeded",
+      "http_status": 400,
+      "message": "",
+      "class": "QuotaExceeded",
+      "as_code": "LimitExceeded"
+    },
+    {
+      "code": "LimitExceededException",
+      "http_status": 400,
+      "message": "",
+      "class": "QuotaExceeded",
+      "as_code": "LimitExceededException"
+    },
+    {
+      "code": "MalformedPolicyDocument",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "MalformedPolicyDocument"
+    },
+    {
+      "code": "MalformedPolicyDocumentException",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "MalformedPolicyDocumentException"
+    },
+    {
+      "code": "MalformedXML",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "MalformedXML"
+    },
+    {
+      "code": "MissingParameter",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "MissingParameter"
+    },
+    {
+      "code": "NetworkFailureException",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "NetworkFailureException"
+    },
+    {
+      "code": "NoSuchBucket",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "NoSuchBucket"
+    },
+    {
+      "code": "NoSuchEntity",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "NoSuchEntity"
+    },
+    {
+      "code": "NotFound",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "NotFound"
+    },
+    {
+      "code": "NotStabilizedException",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "NotStabilizedException"
+    },
+    {
+      "code": "NotUpdatableException",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "NotUpdatableException"
+    },
+    {
+      "code": "OperationAborted",
+      "http_status": 400,
+      "message": "",
+      "class": "OperationInProgress",
+      "as_code": "OperationAborted"
+    },
+    {
+      "code": "OperationAbortedException",
+      "http_status": 400,
+      "message": "",
+      "class": "OperationInProgress",
+      "as_code": "OperationAbortedException"
+    },
+    {
+      "code": "OptInRequired",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "OptInRequired"
+    },
+    {
+      "code": "PaginationTokenExpiredException",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "PaginationTokenExpiredException"
+    },
+    {
+      "code": "ParameterAlreadyExists",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "ParameterAlreadyExists"
+    },
+    {
+      "code": "ParameterNotFound",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "ParameterNotFound"
+    },
+    {
+      "code": "PrivateTypeException",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "PrivateTypeException"
+    },
+    {
+      "code": "ProvisionedThroughputExceededException",
+      "http_status": 400,
+      "message": "",
+      "class": "Throttled",
+      "as_code": "ProvisionedThroughputExceededException"
+    },
+    {
+      "code": "QueueAlreadyExists",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "QueueAlreadyExists"
+    },
+    {
+      "code": "QueueDeletedRecently",
+      "http_status": 400,
+      "message": "",
+      "class": "OperationInProgress",
+      "as_code": "QueueDeletedRecently",
+      "retry_after": 60.0
+    },
+    {
+      "code": "QueueDoesNotExist",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "QueueDoesNotExist"
+    },
+    {
+      "code": "QueueNameExists",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "QueueNameExists"
+    },
+    {
+      "code": "RequestExpired",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "RequestExpired"
+    },
+    {
+      "code": "RequestLimitExceeded",
+      "http_status": 400,
+      "message": "",
+      "class": "Throttled",
+      "as_code": "RequestLimitExceeded"
+    },
+    {
+      "code": "RequestThrottled",
+      "http_status": 400,
+      "message": "",
+      "class": "Throttled",
+      "as_code": "RequestThrottled"
+    },
+    {
+      "code": "RequestThrottledException",
+      "http_status": 400,
+      "message": "",
+      "class": "Throttled",
+      "as_code": "RequestThrottledException"
+    },
+    {
+      "code": "RequestTimeout",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "RequestTimeout"
+    },
+    {
+      "code": "RequestTimeoutException",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "RequestTimeoutException"
+    },
+    {
+      "code": "RequestTokenNotFoundException",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "RequestTokenNotFoundException"
+    },
+    {
+      "code": "ResourceAlreadyExistsException",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "ResourceAlreadyExistsException"
+    },
+    {
+      "code": "ResourceConflictException",
+      "http_status": 400,
+      "message": "",
+      "class": "OperationInProgress",
+      "as_code": "ResourceConflictException"
+    },
+    {
+      "code": "ResourceExistsException",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "ResourceExistsException"
+    },
+    {
+      "code": "ResourceNotFoundException",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "ResourceNotFoundException"
+    },
+    {
+      "code": "ServiceFailure",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "ServiceFailure"
+    },
+    {
+      "code": "ServiceInternalErrorException",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "ServiceInternalErrorException"
+    },
+    {
+      "code": "ServiceLimitExceededException",
+      "http_status": 400,
+      "message": "",
+      "class": "QuotaExceeded",
+      "as_code": "ServiceLimitExceededException"
+    },
+    {
+      "code": "ServiceQuotaExceededException",
+      "http_status": 400,
+      "message": "",
+      "class": "QuotaExceeded",
+      "as_code": "ServiceQuotaExceededException"
+    },
+    {
+      "code": "ServiceUnavailable",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "ServiceUnavailable"
+    },
+    {
+      "code": "SignatureDoesNotMatch",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "SignatureDoesNotMatch"
+    },
+    {
+      "code": "SlowDown",
+      "http_status": 400,
+      "message": "",
+      "class": "Throttled",
+      "as_code": "SlowDown"
+    },
+    {
+      "code": "ThrottledException",
+      "http_status": 400,
+      "message": "",
+      "class": "Throttled",
+      "as_code": "ThrottledException"
+    },
+    {
+      "code": "Throttling",
+      "http_status": 400,
+      "message": "",
+      "class": "Throttled",
+      "as_code": "Throttling"
+    },
+    {
+      "code": "ThrottlingException",
+      "http_status": 400,
+      "message": "",
+      "class": "Throttled",
+      "as_code": "ThrottlingException"
+    },
+    {
+      "code": "TooManyBuckets",
+      "http_status": 400,
+      "message": "",
+      "class": "QuotaExceeded",
+      "as_code": "TooManyBuckets"
+    },
+    {
+      "code": "TooManyRequestsException",
+      "http_status": 400,
+      "message": "",
+      "class": "Throttled",
+      "as_code": "TooManyRequestsException"
+    },
+    {
+      "code": "TypeNotFoundException",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "TypeNotFoundException"
+    },
+    {
+      "code": "UnauthorizedOperation",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "UnauthorizedOperation"
+    },
+    {
+      "code": "Unavailable",
+      "http_status": 400,
+      "message": "",
+      "class": "Transient",
+      "as_code": "Unavailable"
+    },
+    {
+      "code": "UnrecognizedClientException",
+      "http_status": 400,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "UnrecognizedClientException"
+    },
+    {
+      "code": "UnsupportedActionException",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "UnsupportedActionException"
+    },
+    {
+      "code": "UnsupportedOperation",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "UnsupportedOperation"
+    },
+    {
+      "code": "ValidationError",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "ValidationError"
+    },
+    {
+      "code": "ValidationException",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "ValidationException"
+    },
+    {
+      "code": "InvalidVpcID.NotFound",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "InvalidVpcID.NotFound"
+    },
+    {
+      "code": "NoSuchTagSet",
+      "http_status": 404,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "NoSuchTagSet"
+    },
+    {
+      "code": "NotFoundException",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "NotFoundException"
+    },
+    {
+      "code": "ServerSideEncryptionConfigurationNotFoundError",
+      "http_status": 404,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "ServerSideEncryptionConfigurationNotFoundError"
+    },
+    {
+      "code": "SomethingNotFound",
+      "http_status": 400,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "SomethingNotFound"
+    },
+    {
+      "code": "InvalidGroup.Duplicate",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "InvalidGroup.Duplicate"
+    },
+    {
+      "code": "TopicAlreadyExists",
+      "http_status": 400,
+      "message": "",
+      "class": "AlreadyExists",
+      "as_code": "TopicAlreadyExists"
+    },
+    {
+      "code": "RulesPerSecurityGroupLimitExceeded",
+      "http_status": 400,
+      "message": "",
+      "class": "QuotaExceeded",
+      "as_code": "RulesPerSecurityGroupLimitExceeded"
+    },
+    {
+      "code": "InvalidSubnetID.Malformed",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidSubnetID.Malformed"
+    },
+    {
+      "code": "InvalidKmsKey",
+      "http_status": 400,
+      "message": "",
+      "class": "Invalid",
+      "as_code": "InvalidKmsKey"
+    },
+    {
+      "code": "KMSInvalidStateException",
+      "http_status": 400,
+      "message": "",
+      "class": "Fatal",
+      "as_code": "KMSInvalidStateException"
+    },
+    {
+      "code": "UnknownCode",
+      "http_status": 429,
+      "message": "",
+      "class": "Throttled",
+      "as_code": "UnknownCode"
+    },
+    {
+      "code": "UnknownCode",
+      "http_status": 503,
+      "message": "",
+      "class": "Transient",
+      "as_code": "UnknownCode"
+    },
+    {
+      "code": "UnknownCode",
+      "http_status": 404,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "UnknownCode"
+    },
+    {
+      "code": "UnknownCode",
+      "http_status": 403,
+      "message": "",
+      "class": "Forbidden",
+      "as_code": "UnknownCode"
+    },
+    {
+      "code": "UnknownCode",
+      "http_status": 400,
+      "message": "",
+      "class": "Fatal",
+      "as_code": "UnknownCode"
+    },
+    {
+      "code": "",
+      "http_status": 404,
+      "message": "",
+      "class": "NotFound",
+      "as_code": "404"
+    },
+    {
+      "code": "",
+      "http_status": 500,
+      "message": "",
+      "class": "Transient",
+      "as_code": "500"
+    },
+    {
+      "code": "InvalidParameter",
+      "http_status": 400,
+      "message": "Invalid parameter: Tags Reason: Topic already exists with different tags",
+      "class": "AlreadyExists",
+      "as_code": "InvalidParameter"
+    },
+    {
+      "code": "InvalidParameter",
+      "http_status": 400,
+      "message": "Invalid parameter: Name",
+      "class": "Invalid",
+      "as_code": "InvalidParameter"
+    },
+    {
+      "code": "InvalidRequestException",
+      "http_status": 400,
+      "message": "You can't create this secret because a secret with this name is already scheduled for deletion.",
+      "class": "OperationInProgress",
+      "as_code": "InvalidRequestException"
+    },
+    {
+      "code": "ResourceConflictException",
+      "http_status": 400,
+      "message": "Function already exist: jobs",
+      "class": "AlreadyExists",
+      "as_code": "ResourceConflictException"
+    },
+    {
+      "code": "ResourceConflictException",
+      "http_status": 400,
+      "message": "The statement id (allow-s3) provided already exists.",
+      "class": "AlreadyExists",
+      "as_code": "ResourceConflictException"
+    },
+    {
+      "code": "ResourceConflictException",
+      "http_status": 400,
+      "message": "An update is in progress for resource: arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+      "class": "OperationInProgress",
+      "as_code": "ResourceConflictException"
+    }
+  ],
+  "sdk": [
+    {
+      "sdk_error": "ParamValidationError",
+      "class": "Fatal",
+      "as_code": "ParamValidationError"
+    },
+    {
+      "sdk_error": "KeyError",
+      "class": "Fatal",
+      "as_code": "KeyError"
+    },
+    {
+      "sdk_error": "EndpointConnectionError",
+      "class": "Transient",
+      "as_code": "EndpointConnectionError"
+    },
+    {
+      "sdk_error": "ConnectTimeoutError",
+      "class": "Transient",
+      "as_code": "ConnectTimeoutError"
+    },
+    {
+      "sdk_error": "ReadTimeoutError",
+      "class": "Transient",
+      "as_code": "ReadTimeoutError"
+    }
+  ]
+}

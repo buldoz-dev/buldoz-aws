@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "description": "CreateQueue answered with an existing queue whose markers are not ours: AlreadyExists with the mapping's code",
+  "covers": [
+    "create.returns_existing"
+  ],
+  "mapping": {
+    "path": "AWS/SQS/Queue.yaml",
+    "type": "aws:AWS::SQS::Queue",
+    "sha256": "f17c0aa22c695519a48205aab2d75f6757b430055325ee89ebbd7f980a179c96"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "ContentBasedDeduplication": false,
+      "DelaySeconds": 0,
+      "FifoQueue": false,
+      "MaximumMessageSize": 262144,
+      "MessageRetentionPeriod": 345600,
+      "ReceiveMessageWaitTimeSeconds": 0,
+      "VisibilityTimeout": 30
+    },
+    "create_only": [
+      "FifoQueue",
+      "QueueName"
+    ],
+    "write_only": [],
+    "observe_lag": "PT1M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "QueueName": "jobs"
+    },
+    "tags": {
+      "team": "platform",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "sqs",
+      "op": "CreateQueue",
+      "params": {
+        "QueueName": "jobs",
+        "Attributes": {},
+        "tags": {
+          "team": "platform",
+          "buldoz:managed-by": "store",
+          "buldoz:stack": "app",
+          "buldoz:address": "jobs"
+        }
+      },
+      "response": {
+        "output": {
+          "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "ListQueueTags",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+      },
+      "response": {
+        "output": {
+          "Tags": {
+            "team": "platform",
+            "buldoz:managed-by": "other-store",
+            "buldoz:stack": "app",
+            "buldoz:address": "jobs"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "AlreadyExists",
+      "code": "QueueAlreadyExists"
+    },
+    "sleeps": []
+  }
+}

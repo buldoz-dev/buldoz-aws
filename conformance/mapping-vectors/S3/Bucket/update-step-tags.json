@@ -1,0 +1,162 @@
+{
+  "format": 1,
+  "description": "The tags step through a whole-set API: current foreign tags survive, AWS's own aws: tags are never sent",
+  "covers": [
+    "update_step",
+    "tags.whole_set"
+  ],
+  "mapping": {
+    "path": "AWS/S3/Bucket.yaml",
+    "type": "aws:AWS::S3::Bucket",
+    "sha256": "1112b44a49b672f2668a618381719c094fa1815aa0e1c4042f2696b65d0a5a89"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {
+      "create": [
+        "BucketName",
+        "ObjectLockEnabled"
+      ],
+      "tags": [
+        "Tags"
+      ],
+      "ownership_controls": [
+        "OwnershipControls"
+      ],
+      "public_access_block": [
+        "PublicAccessBlockConfiguration"
+      ],
+      "encryption": [
+        "BucketEncryption"
+      ],
+      "versioning": [
+        "VersioningConfiguration"
+      ]
+    },
+    "defaults": {
+      "BucketEncryption": {
+        "ServerSideEncryptionConfiguration": [
+          {
+            "BucketKeyEnabled": false,
+            "ServerSideEncryptionByDefault": {
+              "SSEAlgorithm": "AES256"
+            }
+          }
+        ]
+      },
+      "ObjectLockEnabled": false,
+      "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "BlockPublicPolicy": true,
+        "IgnorePublicAcls": true,
+        "RestrictPublicBuckets": true
+      }
+    },
+    "create_only": [
+      "BucketName",
+      "ObjectLockEnabled"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update_step",
+  "input": {
+    "identifier": {
+      "BucketName": "app-bucket"
+    },
+    "step": "tags",
+    "properties": {
+      "Tags": [
+        {
+          "Key": "buldoz:address",
+          "Value": "jobs"
+        },
+        {
+          "Key": "buldoz:managed-by",
+          "Value": "store"
+        },
+        {
+          "Key": "buldoz:stack",
+          "Value": "app"
+        },
+        {
+          "Key": "env",
+          "Value": "b"
+        }
+      ]
+    },
+    "current": {
+      "Tags": [
+        {
+          "Key": "aws:cloudformation:stack-name",
+          "Value": "s"
+        },
+        {
+          "Key": "buldoz:address",
+          "Value": "jobs"
+        },
+        {
+          "Key": "buldoz:managed-by",
+          "Value": "store"
+        },
+        {
+          "Key": "buldoz:stack",
+          "Value": "app"
+        },
+        {
+          "Key": "env",
+          "Value": "a"
+        },
+        {
+          "Key": "team",
+          "Value": "x"
+        }
+      ]
+    }
+  },
+  "calls": [
+    {
+      "service": "s3",
+      "op": "PutBucketTagging",
+      "params": {
+        "Bucket": "app-bucket",
+        "Tagging": {
+          "TagSet": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "env",
+              "Value": "b"
+            },
+            {
+              "Key": "team",
+              "Value": "x"
+            }
+          ]
+        }
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

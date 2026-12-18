@@ -1,0 +1,126 @@
+{
+  "format": 1,
+  "description": "UpdateBudget replaces the whole budget: the fields the mapping does not serve are sent back as read (timestamps pass through unchanged); YAML merge keys build the parameters",
+  "covers": [
+    "value.timestamp",
+    "yaml.merge"
+  ],
+  "mapping": {
+    "path": "AWS/Budgets/Budget.yaml",
+    "type": "aws:AWS::Budgets::Budget",
+    "sha256": "b751481c937debaa378a8d4633f8c0ddd8e2ce32a22d8ed5c95390c81a647cb4"
+  },
+  "registry": {
+    "tag_property": "ResourceTags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "NotificationsWithSubscribers"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Id": "monthly"
+    },
+    "patch": {
+      "Budget": {
+        "BudgetName": "monthly",
+        "BudgetType": "COST",
+        "TimeUnit": "MONTHLY",
+        "BudgetLimit": {
+          "Amount": 50.5,
+          "Unit": "USD"
+        }
+      }
+    },
+    "current": {
+      "Budget": {
+        "BudgetName": "monthly",
+        "BudgetType": "COST",
+        "TimeUnit": "MONTHLY",
+        "BudgetLimit": {
+          "Amount": 20,
+          "Unit": "USD"
+        }
+      }
+    }
+  },
+  "calls": [
+    {
+      "service": "budgets",
+      "op": "DescribeBudget",
+      "params": {
+        "AccountId": "123456789012",
+        "BudgetName": "monthly"
+      },
+      "response": {
+        "output": {
+          "Budget": {
+            "BudgetName": "monthly",
+            "BudgetLimit": {
+              "Amount": "20.0",
+              "Unit": "USD"
+            },
+            "TimeUnit": "MONTHLY",
+            "BudgetType": "COST",
+            "TimePeriod": {
+              "Start": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              },
+              "End": {
+                "$timestamp": "2087-06-15T00:00:00Z"
+              }
+            },
+            "CostTypes": {
+              "IncludeTax": true,
+              "IncludeCredit": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "budgets",
+      "op": "UpdateBudget",
+      "params": {
+        "AccountId": "123456789012",
+        "NewBudget": {
+          "BudgetName": "monthly",
+          "BudgetType": "COST",
+          "TimeUnit": "MONTHLY",
+          "BudgetLimit": {
+            "Amount": "50.5",
+            "Unit": "USD"
+          },
+          "CostTypes": {
+            "IncludeTax": true,
+            "IncludeCredit": false
+          },
+          "TimePeriod": {
+            "Start": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            },
+            "End": {
+              "$timestamp": "2087-06-15T00:00:00Z"
+            }
+          }
+        }
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

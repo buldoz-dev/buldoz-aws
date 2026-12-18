@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "description": "GetPolicy NoSuchEntity: NotFound",
+  "mapping": {
+    "path": "AWS/IAM/ManagedPolicy.yaml",
+    "type": "aws:AWS::IAM::ManagedPolicy",
+    "sha256": "d7d17726cd6763a1923e3be0691abde5264e6c619238a524c15fde6ee980afbb"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "Description",
+      "ManagedPolicyName",
+      "Path"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "GetPolicy",
+      "params": {
+        "PolicyArn": "arn:aws:iam::123456789012:policy/app/jobs-policy"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchEntity",
+          "http_status": 404
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "NoSuchEntity"
+    },
+    "sleeps": []
+  }
+}

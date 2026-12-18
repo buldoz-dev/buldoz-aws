@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "description": "absent_if: a key pending deletion is gone",
+  "covers": [
+    "call.absent_if"
+  ],
+  "mapping": {
+    "path": "AWS/KMS/Key.yaml",
+    "type": "aws:AWS::KMS::Key",
+    "sha256": "dcaa46dddd4d6a8c75b3cc61d4c6c9299cd4a95dba6fe99780aad4d8d731f2e2"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "EnableKeyRotation": false,
+      "Enabled": true,
+      "KeySpec": "SYMMETRIC_DEFAULT",
+      "KeyUsage": "ENCRYPT_DECRYPT"
+    },
+    "create_only": [
+      "KeySpec",
+      "KeyUsage"
+    ],
+    "write_only": [],
+    "observe_lag": "PT1M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+    }
+  },
+  "calls": [
+    {
+      "service": "kms",
+      "op": "DescribeKey",
+      "params": {
+        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
+      },
+      "response": {
+        "output": {
+          "KeyMetadata": {
+            "AWSAccountId": "123456789012",
+            "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab",
+            "Arn": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab",
+            "CreationDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            },
+            "Enabled": false,
+            "Description": "app",
+            "KeyUsage": "ENCRYPT_DECRYPT",
+            "KeyState": "PendingDeletion",
+            "Origin": "AWS_KMS",
+            "KeyManager": "CUSTOMER",
+            "KeySpec": "SYMMETRIC_DEFAULT",
+            "DeletionDate": {
+              "$timestamp": "2026-02-03T04:05:06.789Z"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "NotFoundException"
+    },
+    "sleeps": []
+  }
+}

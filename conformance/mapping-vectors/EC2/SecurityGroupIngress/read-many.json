@@ -1,0 +1,99 @@
+{
+  "format": 1,
+  "description": "list.params.by_ids filter",
+  "covers": [
+    "list.params.by_ids"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/SecurityGroupIngress.yaml",
+    "type": "aws:AWS::EC2::SecurityGroupIngress",
+    "sha256": "ea4acee673cf31217a3d4d45f1fd4128c6d3f58ea487631f2ec5a63c080e8e65"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "CidrIp",
+      "CidrIpv6",
+      "FromPort",
+      "GroupId",
+      "IpProtocol",
+      "SourcePrefixListId",
+      "SourceSecurityGroupId",
+      "ToPort"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read_many",
+  "input": {
+    "identifiers": [
+      {
+        "Id": "sgr-0a1"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeSecurityGroupRules",
+      "params": {
+        "Filters": [
+          {
+            "Name": "security-group-rule-id",
+            "Values": [
+              "sgr-0a1"
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "SecurityGroupRules": [
+            {
+              "SecurityGroupRuleId": "sgr-0a1",
+              "GroupId": "sg-0a1",
+              "GroupOwnerId": "123456789012",
+              "IsEgress": false,
+              "IpProtocol": "tcp",
+              "FromPort": 443,
+              "ToPort": 443,
+              "CidrIpv4": "10.0.0.0/8",
+              "Description": "https",
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "found": [
+        {
+          "identifier": {
+            "Id": "sgr-0a1"
+          },
+          "properties": {
+            "Id": "sgr-0a1",
+            "GroupId": "sg-0a1",
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "10.0.0.0/8",
+            "Description": "https"
+          },
+          "created_at": null
+        }
+      ],
+      "absent": []
+    },
+    "sleeps": []
+  }
+}

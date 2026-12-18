@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "description": "An identifier botocore refuses (PolicyArn shorter than the model's min 20): ParamValidationError, which the call's errors table makes NotFound",
+  "covers": [
+    "call.errors",
+    "sdk.param_validation"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/ManagedPolicy.yaml",
+    "type": "aws:AWS::IAM::ManagedPolicy",
+    "sha256": "d7d17726cd6763a1923e3be0691abde5264e6c619238a524c15fde6ee980afbb"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "Description",
+      "ManagedPolicyName",
+      "Path"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "PolicyArn": "jobs-policy"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "GetPolicy",
+      "params": {
+        "PolicyArn": "jobs-policy"
+      },
+      "response": {
+        "sdk_error": "ParamValidationError"
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "ParamValidationError"
+    },
+    "sleeps": []
+  }
+}

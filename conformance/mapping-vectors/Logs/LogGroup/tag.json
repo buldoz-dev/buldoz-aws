@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "description": "TagResource on the ARN built by let (template over instance and id)",
+  "covers": [
+    "let",
+    "template"
+  ],
+  "mapping": {
+    "path": "AWS/Logs/LogGroup.yaml",
+    "type": "aws:AWS::Logs::LogGroup",
+    "sha256": "720b3b85160541896f787855e0d2ebcf09302f14f90c77f2bb5223a4ca4799d0"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "LogGroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "tag",
+  "input": {
+    "identifier": {
+      "LogGroupName": "/app/jobs"
+    },
+    "tags": {
+      "env": "prod"
+    }
+  },
+  "calls": [
+    {
+      "service": "logs",
+      "op": "TagResource",
+      "params": {
+        "resourceArn": "arn:aws:logs:eu-west-3:123456789012:log-group:/app/jobs",
+        "tags": {
+          "env": "prod"
+        }
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

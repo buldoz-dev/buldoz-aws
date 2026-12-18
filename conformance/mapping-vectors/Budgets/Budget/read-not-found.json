@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "description": "NotFoundException: NotFound (pattern)",
+  "mapping": {
+    "path": "AWS/Budgets/Budget.yaml",
+    "type": "aws:AWS::Budgets::Budget",
+    "sha256": "b751481c937debaa378a8d4633f8c0ddd8e2ce32a22d8ed5c95390c81a647cb4"
+  },
+  "registry": {
+    "tag_property": "ResourceTags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "NotificationsWithSubscribers"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "monthly"
+    }
+  },
+  "calls": [
+    {
+      "service": "budgets",
+      "op": "DescribeBudget",
+      "params": {
+        "AccountId": "123456789012",
+        "BudgetName": "monthly"
+      },
+      "response": {
+        "error": {
+          "code": "NotFoundException",
+          "http_status": 400
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "NotFoundException"
+    },
+    "sleeps": []
+  }
+}

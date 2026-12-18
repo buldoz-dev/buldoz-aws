@@ -1,0 +1,138 @@
+{
+  "format": 1,
+  "description": "No lookup: list everything and compare the key's top-level properties",
+  "covers": [
+    "natural_key"
+  ],
+  "mapping": {
+    "path": "AWS/SNS/Topic.yaml",
+    "type": "aws:AWS::SNS::Topic",
+    "sha256": "f816f90f1195455f9a266d541030187f3f4949dc1364d94935f0bac1960e1347"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "ContentBasedDeduplication": false,
+      "FifoTopic": false
+    },
+    "create_only": [
+      "FifoTopic",
+      "TopicName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "find_by_natural_key",
+  "input": {
+    "keys": [
+      {
+        "TopicName": "events"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "service": "sns",
+      "op": "ListTopics",
+      "params": {},
+      "response": {
+        "output": {
+          "Topics": [
+            {
+              "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events"
+            },
+            {
+              "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events-b"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "sns",
+      "op": "GetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events"
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events",
+            "Owner": "123456789012",
+            "DisplayName": "",
+            "SubscriptionsConfirmed": "0",
+            "SubscriptionsPending": "0",
+            "SubscriptionsDeleted": "0"
+          }
+        }
+      }
+    },
+    {
+      "service": "sns",
+      "op": "ListTagsForResource",
+      "params": {
+        "ResourceArn": "arn:aws:sns:eu-west-3:123456789012:events"
+      },
+      "response": {
+        "output": {
+          "Tags": []
+        }
+      }
+    },
+    {
+      "service": "sns",
+      "op": "GetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events-b"
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events-b",
+            "Owner": "123456789012",
+            "DisplayName": "",
+            "SubscriptionsConfirmed": "0",
+            "SubscriptionsPending": "0",
+            "SubscriptionsDeleted": "0"
+          }
+        }
+      }
+    },
+    {
+      "service": "sns",
+      "op": "ListTagsForResource",
+      "params": {
+        "ResourceArn": "arn:aws:sns:eu-west-3:123456789012:events-b"
+      },
+      "response": {
+        "output": {
+          "Tags": []
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events"
+        },
+        "properties": {
+          "TopicName": "events",
+          "TopicArn": "arn:aws:sns:eu-west-3:123456789012:events",
+          "FifoTopic": false,
+          "ContentBasedDeduplication": false,
+          "Tags": []
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}

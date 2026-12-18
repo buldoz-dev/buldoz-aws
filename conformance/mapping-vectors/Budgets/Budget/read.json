@@ -1,0 +1,258 @@
+{
+  "format": 1,
+  "description": "DescribeBudget (items on a call that cannot paginate); for_each over the notifications (paginated) with one subscriber listing each, bound as [{item, out}]; amounts back as numbers; the ThresholdType AWS leaves out reads as PERCENTAGE",
+  "covers": [
+    "call.for_each",
+    "fn.number",
+    "pagination"
+  ],
+  "mapping": {
+    "path": "AWS/Budgets/Budget.yaml",
+    "type": "aws:AWS::Budgets::Budget",
+    "sha256": "b751481c937debaa378a8d4633f8c0ddd8e2ce32a22d8ed5c95390c81a647cb4"
+  },
+  "registry": {
+    "tag_property": "ResourceTags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "NotificationsWithSubscribers"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "monthly"
+    }
+  },
+  "calls": [
+    {
+      "service": "budgets",
+      "op": "DescribeBudget",
+      "params": {
+        "AccountId": "123456789012",
+        "BudgetName": "monthly"
+      },
+      "response": {
+        "output": {
+          "Budget": {
+            "BudgetName": "monthly",
+            "BudgetLimit": {
+              "Amount": "20.0",
+              "Unit": "USD"
+            },
+            "TimeUnit": "MONTHLY",
+            "BudgetType": "COST",
+            "TimePeriod": {
+              "Start": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              },
+              "End": {
+                "$timestamp": "2087-06-15T00:00:00Z"
+              }
+            },
+            "CostTypes": {
+              "IncludeTax": true,
+              "IncludeCredit": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "budgets",
+      "op": "DescribeNotificationsForBudget",
+      "params": {
+        "AccountId": "123456789012",
+        "BudgetName": "monthly"
+      },
+      "response": {
+        "output": {
+          "Notifications": [
+            {
+              "NotificationType": "ACTUAL",
+              "ComparisonOperator": "GREATER_THAN",
+              "Threshold": 80.0,
+              "NotificationState": "OK"
+            }
+          ],
+          "NextToken": "n2"
+        }
+      }
+    },
+    {
+      "service": "budgets",
+      "op": "DescribeSubscribersForNotification",
+      "params": {
+        "AccountId": "123456789012",
+        "BudgetName": "monthly",
+        "Notification": {
+          "NotificationType": "ACTUAL",
+          "ComparisonOperator": "GREATER_THAN",
+          "Threshold": 80.0,
+          "NotificationState": "OK"
+        }
+      },
+      "response": {
+        "output": {
+          "Subscribers": [
+            {
+              "SubscriptionType": "EMAIL",
+              "Address": "ops@example.com"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "budgets",
+      "op": "DescribeNotificationsForBudget",
+      "params": {
+        "AccountId": "123456789012",
+        "BudgetName": "monthly",
+        "NextToken": "n2"
+      },
+      "response": {
+        "output": {
+          "Notifications": [
+            {
+              "NotificationType": "ACTUAL",
+              "ComparisonOperator": "GREATER_THAN",
+              "Threshold": 100.5,
+              "ThresholdType": "ABSOLUTE_VALUE"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "budgets",
+      "op": "DescribeSubscribersForNotification",
+      "params": {
+        "AccountId": "123456789012",
+        "BudgetName": "monthly",
+        "Notification": {
+          "NotificationType": "ACTUAL",
+          "ComparisonOperator": "GREATER_THAN",
+          "Threshold": 100.5,
+          "ThresholdType": "ABSOLUTE_VALUE"
+        }
+      },
+      "response": {
+        "output": {
+          "Subscribers": [
+            {
+              "SubscriptionType": "EMAIL",
+              "Address": "ops@example.com"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "budgets",
+      "op": "ListTagsForResource",
+      "params": {
+        "ResourceARN": "arn:aws:budgets::123456789012:budget/monthly"
+      },
+      "response": {
+        "output": {
+          "ResourceTags": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "Id": "monthly"
+      },
+      "properties": {
+        "Budget": {
+          "BudgetName": "monthly",
+          "BudgetType": "COST",
+          "TimeUnit": "MONTHLY",
+          "BudgetLimit": {
+            "Amount": 20,
+            "Unit": "USD"
+          }
+        },
+        "NotificationsWithSubscribers": [
+          {
+            "Notification": {
+              "NotificationType": "ACTUAL",
+              "ComparisonOperator": "GREATER_THAN",
+              "Threshold": 80,
+              "ThresholdType": "PERCENTAGE"
+            },
+            "Subscribers": [
+              {
+                "SubscriptionType": "EMAIL",
+                "Address": "ops@example.com"
+              }
+            ]
+          },
+          {
+            "Notification": {
+              "NotificationType": "ACTUAL",
+              "ComparisonOperator": "GREATER_THAN",
+              "Threshold": 100.5,
+              "ThresholdType": "ABSOLUTE_VALUE"
+            },
+            "Subscribers": [
+              {
+                "SubscriptionType": "EMAIL",
+                "Address": "ops@example.com"
+              }
+            ]
+          }
+        ],
+        "ResourceTags": [
+          {
+            "Key": "buldoz:address",
+            "Value": "jobs"
+          },
+          {
+            "Key": "buldoz:managed-by",
+            "Value": "store"
+          },
+          {
+            "Key": "buldoz:stack",
+            "Value": "app"
+          },
+          {
+            "Key": "team",
+            "Value": "platform"
+          }
+        ],
+        "Id": "monthly"
+      },
+      "created_at": null
+    },
+    "sleeps": []
+  }
+}
