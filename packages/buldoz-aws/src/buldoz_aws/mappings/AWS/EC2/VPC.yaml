@@ -6,6 +6,9 @@
 format: 1
 type: aws:AWS::EC2::VPC
 service: ec2
+# EC2 is eventually consistent: an attribute set right after the create may not find the
+# object yet (InvalidVpcID.NotFound / InvalidSubnetID.NotFound) (review 12-18)
+x-settling: &settling {classes: [NotFound], attempts: 5, delay: 0.5}
 create:
   call:
     op: CreateVpc
@@ -39,10 +42,12 @@ read:
 update:  # in this order: hostnames need DNS support
   - covers: [EnableDnsSupport]
     after_create: true
-    call: {op: ModifyVpcAttribute, params: {VpcId: $id.VpcId, EnableDnsSupport: {Value: $to_bool(props.EnableDnsSupport)}}}
+    call: {op: ModifyVpcAttribute, params: {VpcId: $id.VpcId, EnableDnsSupport: {Value: $to_bool(props.EnableDnsSupport)}},
+           retry: *settling}
   - covers: [EnableDnsHostnames]
     after_create: true
-    call: {op: ModifyVpcAttribute, params: {VpcId: $id.VpcId, EnableDnsHostnames: {Value: $to_bool(props.EnableDnsHostnames)}}}
+    call: {op: ModifyVpcAttribute, params: {VpcId: $id.VpcId, EnableDnsHostnames: {Value: $to_bool(props.EnableDnsHostnames)}},
+           retry: *settling}
 delete: {op: DeleteVpc, params: {VpcId: $id.VpcId}}
 tags:
   tag: {op: CreateTags, params: {Resources: [$id.VpcId], Tags: $tags_kv}}

@@ -93,6 +93,7 @@ FLOCI_ONLY = {
     "test_generic.py::test_vpc_lifecycle_and_rebuild_through_list_resources":
         "records the calls through the fault proxy, which only fronts Floci (M3)",
     "test_lambda": "injects through the fault proxy (M3)",
+    "test_s3_bucket": "creates raw buckets (no ownership markers) in us-east-1 the nightly sweep could not find",
 }
 
 def _require_local_endpoint() -> None:

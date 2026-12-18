@@ -9,7 +9,7 @@ on top of these primitives.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -124,11 +124,11 @@ class Driver:
     # -- Cloud Control (M3) -------------------------------------------------------------
     def cc_desired(self, ctx: Ctx, props: Props, tags: dict[str, str] | None) -> Props:
         """``DesiredState`` of a Cloud Control create: the CloudFormation-shaped
-        properties (the registry's names) plus the tags."""
-        desired = drop_none(props)
-        if tags:
-            desired["Tags"] = tag_list(tags)
-        return desired
+        properties (the registry's names) plus the tags, in the type's tag property
+        and format (a budget's ``ResourceTags``)."""
+        from ..generic import desired_state  # generic builds on this module
+
+        return desired_state(ctx.spec, props, tags)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -143,15 +143,6 @@ def owned_tags(spec: TypeSpec, props: Props) -> dict[str, str]:
     or ``ResourceTags`` for budgets); none for tagless types."""
     prop = spec.tag_property
     return {t["Key"]: t.get("Value", "") for t in props.get(prop) or []} if prop else {}
-
-
-def tag_list(tags: dict[str, str] | Iterable[tuple[str, str]]) -> list[dict[str, str]]:
-    items = tags.items() if isinstance(tags, dict) else tags
-    return [{"Key": k, "Value": v} for k, v in sorted(items)]
-
-
-def drop_none(values: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in values.items() if v is not None}
 
 
 def default_of(ctx: Ctx, prop: str) -> Any:

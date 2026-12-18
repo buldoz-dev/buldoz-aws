@@ -16,6 +16,10 @@ create:
         Tags: $tags_kv
       ObjectLockEnabledForBucket: $when(props.ObjectLockEnabled, `true`)
   identifier: {BucketName: $props.BucketName}
+  # us-east-1 answers 200 to a CreateBucket of a bucket the account already owns (no
+  # BucketAlreadyOwnedByYou) and applies the request to it (tags replaced): look first,
+  # refuse a bucket without our markers (review 12-18)
+  returns_existing: {code: BucketAlreadyOwnedByYou, read: [tagging], before: "$instance.region == 'us-east-1'"}
 read:
   calls:
     - {op: HeadBucket, params: *bucket}  # NotFound (404) when the bucket is gone
@@ -71,6 +75,15 @@ delete_steps:
     batch: true
     op: DeleteObjects
     params: {Bucket: $id.BucketName, Delete: {Objects: $items, Quiet: true}}
+    # the quiet answer is a 200 listing the objects it could not delete (object lock,
+    # access denied…): the first one fails the step, never "emptied" (review 12-18)
+    fail:
+      if: $out.Errors
+      code: $out.Errors[0].Code
+      classify: true
+      message: >-
+        could not delete ${length(out.Errors)} object version(s), e.g. ${out.Errors[0].Key}
+        (${out.Errors[0].VersionId}): ${out.Errors[0].Message}
 tags:  # whole-set API: tag/untag read, merge and put the full set
   replace: {op: PutBucketTagging, params: {Bucket: $id.BucketName, Tagging: {TagSet: $tags_kv}}}
   clear: {op: DeleteBucketTagging, params: *bucket}
@@ -82,3 +95,5 @@ list:
   where: "$!(item.BucketRegion) || item.BucketRegion == instance.region"
   identifier: {BucketName: $item.Name}
   created_at: $epoch(item.CreationDate)
+  # a foreign object a key or resource policy keeps from us: skipped unless its tags say ours
+  unreadable: [tagging]

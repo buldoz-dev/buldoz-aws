@@ -70,3 +70,23 @@ def test_lambda_conflict_is_told_apart_by_its_message(message, expected):
     exc = ClientError({"Error": {"Code": "ResourceConflictException", "Message": message},
                        "ResponseMetadata": {"HTTPStatusCode": 409}}, "CreateFunction")
     assert from_botocore(exc).error_class == expected
+
+
+@pytest.mark.parametrize(("code", "message", "expected"), [
+    # review 12-18, finding 11: CreateTopic on an existing name with other tags or attributes
+    ("InvalidParameter", "Invalid parameter: Tags Reason: Topic already exists with different tags", "AlreadyExists"),
+    ("InvalidParameter", "Invalid parameter: Name", "Invalid"),
+    # finding 13: a forced delete frees the name shortly after
+    ("InvalidRequestException", "You can't create this secret because a secret with this name is already "
+                                "scheduled for deletion.", "OperationInProgress"),
+    ("InvalidRequestException", "You can't perform this operation on the secret because it was marked for "
+                                "deletion.", "Invalid"),
+    # findings 12 and 17
+    ("MalformedPolicyDocumentException", "Policy contains a statement with one or more invalid principals.",
+     "Invalid"),
+    ("OperationAbortedException", "Multiple concurrent requests to update the same resource were in conflict.",
+     "OperationInProgress"),
+])
+def test_codes_told_apart_by_their_message_and_busy_codes(code, message, expected):
+    exc = ClientError({"Error": {"Code": code, "Message": message}, "ResponseMetadata": {"HTTPStatusCode": 400}}, "X")
+    assert from_botocore(exc).error_class == expected

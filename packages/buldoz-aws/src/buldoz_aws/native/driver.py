@@ -22,7 +22,7 @@ from botocore import xform_name
 
 from buldoz_provider.errors import CloudError
 
-from ..errors import cloud_error
+from ..errors import classify, cloud_error
 from ..types.base import Ctx, Driver, Found, Identifier, Props
 from . import hooks
 from .expr import Packer, _empty, decode, encode, evaluate, kv_list, search, tag_pairs
@@ -61,6 +61,13 @@ def _calls(spec: Any) -> list[dict[str, Any]]:
 
 def _truthy(value: Any) -> bool:
     return not _empty(value) and value is not False
+
+
+def _whole_set(current: Mapping[str, str], wanted: Mapping[str, str]) -> dict[str, str]:
+    """The full tag set to put through a whole-set tag API: the current tags (a
+    foreign one survives, 03) with ``wanted`` over them. AWS's own ``aws:`` tags
+    are never sent: no caller may write them (S3 refuses the whole set)."""
+    return {k: v for k, v in {**current, **wanted}.items() if not k.startswith("aws:")}
 
 
 def _key(value: Any) -> Any:
@@ -233,7 +240,8 @@ class MappedDriver(Driver):
             fail = spec["fail"]
             scope = {**env, "out": result}
             if _truthy(evaluate(fail["if"], scope)):
-                raise cloud_error(fail.get("class") or "Invalid", fail.get("code") or "Unexpected",
+                failed = str(evaluate(fail.get("code"), scope) or "Unexpected")
+                raise cloud_error(classify(failed) if fail.get("classify") else fail.get("class") or "Invalid", failed,
                                   evaluate(fail.get("message"), scope) or f"{self.type_name}: {fail['if']}")
         if "match" in spec:
             want = evaluate(spec["match"], env) or {}
@@ -273,6 +281,9 @@ class MappedDriver(Driver):
         env = self._env(ctx, props=props, wire=wire, tags=dict(tags) if tags else None,
                         tags_kv=kv_list(tags) if tags else None, client_token=client_token)
         env["__packer__"] = Packer(wire)
+        existing = spec.get("returns_existing")
+        if existing and "before" in existing and _truthy(evaluate(existing["before"], env)):
+            self._check_not_foreign(ctx, evaluate(spec["identifier"], env), tags, existing, before=True)
         try:
             env["out"] = self.run(ctx, spec["call"], env)
         except CloudError as exc:
@@ -280,8 +291,8 @@ class MappedDriver(Driver):
                 raise self._rolled_back(ctx, spec, env, exc) from None
             raise
         identifier = evaluate(spec["identifier"], env)
-        if spec.get("returns_existing"):
-            self._check_not_foreign(ctx, identifier, tags, spec["returns_existing"])
+        if existing and "before" not in existing:
+            self._check_not_foreign(ctx, identifier, tags, existing)
         if not ctx.spec.steps:  # composites: the engine runs the other steps itself
             current: Props = {}
             for entry in self.entries:
@@ -319,22 +330,34 @@ class MappedDriver(Driver):
         return identifier
 
     def _check_not_foreign(self, ctx: Ctx, identifier: Identifier, tags: dict[str, str] | None,
-                           rule: Mapping[str, Any]) -> None:
+                           rule: Mapping[str, Any], before: bool = False) -> None:
         """The create API answered with an existing object instead of failing (SQS
         CreateQueue, SNS CreateTopic: same name). Only a retry of our own create may
         land there — its ownership markers then match; anything else is foreign and
-        surfaces as AlreadyExists (adoption is explicit), never claimed."""
+        surfaces as AlreadyExists (adoption is explicit), never claimed.
+
+        ``before``: the check runs ahead of the create call, because that call
+        answers success on an existing object *and changes it* (S3 CreateBucket in
+        us-east-1 rewrites the tags): an object that is not there passes; one that
+        is there passes only with our markers (none to compare: never)."""
         wanted = {k: v for k, v in (tags or {}).items() if k.startswith(OWNER_PREFIX)}
-        if not wanted:
+        if not wanted and not before:
             return
         env = self._id_env(ctx, identifier)
         wanted_calls = set(rule.get("read") or [])
-        for call in self.doc["read"]["calls"]:
-            if call.get("as") in wanted_calls:
-                env[call["as"]] = self.call(ctx, call, env)
+        try:
+            for call in self.doc["read"]["calls"]:
+                if call.get("as") in wanted_calls:
+                    env[call["as"]] = self.call(ctx, call, env)
+        except CloudError as exc:
+            # nothing there: the create makes it; not ours to read (another account's
+            # bucket): the create answers for it (BucketAlreadyExists)
+            if before and exc.error_class in ("NotFound", "Forbidden"):
+                return
+            raise
         tag_prop = ctx.spec.tag_property
         existing = tag_pairs(evaluate(self.doc["read"]["properties"][tag_prop], env))
-        if any(existing.get(k) != v for k, v in wanted.items()):
+        if not wanted or any(existing.get(k) != v for k, v in wanted.items()):
             raise cloud_error("AlreadyExists", rule.get("code") or "AlreadyExists",
                               f"{self.type_name} {identifier} already exists and is not owned by this address")
 
@@ -425,13 +448,44 @@ class MappedDriver(Driver):
                     found = self._found(self._read_env(ctx, None, seed=(spec["as"], item)))
                 else:
                     found = self.read(ctx, evaluate(spec["identifier"], scope))
-            except CloudError as exc:  # gone between list and read
-                if exc.error_class != "NotFound":
-                    raise
-                continue
+            except CloudError as exc:
+                if exc.error_class == "NotFound":
+                    continue  # gone between list and read
+                if exc.error_class == "Forbidden" and "unreadable" in spec and not self._marked(ctx, spec, scope):
+                    continue  # a foreign object we may not read (a key or resource policy)
+                raise
             if "created_at" in spec:
                 found.created_at = evaluate(spec["created_at"], scope)
             yield found
+
+    def _marked(self, ctx: Ctx, spec: Mapping[str, Any], scope: dict[str, Any]) -> bool:
+        """Might a listed object whose full read is Forbidden be ours? Read through
+        the ``unreadable`` calls alone (its tags): ours when they carry ownership
+        markers. Tags that cannot be read either count as ours (the listing then
+        fails as before): skipping them would hide every object of the type from
+        an owner search when the caller lacks a permission, and the engine would
+        create them again."""
+        if "as" in spec:
+            env = {**scope, spec["as"]: scope["item"]}
+            env["id"] = evaluate(self.doc["read"]["identifier"], env)
+        else:
+            env = self._env(ctx, id=evaluate(spec["identifier"], scope))
+        self._lets(env)
+        wanted = set(spec["unreadable"])
+        try:
+            for call in self.doc["read"]["calls"]:
+                if call.get("as") in wanted:
+                    env[call["as"]] = self.call(ctx, call, env)
+        except CloudError as exc:
+            if exc.error_class == "NotFound":
+                return False  # gone meanwhile
+            if exc.error_class == "Forbidden":
+                return True
+            raise
+        tags = tag_pairs(evaluate(self.doc["read"]["properties"].get(ctx.spec.tag_property or ""), env))
+        return any(k.startswith((OWNER_PREFIX, "buldoz-")) for k in tags)
+
+
 
     def find_by_natural_key(self, ctx: Ctx, keys: list[Props]) -> list[Found]:
         """``lookup``: one call per key gives the identifier, then a full read
@@ -515,6 +569,10 @@ class MappedDriver(Driver):
         steps = {s["name"]: {p[0] for p in s.get("covers") or []} for s in ctx.spec.steps}
         if step not in steps:
             raise cloud_error("Invalid", "UnknownStep", f"{self.type_name} has no step {step!r}")
+        tag_prop = ctx.spec.tag_property
+        if tag_prop in props and "tag" not in (self.doc.get("tags") or {"tag": None}):
+            # a whole-set tag API (S3 PutBucketTagging) as a step: foreign tags survive (03)
+            props = {**props, tag_prop: kv_list(_whole_set(self._tags_of(ctx, current), tag_pairs(props[tag_prop])))}
         for entry in self.entries:
             keys = [k for k in entry["covers"] if k in steps[step]]
             if keys:
@@ -539,13 +597,17 @@ class MappedDriver(Driver):
             raise cloud_error("Invalid", "TagsUnsupported", f"{self.type_name} has no tags")
         return spec
 
+    @staticmethod
+    def _tags_of(ctx: Ctx, found: Found) -> dict[str, str]:
+        return tag_pairs(found.properties.get(ctx.spec.tag_property))
+
     def _current_tags(self, ctx: Ctx, identifier: Identifier) -> dict[str, str]:
-        return tag_pairs(self.read(ctx, identifier).properties.get(ctx.spec.tag_property))
+        return self._tags_of(ctx, self.read(ctx, identifier))
 
     def tag(self, ctx: Ctx, identifier: Identifier, tags: dict[str, str]) -> None:
         spec = self._tags_spec()
         if "tag" not in spec:  # whole-set API: merge into the current set (S3 PutBucketTagging)
-            tags = {**self._current_tags(ctx, identifier), **tags}
+            tags = _whole_set(self._current_tags(ctx, identifier), tags)
         env = self._id_env(ctx, identifier, tags=dict(tags), tags_kv=kv_list(tags))
         self.run(ctx, spec.get("tag") or spec["replace"], env)
 
@@ -554,7 +616,7 @@ class MappedDriver(Driver):
         if "untag" in spec:
             self.run(ctx, spec["untag"], self._id_env(ctx, identifier, keys=list(keys)))
             return
-        kept = {k: v for k, v in self._current_tags(ctx, identifier).items() if k not in keys}
+        kept = {k: v for k, v in _whole_set(self._current_tags(ctx, identifier), {}).items() if k not in keys}
         env = self._id_env(ctx, identifier, tags=kept, tags_kv=kv_list(kept))
         self.run(ctx, spec["replace"] if kept else spec["clear"], env)
 

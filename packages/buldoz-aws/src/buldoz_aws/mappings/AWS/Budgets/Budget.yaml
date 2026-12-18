@@ -54,10 +54,17 @@ read:
     ResourceTags: $tag_list(tags)
     Id: $b.BudgetName
 update:
-  - covers: [Budget]  # the name is create-only: the identifier's
+  # the name is create-only: the identifier's. UpdateBudget replaces the whole budget: what
+  # the served subset does not name (cost filters and types, time period, auto-adjust) is
+  # sent back as the budget has it, so it is never wiped
+  - covers: [Budget]
     call:
-      op: UpdateBudget
-      params: {AccountId: $instance.account, NewBudget: {<<: *budget, BudgetName: $id.Id}}
+      - {op: DescribeBudget, params: {AccountId: $instance.account, BudgetName: $id.Id}, items: Budget, as: raw}
+      - op: UpdateBudget
+        params:
+          AccountId: $instance.account
+          NewBudget: {<<: *budget, BudgetName: $id.Id, CostFilters: $raw.CostFilters, CostTypes: $raw.CostTypes,
+                      TimePeriod: $raw.TimePeriod, AutoAdjustData: $raw.AutoAdjustData}
 delete: {op: DeleteBudget, params: {AccountId: $instance.account, BudgetName: $id.Id}}
 tags:
   tag: {op: TagResource, params: {ResourceARN: $arn, ResourceTags: $tags_kv}}

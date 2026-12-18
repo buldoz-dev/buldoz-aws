@@ -104,6 +104,13 @@ properties:
     normalize:
     - iam_policy@1
     provider_computed: true  # left out: the account's default key policy (no static default)
+    # A principal IAM has not propagated yet (a role created in the same run): KMS answers
+    # MalformedPolicyDocumentException ("invalid principals"), Invalid (review 12-18)
+    consistency:
+      after: aws:AWS::IAM::Role
+      retry:
+      - Invalid
+      for: PT1M
   /Tags:
     normalize:
     - set@1

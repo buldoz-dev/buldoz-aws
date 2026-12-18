@@ -3,6 +3,9 @@
 format: 1
 type: aws:AWS::EC2::Subnet
 service: ec2
+# EC2 is eventually consistent: an attribute set right after the create may not find the
+# object yet (InvalidVpcID.NotFound / InvalidSubnetID.NotFound) (review 12-18)
+x-settling: &settling {classes: [NotFound], attempts: 5, delay: 0.5}
 create:
   call:
     op: CreateSubnet
@@ -35,7 +38,8 @@ read:
 update:
   - covers: [MapPublicIpOnLaunch]
     after_create: true
-    call: {op: ModifySubnetAttribute, params: {SubnetId: $id.SubnetId, MapPublicIpOnLaunch: {Value: $to_bool(props.MapPublicIpOnLaunch)}}}
+    call: {op: ModifySubnetAttribute, params: {SubnetId: $id.SubnetId, MapPublicIpOnLaunch: {Value: $to_bool(props.MapPublicIpOnLaunch)}},
+           retry: *settling}
 delete: {op: DeleteSubnet, params: {SubnetId: $id.SubnetId}}
 tags:
   tag: {op: CreateTags, params: {Resources: [$id.SubnetId], Tags: $tags_kv}}

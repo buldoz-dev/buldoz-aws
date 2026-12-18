@@ -247,6 +247,16 @@ def test_cloud_control_desired_state_applies_omit(aws):
         == {"QueueName": "q"}
 
 
+def test_a_native_type_forced_onto_cloud_control_writes_its_own_tag_property(aws):
+    """Review 12-18, finding 18: the tags went under ``Tags`` whatever the type; a
+    budget's are ``ResourceTags``, so our own create read back without markers and
+    was reported AlreadyExists."""
+    ctx, driver = ctx_for(aws, "aws:AWS::Budgets::Budget")
+    budget = {"BudgetName": "b", "BudgetType": "COST", "TimeUnit": "MONTHLY"}
+    assert driver.cc_desired(ctx, {"Budget": budget}, MARKERS) == {
+        "Budget": budget, "ResourceTags": [{"Key": k, "Value": v} for k, v in sorted(MARKERS.items())]}
+
+
 # --------------------------------------------------------------------------- LogGroup: match, let, after_create, unset
 
 
@@ -453,6 +463,22 @@ def test_empty_deletes_versions_one_batch_per_page(aws):
     driver.delete_step(ctx, {"BucketName": "b"}, "empty")
 
 
+@pytest.mark.parametrize(("code", "cls"), [("AccessDenied", "Forbidden"), ("InternalError", "Transient")])
+def test_empty_fails_on_the_objects_it_could_not_delete(aws, code, cls):
+    """Review 12-18, finding 7: DeleteObjects (quiet) answers 200 with the objects it
+    could not delete; the step reported "emptied" and DeleteBucket then retried
+    BucketNotEmpty until the deadline."""
+    ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
+    s3 = aws.stub("s3")
+    s3.add_response("list_object_versions", {"Versions": [{"Key": "a", "VersionId": "1", "Size": 3}]}, {"Bucket": "b"})
+    s3.add_response("delete_objects", {"Errors": [{"Key": "a", "VersionId": "1", "Code": code, "Message": "locked"}]},
+                    {"Bucket": "b", "Delete": {"Quiet": True, "Objects": [{"Key": "a", "VersionId": "1"}]}})
+    with pytest.raises(CloudError) as raised:
+        driver.delete_step(ctx, {"BucketName": "b"}, "empty")
+    assert (raised.value.error_class, raised.value.code) == (cls, code)
+    assert "a (1): locked" in raised.value.message
+
+
 def test_whole_set_tag_api_merges_and_clears(aws, monkeypatch):
     ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
     monkeypatch.setattr(driver, "_current_tags", lambda ctx, identifier: {"foreign": "1", "k": "old"})
@@ -464,6 +490,58 @@ def test_whole_set_tag_api_merges_and_clears(aws, monkeypatch):
     driver.untag(ctx, {"BucketName": "b"}, ["foreign"])
     s3.add_response("delete_bucket_tagging", {}, {"Bucket": "b"})
     driver.untag(ctx, {"BucketName": "b"}, ["foreign", "k"])
+
+
+def test_the_tags_step_keeps_foreign_tags_and_never_sends_aws_ones(aws, monkeypatch):
+    """Review 12-18, finding 4: the composite tags step sends the program's tags and
+    the markers; through a whole-set API the current foreign tags stay, and AWS's own
+    ``aws:`` tags (which S3 refuses from callers) are never sent back."""
+    ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
+    s3 = aws.stub("s3")
+    s3.add_response("put_bucket_tagging", {}, {"Bucket": "b", "Tagging": {"TagSet": [
+        {"Key": "buldoz:stack", "Value": "app"}, {"Key": "env", "Value": "b"}, {"Key": "team", "Value": "x"}]}})
+    current = Found({}, {"Tags": [{"Key": "aws:cloudformation:stack-name", "Value": "s"},
+                                  {"Key": "buldoz:stack", "Value": "app"}, {"Key": "env", "Value": "a"},
+                                  {"Key": "team", "Value": "x"}]})
+    driver.update_step(ctx, {"BucketName": "b"}, "tags",
+                       {"Tags": [{"Key": "buldoz:stack", "Value": "app"}, {"Key": "env", "Value": "b"}]}, current)
+    s3.add_response("put_bucket_tagging", {}, {"Bucket": "b", "Tagging": {"TagSet": [
+        {"Key": "env", "Value": "a"}, {"Key": "k", "Value": "v"}]}})
+    monkeypatch.setattr(driver, "_current_tags", lambda ctx, identifier: {"aws:cloudformation:stack-name": "s",
+                                                                          "env": "a"})
+    driver.tag(ctx, {"BucketName": "b"}, {"k": "v"})
+
+
+def _east(aws):
+    return Ctx(aws, {**INSTANCE, "region": "us-east-1"}, REGISTRY.get("aws:AWS::S3::Bucket")), MAPPED["aws:AWS::S3::Bucket"]
+
+
+def test_a_bucket_create_in_us_east_1_looks_first(aws):
+    """Review 12-18, finding 2: us-east-1 answers 200 to CreateBucket on a bucket the
+    account owns and replaces its tags: a bucket there without our markers is refused
+    before the create; none there, or ours (a retried create), goes on."""
+    ctx, driver = _east(aws)
+    s3 = aws.stub("s3")
+    s3.add_response("get_bucket_tagging", {"TagSet": [{"Key": "team", "Value": "x"}]}, {"Bucket": "b"})
+    with pytest.raises(CloudError) as caught:
+        driver.create(ctx, {"BucketName": "b"}, MARKERS, None)
+    assert caught.value.error_class == "AlreadyExists"
+    for answer in ({"service_error_code": "NoSuchBucket", "http_status_code": 404},
+                   {"service_error_code": "AccessDenied", "http_status_code": 403}):  # another account's: the create says
+        s3.add_client_error("get_bucket_tagging", expected_params={"Bucket": "b"}, **answer)
+        s3.add_response("create_bucket", {}, {"Bucket": "b", "CreateBucketConfiguration": {
+            "Tags": [{"Key": k, "Value": v} for k, v in sorted(MARKERS.items())]}})
+        assert driver.create(ctx, {"BucketName": "b"}, MARKERS, None) == {"BucketName": "b"}
+    s3.add_response("get_bucket_tagging", {"TagSet": [{"Key": k, "Value": v} for k, v in MARKERS.items()]},
+                    {"Bucket": "b"})
+    s3.add_response("create_bucket", {}, {"Bucket": "b", "CreateBucketConfiguration": {
+        "Tags": [{"Key": k, "Value": v} for k, v in sorted(MARKERS.items())]}})
+    driver.create(ctx, {"BucketName": "b"}, MARKERS, None)
+    # elsewhere CreateBucket answers BucketAlreadyOwnedByYou itself: no look first
+    ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
+    s3.add_response("create_bucket", {}, {"Bucket": "b", "CreateBucketConfiguration": {
+        "LocationConstraint": "eu-west-3", "Tags": [{"Key": k, "Value": v} for k, v in sorted(MARKERS.items())]}})
+    driver.create(ctx, {"BucketName": "b"}, MARKERS, None)
 
 
 # --------------------------------------------------------------------------- error meaning
@@ -486,6 +564,31 @@ def test_type_and_call_error_tables_override_the_provider_table(aws):
     with pytest.raises(CloudError) as raised:
         driver.delete(ctx, {"QueueUrl": QUEUE})
     assert raised.value.error_class == "Transient"
+
+
+@pytest.mark.parametrize(("type_name", "service", "op", "call", "code", "expected"), [
+    # review 12-18, finding 6: a change or delete while the mapping is Creating / Updating
+    ("aws:AWS::Lambda::EventSourceMapping", "lambda", "delete_event_source_mapping", "delete",
+     "ResourceInUseException", "OperationInProgress"),
+    # finding 17: a concurrent change of the schedule; on create the name is taken
+    ("aws:AWS::Scheduler::Schedule", "scheduler", "delete_schedule", "delete", "ConflictException",
+     "OperationInProgress"),
+    ("aws:AWS::Scheduler::Schedule", "scheduler", "create_schedule", "create", "ConflictException", "AlreadyExists"),
+])
+def test_busy_codes_of_a_type_are_operation_in_progress(aws, no_sleep, type_name, service, op, call, code, expected):
+    ctx, driver = ctx_for(aws, type_name)
+    stub = aws.stub(service)
+    attempts = 8 if call == "delete" and service == "lambda" else 1  # the mapping's own retry first
+    for _ in range(attempts):
+        stub.add_client_error(op, code, http_status_code=409)
+    with pytest.raises(CloudError) as raised:
+        if call == "delete":
+            driver.delete(ctx, {"Id": "11111111-2222-3333-4444-555555555555"} if service == "lambda" else {"Name": "s"})
+        else:
+            driver.create(ctx, {"Name": "s", "ScheduleExpression": "rate(1 hour)", "FlexibleTimeWindow": {"Mode": "OFF"},
+                                "Target": {"Arn": "arn:aws:lambda:eu-west-3:1:function:f", "RoleArn": "arn:r"}},
+                          None, "token")
+    assert raised.value.error_class == expected
 
 
 # --------------------------------------------------------------------------- drafted: SNS topic, KMS key
@@ -541,10 +644,42 @@ def test_key_pending_deletion_reads_as_gone_and_a_second_delete_is_not_found(aws
     with pytest.raises(CloudError) as raised:
         driver.read(ctx, {"KeyId": KEY})
     assert raised.value.error_class == "NotFound"
-    kms.add_client_error("schedule_key_deletion", "KMSInvalidStateException", http_status_code=400)
+    kms.add_response("describe_key", _key_metadata(Enabled=False, KeyState="PendingDeletion"), {"KeyId": KEY})
     with pytest.raises(CloudError) as raised:
         driver.delete(ctx, {"KeyId": KEY})
     assert raised.value.error_class == "NotFound"
+
+
+@pytest.mark.parametrize("state", ["Creating", "Updating"])
+def test_a_key_kms_will_not_schedule_yet_is_busy_not_deleted(aws, state):
+    """Review 12-18, finding 19: KMSInvalidStateException on delete was NotFound
+    whatever the state, so a key still Creating or Updating was reported deleted."""
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    kms.add_response("describe_key", _key_metadata(KeyState=state), {"KeyId": KEY})
+    kms.add_client_error("schedule_key_deletion", "KMSInvalidStateException", http_status_code=400,
+                         expected_params={"KeyId": KEY, "PendingWindowInDays": 7})
+    with pytest.raises(CloudError) as raised:
+        driver.delete(ctx, {"KeyId": KEY})
+    assert raised.value.error_class == "OperationInProgress"
+
+
+@pytest.mark.parametrize(("enabled", "patch", "calls"), [
+    # review 12-18, finding 19: rotation on a key that stays disabled
+    (False, {"EnableKeyRotation": True}, ["enable_key", "enable_key_rotation", "disable_key"]),
+    (False, {"EnableKeyRotation": False}, ["enable_key", "disable_key_rotation", "disable_key"]),
+    (True, {"EnableKeyRotation": True}, ["enable_key_rotation"]),
+    (False, {"Enabled": True, "EnableKeyRotation": True}, ["enable_key", "enable_key_rotation"]),
+    (True, {"Enabled": False, "EnableKeyRotation": True}, ["enable_key_rotation", "disable_key"]),
+    (False, {"Enabled": None}, ["enable_key"]),  # back to the default: enabled
+    (True, {"Enabled": False}, ["disable_key"]),
+])
+def test_key_rotation_and_state_changes(aws, enabled, patch, calls):
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    for call in calls:
+        kms.add_response(call, {}, {"KeyId": KEY})
+    driver.update(ctx, {"KeyId": KEY}, patch, Found({"KeyId": KEY}, {"Enabled": enabled, "EnableKeyRotation": False}))
 
 
 def test_key_read_skips_rotation_for_asymmetric_keys_and_decodes_the_policy(aws):
@@ -662,11 +797,26 @@ def test_codebuild_project_update_and_read(aws):
     logs configuration; environment variables read back without the default PLAINTEXT."""
     ctx, driver = ctx_for(aws, "aws:AWS::CodeBuild::Project")
     codebuild = aws.stub("codebuild")
+    # UpdateProject replaces environment and logsConfig whole: what the served subset
+    # does not name is sent back as the project has it (review 12-18, finding 1)
+    codebuild.add_response("batch_get_projects", {"projects": [{
+        "name": "nightly", "environment": {"type": "LINUX_CONTAINER", "image": "old",
+                                           "computeType": "BUILD_GENERAL1_SMALL",
+                                           "imagePullCredentialsType": "SERVICE_ROLE",
+                                           "registryCredential": {"credential": "arn:aws:secretsmanager:x",
+                                                                  "credentialProvider": "SECRETS_MANAGER"}},
+        "logsConfig": {"cloudWatchLogs": {"status": "DISABLED"},
+                       "s3Logs": {"status": "ENABLED", "location": "logs-bucket/nightly"}}}]},
+        {"names": ["nightly"]})
     codebuild.add_response("update_project", {}, {
         "name": "nightly", "description": "", "timeoutInMinutes": 60,
-        "logsConfig": {"cloudWatchLogs": {"status": "ENABLED"}},
+        "logsConfig": {"cloudWatchLogs": {"status": "ENABLED"},
+                       "s3Logs": {"status": "ENABLED", "location": "logs-bucket/nightly"}},
         "environment": {"type": "ARM_CONTAINER", "image": "img", "computeType": "BUILD_GENERAL1_SMALL",
-                        "privilegedMode": False, "environmentVariables": [{"name": "STAGE", "value": "x"}]}})
+                        "privilegedMode": False, "environmentVariables": [{"name": "STAGE", "value": "x"}],
+                        "imagePullCredentialsType": "SERVICE_ROLE",
+                        "registryCredential": {"credential": "arn:aws:secretsmanager:x",
+                                               "credentialProvider": "SECRETS_MANAGER"}}})
     driver.update(ctx, {"Name": "nightly"}, {"Description": None, "TimeoutInMinutes": None, "LogsConfig": None,
                                              "Environment": {"Type": "ARM_CONTAINER", "Image": "img",
                                                              "ComputeType": "BUILD_GENERAL1_SMALL",
@@ -688,6 +838,50 @@ def test_codebuild_project_update_and_read(aws):
                                                               {"Name": "B", "Value": "s", "Type": "SECRETS_MANAGER"}]},
                      "LogsConfig": {"CloudWatchLogs": {"Status": "ENABLED"}},
                      "Tags": [{"Key": "a", "Value": "2"}, {"Key": "z", "Value": "1"}]}
+
+
+def test_schedule_update_keeps_what_the_served_subset_does_not_name(aws):
+    """UpdateSchedule replaces the whole definition: the target's retry policy and
+    dead-letter queue, the dates and the KMS key are sent back as the schedule has
+    them (review 12-18, finding 1)."""
+    ctx, driver = ctx_for(aws, "aws:AWS::Scheduler::Schedule")
+    scheduler = aws.stub("scheduler")
+    start = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
+    target = {"Arn": "arn:aws:lambda:eu-west-3:123456789012:function:f", "RoleArn": "arn:aws:iam::1:role/r"}
+    kept = {"RetryPolicy": {"MaximumEventAgeInSeconds": 3600, "MaximumRetryAttempts": 3},
+            "DeadLetterConfig": {"Arn": "arn:aws:sqs:eu-west-3:123456789012:dlq"}}
+    scheduler.add_response("get_schedule", {"Name": "s", "GroupName": "default", "ScheduleExpression": "rate(1 hour)",
+                                            "FlexibleTimeWindow": {"Mode": "OFF"}, "StartDate": start,
+                                            "KmsKeyArn": "arn:aws:kms:eu-west-3:123456789012:key/k",
+                                            "Target": {**target, **kept, "Input": "old"}},
+                           {"Name": "s", "GroupName": "default"})
+    scheduler.add_response("update_schedule", {"ScheduleArn": "arn:s"}, {
+        "GroupName": "default", "Name": "s", "ScheduleExpression": "rate(2 hours)",
+        "FlexibleTimeWindow": {"Mode": "OFF"}, "Target": {**target, **kept, "Input": "new"}, "StartDate": start,
+        "KmsKeyArn": "arn:aws:kms:eu-west-3:123456789012:key/k"})
+    current = {"Name": "s", "ScheduleExpression": "rate(1 hour)", "FlexibleTimeWindow": {"Mode": "OFF"},
+               "Target": {**target, "RetryPolicy": kept["RetryPolicy"], "Input": "old"}}
+    driver.update(ctx, {"Name": "s"}, {"ScheduleExpression": "rate(2 hours)", "Target": {**target, "Input": "new"}},
+                  Found({"Name": "s"}, current))
+
+
+def test_budget_update_keeps_what_the_served_subset_does_not_name(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::Budgets::Budget")
+    budgets = aws.stub("budgets")
+    account = INSTANCE["account"]
+    period = {"Start": dt.datetime(2026, 1, 1, tzinfo=dt.UTC), "End": dt.datetime(2087, 6, 15, tzinfo=dt.UTC)}
+    budget = {"BudgetName": "b", "BudgetType": "COST", "TimeUnit": "MONTHLY"}
+    costs = {"IncludeTax": False, "IncludeCredit": False}
+    filters = {"Service": ["Amazon Simple Storage Service"]}
+    budgets.add_response("describe_budget", {"Budget": {**budget, "BudgetLimit": {"Amount": "10.0", "Unit": "USD"},
+                                                        "TimePeriod": period, "CostTypes": costs,
+                                                        "CostFilters": filters}},
+                         {"AccountId": account, "BudgetName": "b"})
+    budgets.add_response("update_budget", {}, {"AccountId": account, "NewBudget": {
+        **budget, "BudgetLimit": {"Amount": "20", "Unit": "USD"}, "TimePeriod": period, "CostTypes": costs,
+        "CostFilters": filters}})
+    driver.update(ctx, {"Id": "b"}, {"Budget": {**budget, "BudgetLimit": {"Amount": 20, "Unit": "USD"}}},
+                  Found({"Id": "b"}, {"Budget": {**budget, "BudgetLimit": {"Amount": 10, "Unit": "USD"}}}))
 
 
 def test_codebuild_projects_are_listed_a_page_per_batch(aws):
@@ -757,7 +951,8 @@ def test_ingress_children_and_a_create_answering_two_rules(aws):
         {"SecurityGroupRuleId": "sgr-2", "GroupId": "sg-1", "IsEgress": True, "IpProtocol": "-1"}]},
         {"Filters": [{"Name": "group-id", "Values": ["sg-1"]}]})
     (rule,) = driver.children(ctx, "sg-1")
-    assert rule.properties == {"Id": "sgr-1", "GroupId": "sg-1", "IpProtocol": "-1", "CidrIp": "10.0.0.0/8"}
+    assert rule.properties == {"Id": "sgr-1", "GroupId": "sg-1", "IpProtocol": "-1", "CidrIp": "10.0.0.0/8",
+                               "FromPort": -1, "ToPort": -1}  # as AWS answers them
     ec2.add_response("authorize_security_group_ingress", {"Return": True, "SecurityGroupRules": [
         {"SecurityGroupRuleId": "sgr-3"}, {"SecurityGroupRuleId": "sgr-4"}]}, {
         "GroupId": "sg-1", "IpPermissions": [{"IpProtocol": "tcp", "FromPort": 443, "ToPort": 443,
@@ -1106,3 +1301,74 @@ def test_bad_waits_are_refused():
     hooked = {"hook": next(iter(HOOKS)), "wait": wait}
     with pytest.raises(MappingError, match="should not be valid under"):
         check({**good, "create": {**good["create"], "call": hooked}})
+
+
+# --------------------------------------------------------------------------- listings: objects we may not read
+
+
+@pytest.mark.parametrize("tags", [[], [{"TagKey": "team", "TagValue": "x"}]])
+def test_a_foreign_key_we_may_not_read_is_skipped_by_a_listing(aws, tags):
+    """Review 12-18, finding 14: a key policy denying GetKeyPolicy made every
+    listing of keys (owner sweep, unowned-since, inventory) fail. Its tags say it
+    is not ours: skipped."""
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    kms.add_response("list_keys", {"Keys": [{"KeyId": KEY}]}, {"Limit": 1000})
+    kms.add_response("describe_key", _key_metadata(), {"KeyId": KEY})
+    kms.add_client_error("get_key_policy", "AccessDeniedException", http_status_code=400,
+                         expected_params={"KeyId": KEY, "PolicyName": "default"})
+    kms.add_response("list_resource_tags", {"Tags": tags}, {"KeyId": KEY})
+    assert list(driver.list_all(ctx)) == []
+
+
+@pytest.mark.parametrize("tags", [{"Tags": [{"TagKey": "buldoz:stack", "TagValue": "app"}]}, None])
+def test_an_unreadable_key_that_may_be_ours_still_fails_the_listing(aws, tags):
+    """Our markers on it, or tags we may not read either (a missing permission would
+    otherwise hide every key from an owner search): the listing fails as before."""
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    kms.add_response("list_keys", {"Keys": [{"KeyId": KEY}]}, {"Limit": 1000})
+    kms.add_response("describe_key", _key_metadata(), {"KeyId": KEY})
+    kms.add_client_error("get_key_policy", "AccessDeniedException", http_status_code=400)
+    if tags is None:
+        kms.add_client_error("list_resource_tags", "AccessDeniedException", http_status_code=400)
+    else:
+        kms.add_response("list_resource_tags", tags, {"KeyId": KEY})
+    with pytest.raises(CloudError) as caught:
+        list(driver.list_all(ctx))
+    assert caught.value.error_class == "Forbidden"
+
+
+def test_a_listed_item_gone_before_its_seeded_read_is_skipped(aws):
+    """Review 12-18, finding 5 (fixed with the budgets port): items standing for a
+    read call (``as``) whose other reads answer not-found are skipped, not a failure."""
+    ctx, driver = ctx_for(aws, "aws:AWS::Logs::LogGroup")
+    logs = aws.stub("logs")
+    gone = {"logGroupName": "/a/gone", "arn": "arn:aws:logs:eu-west-3:1:log-group:/a/gone:*"}
+    group = {"logGroupName": "/a/b", "arn": "arn:aws:logs:eu-west-3:1:log-group:/a/b:*"}
+    logs.add_response("describe_log_groups", {"logGroups": [gone, group]}, {})
+    logs.add_client_error("list_tags_for_resource", "ResourceNotFoundException", http_status_code=400)
+    logs.add_response("list_tags_for_resource", {"tags": {}}, {"resourceArn": "arn:aws:logs:eu-west-3:1:log-group:/a/b"})
+    assert [f.identifier for f in driver.list_all(ctx)] == [{"LogGroupName": "/a/b"}]
+
+
+def test_vpc_attributes_right_after_the_create_retry_not_found(aws, no_sleep):
+    """Review 12-18, finding 10: EC2 is eventually consistent; an attribute set right
+    after CreateVpc may not find the VPC yet. Retried instead of failing the create."""
+    ctx, driver = ctx_for(aws, "aws:AWS::EC2::VPC")
+    ec2 = aws.stub("ec2")
+    ec2.add_response("create_vpc", {"Vpc": {"VpcId": VPC}}, {"CidrBlock": "10.0.0.0/16"})
+    ec2.add_response("describe_vpcs", {"Vpcs": [{"VpcId": VPC, "State": "available"}]}, {"VpcIds": [VPC]})
+    ec2.add_client_error("modify_vpc_attribute", "InvalidVpcID.NotFound", http_status_code=400)
+    ec2.add_response("modify_vpc_attribute", {}, {"VpcId": VPC, "EnableDnsHostnames": {"Value": True}})
+    assert driver.create(ctx, {"CidrBlock": "10.0.0.0/16", "EnableDnsHostnames": True}, None, None) == {"VpcId": VPC}
+
+
+def test_eventually_consistent_types_declare_their_lag_and_pairs():
+    """Review 12-18, findings 10 and 12: a create whose answer was lost is looked for
+    while the lists lag; a policy naming a role created in the same run is retried."""
+    for name in ("EC2::VPC", "EC2::Subnet", "EC2::SecurityGroup", "Lambda::EventSourceMapping"):
+        assert REGISTRY.get(f"aws:AWS::{name}").observe.get("lag"), name
+    for name, prop in (("KMS::Key", "KeyPolicy"), ("IAM::Role", "AssumeRolePolicyDocument")):
+        pair = REGISTRY.get(f"aws:AWS::{name}").meta(prop)["consistency"]
+        assert pair["after"] == "aws:AWS::IAM::Role" and "Invalid" in pair["retry"], name

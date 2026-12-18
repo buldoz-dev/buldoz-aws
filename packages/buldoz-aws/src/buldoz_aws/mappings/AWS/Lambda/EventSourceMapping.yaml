@@ -5,6 +5,8 @@
 format: 1
 type: aws:AWS::Lambda::EventSourceMapping
 service: lambda
+# a change or delete while the mapping is Creating / Updating: busy, not fatal (retried)
+errors: {ResourceInUseException: OperationInProgress}
 x-settled: &settled
   call: {op: GetEventSourceMapping, params: {UUID: $out.UUID}}
   until: "$poll && !contains(['Creating', 'Updating', 'Enabling', 'Disabling'], poll.State)"
@@ -57,6 +59,7 @@ delete:
   op: DeleteEventSourceMapping
   params: {UUID: $id.Id}
   errors: {ParamValidationError: NotFound}
+  retry: {classes: [OperationInProgress], attempts: 8, delay: 1}
   wait:  # gone, so the source can take a new mapping for the same function at once
     call: {op: GetEventSourceMapping, params: {UUID: $id.Id}}
     until: $!poll

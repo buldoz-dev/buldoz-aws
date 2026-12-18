@@ -38,7 +38,8 @@
           "type": "object", "additionalProperties": false,
           "properties": {
             "code": {"type": "string"},
-            "read": {"type": "array", "items": {"type": "string"}, "description": "read calls (by `as`) that yield the tag property"}
+            "read": {"type": "array", "items": {"type": "string"}, "description": "read calls (by `as`) that yield the tag property"},
+            "before": {"$ref": "#/$defs/expr", "description": "when it holds, check before the create call (the API answers success on an existing object and changes it, so a check after is too late); the identifier needs no `out`"}
           }
         }
       }
@@ -83,7 +84,8 @@
         "where": {"$ref": "#/$defs/expr"},
         "as": {"type": "string", "description": "items stand for the read call bound under this name"},
         "identifier": {"$ref": "#/$defs/identifier"},
-        "created_at": {"$ref": "#/$defs/expr"}
+        "created_at": {"$ref": "#/$defs/expr"},
+        "unreadable": {"type": "array", "items": {"type": "string"}, "description": "read calls (by `as`) that yield the tag property: a listed object whose read is Forbidden (a key or resource policy) is read through these alone and skipped unless it carries ownership markers"}
       },
       "oneOf": [{"required": ["as"]}, {"required": ["identifier"]}]
     },
@@ -118,7 +120,7 @@
         "service": {"type": "string", "description": "another botocore service than the type's"},
         "params": {"type": "object"},
         "as": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "bind the result under this name (for_each: [{item, out}], one per item)"},
-        "fail": {"type": "object", "required": ["if"], "additionalProperties": false, "description": "fail the call when `if` (over `out`) holds: an answer the type cannot take", "properties": {"if": {"$ref": "#/$defs/expr"}, "class": {"$ref": "#/$defs/errors/additionalProperties"}, "code": {"type": "string"}, "message": {"$ref": "#/$defs/value"}}},
+        "fail": {"type": "object", "required": ["if"], "additionalProperties": false, "description": "fail the call when `if` (over `out`) holds: an answer the type cannot take", "properties": {"if": {"$ref": "#/$defs/expr"}, "class": {"$ref": "#/$defs/errors/additionalProperties"}, "code": {"$ref": "#/$defs/value"}, "classify": {"type": "boolean", "description": "the class of `code` in the provider's table (errors.py) instead of `class`"}, "message": {"$ref": "#/$defs/value"}}},
         "items": {"type": "string", "description": "JMESPath on each page: paginate and concatenate"},
         "page_size": {"type": "integer", "minimum": 1},
         "match": {"type": "object", "description": "pick the first item whose fields equal these values"},

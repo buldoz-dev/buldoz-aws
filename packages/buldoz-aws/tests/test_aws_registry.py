@@ -78,3 +78,101 @@ def test_upstream_change_fails_the_build_as_stale_override(tmp_path):
         build_layers([generated, load_layer("curated", aws_build.CURATED)], ns="aws", version="0")
     codes = {(d.code, tuple(d.path[:2])) for d in raised.value.diagnostics}
     assert ("registry.build.stale_override", ("aws:AWS::SQS::Queue", "/schema")) in codes
+
+
+def test_global_apis_use_the_backends_partition(monkeypatch):
+    """Review 12-18, finding 8: IAM and Budgets were pinned to us-east-1, so aws-cn
+    and aws-us-gov backends signed for the wrong partition (InvalidClientTokenId).
+    botocore resolves each partition's global endpoint from the backend's region."""
+    import botocore.session
+
+    from buldoz_aws.cloud import Clients
+
+    monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
+    keys = {"access_key_id": "k", "secret_access_key": "s"}
+    for region, iam_host, budgets_host in (
+            ("cn-north-1", "https://iam.cn-north-1.amazonaws.com.cn", "https://budgets.amazonaws.com.cn"),
+            ("us-gov-west-1", "https://iam.us-gov.amazonaws.com", None),
+            ("eu-west-3", "https://iam.amazonaws.com", "https://budgets.amazonaws.com")):
+        clients = Clients(botocore.session.Session(), region, keys)
+        for service, op, params, host in (("iam", "GetUser", {}, iam_host),
+                                          ("budgets", "DescribeBudgets", {"AccountId": "1"}, budgets_host)):
+            raw = clients.get(service)._client
+            if host:
+                model = raw._service_model.operation_model(op)
+                assert raw._resolve_endpoint_ruleset(model, params, {})[0] == host, (service, region)
+
+
+def test_identity_checks_never_share_a_credential_set():
+    """Review 12-18, finding 9: every whoami used one set named "whoami", so two
+    backends checked at once could create clients with each other's keys."""
+    from buldoz_aws.cloud import AwsCloud
+
+    cloud = AwsCloud(Registry(BUNDLE))
+    seen: dict[str, str] = {}
+
+    class Sts:
+        def __init__(self, name):
+            self.name = name
+
+        def get_caller_identity(self):
+            key = cloud._credentials[self.name]["access_key_id"]
+            return {"Arn": f"arn:aws:iam::{key}:user/u", "Account": key}
+
+    class Fake:
+        def __init__(self, name):
+            self.name = name
+
+        def get(self, service):
+            return Sts(self.name)
+
+    def clients(instance, credentials=None):
+        seen[credentials] = cloud._credentials[credentials]["access_key_id"]
+        return Fake(credentials)
+
+    cloud.clients = clients
+    for account in ("111111111111", "222222222222"):
+        out = cloud.op_whoami({"access_key_id": account, "secret_access_key": "s"})
+        assert out["identity"]["account"] == account
+    assert sorted(seen.values()) == ["111111111111", "222222222222"]  # two sets, each its own keys
+
+
+def test_secret_sink_tags_are_written_in_a_form_ssm_takes(monkeypatch):
+    """Review 12-18, finding 16: the ``buldoz:pid`` tag of a secret sink is a pid,
+    with ``%`` (URL-encoded identifiers) and ``|`` (compound ones), which SSM's tag
+    values refuse: PutSecret failed after the value was written. Such values are
+    written base64-encoded and read back decoded."""
+    import re
+
+    import botocore.session
+    from botocore.stub import Stubber
+
+    from buldoz_aws.cloud import AwsCloud, _Guarded
+
+    raw = botocore.session.Session().create_client("ssm", region_name="eu-west-3", aws_access_key_id="k",
+                                                   aws_secret_access_key="s")
+    cloud = AwsCloud(Registry(BUNDLE))
+    monkeypatch.setattr(cloud, "clients", lambda instance, credentials=None: type(
+        "C", (), {"get": lambda self, service: _Guarded(raw)})())
+    pid = "aws/aws/123456789012/eu-west-3/AWS::Logs::LogStream/g%2Fa|s"
+    tags = {"buldoz:pid": pid, "buldoz:generation": "3", "buldoz:stack": "app"}
+    with Stubber(raw) as stub:
+        stub.add_response("put_parameter", {"Version": 1}, {"Name": "/app/key", "Value": "v", "Type": "SecureString",
+                                                            "Overwrite": True})
+        written: list = []
+
+        def capture(params, **kwargs):
+            written.extend(params.get("Tags") or [])
+
+        raw.meta.events.register("provide-client-params.ssm.AddTagsToResource", capture)
+        stub.add_response("add_tags_to_resource", {})
+        cloud.cloud("put_secret", uri="ssm:/app/key", value="v", tags=tags)
+        ssm_value = re.compile(r"^[\w .:/=+\-@]{0,256}$")
+        assert written and all(ssm_value.match(t["Value"]) for t in written), written
+        assert {t["Key"]: t["Value"] for t in written}["buldoz:stack"] == "app"  # a plain value stays as it is
+        stub.add_response("get_parameter", {"Parameter": {"Name": "/app/key", "Version": 1}},
+                          {"Name": "/app/key", "WithDecryption": False})
+        stub.add_response("list_tags_for_resource", {"TagList": written},
+                          {"ResourceType": "Parameter", "ResourceId": "/app/key"})
+        meta = cloud.cloud("secret_meta", uri="ssm:/app/key")
+    assert meta["tags"] == tags

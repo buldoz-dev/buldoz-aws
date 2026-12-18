@@ -43,9 +43,10 @@ read:
     Id: $rule.SecurityGroupRuleId
     GroupId: $rule.GroupId
     IpProtocol: $rule.IpProtocol
-    # all-traffic rules carry ports -1/-1: CloudFormation omits them
-    FromPort: "$when(rule.IpProtocol != '-1', rule.FromPort)"
-    ToPort: "$when(rule.IpProtocol != '-1', rule.ToPort)"
+    # all-traffic rules carry ports -1/-1, as AWS answers them: a program spelling them
+    # compares equal, one leaving them out never manages them
+    FromPort: $rule.FromPort
+    ToPort: $rule.ToPort
     CidrIp: $nonempty(rule.CidrIpv4)
     CidrIpv6: $nonempty(rule.CidrIpv6)
     SourcePrefixListId: $nonempty(rule.PrefixListId)

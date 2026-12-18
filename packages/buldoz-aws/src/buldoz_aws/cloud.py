@@ -25,11 +25,14 @@ they carry access keys.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
+import re
 import threading
 import time
+from collections import OrderedDict
 from typing import Any
 from urllib.parse import quote, unquote
 
@@ -39,7 +42,7 @@ from botocore.config import Config
 from buldoz_provider.errors import CloudError
 from buldoz_provider.registry import Registry, TypeSpec
 
-from . import cloudcontrol, generic, tagindex
+from . import cloudcontrol, generic, normalize, tagindex
 from .errors import cloud_error, from_botocore
 from .generic import READ_CONCURRENCY, CloudControlDriver
 from .types import DRIVERS
@@ -47,12 +50,15 @@ from .types.base import Ctx, Driver, Found
 
 MARKER_PREFIXES = ("buldoz:", "buldoz-")
 _READ_AFTER_WRITE_TRIES = 6  # eventual consistency right after a create (≈3 s in total)
+_READ_BACK_RETRIED = frozenset({"NotFound", "Throttled", "Transient", "OperationInProgress"})
 # HTTP connections per client: the engine runs up to `max_inflight` listings at once
 # (provider.py Describe), a Cloud Control listing up to READ_CONCURRENCY reads; with
 # botocore's default (10) the extra calls wait for, then discard, connections.
 MAX_INFLIGHT = 16
 POOL_CONNECTIONS = MAX_INFLIGHT * READ_CONCURRENCY
 _TAG_INDEX_RETRY_AFTER = 1.0  # the Tagging API's ThrottledException carries no wait
+_CC_REQUESTS_KEPT = 4096  # Cloud Control requests remembered for a resubmission
+_CC_RESUBMIT_DELAY = 0.5  # seconds before the first resubmission, doubled each time (max 4 s)
 
 
 def local_type(type_name: str) -> str:
@@ -72,6 +78,29 @@ def identifier_from_pid(spec: TypeSpec, pid: str) -> dict[str, Any]:
     """Inverse of ``pid_for``: the primary identifier from a pid's last segment."""
     values = [unquote(v) for v in pid.rsplit("/", 1)[1].split("|")]
     return dict(zip(sorted(spec.primary), values, strict=True))
+
+
+# SSM tag values: letters, numbers, spaces and _.:/=+-@ only, 256 characters at most.
+# A pid has "%" (URL-encoded identifiers) and "|" (compound ones): such a value is
+# written as "b64:" + URL-safe base64 (an alphabet SSM takes) and read back decoded.
+_SSM_TAG_VALUE = re.compile(r"^[\w .:/=+\-@]*$")
+_SSM_ENCODED = "b64:"
+
+
+def _ssm_tag_value(value: str) -> str:
+    if _SSM_TAG_VALUE.match(value) and not value.startswith(_SSM_ENCODED):
+        return value
+    return _SSM_ENCODED + base64.urlsafe_b64encode(value.encode()).decode().rstrip("=")
+
+
+def _ssm_tag_value_of(value: str) -> str:
+    if not value.startswith(_SSM_ENCODED):
+        return value
+    data = value[len(_SSM_ENCODED):]
+    try:
+        return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)).decode()
+    except ValueError:
+        return value
 
 
 class _Guarded:
@@ -112,15 +141,6 @@ class _GuardedPaginator:
             raise from_botocore(exc) from exc
 
 
-def _at(value: Any, path: list[Any]) -> Any:
-    """The value at ``path`` inside ``value`` (``None`` when absent)."""
-    for segment in path:
-        if not isinstance(value, dict):
-            return None
-        value = value.get(segment)
-    return value
-
-
 class Clients:
     """botocore clients for one instance (region) and one credential set, created lazily."""
 
@@ -150,9 +170,10 @@ class Clients:
                     keys = {"aws_access_key_id": self._credentials["access_key_id"],
                             "aws_secret_access_key": self._credentials.get("secret_access_key"),
                             "aws_session_token": self._credentials.get("session_token")}
-                region = "us-east-1" if service in ("iam", "budgets") else self._region  # global APIs
+                # global APIs (IAM, Budgets) too: botocore resolves the partition's global
+                # endpoint from any of its regions (aws-cn, aws-us-gov have their own)
                 with self._session_lock:
-                    raw = self._session.create_client(service, region_name=region, config=config, **keys)
+                    raw = self._session.create_client(service, region_name=self._region, config=config, **keys)
                 client = self._clients[service] = _Guarded(raw)
             return client
 
@@ -168,6 +189,9 @@ class AwsCloud:
         self._lock = threading.Lock()
         self._local = threading.local()  # credential set of the operation running on this thread
         self._generic: dict[str, CloudControlDriver] = {}  # generic drivers, built per type on first use
+        # Cloud Control requests sent by this process, by request token: what a retryable
+        # FAILED resubmits (_cc_resubmit). Bounded; lost on a restart (the error then stands).
+        self._cc_requests: OrderedDict[str, tuple[str, dict[str, Any], str | None]] = OrderedDict()
         self._session_lock = threading.Lock()  # botocore sessions are not thread-safe (Clients.get)
         # owned_types (tagindex.py): "aws", trusted namespaces, or None (capability off)
         self.owned_types_mode = tagindex.mode()
@@ -184,15 +208,17 @@ class AwsCloud:
         call's (backend, phase) via UpdateCredentials. Key material selects a
         credential set (named by a digest, never logged); none = ambient."""
         material = (auth or {}).get("credentials") or {}
-        if not material.get("access_key_id"):
-            self._local.credentials = ""
-            return
+        self._local.credentials = self._credential_set(material) if material.get("access_key_id") else ""
+
+    def _credential_set(self, material: dict[str, Any]) -> str:
+        """The credential set holding ``material``, named by a digest of it (never
+        logged): calls with other keys, at the same time, never share its clients."""
         name = "set-" + hashlib.sha256(json.dumps(material, sort_keys=True).encode()).hexdigest()[:16]
         with self._lock:
             known = self._credentials.get(name) == material
         if not known:
             self.set_credentials(name, material)
-        self._local.credentials = name
+        return name
 
     def clients(self, instance: dict[str, Any], credentials: str | None = None) -> Clients:
         if credentials is None:
@@ -260,8 +286,8 @@ class AwsCloud:
 
     def op_whoami(self, credentials: dict[str, Any] | None = None) -> dict[str, Any]:
         credentials = credentials or {}
-        name = "whoami"
-        self.set_credentials(name, credentials if credentials.get("access_key_id") else None)
+        # one set per key material (two backends checked at once never swap clients)
+        name = self._credential_set(credentials) if credentials.get("access_key_id") else ""
         sts = self.clients({"region": credentials.get("region") or "us-east-1"}, name).get("sts")
         who = sts.get_caller_identity()
         arn = who["Arn"]
@@ -271,16 +297,29 @@ class AwsCloud:
         ctx, driver = self._ctx(instance, type)
         return self.view(ctx, driver.read(ctx, identifier))
 
-    def _read_back(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any]) -> Found:
-        """Read right after a write: AWS reads are eventually consistent."""
+    def _read_back(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any],
+                   sent: dict[str, Any] | None = None) -> Found:
+        """Read right after a write: AWS reads are eventually consistent (NotFound) and
+        may fail for a moment (a retryable class): tried again a few times.
+
+        ``sent``: the properties of a create that succeeded. A read-back that still
+        fails then answers them with the identifier instead of an error: the object
+        exists, and an error would make the engine send the create again, which for
+        a tagless type (Lambda permission, ingress rule) finds AlreadyExists it cannot
+        prove ours and stops. The engine's own read (post-apply check, next plan) sees
+        the real object."""
         delay = 0.1
         for attempt in range(_READ_AFTER_WRITE_TRIES):
             try:
                 return driver.read(ctx, identifier)
             except CloudError as exc:
-                if exc.error_class != "NotFound" or attempt == _READ_AFTER_WRITE_TRIES - 1:
+                if exc.error_class not in _READ_BACK_RETRIED:
                     raise
-            time.sleep(delay)
+                if attempt == _READ_AFTER_WRITE_TRIES - 1:
+                    if sent is None:
+                        raise
+                    return Found(dict(identifier), {**{k: v for k, v in sent.items() if v is not None}, **identifier})
+                time.sleep(min(max(delay, float(exc.retry_after or 0)), 2.0))
             delay *= 2
         raise AssertionError("unreachable")
 
@@ -300,7 +339,8 @@ class AwsCloud:
         if late_tags:
             raise cloud_error("Invalid", "LateTags", f"{type}: late tags are a Cloud Control create option")
         identifier = driver.create(ctx, props, tags, client_token)
-        return {"done": {**self.view(ctx, self._read_back(ctx, driver, identifier)), "generated": {}}}
+        sent = {**props, **({tag_prop: generic.tags_value(ctx.spec, tags)} if tag_prop and tags else {})}
+        return {"done": {**self.view(ctx, self._read_back(ctx, driver, identifier, sent)), "generated": {}}}
 
     @staticmethod
     def _tags(spec: TypeSpec, props: dict[str, Any]) -> dict[str, str]:
@@ -317,14 +357,48 @@ class AwsCloud:
                                   "DesiredState": json.dumps(desired, sort_keys=True)}
         if client_token:
             params["ClientToken"] = client_token
-        event = ctx.client("cloudcontrol").create_resource(**params)["ProgressEvent"]
+        event = self._cc_send(ctx, "create_resource", params)
         markers = {k: v for k, v in (tags or {}).items() if k.startswith(MARKER_PREFIXES)}
         return self._cc_progress(ctx, event, "create", None, markers=markers, late_tags=late_tags)
 
+    def _cc_send(self, ctx: Ctx, method: str, params: dict[str, Any], base_token: str | None = None) -> dict[str, Any]:
+        """One Cloud Control mutation; the request is remembered by its request token
+        (``base_token``: the client token its resubmissions derive theirs from)."""
+        event = getattr(ctx.client("cloudcontrol"), method)(**params)["ProgressEvent"]
+        if event.get("RequestToken"):
+            with self._lock:
+                self._cc_requests[event["RequestToken"]] = (method, params, base_token or params.get("ClientToken"))
+                self._cc_requests.move_to_end(event["RequestToken"])
+                while len(self._cc_requests) > _CC_REQUESTS_KEPT:
+                    self._cc_requests.popitem(last=False)
+        return event
+
+    def _cc_resubmit(self, ctx: Ctx, event: dict[str, Any], op: str, attempt: int) -> dict[str, Any] | None:
+        """A request FAILED with a retryable class (Throttling, NotStabilized,
+        ServiceInternalError…) stays FAILED: polling its token again never helps,
+        and the same client token answers the same failed request. Send it again
+        under a new client token (``<token>-r<n>``); the event of the new request,
+        or ``None`` when this process never sent it (a restart) or the
+        resubmissions are spent. A create that failed with an identifier got as far
+        as making the object: never sent again (the engine looks for it instead)."""
+        if op == "create" and event.get("Identifier"):
+            return None
+        with self._lock:
+            request = self._cc_requests.get(event.get("RequestToken") or "")
+        if request is None or attempt >= cloudcontrol.MAX_RESUBMITS:
+            return None
+        method, params, base = request
+        params = dict(params)
+        if base:
+            params["ClientToken"] = f"{base}-r{attempt + 1}"
+        time.sleep(min(_CC_RESUBMIT_DELAY * 2 ** attempt, 4.0))
+        return self._cc_send(ctx, method, params, base)
+
     def _cc_progress(self, ctx: Ctx, event: dict[str, Any], op: str, identifier: dict[str, Any] | None, *,
                      markers: dict[str, str] | None = None,
-                     late_tags: dict[str, str] | None = None) -> dict[str, Any]:
-        """One ProgressEvent → ``pending`` (still running) or ``done``; FAILED raises.
+                     late_tags: dict[str, str] | None = None, attempt: int = 0) -> dict[str, Any]:
+        """One ProgressEvent → ``pending`` (still running) or ``done``; FAILED raises,
+        unless retryable and resubmitted (``attempt``: resubmissions so far).
         ``markers``: ownership markers a create sent (its read-back must carry
         them); ``late_tags``: tags still to write after a create."""
         status = event.get("OperationStatus")
@@ -333,10 +407,15 @@ class AwsCloud:
             if known is None and event.get("Identifier"):
                 known = cloudcontrol.identifier_of(ctx.spec.primary, event["Identifier"])
             token = cloudcontrol.encode_token(ctx.instance, op, ctx.spec.name, event["RequestToken"], identifier,
-                                              markers=markers, late_tags=late_tags)
+                                              markers=markers, late_tags=late_tags, attempt=attempt)
             return {"pending": {"token": token, "identifier": known}}
         if status == "FAILED":
-            raise cloudcontrol.failure(event)
+            error = cloudcontrol.failure(event)
+            again = self._cc_resubmit(ctx, event, op, attempt) if error.error_class in cloudcontrol.RESUBMIT else None
+            if again is None:
+                raise error
+            return self._cc_progress(ctx, again, op, identifier, markers=markers, late_tags=late_tags,
+                                     attempt=attempt + 1)
         if status != "SUCCESS":
             raise cloud_error("Fatal", "CloudControlStatus", f"unexpected Cloud Control status {status!r}")
         if op == "delete":
@@ -366,9 +445,10 @@ class AwsCloud:
         merged = {**self._tags(ctx.spec, found.properties), **late_tags}
         patch = generic.json_patch(ctx.spec, found.properties, {prop: generic.tags_value(ctx.spec, merged)})
         try:
-            event = ctx.client("cloudcontrol").update_resource(
-                TypeName=local_type(ctx.spec.name), Identifier=cloudcontrol.cc_identifier(ctx.spec.primary, identifier),
-                PatchDocument=json.dumps(patch))["ProgressEvent"]
+            event = self._cc_send(ctx, "update_resource", {
+                "TypeName": local_type(ctx.spec.name),
+                "Identifier": cloudcontrol.cc_identifier(ctx.spec.primary, identifier),
+                "PatchDocument": json.dumps(patch)})
         except CloudError as exc:
             if exc.error_class != "OperationInProgress":
                 raise
@@ -391,9 +471,9 @@ class AwsCloud:
         patch = generic.json_patch(spec, current.properties, self._changes(ctx, props, current))
         if not patch:
             return {"done": self.view(ctx, current)}
-        event = ctx.client("cloudcontrol").update_resource(
-            TypeName=local_type(spec.name), Identifier=cloudcontrol.cc_identifier(spec.primary, identifier),
-            PatchDocument=json.dumps(patch))["ProgressEvent"]
+        event = self._cc_send(ctx, "update_resource", {
+            "TypeName": local_type(spec.name), "Identifier": cloudcontrol.cc_identifier(spec.primary, identifier),
+            "PatchDocument": json.dumps(patch)})
         return self._cc_progress(ctx, event, "update", identifier)
 
     def _cc_retag(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any], add: dict[str, str],
@@ -407,16 +487,22 @@ class AwsCloud:
         return self._cc_update(ctx, driver, identifier, {prop: generic.tags_value(ctx.spec, {**merged, **add})})
 
     def _cc_delete(self, ctx: Ctx, identifier: dict[str, Any]) -> dict[str, Any]:
-        event = ctx.client("cloudcontrol").delete_resource(
-            TypeName=local_type(ctx.spec.name),
-            Identifier=cloudcontrol.cc_identifier(ctx.spec.primary, identifier))["ProgressEvent"]
+        event = self._cc_send(ctx, "delete_resource", {
+            "TypeName": local_type(ctx.spec.name),
+            "Identifier": cloudcontrol.cc_identifier(ctx.spec.primary, identifier)})
         return self._cc_progress(ctx, event, "delete", identifier)
 
     def _changes(self, ctx: Ctx, patch: dict[str, Any], current: Found) -> dict[str, Any]:
-        """Keys of ``patch`` whose value differs from the current object (``None``
-        compares as the registry default; tags compare as maps). A create-only
-        change is refused: the planner replaces instead (03 § replace). A nested
-        create-only path (``/Budget/BudgetName``) refuses only when that path changed.
+        """Keys of ``patch`` whose value differs from the current object, compared
+        as the engine's diff compares them (``_same``: registry normalizers and
+        nested defaults; ``None`` is the registry default; tags compare as maps; a
+        nested member the program leaves out is not a change). The engine sends the
+        whole program on every update, so a property AWS spells differently is
+        neither refused nor sent again. A create-only change is refused: the
+        planner replaces instead (03 § replace). A nested create-only path
+        (``/Budget/BudgetName``) refuses only when that path changed. A create-only
+        property whose normalizer the provider cannot apply (a ``cel`` one) is
+        left to the engine's diff: never refused, never sent.
 
         ``None`` for a provider-computed property without a registry default is
         the provider's own value: left alone, never reset. The engine never
@@ -425,22 +511,44 @@ class AwsCloud:
         every update, and the kit passes what it observed as "applied". Resetting
         there sent a needless ``PutKeyPolicy`` with KMS's default policy (12-16
         night: the runner may not change key policies, policies.py)."""
+        spec = ctx.spec
         out = {}
         for key, value in patch.items():
-            if value is None and key in ctx.spec.provider_computed and ctx.spec.meta(key).get("default") is None:
+            meta = spec.meta(key)
+            if value is None and key in spec.provider_computed and meta.get("default") is None:
                 continue
-            want = value if value is not None else ctx.spec.meta(key).get("default")
+            want = value if value is not None else meta.get("default")
             have = current.properties.get(key)
-            if want == have or (want is None and have in (None, [], {})):
+            if self._same(ctx, key, want, have):
                 continue
-            if key == ctx.spec.tag_property and generic.tags_from(want) == generic.tags_from(have):
-                continue
-            for path in ctx.spec.entry.get("create_only") or []:
-                if path and path[0] == key and (len(path) == 1 or _at(want, path[1:]) != _at(have, path[1:])):
+            paths = [p for p in spec.entry.get("create_only") or [] if p and p[0] == key]
+            if paths and not normalize.exact(meta):
+                continue  # the engine's diff (CEL normalizers) planned an update: not a create-only change
+            full = normalize.overlay(want, have)
+            for path in paths:
+                if len(path) == 1 or normalize.values_at(self._normal(ctx, key, full), path[1:]) \
+                        != normalize.values_at(self._normal(ctx, key, have), path[1:]):
                     raise cloud_error("Invalid", "CreateOnly",
-                                      f"{ctx.spec.name}.{'.'.join(map(str, path))} cannot change after create")
+                                      f"{spec.name}.{'.'.join(map(str, path))} cannot change after create")
             out[key] = value
         return out
+
+    @staticmethod
+    def _normal(ctx: Ctx, key: str, value: Any) -> Any:
+        """``value`` of ``key`` as the engine's diff sees it: nested defaults filled, normalized."""
+        norm_ctx = {"partition": ctx.instance.get("partition", "aws"), "account": ctx.instance.get("account", ""),
+                    "region": ctx.instance.get("region", "")}
+        filled = normalize.nested_defaults(key, value, ctx.spec.entry.get("properties") or {})
+        return normalize.normalize_property(filled, ctx.spec.meta(key), norm_ctx)
+
+    def _same(self, ctx: Ctx, key: str, want: Any, have: Any) -> bool:
+        if want == have or (want is None and have in (None, [], {})):
+            return True
+        if key == ctx.spec.tag_property:
+            return generic.tags_from(want) == generic.tags_from(have)
+        if want is None:
+            return False
+        return self._normal(ctx, key, normalize.overlay(want, have)) == self._normal(ctx, key, have)
 
     def op_update(self, instance: dict[str, Any], type: str, identifier: dict[str, Any],  # noqa: A002
                   properties: dict[str, Any], step: str | None = None, etag: str | None = None) -> dict[str, Any]:
@@ -541,7 +649,7 @@ class AwsCloud:
                     from None
             raise
         return self._cc_progress(ctx, event, lro["op"], lro["identifier"], markers=lro["markers"],
-                                 late_tags=lro["late_tags"])
+                                 late_tags=lro["late_tags"], attempt=lro["attempt"])
 
     def op_owned_types(self, instance: dict[str, Any], tags: dict[str, str]) -> dict[str, Any]:
         """05 § owned_types (proposal): the types holding objects that carry every
@@ -597,7 +705,7 @@ class AwsCloud:
         out = ssm.put_parameter(Name=name, Value=value, Type="SecureString", Overwrite=True)
         if tags:
             ssm.add_tags_to_resource(ResourceType="Parameter", ResourceId=name,
-                                     Tags=[{"Key": k, "Value": v} for k, v in sorted(tags.items())])
+                                     Tags=[{"Key": k, "Value": _ssm_tag_value(v)} for k, v in sorted(tags.items())])
         return {"version": out["Version"]}
 
     def op_secret_meta(self, uri: str, instance: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -611,7 +719,7 @@ class AwsCloud:
             raise
         tags = ssm.list_tags_for_resource(ResourceType="Parameter", ResourceId=name).get("TagList") or []
         return {"exists": True, "version": param.get("Version"),
-                "tags": {t["Key"]: t["Value"] for t in tags}}
+                "tags": {t["Key"]: _ssm_tag_value_of(t["Value"]) for t in tags}}
 
     def op_get_secret(self, uri: str, instance: dict[str, Any] | None = None) -> dict[str, Any]:
         """10 § Phases (`secrets`), step 12: ``ssm:<parameter>`` (SecureString,

@@ -5,6 +5,9 @@
 format: 1
 type: aws:AWS::Scheduler::Schedule
 service: scheduler
+# ConflictException (409): a concurrent change of the schedule, busy (the create's own
+# call says what it means there: the name is taken)
+errors: {ConflictException: OperationInProgress}
 x-schedule: &schedule
   GroupName: default
   Name: $props.Name
@@ -38,8 +41,20 @@ read:
     Arn: $s.Arn
   created_at: $epoch(s.CreationDate)
 update:
+  # UpdateSchedule replaces the whole definition: what the served subset does not name
+  # (start and end dates, KMS key, action after completion, the target's dead-letter queue
+  # or service parameters…) is sent back as the schedule has it, so it is never wiped
   - covers: [Description, ScheduleExpression, ScheduleExpressionTimezone, State, FlexibleTimeWindow, Target]
-    call: {op: UpdateSchedule, params: *schedule}
+    call:
+      - {op: GetSchedule, params: {Name: $id.Name, GroupName: default}, as: raw}
+      - op: UpdateSchedule
+        params:
+          <<: *schedule
+          Target: "$merge(raw.Target || `{}`, props.Target)"
+          StartDate: $raw.StartDate
+          EndDate: $raw.EndDate
+          KmsKeyArn: $raw.KmsKeyArn
+          ActionAfterCompletion: $raw.ActionAfterCompletion
 delete: {op: DeleteSchedule, params: {Name: $id.Name, GroupName: default}}
 list:
   call: {op: ListSchedules, params: {GroupName: default}, items: Schedules}
