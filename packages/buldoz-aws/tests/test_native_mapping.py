@@ -644,10 +644,42 @@ def test_key_pending_deletion_reads_as_gone_and_a_second_delete_is_not_found(aws
     with pytest.raises(CloudError) as raised:
         driver.read(ctx, {"KeyId": KEY})
     assert raised.value.error_class == "NotFound"
-    kms.add_client_error("schedule_key_deletion", "KMSInvalidStateException", http_status_code=400)
+    kms.add_response("describe_key", _key_metadata(Enabled=False, KeyState="PendingDeletion"), {"KeyId": KEY})
     with pytest.raises(CloudError) as raised:
         driver.delete(ctx, {"KeyId": KEY})
     assert raised.value.error_class == "NotFound"
+
+
+@pytest.mark.parametrize("state", ["Creating", "Updating"])
+def test_a_key_kms_will_not_schedule_yet_is_busy_not_deleted(aws, state):
+    """Review 12-18, finding 19: KMSInvalidStateException on delete was NotFound
+    whatever the state, so a key still Creating or Updating was reported deleted."""
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    kms.add_response("describe_key", _key_metadata(KeyState=state), {"KeyId": KEY})
+    kms.add_client_error("schedule_key_deletion", "KMSInvalidStateException", http_status_code=400,
+                         expected_params={"KeyId": KEY, "PendingWindowInDays": 7})
+    with pytest.raises(CloudError) as raised:
+        driver.delete(ctx, {"KeyId": KEY})
+    assert raised.value.error_class == "OperationInProgress"
+
+
+@pytest.mark.parametrize(("enabled", "patch", "calls"), [
+    # review 12-18, finding 19: rotation on a key that stays disabled
+    (False, {"EnableKeyRotation": True}, ["enable_key", "enable_key_rotation", "disable_key"]),
+    (False, {"EnableKeyRotation": False}, ["enable_key", "disable_key_rotation", "disable_key"]),
+    (True, {"EnableKeyRotation": True}, ["enable_key_rotation"]),
+    (False, {"Enabled": True, "EnableKeyRotation": True}, ["enable_key", "enable_key_rotation"]),
+    (True, {"Enabled": False, "EnableKeyRotation": True}, ["enable_key_rotation", "disable_key"]),
+    (False, {"Enabled": None}, ["enable_key"]),  # back to the default: enabled
+    (True, {"Enabled": False}, ["disable_key"]),
+])
+def test_key_rotation_and_state_changes(aws, enabled, patch, calls):
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    for call in calls:
+        kms.add_response(call, {}, {"KeyId": KEY})
+    driver.update(ctx, {"KeyId": KEY}, patch, Found({"KeyId": KEY}, {"Enabled": enabled, "EnableKeyRotation": False}))
 
 
 def test_key_read_skips_rotation_for_asymmetric_keys_and_decodes_the_policy(aws):
