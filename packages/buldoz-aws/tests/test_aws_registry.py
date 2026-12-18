@@ -176,3 +176,34 @@ def test_secret_sink_tags_are_written_in_a_form_ssm_takes(monkeypatch):
                           {"ResourceType": "Parameter", "ResourceId": "/app/key"})
         meta = cloud.cloud("secret_meta", uri="ssm:/app/key")
     assert meta["tags"] == tags
+
+
+def test_build_cli_writes_the_tracked_files_only_when_asked(monkeypatch, tmp_path, capsys):
+    """DX audit A7: ``--help`` printed nothing and built into ``./--help``, and every
+    build rewrote the tracked report and tag index table. ``--help`` prints the
+    usage; a build writes the bundle alone unless ``--write-report``."""
+    import pytest
+
+    from buldoz_aws import tagindex
+    from buldoz_aws.registry import build as aws_build
+
+    calls = []
+
+    def fake_build(out, report=aws_build.REPORT, table=tagindex.TABLE):
+        calls.append((out, report, table))
+        return aws_build.expected_root()
+
+    monkeypatch.setattr(aws_build, "build", fake_build)
+    with pytest.raises(SystemExit) as raised:
+        aws_build.main(["--help"])
+    assert raised.value.code == 0 and "usage: python -m buldoz_aws.registry.build" in capsys.readouterr().out
+    assert calls == []
+    assert aws_build.main(["--out", str(tmp_path)]) == 0
+    assert calls == [(tmp_path, None, None)]
+    assert aws_build.main(["--out", str(tmp_path), "--write-report"]) == 0
+    assert calls[-1] == (tmp_path, aws_build.REPORT, tagindex.TABLE)
+    for wrong in (["--check", "--write-report"], ["--check", "--out", str(tmp_path)], ["somewhere"]):
+        with pytest.raises(SystemExit) as raised:
+            aws_build.main(wrong)
+        assert raised.value.code == 2
+    assert len(calls) == 2

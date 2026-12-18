@@ -1,7 +1,9 @@
 """Build the AWS registry bundle with the registry build tool (11, step 16).
 
-    uv run python -m buldoz_aws.registry.build           # writes src/buldoz_aws/bundle + the report
-    uv run python -m buldoz_aws.registry.build --check   # rebuilds in a temp dir, compares with the report
+    uv run python -m buldoz_aws.registry.build                  # writes src/buldoz_aws/bundle
+    uv run python -m buldoz_aws.registry.build --write-report   # … and the tracked report + tag index table
+    uv run python -m buldoz_aws.registry.build --check          # rebuilds in a temp dir, compares with the report
+    uv run python -m buldoz_aws.registry.build --help
 
 Layers, in order (11 § Layers):
 
@@ -24,13 +26,16 @@ The bundle (~1,700 types, tens of MB) is **not** checked in: it is built
 into ``src/buldoz_aws/bundle`` (gitignored, shipped in the wheel). The build
 is deterministic; ``registry/aws/generated-report.json`` (checked in) records
 its root, the counts and every skipped type with its reasons, and a test
-fails when a build gives anything else. The build also writes the tag index
-table (``src/buldoz_aws/tag_index.json``, checked in and shipped: the ARN
-namespaces of the tagged types, tagindex.py), checked the same way.
+fails when a build gives anything else. The tag index table
+(``src/buldoz_aws/tag_index.json``, checked in and shipped: the ARN
+namespaces of the tagged types, tagindex.py) is derived from the same build
+and checked the same way. Both tracked files are written only with
+``--write-report``; a plain build writes the bundle alone.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
 import sys
@@ -141,31 +146,65 @@ def ensure(out: Path = BUNDLE, report: Path | None = None) -> Path:
         root = build(built, report=report, table=None)
         if root != expected_root():
             raise RuntimeError(f"the registry build gives {root}, the report records {expected_root()}: run "
-                               "`uv run python -m buldoz_aws.registry.build` and review the report diff")
+                               "`uv run python -m buldoz_aws.registry.build --write-report` and review the "
+                               "report diff")
         if out.exists():
             shutil.rmtree(out)
         built.rename(out)
     return out
 
 
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m buldoz_aws.registry.build",
+        description="Build the AWS registry bundle from registry/ (CloudFormation schemas + curated overlays).",
+        epilog=f"The report ({REPORT.relative_to(REPO)}) and the tag index table "
+               f"({tagindex.TABLE.relative_to(REPO)}) are tracked: they change only with --write-report, "
+               "whose diff is reviewed.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true",
+                      help="rebuild in a temporary directory and compare with the recorded report and tag index "
+                           "table (exit 1 when they differ); writes nothing")
+    mode.add_argument("--write-report", action="store_true",
+                      help="also write the report and the tag index table")
+    parser.add_argument("--out", type=Path, default=BUNDLE, metavar="DIR",
+                        help="bundle directory, replaced (default: src/buldoz_aws/bundle)")
+    return parser
+
+
+def check() -> int:
+    """0 when a clean build gives the recorded report and tag index table, else 1 (stderr says which)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        built = result(Path(tmp) / "bundle")
+        got = report_of(built, Path(tmp) / "bundle")
+        table = tag_table_of(built)
+    want = json.loads(REPORT.read_text("utf-8"))
+    if got != want:
+        print(f"registry build differs from {REPORT.relative_to(REPO)}: root {got['root']} "
+              f"(recorded {want.get('root')})", file=sys.stderr)
+        return 1
+    if table != json.loads(tagindex.TABLE.read_text("utf-8")):
+        print(f"tag index table differs from {tagindex.TABLE.relative_to(REPO)}", file=sys.stderr)
+        return 1
+    print(got["root"])
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args[:1] == ["--check"]:
-        with tempfile.TemporaryDirectory() as tmp:
-            built = result(Path(tmp) / "bundle")
-            got = report_of(built, Path(tmp) / "bundle")
-            table = tag_table_of(built)
-        want = json.loads(REPORT.read_text("utf-8"))
-        if got != want:
-            print(f"registry build differs from {REPORT.relative_to(REPO)}: root {got['root']} "
-                  f"(recorded {want.get('root')})", file=sys.stderr)
-            return 1
-        if table != json.loads(tagindex.TABLE.read_text("utf-8")):
-            print(f"tag index table differs from {tagindex.TABLE.relative_to(REPO)}", file=sys.stderr)
-            return 1
-        print(got["root"])
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if args.check:
+        if args.out != BUNDLE:
+            parser.error("--check builds in a temporary directory: no --out")
+        return check()
+    if args.write_report:
+        print(build(args.out))
         return 0
-    print(build(Path(args[0]) if args else BUNDLE))
+    root = build(args.out, report=None, table=None)
+    print(root)
+    if root != expected_root():
+        print(f"the root differs from the one {REPORT.relative_to(REPO)} records ({expected_root()}): run with "
+              "--write-report and review the diff", file=sys.stderr)
     return 0
 
 
