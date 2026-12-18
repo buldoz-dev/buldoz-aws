@@ -123,6 +123,8 @@ def test_mapping_agrees_with_registry_and_botocore(path: Path):
 
     ops = {c["op"] for c in _walk_calls(doc) if "op" in c}
     assert ops <= set(model.operation_names), sorted(ops - set(model.operation_names))
+    if doc.get("settle"):  # past observe.lag one read is enough: without it, the first read answers
+        assert (spec.entry.get("observe") or {}).get("lag"), "settle without the registry's observe.lag"
 
 
 def test_every_registry_type_is_served_once():
@@ -740,14 +742,18 @@ def test_an_update_leaving_out_the_key_policy_never_puts_one(aws, monkeypatch):
     from buldoz_aws.cloud import AwsCloud
 
     cloud = AwsCloud(REGISTRY)
+    clock = _Clock()
     monkeypatch.setattr(cloud, "clients", lambda instance, credentials=None: aws)
+    monkeypatch.setattr("buldoz_aws.cloud.time", clock)
     kms = aws.stub("kms")
     _key_read(kms, Description="old")
     kms.add_response("update_key_description", {}, {"KeyId": KEY, "Description": "new"})
-    _key_read(kms, Description="new")
+    for _ in range(5):  # settle {reads: 5, every: 2}
+        _key_read(kms, Description="new")
     done = cloud.op_update(INSTANCE, "aws:AWS::KMS::Key", {"KeyId": KEY},
                            {"Description": "new", "KeyPolicy": None, "Enabled": None, "EnableKeyRotation": None})
     assert done["done"]["properties"]["Description"] == "new"
+    assert clock.sleeps == [2.0] * 4
 
 
 def test_a_key_policy_removed_still_resets_through_its_cleared_value(aws):

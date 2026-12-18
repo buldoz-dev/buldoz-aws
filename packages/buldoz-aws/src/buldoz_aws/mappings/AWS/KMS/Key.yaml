@@ -56,6 +56,13 @@ update:  # in this order (handler: enable, rotation, disable, description, polic
     call: {op: PutKeyPolicy, params: {KeyId: $id.KeyId, PolicyName: default, Policy: $wire.KeyPolicy}}
     cleared:  # the policy KMS gives a key created without one
       KeyPolicy: '{"Version":"2012-10-17","Id":"key-default","Statement":[{"Sid":"Enable IAM User Permissions","Effect":"Allow","Principal":{"AWS":"arn:${instance.partition}:iam::${instance.account}:root"},"Action":"kms:*","Resource":"*"}]}'
+# KMS is eventually consistent (registry observe.lag PT1M): after an update, reads answer the old
+# and the new values in turn for a while, so one read showing the new ones proves nothing (M4 run
+# of 12-18 (d): the "back" stage's no-op plan was empty, the apply right after read an old value
+# again and planned an update it then found nothing to send for). Settled when 5 reads in a row,
+# 2 s apart, show them: Terraform's KMS waiters (waitKeyDescriptionPropagated,
+# waitKeyRotationEnabledPropagated…: ContinuousTargetOccurence 5).
+settle: {reads: 5, every: 2}
 delete:  # the 7-day minimum; a key already pending deletion is gone (the describe says
   # NotFound). Any other state ScheduleKeyDeletion refuses (Creating, Updating…) is busy:
   # retried, never reported deleted.
