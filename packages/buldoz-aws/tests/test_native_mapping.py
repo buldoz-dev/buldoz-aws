@@ -859,6 +859,19 @@ def test_codebuild_project_update_and_read(aws):
                      "Tags": [{"Key": "a", "Value": "2"}, {"Key": "z", "Value": "1"}]}
 
 
+@pytest.mark.parametrize(("answered", "read"), [(False, None), (True, True), (None, None)])
+def test_codebuild_privileged_mode_reads_false_as_unset(aws, answered, read):
+    """Run of 12-18 (b): real AWS answers privilegedMode false for a project created
+    without it (Floci leaves it out): read back unset, as programs write it."""
+    ctx, driver = ctx_for(aws, "aws:AWS::CodeBuild::Project")
+    env = {"type": "ARM_CONTAINER", "image": "img", "computeType": "BUILD_GENERAL1_SMALL"}
+    if answered is not None:
+        env["privilegedMode"] = answered
+    aws.stub("codebuild").add_response("batch_get_projects", {"projects": [{"name": "proj", "environment": env}]},
+                                       {"names": ["proj"]})
+    assert driver.read(ctx, {"Name": "proj"}).properties["Environment"].get("PrivilegedMode") == read
+
+
 def test_schedule_update_keeps_what_the_served_subset_does_not_name(aws):
     """UpdateSchedule replaces the whole definition: the target's retry policy and
     dead-letter queue, the dates and the KMS key are sent back as the schedule has

@@ -308,18 +308,34 @@ class Plain(PlainProvider):
         return response
 
     def _equivalent(self, spec: TypeSpec, state: dict[str, Any], known: dict[str, Any] | None) -> dict[str, Any]:
-        """``state`` where a normalized property equals ``known``'s once normalized: ``known``'s value."""
+        """``state`` where a normalized property, or one with nested defaults, equals
+        ``known``'s once normalized (null members left out, the nested defaults filled
+        in: a program spelling CodeBuild's ``PrivilegedMode: false``, which the read
+        leaves out): ``known``'s value."""
         if not known or not self._instance:
             return state
         ctx = Ctx(None, self._instance, spec)
+        nested = {p.split("/")[1] for p, meta in (spec.entry.get("properties") or {}).items()
+                  if p.count("/") > 1 and "default" in (meta or {})}
         out = dict(state)
         for name, value in state.items():
             have = known.get(name)
-            if value is None or have is None or value == have or not spec.meta(name).get("normalize"):
+            if value is None or have is None or value == have or not (
+                    spec.meta(name).get("normalize") or name in nested):
                 continue
-            if self._aws._normal(ctx, name, have) == self._aws._normal(ctx, name, value):
+            if self._aws._normal(ctx, name, _set_members(have)) == self._aws._normal(ctx, name, _set_members(value)):
                 out[name] = have
         return out
+
+
+def _set_members(value: Any) -> Any:
+    """``value`` without its null object members: Terraform's objects carry every
+    attribute, null when unset; the registry's values leave them out."""
+    if isinstance(value, dict):
+        return {k: _set_members(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_set_members(v) for v in value]
+    return value
 
 
 def main() -> int:

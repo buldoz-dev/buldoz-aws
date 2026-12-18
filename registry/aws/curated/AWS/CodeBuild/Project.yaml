@@ -207,6 +207,11 @@ properties:
     default: 60
   /QueuedTimeoutInMinutes:
     default: 480
+  # BatchGetProjects answers privilegedMode false for a project created without it (real
+  # AWS, run of 12-18 (b)); the mapping reads false back as unset: a nested default
+  # (engine RG-10), so a program spelling false compares equal to the answer.
+  /Environment/PrivilegedMode:
+    default: false
   /Tags:
     normalize:
     - set@1

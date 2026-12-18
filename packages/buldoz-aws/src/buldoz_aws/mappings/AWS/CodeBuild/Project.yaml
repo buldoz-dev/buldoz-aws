@@ -52,7 +52,10 @@ read:
       Type: $p.environment.type
       Image: $p.environment.image
       ComputeType: $p.environment.computeType
-      PrivilegedMode: $p.environment.privilegedMode
+      # false is the API's default, which real AWS answers for a project created without it
+      # (Floci leaves it out): read back without it, as programs write it (registry nested
+      # default false, so one spelling it compares equal)
+      PrivilegedMode: $p.environment.privilegedMode || null
       # PLAINTEXT is the API's default type: read back without it, as programs write it
       EnvironmentVariables: >-
         $nonempty(compact(p.environment.environmentVariables[].{Name: name, Value: value,

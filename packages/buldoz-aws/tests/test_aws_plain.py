@@ -137,6 +137,38 @@ def test_an_update_answers_the_value_it_set_past_a_lagging_read(monkeypatch):
     assert json.loads(applied.new_state.json)["Description"] == "app key v2" and cloud.reads == 1
 
 
+class _Projects(AwsCloud):
+    """A CodeBuild project read back as the mapping reads it: privilegedMode false left out."""
+
+    ENV = {"Type": "ARM_CONTAINER", "Image": "img", "ComputeType": "BUILD_GENERAL1_SMALL"}
+
+    def __init__(self) -> None:
+        super().__init__(REGISTRY)
+
+    def op_read(self, instance, type, identifier):  # noqa: A002
+        return {"pid": "p", "type": type, "identifier": identifier, "etag": "", "status": "ready",
+                "properties": {"Name": "p", "Environment": dict(self.ENV)}}
+
+
+def test_a_nested_default_left_out_by_the_read_keeps_the_known_spelling():
+    """Run of 12-18 (b): the plain lifecycle's no-op plan of a CodeBuild project differed
+    from the state (AWS answers privilegedMode false, the program leaves it out); the
+    read now leaves false out, and a program spelling false keeps it (registry nested
+    default /Environment/PrivilegedMode: false), where Terraform compares as is."""
+    names = Plain(REGISTRY, AwsCloud(REGISTRY))._by_tf["aws_codebuild_project"].entry["schema"]["properties"]
+    env = {"Type": "ARM_CONTAINER", "Image": "img", "ComputeType": "BUILD_GENERAL1_SMALL",
+           "PrivilegedMode": False, "EnvironmentVariables": None}
+    current = {n: None for n in names} | {"Name": "p", "Environment": env}
+    read = _plain(_Projects()).ReadResource(tf.ReadResource.Request(
+        type_name="aws_codebuild_project", current_state=_dv(current)), None)
+    assert not read.diagnostics
+    assert json.loads(read.new_state.json)["Environment"] == env
+    current["Environment"] = {**env, "PrivilegedMode": True}  # a real change still shows
+    read = _plain(_Projects()).ReadResource(tf.ReadResource.Request(
+        type_name="aws_codebuild_project", current_state=_dv(current)), None)
+    assert json.loads(read.new_state.json)["Environment"] == _Projects.ENV
+
+
 def test_an_apply_answers_the_planned_spelling():
     cloud = _Cloud()
     prior = _state(RoleName="r", Arn=ARN, Path="/buldoz-test/", Description="worker",

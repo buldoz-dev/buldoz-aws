@@ -101,6 +101,18 @@ def test_a_nested_member_the_program_leaves_out_is_no_change():
         "Description": "b", "Target": moved}
 
 
+def test_codebuild_privileged_mode_false_is_the_unset_one():
+    """Run of 12-18 (b): AWS answers privilegedMode false for a project created without
+    it; the mapping reads false back as unset, the registry's nested default (false)
+    makes a program spelling it compare equal, a real change still shows."""
+    env = {"Type": "ARM_CONTAINER", "Image": "img", "ComputeType": "BUILD_GENERAL1_SMALL"}
+    current = {"Name": "p", "Environment": env}
+    project = "aws:AWS::CodeBuild::Project"
+    assert changes(project, {"Environment": {**env, "PrivilegedMode": False}}, current) == {}
+    assert changes(project, {"Environment": {**env, "PrivilegedMode": True}}, current) == {
+        "Environment": {**env, "PrivilegedMode": True}}
+
+
 def test_a_cloud_control_update_compares_normalized(monkeypatch):
     """The generic tier: a JSON-string property equal to the model's object is no patch."""
     spec = REGISTRY.get("aws:AWS::SQS::Queue")
