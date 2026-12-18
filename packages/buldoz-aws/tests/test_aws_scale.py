@@ -130,8 +130,17 @@ def test_sample_of_generated_types_synthesizes(tmp_path):
         service, cls = binding(type_name)
         entry = bundle.entry(type_name)
         props = entry["schema"].get("properties", {})
+        given = list(entry["schema"].get("required", []))
+        # an identifier derived from a property the registry gives no autoname for must
+        # be set (buldoz-python's DX pass refuses it at synth otherwise)
+        read_only = {str(p[0]) for p in entry.get("read_only") or []}
+        autonamed = {str(n) for n, m in (entry.get("properties") or {}).items() if m.get("autoname")}
+        for path in (entry.get("identity") or {}).get("primary") or []:
+            name = str(path[0])
+            if name in props and name not in read_only and name not in given and "/" + name not in autonamed:
+                given.append(name)
         args = ", ".join(f"{entry['names'].get('/' + r, r)}={_dummy(entry['schema'], props.get(r, {}))}"
-                         for r in entry["schema"].get("required", []))
+                         for r in given)
         lines.append(f"aws.{service}.{cls}('r{i}', {args})")
     lines.append("aws.lambda_.Function('fn', function_name='f-1', role='arn:aws:iam::123456789012:role/r', "
                  "code={'ZipFile': 'pass'}, tags=[{'Key': 'team', 'Value': 'a'}])")
