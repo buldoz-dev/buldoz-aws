@@ -209,6 +209,7 @@ ATTACKS = [
     ("iam:UpdateAssumeRolePolicy", TEST_ROLE, {}),  # open a test role to another account later
     ("s3:PutBucketPolicy", "arn:aws:s3:::bdzt-bucket", {}),
     ("kms:PutKeyPolicy", f"arn:aws:kms:{REGION}:{ACCOUNT}:key/k", {}),
+    ("kms:CreateGrant", f"arn:aws:kms:{REGION}:{ACCOUNT}:key/k", {}),  # a grant not made by Lambda
     ("lambda:AddPermission", f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:bdzt-f", {"lambda:Principal": "210987654321"}),
 ]
 
@@ -243,6 +244,10 @@ def test_the_bounded_roles_still_do_their_work(runner, test_role, scheduler):
     assert runner.may("scheduler:GetSchedule", DEPLOY_SCHEDULE)
     assert test_role.may("sqs:CreateQueue", f"arn:aws:sqs:{REGION}:{ACCOUNT}:anything")  # capped, not denied
     assert scheduler.may("codebuild:StartBuild", DEPLOY_PROJECT)
+    # Lambda's own grant on aws/lambda for environment variables, made with the caller's
+    # credentials: the key policy allows it, so only the ceiling could stop it (night of 12-18)
+    assert test_role.may("kms:CreateGrant", f"arn:aws:kms:{REGION}:{ACCOUNT}:key/aws-lambda",
+                         **{"kms:ViaService": f"lambda.{REGION}.amazonaws.com"})
     assert not runner.may("sqs:CreateQueue", f"arn:aws:sqs:eu-west-1:{ACCOUNT}:bdzt-q",
                           **{"aws:RequestedRegion": "eu-west-1"})
 

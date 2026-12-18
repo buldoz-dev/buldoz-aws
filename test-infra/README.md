@@ -280,7 +280,7 @@ Reads only (the names of the bootstrap roles' policies), never a change.
 
 The tests' objects must never be opened to another account. The ceiling
 denies what IAM can tell apart (`NoSharing`, `FunctionsForServicesOnly`):
-bucket policies and ACLs, key policies and grants, topic and queue
+bucket policies and ACLs, key policies, grants other than Lambda's own, topic and queue
 permissions, layer, snapshot and image sharing, RAM, a function permission
 for anything but a service, and any later change of a role's trust
 (`iam:UpdateAssumeRolePolicy`; no test changes one). IAM cannot read the
