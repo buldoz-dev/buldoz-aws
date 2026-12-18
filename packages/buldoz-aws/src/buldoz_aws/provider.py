@@ -270,8 +270,31 @@ class Plain(PlainProvider):
         return self._planned_spelling(spec, super()._create(spec, instance, planned, config, wire), planned, wire)
 
     def _update(self, spec, instance, prior, planned, config, wire):  # type: ignore[no-untyped-def]
-        return self._planned_spelling(spec, super()._update(spec, instance, prior, planned, config, wire), planned,
+        response = super()._update(spec, instance, prior, planned, config, wire)
+        return self._planned_spelling(spec, self._settled(spec, instance, prior, planned, response, wire), planned,
                                       wire)
+
+    def _settled(self, spec: TypeSpec, instance: dict[str, Any], prior: dict[str, Any], planned: dict[str, Any],
+                 response: Any, wire: str) -> Any:
+        """The SDK answers an update with one more read after its calls, not with the
+        update's own read-back, which waited for the values just set: that read may
+        still answer the old ones (eventual consistency; cloud.py ``read_after_update``).
+        It is read again while a value the update set (not a tag: those have their own
+        calls) does not show yet."""
+        if not (response.new_state.msgpack or response.new_state.json):
+            return response
+        t = self._resource_types[self.tf_name(spec.name)]
+        state = cty.plain(from_dv(response.new_state, t))
+        sent = {n: v for n, v in planned.items()
+                if v is not None and n not in spec.read_only and n != spec.tag_property and prior.get(n) != v}
+        if not isinstance(state, dict) or not sent:
+            return response
+        view = self._aws.read_after_update(instance, spec.name, {k: prior.get(k) for k in spec.primary}, sent, state)
+        if view is None:
+            return response
+        settled = self._respond(spec, view, prior, wire)
+        settled.diagnostics.extend(response.diagnostics)
+        return settled
 
     def _planned_spelling(self, spec: TypeSpec, response: Any, planned: dict[str, Any], wire: str) -> Any:
         if not (response.new_state.msgpack or response.new_state.json):

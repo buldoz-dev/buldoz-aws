@@ -580,9 +580,7 @@ class AwsCloud:
         (not a property cleared) and compared exactly (no normalizer the provider
         cannot apply) are waited for, never a write-only one; still different at
         the end, the last read is answered (the engine's next read sees the object)."""
-        write_only = {p[0] for p in ctx.spec.entry.get("write_only") or [] if p}
-        waited = {k: v for k, v in changes.items()
-                  if v is not None and k not in write_only and normalize.exact(ctx.spec.meta(k))}
+        waited = self._waited(ctx, changes)
         delay = 0.25
         for attempt in range(_READ_AFTER_UPDATE_TRIES):
             found = self._read_back(ctx, driver, identifier)
@@ -592,6 +590,27 @@ class AwsCloud:
             time.sleep(delay)
             delay = min(delay * 2, 2.0)
         raise AssertionError("unreachable")
+
+    @staticmethod
+    def _waited(ctx: Ctx, changes: dict[str, Any]) -> dict[str, Any]:
+        """What an update's read-back waits for (``_read_updated``)."""
+        write_only = {p[0] for p in ctx.spec.entry.get("write_only") or [] if p}
+        return {k: v for k, v in changes.items()
+                if v is not None and k not in write_only and normalize.exact(ctx.spec.meta(k))}
+
+    def read_after_update(self, instance: dict[str, Any], type: str, identifier: dict[str, Any],  # noqa: A002
+                          sent: dict[str, Any], have: dict[str, Any]) -> dict[str, Any] | None:
+        """The plain surface's read after an update (provider.py ``Plain._update``): the
+        provider SDK reads the object once more after its update calls, a read that may
+        still answer the old values the update's own read-back waited past (Secrets
+        Manager, run of 12-18 (b): "update: Description = 'app key'" in the plain
+        lifecycle only). ``have``, that read's properties, still showing another value
+        for one ``sent``: the object read again as ``_read_updated`` does, its view
+        answered; None when ``have`` shows them all."""
+        ctx, driver = self._ctx(instance, type)
+        if all(self._same(ctx, k, v, have.get(k)) for k, v in self._waited(ctx, sent).items()):
+            return None
+        return self.view(ctx, self._read_updated(ctx, driver, identifier, sent))
 
     def op_delete(self, instance: dict[str, Any], type: str, identifier: dict[str, Any],  # noqa: A002
                   step: str | None = None) -> dict[str, Any]:

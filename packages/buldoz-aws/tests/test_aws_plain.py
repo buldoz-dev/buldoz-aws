@@ -9,6 +9,7 @@ import json
 
 from buldoz_aws.cloud import AwsCloud
 from buldoz_aws.provider import BUNDLE, Plain
+from buldoz_aws.types.base import Ctx, Found
 from buldoz_provider.gen.tfplugin6 import tfplugin6_pb2 as tf
 from buldoz_provider.registry import Registry
 
@@ -71,6 +72,69 @@ def test_a_read_answering_reordered_principals_keeps_the_state():
     read = _plain(cloud).ReadResource(tf.ReadResource.Request(type_name="aws_iam_role", current_state=_dv(current)),
                                       None)
     assert json.loads(read.new_state.json)["AssumeRolePolicyDocument"] == trust("lambda.amazonaws.com")
+
+
+SECRET = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:ci/n-abc123"
+
+
+class _LaggingSecrets(AwsCloud):
+    """A secret whose reads answer the old description ``lag`` more times after an
+    update (DescribeSecret right after UpdateSecret, run of 12-18 (b)); the update's
+    own answer has waited past it already (``_read_updated``)."""
+
+    def __init__(self, lag: int) -> None:
+        super().__init__(REGISTRY)
+        self.description, self.lag, self.stale, self.reads = "app key", lag, 0, 0
+
+    def _props(self) -> dict:
+        self.reads += 1
+        stale, self.stale = self.stale > 0, max(self.stale - 1, 0)
+        return {"Id": SECRET, "Name": "ci/n", "Description": "app key" if stale else self.description}
+
+    def _view(self, type, identifier, props):  # noqa: A002
+        return {"pid": "p", "type": type, "identifier": identifier, "etag": "", "status": "ready", "properties": props}
+
+    def op_read(self, instance, type, identifier):  # noqa: A002
+        return self._view(type, identifier, self._props())
+
+    def op_update(self, instance, type, identifier, properties, step=None, etag=None):  # noqa: A002
+        self.description, self.stale = properties["Description"], self.lag
+        return {"done": self._view(type, identifier, {"Id": SECRET, "Name": "ci/n", "Description": self.description})}
+
+    def _ctx(self, instance, type_name, tier=None):
+        cloud = self
+
+        class Driver:
+            def read(self, ctx, identifier):
+                return Found(dict(identifier), cloud._props())
+
+        return Ctx(None, instance, REGISTRY.get(type_name)), Driver()
+
+
+def _secret(**props) -> dict:
+    names = Plain(REGISTRY, AwsCloud(REGISTRY))._by_tf["aws_secretsmanager_secret"].entry["schema"]["properties"]
+    return {n: props.get(n) for n in names}
+
+
+def test_an_update_answers_the_value_it_set_past_a_lagging_read(monkeypatch):
+    """Run of 12-18 (b): the plain lifecycle's update of a secret answered the old
+    description although the update's read-back waits for it: the SDK reads once more
+    after the update, and that read lagged. The plain surface reads again meanwhile."""
+    monkeypatch.setattr("buldoz_aws.cloud.time.sleep", lambda s: None)
+    prior = _secret(Id=SECRET, Name="ci/n", Description="app key")
+    planned = {**prior, "Description": "app key v2"}
+    cloud = _LaggingSecrets(lag=2)
+    applied = _plain(cloud).ApplyResourceChange(tf.ApplyResourceChange.Request(
+        type_name="aws_secretsmanager_secret", prior_state=_dv(prior), planned_state=_dv(planned),
+        config=_dv(planned)), None)
+    assert not applied.diagnostics, applied.diagnostics
+    assert json.loads(applied.new_state.json)["Description"] == "app key v2"
+    assert cloud.reads == 3  # the SDK's read and one more stale, then the new value
+    cloud = _LaggingSecrets(lag=0)  # no lag: no read beyond the SDK's
+    applied = _plain(cloud).ApplyResourceChange(tf.ApplyResourceChange.Request(
+        type_name="aws_secretsmanager_secret", prior_state=_dv(prior), planned_state=_dv(planned),
+        config=_dv(planned)), None)
+    assert json.loads(applied.new_state.json)["Description"] == "app key v2" and cloud.reads == 1
 
 
 def test_an_apply_answers_the_planned_spelling():
