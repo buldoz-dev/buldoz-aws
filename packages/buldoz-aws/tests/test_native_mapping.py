@@ -1218,3 +1218,52 @@ def test_bad_waits_are_refused():
     hooked = {"hook": next(iter(HOOKS)), "wait": wait}
     with pytest.raises(MappingError, match="should not be valid under"):
         check({**good, "create": {**good["create"], "call": hooked}})
+
+
+# --------------------------------------------------------------------------- listings: objects we may not read
+
+
+@pytest.mark.parametrize("tags", [[], [{"TagKey": "team", "TagValue": "x"}]])
+def test_a_foreign_key_we_may_not_read_is_skipped_by_a_listing(aws, tags):
+    """Review 12-18, finding 14: a key policy denying GetKeyPolicy made every
+    listing of keys (owner sweep, unowned-since, inventory) fail. Its tags say it
+    is not ours: skipped."""
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    kms.add_response("list_keys", {"Keys": [{"KeyId": KEY}]}, {"Limit": 1000})
+    kms.add_response("describe_key", _key_metadata(), {"KeyId": KEY})
+    kms.add_client_error("get_key_policy", "AccessDeniedException", http_status_code=400,
+                         expected_params={"KeyId": KEY, "PolicyName": "default"})
+    kms.add_response("list_resource_tags", {"Tags": tags}, {"KeyId": KEY})
+    assert list(driver.list_all(ctx)) == []
+
+
+@pytest.mark.parametrize("tags", [{"Tags": [{"TagKey": "buldoz:stack", "TagValue": "app"}]}, None])
+def test_an_unreadable_key_that_may_be_ours_still_fails_the_listing(aws, tags):
+    """Our markers on it, or tags we may not read either (a missing permission would
+    otherwise hide every key from an owner search): the listing fails as before."""
+    ctx, driver = ctx_for(aws, "aws:AWS::KMS::Key")
+    kms = aws.stub("kms")
+    kms.add_response("list_keys", {"Keys": [{"KeyId": KEY}]}, {"Limit": 1000})
+    kms.add_response("describe_key", _key_metadata(), {"KeyId": KEY})
+    kms.add_client_error("get_key_policy", "AccessDeniedException", http_status_code=400)
+    if tags is None:
+        kms.add_client_error("list_resource_tags", "AccessDeniedException", http_status_code=400)
+    else:
+        kms.add_response("list_resource_tags", tags, {"KeyId": KEY})
+    with pytest.raises(CloudError) as caught:
+        list(driver.list_all(ctx))
+    assert caught.value.error_class == "Forbidden"
+
+
+def test_a_listed_item_gone_before_its_seeded_read_is_skipped(aws):
+    """Review 12-18, finding 5 (fixed with the budgets port): items standing for a
+    read call (``as``) whose other reads answer not-found are skipped, not a failure."""
+    ctx, driver = ctx_for(aws, "aws:AWS::Logs::LogGroup")
+    logs = aws.stub("logs")
+    gone = {"logGroupName": "/a/gone", "arn": "arn:aws:logs:eu-west-3:1:log-group:/a/gone:*"}
+    group = {"logGroupName": "/a/b", "arn": "arn:aws:logs:eu-west-3:1:log-group:/a/b:*"}
+    logs.add_response("describe_log_groups", {"logGroups": [gone, group]}, {})
+    logs.add_client_error("list_tags_for_resource", "ResourceNotFoundException", http_status_code=400)
+    logs.add_response("list_tags_for_resource", {"tags": {}}, {"resourceArn": "arn:aws:logs:eu-west-3:1:log-group:/a/b"})
+    assert [f.identifier for f in driver.list_all(ctx)] == [{"LogGroupName": "/a/b"}]

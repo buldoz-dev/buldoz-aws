@@ -447,13 +447,44 @@ class MappedDriver(Driver):
                     found = self._found(self._read_env(ctx, None, seed=(spec["as"], item)))
                 else:
                     found = self.read(ctx, evaluate(spec["identifier"], scope))
-            except CloudError as exc:  # gone between list and read
-                if exc.error_class != "NotFound":
-                    raise
-                continue
+            except CloudError as exc:
+                if exc.error_class == "NotFound":
+                    continue  # gone between list and read
+                if exc.error_class == "Forbidden" and "unreadable" in spec and not self._marked(ctx, spec, scope):
+                    continue  # a foreign object we may not read (a key or resource policy)
+                raise
             if "created_at" in spec:
                 found.created_at = evaluate(spec["created_at"], scope)
             yield found
+
+    def _marked(self, ctx: Ctx, spec: Mapping[str, Any], scope: dict[str, Any]) -> bool:
+        """Might a listed object whose full read is Forbidden be ours? Read through
+        the ``unreadable`` calls alone (its tags): ours when they carry ownership
+        markers. Tags that cannot be read either count as ours (the listing then
+        fails as before): skipping them would hide every object of the type from
+        an owner search when the caller lacks a permission, and the engine would
+        create them again."""
+        if "as" in spec:
+            env = {**scope, spec["as"]: scope["item"]}
+            env["id"] = evaluate(self.doc["read"]["identifier"], env)
+        else:
+            env = self._env(ctx, id=evaluate(spec["identifier"], scope))
+        self._lets(env)
+        wanted = set(spec["unreadable"])
+        try:
+            for call in self.doc["read"]["calls"]:
+                if call.get("as") in wanted:
+                    env[call["as"]] = self.call(ctx, call, env)
+        except CloudError as exc:
+            if exc.error_class == "NotFound":
+                return False  # gone meanwhile
+            if exc.error_class == "Forbidden":
+                return True
+            raise
+        tags = tag_pairs(evaluate(self.doc["read"]["properties"].get(ctx.spec.tag_property or ""), env))
+        return any(k.startswith((OWNER_PREFIX, "buldoz-")) for k in tags)
+
+
 
     def find_by_natural_key(self, ctx: Ctx, keys: list[Props]) -> list[Found]:
         """``lookup``: one call per key gives the identifier, then a full read

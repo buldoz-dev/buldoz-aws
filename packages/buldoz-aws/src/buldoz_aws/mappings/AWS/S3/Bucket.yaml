@@ -86,3 +86,5 @@ list:
   where: "$!(item.BucketRegion) || item.BucketRegion == instance.region"
   identifier: {BucketName: $item.Name}
   created_at: $epoch(item.CreationDate)
+  # a foreign object a key or resource policy keeps from us: skipped unless its tags say ours
+  unreadable: [tagging]

@@ -84,7 +84,8 @@
         "where": {"$ref": "#/$defs/expr"},
         "as": {"type": "string", "description": "items stand for the read call bound under this name"},
         "identifier": {"$ref": "#/$defs/identifier"},
-        "created_at": {"$ref": "#/$defs/expr"}
+        "created_at": {"$ref": "#/$defs/expr"},
+        "unreadable": {"type": "array", "items": {"type": "string"}, "description": "read calls (by `as`) that yield the tag property: a listed object whose read is Forbidden (a key or resource policy) is read through these alone and skipped unless it carries ownership markers"}
       },
       "oneOf": [{"required": ["as"]}, {"required": ["identifier"]}]
     },
