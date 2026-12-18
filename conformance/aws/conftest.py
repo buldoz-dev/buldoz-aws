@@ -26,6 +26,7 @@ ceiling refuses to create a role without it (test-infra/bootstrap.cfn.yaml).
 
 from __future__ import annotations
 
+import functools
 import os
 import shutil
 import sys
@@ -39,6 +40,7 @@ from typing import Any
 import pytest
 
 import adapter
+from buldoz_aws.normalize import normalize_property
 from buldoz_provider.contract_kit import Sample
 from buldoz_provider.goplugin import launch
 from conftest import FIXTURES
@@ -230,6 +232,14 @@ def finished(result: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+@functools.cache
+def _bundle_registry() -> Any:
+    """The provider's registry bundle, as the provider reads it (entries on first use)."""
+    from buldoz_aws.provider import BUNDLE, REGISTRY_ENV
+    from buldoz_provider.registry import Registry
+    return Registry(Path(os.environ.get(REGISTRY_ENV) or BUNDLE))
+
+
 class AwsDriver:
     """Contract-kit driver for the AWS provider. No fault injection on a real
     endpoint: error classes are checked from real failures (test_errors.py)."""
@@ -256,6 +266,17 @@ class AwsDriver:
         tag = "-kitmissing" + uuid.uuid4().hex[:6]
         return {k: (v + tag if isinstance(v, str) and (v.startswith("arn:") or NAME_PREFIX in v)
                     else f"{NAME_PREFIX}kit-missing{tag}") for k, v in identifier.items()}
+
+    @staticmethod
+    def equivalent(type_name: str, name: str, a: Any, b: Any) -> bool:
+        """Do two values of a property mean the same, by its registry normalizers
+        (contract kit hook)? An import has no earlier value to keep and spells a
+        value AWS's way: IAM answers a trust policy's principals in its own order
+        (night of 12-18, IAM.Role plain lifecycle). No normalizer: not equivalent."""
+        meta = _bundle_registry().get(type_name).meta(name)
+        if not meta.get("normalize"):
+            return False
+        return normalize_property(a, meta) == normalize_property(b, meta)
 
     def samples(self) -> dict[str, Sample]:
         # Floci keeps its state across tests and runs (like a real account): every name

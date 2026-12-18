@@ -830,3 +830,20 @@ def test_engine(samples, tmp_path, native_bundle):
             engine.close()
         assert not left, f"the engine left these behind (deleted through the provider): {left}"
 
+
+
+@pytest.mark.offline
+def test_driver_equivalence_follows_the_registry_normalizers():
+    """IAM answers a trust policy's principals in its own order (night of 12-18):
+    the kit's import check takes them as the same through the driver hook, and
+    only where the registry declares a normalizer."""
+    def trust(*services: str) -> dict:
+        return {"Version": "2012-10-17", "Statement": [
+            {"Action": "sts:AssumeRole", "Effect": "Allow", "Principal": {"Service": list(services)}}]}
+
+    ours = trust("lambda.amazonaws.com", "codebuild.amazonaws.com", "scheduler.amazonaws.com")
+    iams = trust("codebuild.amazonaws.com", "scheduler.amazonaws.com", "lambda.amazonaws.com")
+    same = AwsDriver.equivalent
+    assert same("aws:AWS::IAM::Role", "AssumeRolePolicyDocument", iams, ours)
+    assert not same("aws:AWS::IAM::Role", "AssumeRolePolicyDocument", trust("ec2.amazonaws.com"), ours)
+    assert not same("aws:AWS::SQS::Queue", "QueueName", "a", "b")  # no normalizer: exact only
