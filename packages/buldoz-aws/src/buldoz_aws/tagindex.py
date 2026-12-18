@@ -16,17 +16,22 @@ Two questions, answered from a table generated with the registry bundle
   security groups). An ARN whose namespace no group knows means the table is
   wrong for some type: the call fails (``UnmappedArn``) and the engine lists
   every type, rather than trusting an answer that may miss one.
-- **Which types is the answer complete for?** The Tagging API documents that
-  ``GetResources`` supports all resource types, except IAM users and roles
-  and Auto Scaling groups (empty answer); it answers for the region it is
-  called in, global services (IAM, CloudFront, Route 53…) answering in their
-  home region only. So a type is complete when every namespace of its group
-  is indexed and regional: ``NOT_INDEXED`` and ``GLOBAL_NAMESPACES`` are
-  never complete, nor is a type the registry places globally. Every other
-  type is listed by the engine as without the index.
+- **Which types is the answer complete for?** ``GetResources`` covers the
+  services and resource types the Tagging API lists as supported, not every
+  type that takes tags (review of 12-17: claiming every regional tagged type
+  was too broad); it answers for the region it is called in, global services
+  (IAM, CloudFront, Route 53…) answering in their home region only. So
+  against AWS a type is complete only when it is in ``VERIFIED_TYPES`` — its
+  objects seen in the index by the conformance check
+  (``conformance/aws/test_owned_types.py``, nightly on real AWS) — and
+  regional, every namespace of its group indexed: ``NOT_INDEXED`` and
+  ``GLOBAL_NAMESPACES`` are never complete, nor is a type the registry places
+  globally. Every other type is listed by the engine as without the index.
+  The list grows with the check: a type joins it with a stack of that test
+  holding it.
 
 Where the index runs (``BULDOZ_AWS_OWNED_TYPES``): ``aws`` (the default
-against AWS) covers what AWS documents; ``off`` turns the capability off;
+against AWS) covers the verified types; ``off`` turns the capability off;
 a comma-separated list of namespaces trusts only those (an emulator whose
 index was checked for them). With ``AWS_ENDPOINT_URL`` set (Floci, any
 emulator) the default is ``off``: an emulator's index covers what it
@@ -70,6 +75,15 @@ GLOBAL_NAMESPACES = frozenset({
     "route53globalresolver", "arc-region-switch", "invoicing", "billing", "account", "account-access",
     "bcm-dashboards", "bcm-pricing-calculator", "bcm-data-exports", "supportauthz", "support", "health",
     "chatbot", "notifications", "freetier", "savingsplans",
+})
+
+# Types whose objects the conformance check found in GetResources (network.py in
+# conformance/aws/test_owned_types.py: a rebuild through the index finds every
+# row; nightly on real AWS). The only types an "aws" answer is complete for; the
+# check refuses a type here that none of its stacks holds.
+VERIFIED_TYPES = frozenset({
+    "aws:AWS::EC2::VPC", "aws:AWS::EC2::Subnet", "aws:AWS::EC2::SecurityGroup",
+    "aws:AWS::SQS::Queue", "aws:AWS::S3::Bucket",
 })
 
 # Curated namespaces (ARN service) of tagged types whose schema lists no tagging
@@ -185,10 +199,14 @@ class TagIndex:
         return frozenset({only}) if only in group else group
 
     def complete_for(self, coverage: frozenset[str] | str) -> list[str]:
-        """Types an answer is complete for under ``coverage`` (``"aws"`` or trusted namespaces)."""
+        """Types an answer is complete for under ``coverage``: ``"aws"`` (the
+        verified types) or trusted namespaces (an emulator's index, every type
+        of those namespaces)."""
         out = []
         for type_name, namespaces in self.namespaces.items():
             if type_name in self.global_types:
+                continue
+            if coverage == "aws" and type_name not in VERIFIED_TYPES:
                 continue
             if any(n in NOT_INDEXED or n in GLOBAL_NAMESPACES for n in namespaces):
                 continue

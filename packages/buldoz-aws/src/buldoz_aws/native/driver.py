@@ -12,8 +12,10 @@ registry-shaped properties.
 from __future__ import annotations
 
 import json
+import threading
 import time
 from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from typing import Any
 
 from botocore import xform_name
@@ -26,6 +28,29 @@ from . import hooks
 from .expr import Packer, _empty, decode, encode, evaluate, kv_list, search, tag_pairs
 
 OWNER_PREFIX = "buldoz:"
+
+# The engine's deadline for the Apply this thread serves (engine 05 § apply,
+# Deadline): waits and busy retries stop before it rather than outlive the
+# call. Monotonic seconds; the margin leaves the answer time to arrive.
+_engine = threading.local()
+DEADLINE_MARGIN = 1.0
+
+
+@contextmanager
+def call_deadline(at: float | None) -> Iterator[None]:
+    """Run the calls of this thread under the engine's deadline ``at``
+    (``time.monotonic()`` seconds; None: no deadline)."""
+    previous = getattr(_engine, "at", None)
+    _engine.at = at
+    try:
+        yield
+    finally:
+        _engine.at = previous
+
+
+def _engine_deadline() -> float | None:
+    at = getattr(_engine, "at", None)
+    return None if at is None else at - DEADLINE_MARGIN
 
 
 def _calls(spec: Any) -> list[dict[str, Any]]:
@@ -136,17 +161,27 @@ class MappedDriver(Driver):
         result = self._once(ctx, spec, env)
         if "wait" in spec:
             scope = {**env, "out": result, **({spec["as"]: result} if "as" in spec else {})}
-            self._wait(ctx, spec["wait"], scope)
+            try:
+                self._wait(ctx, spec["wait"], scope)
+            except CloudError as exc:
+                if getattr(exc, "wait_failed", False):
+                    exc.out = result  # what the call answered: create rolls back from it
+                raise
         return result
 
     def _wait(self, ctx: Ctx, spec: Mapping[str, Any], env: Mapping[str, Any]) -> None:
         """``wait``: poll ``call`` (bound as ``poll``; a NotFound binds ``null``) until
         ``until`` holds — the first poll at once, then backing off from ``delay`` to
         ``max_delay``. ``fail_if`` holding fails with ``fail_class`` (default Invalid),
-        ``code`` and ``message``; no answer within ``timeout`` seconds is
-        ``OperationInProgress`` (05: retryable, the engine tries the operation again)."""
+        ``code`` and ``message``; no answer within ``timeout`` seconds, or before the
+        engine's deadline (``call_deadline``), is ``OperationInProgress`` (05: the
+        object may exist, not yet settled; the engine retries or looks for it)."""
         timeout = float(spec.get("timeout", 300))
         deadline = time.monotonic() + timeout
+        engine = _engine_deadline()
+        cut = engine is not None and engine < deadline
+        if cut:
+            deadline = engine
         delay, max_delay = float(spec.get("delay", 1)), float(spec.get("max_delay", 5))
         while True:
             try:
@@ -157,13 +192,16 @@ class MappedDriver(Driver):
                 poll = None
             scope = {**env, "poll": poll}
             if "fail_if" in spec and _truthy(evaluate(spec["fail_if"], scope)):
-                raise cloud_error(spec.get("fail_class") or "Invalid", evaluate(spec.get("code"), scope) or "WaitFailed",
-                                  evaluate(spec.get("message"), scope) or f"{self.type_name}: {spec['fail_if']}")
+                failed = cloud_error(spec.get("fail_class") or "Invalid", evaluate(spec.get("code"), scope) or "WaitFailed",
+                                     evaluate(spec.get("message"), scope) or f"{self.type_name}: {spec['fail_if']}")
+                failed.wait_failed = True  # the object is unusable: a create rolls it back
+                raise failed
             if _truthy(evaluate(spec["until"], scope)):
                 return
             if time.monotonic() + delay > deadline:
+                when = "at the engine's deadline" if cut else f"after {timeout:g} s"
                 raise cloud_error("OperationInProgress", "WaitTimeout",
-                                  f"{self.type_name}: {spec['until']} still false after {timeout:g} s")
+                                  f"{self.type_name}: {spec['until']} still false {when}")
             time.sleep(delay)
             delay = min(delay * 2, max_delay)
 
@@ -179,7 +217,9 @@ class MappedDriver(Driver):
                     result = self._invoke(ctx, spec, params)
                     break
                 except CloudError as exc:
-                    if exc.error_class not in retry["classes"] or attempt == attempts - 1:
+                    engine = _engine_deadline()
+                    if exc.error_class not in retry["classes"] or attempt == attempts - 1 or (
+                            engine is not None and time.monotonic() + delay > engine):
                         raise
                 time.sleep(delay)
                 delay = min(delay * 2, float(retry.get("max_delay", 8)))
@@ -233,7 +273,12 @@ class MappedDriver(Driver):
         env = self._env(ctx, props=props, wire=wire, tags=dict(tags) if tags else None,
                         tags_kv=kv_list(tags) if tags else None, client_token=client_token)
         env["__packer__"] = Packer(wire)
-        env["out"] = self.run(ctx, spec["call"], env)
+        try:
+            env["out"] = self.run(ctx, spec["call"], env)
+        except CloudError as exc:
+            if getattr(exc, "wait_failed", False):
+                raise self._rolled_back(ctx, spec, env, exc) from None
+            raise
         identifier = evaluate(spec["identifier"], env)
         if spec.get("returns_existing"):
             self._check_not_foreign(ctx, identifier, tags, spec["returns_existing"])
@@ -245,6 +290,23 @@ class MappedDriver(Driver):
                     if changes:
                         self._apply_entry(ctx, entry, identifier, current, changes, "create")
         return identifier
+
+    def _rolled_back(self, ctx: Ctx, spec: Mapping[str, Any], env: dict[str, Any], exc: CloudError) -> CloudError:
+        """The object was created, then its wait reached a failure state (a
+        Lambda function ``State: Failed``). Engine 05 § apply (definite errors):
+        a create answering an error leaves no object, else the engine's next
+        attempt finds it carrying our markers and records it as created. Delete
+        it; a delete that fails is named in the error."""
+        env["out"] = getattr(exc, "out", None)
+        try:
+            identifier = evaluate(spec["identifier"], env)
+            self.delete(ctx, identifier)
+        except CloudError as gone:
+            if gone.error_class == "NotFound":
+                return exc
+            return cloud_error(exc.error_class, exc.code, f"{exc.message} (the failed {self.type_name} could not be "
+                               f"deleted, it is left behind: {gone.code}: {gone.message})")
+        return exc
 
     def plan_identifier(self, instance: dict[str, Any], desired: Props) -> Identifier | None:
         """``create.identifier`` when it needs only the desired properties and the

@@ -93,7 +93,9 @@ No hook was needed.
 
 **Function.**
 - Create: `CreateFunction` with the tags, then wait while `State` is
-  `Pending` (`Failed` → `Invalid` with Lambda's reason code). Reserved
+  `Pending` (`Failed` → `Invalid` with Lambda's reason code, ◆ after
+  deleting the failed function: engine 05 § apply, definite errors; any
+  create whose `wait` hits `fail_if` rolls back the same way). Reserved
   concurrency is an `after_create` entry (`PutFunctionConcurrency`).
 - Update: configuration and code are separate calls, in that order, each
   retried on `ResourceConflictException` (`OperationInProgress`: a change
@@ -127,7 +129,9 @@ up to 100), so the identity is known at plan.
 `Creating`/`Updating`/`Enabling`/`Disabling`; delete waits until the
 mapping is gone (a new mapping for the same queue and function is refused
 while the old one is `Deleting`); `Deleting` reads as gone. `Enabled` is read
-from the state; `FunctionName` comes back as the function's ARN
+from the state (◆ review of 12-17: only `Enabled`/`Enabling` → true and
+`Disabled`/`Disabling` → false; `Creating`/`Updating` say neither and leave
+it out, instead of a false drift on an enabled mapping); `FunctionName` comes back as the function's ARN
 (`arn_or_name@1` with the Lambda ARN template compares it with a name);
 `BatchSize` and `MaximumBatchingWindowInSeconds` depend on the source
 (`provider_computed`).

@@ -18,6 +18,7 @@ from botocore.stub import Stubber
 from buldoz_aws.cloud import _Guarded
 from buldoz_aws.native import MAPPINGS, MappingError, check, load_all, schema
 from buldoz_aws.native.driver import MappedDriver
+from buldoz_aws.native.hooks import HOOKS
 from buldoz_aws.provider import BUNDLE
 from buldoz_aws.types import DRIVERS, HAND_WRITTEN, MAPPED
 from buldoz_aws.types.base import Ctx, Found
@@ -803,16 +804,33 @@ def test_function_create_waits_until_active_then_reserves_concurrency(aws, no_sl
     assert no_sleep == [1.0]  # first poll at once, then the back-off
 
 
-def test_function_failing_to_start_is_invalid_with_lambdas_reason(aws, no_sleep):
+def test_function_failing_to_start_is_invalid_with_lambdas_reason_and_deleted(aws, no_sleep):
+    """Engine 05 § apply (definite errors): the failed function is deleted before
+    the create answers Invalid, else the engine's retry (the Role consistency
+    pair retries Invalid) would find it with our markers and keep it."""
     ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
     lam = aws.stub("lambda")
     lam.add_response("create_function", _config(State="Pending"))
     lam.add_response("get_function_configuration", _config(
         State="Failed", StateReasonCode="InvalidZipFileException", StateReason="bad zip"), {"FunctionName": FN})
+    lam.add_response("delete_function", {}, {"FunctionName": FN})
     with pytest.raises(CloudError) as raised:
         driver.create(ctx, {"FunctionName": FN, "Role": ROLE, "Code": {"S3Bucket": "bkt", "S3Key": "k"}}, None, None)
     assert (raised.value.error_class, raised.value.code, raised.value.message) == (
         "Invalid", "InvalidZipFileException", "bad zip")
+
+
+def test_a_failed_function_that_cannot_be_deleted_is_named_in_the_error(aws, no_sleep):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    lam = aws.stub("lambda")
+    lam.add_response("create_function", _config(State="Pending"))
+    lam.add_response("get_function_configuration", _config(
+        State="Failed", StateReasonCode="InvalidZipFileException", StateReason="bad zip"), {"FunctionName": FN})
+    lam.add_client_error("delete_function", "AccessDeniedException", http_status_code=403, service_message="no")
+    with pytest.raises(CloudError) as raised:
+        driver.create(ctx, {"FunctionName": FN, "Role": ROLE, "Code": {"S3Bucket": "bkt", "S3Key": "k"}}, None, None)
+    assert (raised.value.error_class, raised.value.code) == ("Invalid", "InvalidZipFileException")
+    assert "left behind" in raised.value.message and "AccessDeniedException" in raised.value.message
 
 
 def test_a_wait_that_never_settles_is_operation_in_progress(aws, monkeypatch):
@@ -830,6 +848,49 @@ def test_a_wait_that_never_settles_is_operation_in_progress(aws, monkeypatch):
     with pytest.raises(CloudError) as raised:
         driver.create(ctx, {"FunctionName": FN, "Role": ROLE, "Code": {"S3Bucket": "bkt", "S3Key": "k"}}, None, None)
     assert (raised.value.error_class, raised.value.code) == ("OperationInProgress", "WaitTimeout")
+
+
+def test_a_wait_stops_before_the_engines_deadline(aws, monkeypatch):
+    """Engine 05 § apply (Deadline): the engine sends the action's deadline; a
+    wait (300 s for a function) stops before it rather than outlive the call."""
+    from buldoz_aws.native.driver import call_deadline
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    clock = iter(range(0, 100, 2))
+    monkeypatch.setattr("buldoz_aws.native.driver.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("buldoz_aws.native.driver.time.sleep", lambda s: None)
+    lam = aws.stub("lambda")
+    lam.add_response("create_function", _config(State="Pending"))
+    for _ in range(2):
+        lam.add_response("get_function_configuration", _config(State="Pending"), {"FunctionName": FN})
+    with call_deadline(5.0), pytest.raises(CloudError) as raised:
+        driver.create(ctx, {"FunctionName": FN, "Role": ROLE, "Code": {"S3Bucket": "bkt", "S3Key": "k"}}, None, None)
+    assert (raised.value.error_class, raised.value.code) == ("OperationInProgress", "WaitTimeout")
+    assert "engine's deadline" in raised.value.message
+
+
+def test_busy_retries_stop_before_the_engines_deadline(aws, no_sleep):
+    import time
+
+    from buldoz_aws.native.driver import call_deadline
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    lam = aws.stub("lambda")
+    lam.add_client_error("update_function_configuration", "ResourceConflictException", http_status_code=409,
+                         service_message="The operation cannot be performed at this time. An update is in progress")
+    with call_deadline(time.monotonic() + 1.5), pytest.raises(CloudError) as raised:
+        driver.update(ctx, {"FunctionName": FN}, {"MemorySize": 256}, Found({"FunctionName": FN}, {"MemorySize": 128}))
+    assert raised.value.error_class == "OperationInProgress"
+    assert no_sleep == []  # one call: a retry would end after the deadline
+
+
+def test_the_apply_deadline_is_read_from_the_request():
+    import time
+
+    from buldoz_aws.provider import request_deadline
+    from buldoz_provider.gen.buldoz.v1 import extension_pb2 as pb
+    request = pb.ApplyRequest()
+    assert request_deadline(request) is None
+    request.deadline.FromDatetime(dt.datetime.now(dt.UTC).replace(tzinfo=None) + dt.timedelta(seconds=60))
+    assert 55 < request_deadline(request) - time.monotonic() <= 60
 
 
 def test_function_update_sends_configuration_then_skips_unchanged_inline_code(aws, no_sleep):
@@ -992,6 +1053,19 @@ def test_event_source_mapping_being_deleted_or_malformed_reads_as_gone(aws):
         assert raised.value.error_class == "NotFound"
 
 
+@pytest.mark.parametrize(("state", "enabled"), [
+    ("Enabled", True), ("Enabling", True), ("Disabled", False), ("Disabling", False),
+    ("Creating", None), ("Updating", None),  # either way: not known, so no drift either way
+])
+def test_event_source_mapping_reads_enabled_only_from_states_that_say_it(aws, state, enabled):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::EventSourceMapping")
+    lam = aws.stub("lambda")
+    lam.add_response("get_event_source_mapping", {"UUID": ESM, "State": state}, {"UUID": ESM})
+    lam.add_response("list_tags", {"Tags": {}}, {
+        "Resource": f"arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:{ESM}"})
+    assert driver.read(ctx, {"Id": ESM}).properties.get("Enabled") is enabled
+
+
 def test_bad_waits_are_refused():
     good = yaml.safe_load((MAPPINGS / "AWS/Lambda/Function.yaml").read_text())
     wait = good["create"]["call"]["wait"]
@@ -1000,3 +1074,10 @@ def test_bad_waits_are_refused():
     with pytest.raises(MappingError, match="bad expression"):
         check({**good, "create": {**good["create"], "call": {**good["create"]["call"],
                                                              "wait": {**wait, "until": "$poll.["}}}})
+    # a wait follows one API call: on a for_each or a hook the driver would never run it
+    looped = {**good["create"]["call"], "for_each": {"op": "ListFunctions", "items": "Functions"}}
+    with pytest.raises(MappingError, match="should not be valid under"):
+        check({**good, "create": {**good["create"], "call": looped}})
+    hooked = {"hook": next(iter(HOOKS)), "wait": wait}
+    with pytest.raises(MappingError, match="should not be valid under"):
+        check({**good, "create": {**good["create"], "call": hooked}})

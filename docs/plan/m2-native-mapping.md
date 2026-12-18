@@ -293,13 +293,19 @@ sees the same `CloudError`s as from hand-written drivers.
 ## Waits
 
 `wait: {call, until, fail_if, fail_class, code, message, delay, max_delay,
-timeout}` on any call (added with Lambda, additive, still `format: 1`, see §
-Versioning): after the call succeeds, `call` is polled with `out` (and the
+timeout}` on any API call (added with Lambda, additive, still `format: 1`, see §
+Versioning; ◆ the schema refuses it on a `for_each` or a `hook`, which the
+driver would run without waiting, review of 12-17): after the call succeeds, `call` is polled with `out` (and the
 call's `as`) bound to its result and `poll` to the poll's (`null` on NotFound,
 so "until gone" is `until: $!poll`), first at once, then every `delay` s
 doubling up to `max_delay` (1 / 5). `fail_if` raises `fail_class` (default
 `Invalid`) with `code`/`message`; no `until` within `timeout` (default 300 s)
-raises `OperationInProgress`/`WaitTimeout`, retryable. Used by Lambda
+raises `OperationInProgress`/`WaitTimeout`, retryable. ◆ (review of 12-17)
+The wait, and a call's busy `retry`, also stop 1 s before the deadline the
+engine sends with `Apply` (engine 05 § apply, Deadline; `call_deadline`):
+the engine's call lasts until that deadline, and a create answered
+`OperationInProgress` is looked for, not abandoned. Turning long waits into
+`Pending` + `Poll` (an LRO token naming the wait) is left for later. Used by Lambda
 functions (`State`, `LastUpdateStatus`) and event source mappings (`State`);
 details in [m2-lambda.md](m2-lambda.md). IAM's eventual consistency stays a
 `retry` on the call or a registry consistency pair. Long waits remain Cloud

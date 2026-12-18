@@ -150,7 +150,11 @@
           }
         }
       },
-      "oneOf": [{"required": ["op"], "not": {"required": ["hook"]}}, {"required": ["hook"], "not": {"required": ["op"]}}]
+      "oneOf": [{"required": ["op"], "not": {"required": ["hook"]}}, {"required": ["hook"], "not": {"required": ["op"]}}],
+      "dependentSchemas": {
+        "wait": {"$comment": "waits follow one API call: never a hook's nor a for_each's (the driver would skip them)",
+                 "not": {"anyOf": [{"required": ["for_each"]}, {"required": ["hook"]}]}}
+      }
     },
     "entry": {
       "type": "object",
