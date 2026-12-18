@@ -71,7 +71,10 @@ update:
   # default, else "" (clears) or the API's default logs configuration. UpdateProject
   # replaces source, environment and logsConfig whole: what the served subset does not
   # name (image pull credentials, a certificate, S3 logs, source auth…) is sent back as
-  # the project has it, so it is never wiped.
+  # the project has it, so it is never wiped. What it names is the program's alone: each
+  # served member is set over the project's (null when the program leaves it out, so
+  # compact() drops it, or the API's default: privilegedMode false, no variables), never
+  # kept from the project (O-20: a removed variable or location stayed in the cloud).
   - covers: [Description, ServiceRole, TimeoutInMinutes, QueuedTimeoutInMinutes, SourceVersion, Source, Artifacts,
              Environment, LogsConfig]
     cleared: {Description: "", SourceVersion: "", LogsConfig: {CloudWatchLogs: {Status: ENABLED}}}
@@ -92,14 +95,15 @@ update:
           queuedTimeoutInMinutes: $patch.QueuedTimeoutInMinutes
           sourceVersion: $patch.SourceVersion
           source: >-
-            $patch.Source && merge(raw.source || `{}`, compact({type: patch.Source.Type, location: patch.Source.Location,
+            $patch.Source && compact(merge(raw.source || `{}`, {type: patch.Source.Type, location: patch.Source.Location,
             buildspec: patch.Source.BuildSpec, gitCloneDepth: patch.Source.GitCloneDepth}))
           artifacts: {type: $patch.Artifacts.Type}
           environment: >-
-            $patch.Environment && merge(raw.environment || `{}`, compact({type: patch.Environment.Type,
+            $patch.Environment && compact(merge(raw.environment || `{}`, {type: patch.Environment.Type,
             image: patch.Environment.Image, computeType: patch.Environment.ComputeType,
-            privilegedMode: patch.Environment.PrivilegedMode,
-            environmentVariables: patch.Environment.EnvironmentVariables[].{name: Name, value: Value, type: Type}}))
+            privilegedMode: patch.Environment.PrivilegedMode || `false`,
+            environmentVariables: patch.Environment.EnvironmentVariables[].{name: Name, value: Value, type: Type}
+            || `[]`}))
           logsConfig: >-
             $patch.LogsConfig && merge(raw.logsConfig || `{}`, {cloudWatchLogs: compact({
             status: patch.LogsConfig.CloudWatchLogs.Status, groupName: patch.LogsConfig.CloudWatchLogs.GroupName,

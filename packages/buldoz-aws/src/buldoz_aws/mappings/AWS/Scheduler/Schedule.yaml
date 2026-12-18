@@ -43,14 +43,19 @@ read:
 update:
   # UpdateSchedule replaces the whole definition: what the served subset does not name
   # (start and end dates, KMS key, action after completion, the target's dead-letter queue
-  # or service parameters…) is sent back as the schedule has it, so it is never wiped
+  # or service parameters…) is sent back as the schedule has it, so it is never wiped. The
+  # target's served members are the program's alone: set over the schedule's (null when
+  # left out, dropped by compact()), never kept from it (a removed Input or RetryPolicy
+  # stayed, as CodeBuild's O-20)
   - covers: [Description, ScheduleExpression, ScheduleExpressionTimezone, State, FlexibleTimeWindow, Target]
     call:
       - {op: GetSchedule, params: {Name: $id.Name, GroupName: default}, as: raw}
       - op: UpdateSchedule
         params:
           <<: *schedule
-          Target: "$merge(raw.Target || `{}`, props.Target)"
+          Target: >-
+            $compact(merge(raw.Target || `{}`, {Arn: props.Target.Arn, RoleArn: props.Target.RoleArn,
+            Input: props.Target.Input, RetryPolicy: props.Target.RetryPolicy}))
           StartDate: $raw.StartDate
           EndDate: $raw.EndDate
           KmsKeyArn: $raw.KmsKeyArn

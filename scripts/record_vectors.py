@@ -1185,12 +1185,34 @@ vec(PROJECT, "update-description", "update",
     [ok("codebuild", "UpdateProject", {"project": project()})], covers=("call.when", "value.drop_null"),
     identifier={"Name": "build"}, patch={"Description": "new"}, current={"Name": "build"})
 vec(PROJECT, "update-environment", "update",
-    "Environment changed: the project is read raw and the change merged over it (fields not served survive)",
+    "Environment changed: the project is read raw and the change set over it (fields not served survive); the "
+    "variables the program dropped are not kept from the project (O-20): sent as none",
     [ok("codebuild", "BatchGetProjects", {"projects": [project()]}),
      ok("codebuild", "UpdateProject", {"project": project()})],
     covers=("fn.merge",), identifier={"Name": "build"},
     patch={"Environment": {**ENVIRONMENT, "ComputeType": "BUILD_GENERAL1_MEDIUM", "EnvironmentVariables": None}},
     current={"Name": "build", "Environment": ENVIRONMENT})
+vec(PROJECT, "update-removed-members", "update",
+    "Members the program removed are not kept from the project (O-20): privilegedMode back to its default false, "
+    "only the listed variable, the source's location and clone depth dropped; what the subset does not serve "
+    "(image pull credentials, insecureSsl) is still sent back",
+    [ok("codebuild", "BatchGetProjects", {"projects": [project(
+        source={"type": "GITHUB", "location": "https://github.com/o/r", "gitCloneDepth": 1,
+                "buildspec": "version: 0.2\n", "insecureSsl": False},
+        environment={"type": "LINUX_CONTAINER", "image": "aws/codebuild/standard:7.0",
+                     "computeType": "BUILD_GENERAL1_SMALL", "privilegedMode": True,
+                     "imagePullCredentialsType": "CODEBUILD",
+                     "environmentVariables": [{"name": "MODE", "value": "prod", "type": "PLAINTEXT"},
+                                              {"name": "OLD", "value": "1", "type": "PLAINTEXT"}]})]}),
+     ok("codebuild", "UpdateProject", {"project": project()})],
+    covers=("fn.merge", "fn.compact"), identifier={"Name": "build"},
+    patch={"Source": SOURCE,
+           "Environment": {**ENVIRONMENT, "EnvironmentVariables": [{"Name": "MODE", "Value": "prod"}]}},
+    current={"Name": "build",
+             "Source": {"Type": "GITHUB", "Location": "https://github.com/o/r", "GitCloneDepth": 1,
+                        "BuildSpec": "version: 0.2\n"},
+             "Environment": {**ENVIRONMENT, "PrivilegedMode": True,
+                             "EnvironmentVariables": [{"Name": "MODE", "Value": "prod"}, {"Name": "OLD", "Value": "1"}]}})
 vec(PROJECT, "update-cleared", "update",
     "None values: TimeoutInMinutes its default, Description cleared \"\", LogsConfig cleared to its API default "
     "(a structure)",
@@ -1436,14 +1458,23 @@ vec(SCHEDULE, "read", "read", "GetSchedule; the target reduced to the served fie
     [ok("scheduler", "GetSchedule", schedule())], identifier={"Name": "nightly"})
 vec(SCHEDULE, "read-not-found", "read", "ResourceNotFoundException: NotFound",
     [err("scheduler", "GetSchedule", "ResourceNotFoundException", 404)], identifier={"Name": "nightly"})
+SCHEDULE_CURRENT = {"Name": "nightly", "ScheduleExpression": "cron(0 3 * * ? *)",
+                    "ScheduleExpressionTimezone": "Europe/Paris", "State": "ENABLED",
+                    "FlexibleTimeWindow": {"Mode": "OFF"},
+                    "Target": {**TARGET, "RetryPolicy": {"MaximumEventAgeInSeconds": 86400,
+                                                         "MaximumRetryAttempts": 185}}}
 vec(SCHEDULE, "update", "update",
     "UpdateSchedule replaces the definition: read raw first; unserved fields (start date: a timestamp, KMS key, "
     "the target's dead-letter queue via merge) are sent back",
     [ok("scheduler", "GetSchedule", schedule()), ok("scheduler", "UpdateSchedule", {"ScheduleArn": SCHEDULE_ARN})],
     covers=("value.timestamp", "fn.merge"), identifier={"Name": "nightly"},
-    patch={"ScheduleExpression": "rate(2 hours)"},
-    current={"Name": "nightly", "ScheduleExpression": "cron(0 3 * * ? *)", "ScheduleExpressionTimezone": "Europe/Paris",
-             "State": "ENABLED", "FlexibleTimeWindow": {"Mode": "OFF"}, "Target": TARGET})
+    patch={"ScheduleExpression": "rate(2 hours)"}, current=SCHEDULE_CURRENT)
+vec(SCHEDULE, "update-target-removed", "update",
+    "Target members the program removed (Input, RetryPolicy) are not kept from the schedule (as CodeBuild's O-20): "
+    "dropped, so the API's defaults apply; the unserved dead-letter queue is still sent back",
+    [ok("scheduler", "GetSchedule", schedule()), ok("scheduler", "UpdateSchedule", {"ScheduleArn": SCHEDULE_ARN})],
+    covers=("fn.merge", "fn.compact"), identifier={"Name": "nightly"},
+    patch={"Target": {"Arn": FN_ARN, "RoleArn": ROLE_ARN}}, current=SCHEDULE_CURRENT)
 vec(SCHEDULE, "update-create-only", "update", "Name is create-only: NotUpdatable", identifier={"Name": "nightly"},
     patch={"Name": "x"}, current={})
 vec(SCHEDULE, "delete", "delete", "DeleteSchedule in the default group", [ok("scheduler", "DeleteSchedule")],

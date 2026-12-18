@@ -847,7 +847,7 @@ MUST reproduce them (each is pinned by at least one vector or by `classification
 ```
 conformance/mapping-vectors/
   vector.schema.json        JSON Schema of a vector
-  <Service>/<Type>/<name>.json   one vector (229 today, 18 types)
+  <Service>/<Type>/<name>.json   one vector (239 today, 18 types)
   values.json               § 5, § 6, § 12: values, expressions, functions, $pack, codecs
   classification.json       § 14.1, § 14.3: AWS error → class; SDK failures
   vectorkit.py              the Python replay harness (reference for other runners)
@@ -1000,10 +1000,25 @@ unless stated.
 - **◆ O-19 `create` env without lets**: `let` values (which need `id`) are not
   available in create's own calls or identifier; `plan_identifier` does not apply
   `omit`.
-- **◆ O-20 CodeBuild `Environment` update** (mapping behaviour, not format):
-  `merge(raw.environment, compact({…}))` keeps members the program removed:
+- **◆ O-20 CodeBuild `Environment` update** (mapping behaviour, not format; mappings
+  fixed 12-2026, shell part open): `merge(raw.environment, compact({…}))` kept members
+  the program removed:
   dropping `EnvironmentVariables` (or `PrivilegedMode`, `Source.Location`…) from a
-  program leaves the old values on the project. Same pattern in `source`.
+  program left the old values on the project. Same pattern in `source` and in
+  Scheduler's `Target` (`Input`, `RetryPolicy`). The pattern for an API that replaces
+  a block whole, keeping what the mapping does not serve: every served member is set
+  over the read block, `null` (or the API's default) when the program leaves it out,
+  and `compact()` goes over the result: ``compact(merge(raw.x || `{}`, {a: patch.X.A,
+  …}))``, never `merge(raw.x, compact({…}))`. Vectors `CodeBuild/Project/update-removed-members`,
+  `Scheduler/Schedule/update-target-removed`; Floci `conformance/aws/test_codebuild.py`.
+  Still open (provider shell, § 11): a removed nested member without a registry default
+  reaches the mapping only when something else in its property changed. The shell's
+  change detection overlays the observed object on the desired one (a nested member the
+  program does not name is not managed), so removing only `Source.Location`, every
+  `EnvironmentVariables` entry or `Target.Input` sends nothing, and the next plan is
+  empty with the value still in the cloud. Telling "removed" from "never named" needs the
+  applied side (`Prior.applied`, engine 03 § three-way diff ◆ nested key), which the
+  SDK does not pass to the cloud today.
 - **◆ O-21 Digest freshness.** Every change to a mapping's data fails its vectors
   until they are re-recorded and reviewed (intended: the vectors are the reference).
   Comments and layout do not count (the digest is over the loaded data). Mapping
