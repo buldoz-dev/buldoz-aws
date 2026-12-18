@@ -20,6 +20,7 @@ import datetime as dt
 import json
 import os
 import sys
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -40,9 +41,10 @@ from buldoz_provider.plain import from_dv
 from buldoz_provider.registry import Registry, TypeSpec
 from buldoz_provider.tags import tag_map
 
+from . import types as drivers
 from .cloud import MAX_INFLIGHT, AwsCloud, identifier_from_pid, pid_for
 from .native.driver import call_deadline
-from .types import DRIVERS
+from .registry import stale as registry_stale
 from .types.base import Ctx
 
 BUNDLE = Path(__file__).resolve().parent / "bundle"
@@ -121,7 +123,7 @@ class Extension(RegistryExtension):
     def Describe(self, request, context):  # noqa: N802
         families = {}
         for name in self._index:
-            service = DRIVERS[name].service if name in DRIVERS else "cloudcontrol"
+            service = drivers.DRIVERS[name].service if name in drivers.DRIVERS else "cloudcontrol"
             families[name] = pb.OpFamilies(by_op={"create": f"{service}:mutate", "update": f"{service}:mutate",
                                                   "delete": f"{service}:mutate", "observe": f"{service}:read"})
         return pb.DescribeResponse(
@@ -182,7 +184,7 @@ class Extension(RegistryExtension):
         spec = self._spec(request.type, context)
         desired = from_jv(request.desired) or {}
         instance = self._instance(request.backend)
-        driver = DRIVERS.get(spec.name)
+        driver = drivers.DRIVERS.get(spec.name)
         identifier = driver.plan_identifier(instance, desired) if driver and spec.assigned == "derived" else None
         if identifier is None:
             if spec.assigned != "derived" or not all(k in desired for k in spec.primary):
@@ -340,10 +342,20 @@ def _set_members(value: Any) -> Any:
 
 def main() -> int:
     bundle = Path(os.environ.get(REGISTRY_ENV) or BUNDLE)
+    if not os.environ.get(REGISTRY_ENV):
+        # a checkout's bundle must be the build its report records (registry/__init__.py);
+        # a bundle named by BULDOZ_AWS_REGISTRY is taken as it is
+        why = registry_stale(bundle)
+        if why:
+            print(f"buldoz-aws: {why}", file=sys.stderr)
+            return 1
     registry = Registry(bundle)
     index = json.loads((bundle / "index.json").read_text("utf-8"))
     index = index.get("types", index)
     cloud = AwsCloud(registry)
+    # botocore and the mappings load while the engine connects (DX audit A6): the
+    # handshake does not wait for them, the first call that needs them may
+    threading.Thread(target=cloud.warm_up, name="warm-up", daemon=True).start()
 
     def register(server: grpc.Server) -> None:
         pb_grpc.add_ExtensionServicer_to_server(Extension(registry, index, cloud), server)

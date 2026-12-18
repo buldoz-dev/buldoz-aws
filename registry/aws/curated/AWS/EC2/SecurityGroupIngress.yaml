@@ -82,9 +82,9 @@ api_calls:
 timeouts:
   create: PT2M
   delete: PT2M
-description: null
 properties:
   /IpProtocol:
+    classic_aliases: [protocol]
     normalize:
     - cel: 'v == ''all'' ? ''-1'' : (v == ''6'' ? ''tcp'' : (v == ''17'' ? ''udp'' : (v == ''1'' ? ''icmp'' : v.lowerAscii())))'
   /FromPort:
@@ -94,18 +94,24 @@ properties:
     normalize:
     - number_string@1
   /CidrIp:
+    classic_aliases: [cidr_ipv4, cidr_blocks]
     normalize:
     - cidr@1
   /CidrIpv6:
     normalize:
     - cidr@1
   /SourceSecurityGroupId:
+    classic_aliases: [referenced_security_group_id]
     consistency:
       after: aws:AWS::EC2::SecurityGroup
       retry:
       - NotFound
       - Invalid
       for: PT30S
+  /GroupId:
+    classic_aliases: [security_group_id]
+  /SourcePrefixListId:
+    classic_aliases: [prefix_list_id, prefix_list_ids]
 overrides:
   schema:
     base: sha256:c5d0432439563f121888f1a14d5814b1c680cc2a4e0a6a01756665c0f151d955
@@ -125,6 +131,3 @@ overrides:
   api_calls:
     base: sha256:808919f19b79f99a2b5aecb09bb53b098100905aa068b3df697f90e04943eb6d
     reason: the calls the native driver makes
-  description:
-    base: sha256:fca995611df15b81770af5ae27e6d7a87e04e07ae90c48d6ef3ec450f8cb2e94
-    reason: not used by the native AWS driver

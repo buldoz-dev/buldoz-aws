@@ -1,7 +1,10 @@
 """Build the AWS registry bundle with the registry build tool (11, step 16).
 
-    uv run python -m buldoz_aws.registry.build           # writes src/buldoz_aws/bundle + the report
-    uv run python -m buldoz_aws.registry.build --check   # rebuilds in a temp dir, compares with the report
+    uv run python -m buldoz_aws.registry.build                  # writes src/buldoz_aws/bundle
+    uv run python -m buldoz_aws.registry.build --write-report   # … and the tracked report + tag index table
+    uv run python -m buldoz_aws.registry.build --check          # rebuilds in a temp dir, compares with the report
+    uv run python -m buldoz_aws.registry.build --verify dist/buldoz_aws-*.whl   # the wheel ships the recorded build
+    uv run python -m buldoz_aws.registry.build --help
 
 Layers, in order (11 § Layers):
 
@@ -24,17 +27,23 @@ The bundle (~1,700 types, tens of MB) is **not** checked in: it is built
 into ``src/buldoz_aws/bundle`` (gitignored, shipped in the wheel). The build
 is deterministic; ``registry/aws/generated-report.json`` (checked in) records
 its root, the counts and every skipped type with its reasons, and a test
-fails when a build gives anything else. The build also writes the tag index
-table (``src/buldoz_aws/tag_index.json``, checked in and shipped: the ARN
-namespaces of the tagged types, tagindex.py), checked the same way.
+fails when a build gives anything else. The tag index table
+(``src/buldoz_aws/tag_index.json``, checked in and shipped: the ARN
+namespaces of the tagged types, tagindex.py) is derived from the same build
+and checked the same way. Both tracked files are written only with
+``--write-report``; a plain build writes the bundle alone.
 """
 
 from __future__ import annotations
 
+import argparse
+import functools
 import json
+import re
 import shutil
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -42,14 +51,13 @@ from buldoz_registry.build import BuildResult, cfn_layer, load_layer
 from buldoz_registry.build import build as build_layers
 
 from .. import tagindex
+from . import REPO, REPORT, bundle_root, stale
 
 HERE = Path(__file__).resolve().parent
 BUNDLE = HERE.parent / "bundle"
-REPO = HERE.parents[4]  # packages/buldoz-aws/src/buldoz_aws/registry → repository root
 UPSTREAM = REPO / "registry" / "upstream" / "cloudformation"
 ARCHIVE = REPO / "registry" / "upstream" / "cloudformation-archive" / "CloudformationSchema.zip"
 CURATED = REPO / "registry" / "aws" / "curated"
-REPORT = REPO / "registry" / "aws" / "generated-report.json"
 VERSION = "2026.12.2"
 
 
@@ -60,7 +68,155 @@ def layers() -> list[Any]:
     generated.source = " + ".join(p.relative_to(REPO).as_posix() for p in (UPSTREAM, ARCHIVE))
     curated = load_layer("curated", CURATED)
     curated.source = CURATED.relative_to(REPO).as_posix()  # manifest: same bytes in every checkout
+    docs = upstream_schemas()
+    describe(generated, curated, docs)
+    note_unserved(generated, curated, docs)
     return [generated, curated]
+
+
+@functools.cache
+def upstream_schemas() -> dict[str, dict[str, Any]]:
+    """The CloudFormation schemas by registry type (pinned files first, then the archive)."""
+    return tagindex._schemas(UPSTREAM, ARCHIVE)  # noqa: SLF001
+
+
+# --------------------------------------------------------------------------- unserved properties
+#
+# A native type's curated schema is the subset its mapping serves; the CloudFormation
+# properties left out were listed in prose in the type's description, by hand (DX audit
+# A4). They are now computed: every writable top-level property of the upstream schema
+# that the type's schema lacks. The report records them per type (a reviewed diff when a
+# mapping serves one more), and the type's description ends with them in the program's
+# spelling, which the front-end shows when a name has no other explanation ("type
+# notes"). A field of their own in the entry (`unserved`) needs the entry schema (02/11).
+
+
+def unserved(schema: Mapping[str, Any], doc: Mapping[str, Any]) -> list[str]:
+    """The writable top-level properties of the CloudFormation schema ``doc`` that
+    ``schema`` (a registry entry's) does not have, sorted."""
+    read_only = {p.removeprefix("/properties/") for p in doc.get("readOnlyProperties") or []}
+    have = set(schema.get("properties") or {})
+    return sorted(p for p in doc.get("properties") or {} if p not in read_only and p not in have)
+
+
+def unserved_note(props: list[str]) -> str:
+    from buldoz_core.naming import property_name
+    from buldoz_registry.paths import snake_case
+
+    return "Not served by the native mapping: " + ", ".join(property_name(snake_case(p)) for p in props) + "."
+
+
+def note_unserved(generated: Any, curated: Any, docs: Mapping[str, Mapping[str, Any]]) -> None:
+    """End the description of each native type whose curated schema leaves properties
+    out with them (the layer whose description wins: curated when it sets one)."""
+    from ..types import DRIVERS
+
+    lower = {o.doc["type"]: o.doc for o in generated.overlays}
+    for overlay in curated.overlays:
+        doc = overlay.doc
+        if not isinstance(doc, Mapping) or doc.get("type") not in DRIVERS or not isinstance(doc.get("schema"), dict):
+            continue
+        props = unserved(doc["schema"], docs.get(doc["type"]) or {})
+        if not props:
+            continue
+        target = doc if "description" in doc else lower.get(doc["type"])
+        if target is None or not isinstance(target.get("description"), str):
+            continue
+        target["description"] = f"{target['description'].rstrip()} {unserved_note(props)}".lstrip()
+
+
+# --------------------------------------------------------------------------- descriptions
+#
+# The engine's CloudFormation importer keeps a type's description but drops the
+# properties' (DX audit A2). They are put back here, in both layers, before the merge:
+# the first sentence of each upstream description, on the schema node of the same
+# place. A curated overlay that replaces the schema gets them in its own schema (the
+# upstream text is the source; a description the overlay writes stays), and its type
+# keeps the generated schema's override base: the generated schema of a type whose
+# schema a curated overlay replaces is left as the importer made it. Type
+# descriptions are cut to their first sentence the same way, unless a curated
+# overlay sets the type's description (its override base is the full upstream text).
+
+_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+_TAG = re.compile(r"</?[a-zA-Z][^>]*>")  # a few schemas write HTML (<p>, <code>)
+# a sentence ends at ". " before a capital, a quote, a parenthesis, markup or a list bullet
+# ("+"); not after "e.g", "i.e", "etc", "vs" (fixed-width look-behinds: one per abbreviation)
+_END = re.compile(r"(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bvs)\.(?=\s+[A-Z(`*\[\"'+]|$)")
+_BULLET = re.compile(r"\s\+\s")  # a Markdown list flattened onto one line: its items are not the summary
+_MAX = 300  # characters: a hover line, not the manual
+
+
+def first_sentence(text: str) -> str:
+    """The first sentence of an upstream description, whitespace collapsed,
+    Markdown links and HTML tags reduced to their text, a flattened list cut
+    off, at most ``_MAX`` characters."""
+    text = _LINK.sub(r"\1", " ".join(_TAG.sub(" ", text).split()))
+    end = _END.search(text)
+    if end:
+        text = text[:end.end()]
+    bullet = _BULLET.search(text)
+    if bullet and bullet.start() > 0:
+        text = text[:bullet.start()].rstrip()
+    if len(text) > _MAX:
+        text = text[:_MAX].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return text
+
+
+def _resolve(node: Any, root: Mapping[str, Any]) -> Any:
+    for _ in range(8):
+        ref = node.get("$ref") if isinstance(node, Mapping) else None
+        if not (isinstance(ref, str) and ref.startswith("#/definitions/")):
+            break
+        node = (root.get("definitions") or {}).get(ref.rsplit("/", 1)[1])
+    return node
+
+
+def _describe_node(node: Any, upstream: Any, root: Mapping[str, Any]) -> None:
+    """Fill ``node``'s missing descriptions (its own, its members') from ``upstream``,
+    the upstream schema node of the same place; a ``$ref`` node's definition is
+    described where it is defined."""
+    if not isinstance(node, dict) or not isinstance(upstream, Mapping):
+        return
+    text = upstream.get("description")
+    if "description" not in node and isinstance(text, str) and first_sentence(text):
+        node["description"] = first_sentence(text)
+    if "$ref" in node:
+        return
+    upstream = _resolve(upstream, root)
+    if not isinstance(upstream, Mapping):
+        return
+    members = upstream.get("properties") or {}
+    for name, child in (node.get("properties") or {}).items():
+        _describe_node(child, members.get(name), root)
+    _describe_node(node.get("items"), upstream.get("items"), root)
+    values = upstream.get("additionalProperties")
+    if not isinstance(values, Mapping):
+        values = next(iter((upstream.get("patternProperties") or {}).values()), None)
+    _describe_node(node.get("additionalProperties"), values, root)
+
+
+def describe_schema(schema: dict[str, Any], doc: Mapping[str, Any]) -> None:
+    """Fill the descriptions of an entry schema from the CloudFormation schema ``doc``."""
+    for name, node in (schema.get("properties") or {}).items():
+        _describe_node(node, (doc.get("properties") or {}).get(name), doc)
+    for name, node in (schema.get("definitions") or {}).items():
+        _describe_node(node, (doc.get("definitions") or {}).get(name), doc)
+
+
+def describe(generated: Any, curated: Any, docs: Mapping[str, Mapping[str, Any]]) -> None:
+    """Descriptions in both layers (see above); ``docs``: upstream schemas by type."""
+    replaced = {o.doc["type"]: o.doc for o in curated.overlays if isinstance(o.doc, Mapping) and "type" in o.doc}
+    for overlay in generated.overlays:
+        doc, type_name = overlay.doc, overlay.doc["type"]
+        upstream = docs.get(type_name) or {}
+        lower = replaced.get(type_name) or {}
+        if "schema" not in lower:
+            describe_schema(doc["schema"], upstream)
+        if "description" not in lower and isinstance(doc.get("description"), str):
+            doc["description"] = first_sentence(doc["description"]) or doc["description"]
+    for type_name, doc in replaced.items():
+        if isinstance(doc.get("schema"), dict):
+            describe_schema(doc["schema"], docs.get(type_name) or {})
 
 
 def result(out: Path | None = None) -> BuildResult:
@@ -94,6 +250,9 @@ def report_of(built: BuildResult, bundle_dir: Path | None = None) -> dict[str, A
             "skipped_by_reason": dict(sorted(reasons.items())),
         },
         "skipped": built.skipped,
+        # DX audit A4: what each native type's schema leaves out of CloudFormation's
+        "unserved": {t: props for t in sorted(set(DRIVERS) & set(built.entries))
+                     if (props := unserved(built.entries[t]["schema"], upstream_schemas().get(t) or {}))},
     }
     if bundle_dir is not None:
         files = [p for p in bundle_dir.rglob("*") if p.is_file()]
@@ -141,31 +300,75 @@ def ensure(out: Path = BUNDLE, report: Path | None = None) -> Path:
         root = build(built, report=report, table=None)
         if root != expected_root():
             raise RuntimeError(f"the registry build gives {root}, the report records {expected_root()}: run "
-                               "`uv run python -m buldoz_aws.registry.build` and review the report diff")
+                               "`uv run python -m buldoz_aws.registry.build --write-report` and review the "
+                               "report diff")
         if out.exists():
             shutil.rmtree(out)
         built.rename(out)
     return out
 
 
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m buldoz_aws.registry.build",
+        description="Build the AWS registry bundle from registry/ (CloudFormation schemas + curated overlays).",
+        epilog=f"The report ({REPORT.relative_to(REPO)}) and the tag index table "
+               f"({tagindex.TABLE.relative_to(REPO)}) are tracked: they change only with --write-report, "
+               "whose diff is reviewed.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true",
+                      help="rebuild in a temporary directory and compare with the recorded report and tag index "
+                           "table (exit 1 when they differ); writes nothing")
+    mode.add_argument("--write-report", action="store_true",
+                      help="also write the report and the tag index table")
+    mode.add_argument("--verify", type=Path, metavar="PATH",
+                      help="check that a bundle directory or a wheel holds the build the report records "
+                           "(exit 1 when not: a stale bundle must not ship); builds nothing")
+    parser.add_argument("--out", type=Path, default=BUNDLE, metavar="DIR",
+                        help="bundle directory, replaced (default: src/buldoz_aws/bundle)")
+    return parser
+
+
+def check() -> int:
+    """0 when a clean build gives the recorded report and tag index table, else 1 (stderr says which)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        built = result(Path(tmp) / "bundle")
+        got = report_of(built, Path(tmp) / "bundle")
+        table = tag_table_of(built)
+    want = json.loads(REPORT.read_text("utf-8"))
+    if got != want:
+        print(f"registry build differs from {REPORT.relative_to(REPO)}: root {got['root']} "
+              f"(recorded {want.get('root')})", file=sys.stderr)
+        return 1
+    if table != json.loads(tagindex.TABLE.read_text("utf-8")):
+        print(f"tag index table differs from {tagindex.TABLE.relative_to(REPO)}", file=sys.stderr)
+        return 1
+    print(got["root"])
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args[:1] == ["--check"]:
-        with tempfile.TemporaryDirectory() as tmp:
-            built = result(Path(tmp) / "bundle")
-            got = report_of(built, Path(tmp) / "bundle")
-            table = tag_table_of(built)
-        want = json.loads(REPORT.read_text("utf-8"))
-        if got != want:
-            print(f"registry build differs from {REPORT.relative_to(REPO)}: root {got['root']} "
-                  f"(recorded {want.get('root')})", file=sys.stderr)
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if (args.check or args.verify) and args.out != BUNDLE:
+        parser.error("--check and --verify write no bundle: no --out")
+    if args.check:
+        return check()
+    if args.verify:
+        why = stale(args.verify)
+        if why:
+            print(why, file=sys.stderr)
             return 1
-        if table != json.loads(tagindex.TABLE.read_text("utf-8")):
-            print(f"tag index table differs from {tagindex.TABLE.relative_to(REPO)}", file=sys.stderr)
-            return 1
-        print(got["root"])
+        print(bundle_root(args.verify))
         return 0
-    print(build(Path(args[0]) if args else BUNDLE))
+    if args.write_report:
+        print(build(args.out))
+        return 0
+    root = build(args.out, report=None, table=None)
+    print(root)
+    if root != expected_root():
+        print(f"the root differs from the one {REPORT.relative_to(REPO)} records ({expected_root()}): run with "
+              "--write-report and review the diff", file=sys.stderr)
     return 0
 
 

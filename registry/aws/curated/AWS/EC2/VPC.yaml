@@ -81,7 +81,6 @@ timeouts:
   create: PT5M
   update: PT5M
   delete: PT10M
-description: null
 write_only: null
 properties:
   /CidrBlock:
@@ -114,9 +113,6 @@ overrides:
   api_calls:
     base: sha256:6eeec3374812bae8c1c92ff11ab9f0c98cc0d2b54bd993899f324a80c0c0da55
     reason: the calls the native driver makes
-  description:
-    base: sha256:1e00bfc2bfcbd42f2f3b2c49f4da4d82675862fcf9f3ff79df189a8604813147
-    reason: not used by the native AWS driver
   write_only:
     base: sha256:ee3007239403d7857747d29db6bc6ac58502c44d270efa7c8b8ae5e50a8bbd24
     reason: not used by the native AWS driver

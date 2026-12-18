@@ -54,13 +54,17 @@ podman run -d --name buldoz-floci -p 127.0.0.1:19566:4566 docker.io/floci/floci:
 uv sync
 BULDOZ_TEST_FLOCI_ENDPOINT=http://127.0.0.1:19566 uv run pytest -n 4 --dist loadgroup -m "not timing" && uv run pytest -m timing   # as CI; or serial: plain `uv run pytest`
 uvx ruff check .
-uv run python -m buldoz_aws.registry.build           # rebuild the bundle + report after registry changes
-uv run python -m buldoz_aws.registry.build --check   # does a clean build give the recorded report?
+uv run python -m buldoz_aws.registry.build                  # rebuild the bundle
+uv run python -m buldoz_aws.registry.build --write-report   # … and the tracked report + tag table, after registry changes
+uv run python -m buldoz_aws.registry.build --check          # does a clean build give the recorded report?
 ```
 
 The registry bundle (`src/buldoz_aws/bundle`, ~30 MB) is built, not checked
 in: the test session builds it when it is missing or stale (`conftest.py`),
-and a wheel build needs it built first. A change to the registry sources, the
+and a wheel build needs it built first. A stale bundle cannot run or ship: the
+provider refuses to start from a checkout whose bundle is not the build the
+report records (rebuild it), and CI checks that the wheel carries that build
+(`--verify`). A change to the registry sources, the
 importer or the build tool that moves the bundle's root fails the tests until
 `registry/aws/generated-report.json` is regenerated and its diff reviewed.
 

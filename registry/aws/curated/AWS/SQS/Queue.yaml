@@ -113,6 +113,7 @@ api_calls:
   - sqs:ListQueueTags
   - sqs:GetQueueAttributes
   - sqs:GetQueueUrl  # by_natural_key (buldoz_aws mapping `lookup`): ListQueues lags CreateQueue
+  - tag:GetResources  # by_owner from the tag index where trusted (buldoz_aws mapping `list.owned`)
   read:
   - sqs:GetQueueAttributes
   - sqs:ListQueueTags
@@ -130,9 +131,9 @@ timeouts:
   create: PT2M
   update: PT2M
   delete: PT2M
-description: null
 properties:
   /QueueName:
+    classic_aliases: [name, name_prefix]
     autoname:
       charset: '[A-Za-z0-9_-]'
       case: any
@@ -151,18 +152,22 @@ properties:
     normalize:
     - number_string@1
   /MaximumMessageSize:
+    classic_aliases: [max_message_size]
     default: 262144
     normalize:
     - number_string@1
   /MessageRetentionPeriod:
+    classic_aliases: [message_retention_seconds]
     default: 345600
     normalize:
     - number_string@1
   /ReceiveMessageWaitTimeSeconds:
+    classic_aliases: [receive_wait_time_seconds]
     default: 0
     normalize:
     - number_string@1
   /VisibilityTimeout:
+    classic_aliases: [visibility_timeout_seconds]
     default: 30
     normalize:
     - number_string@1
@@ -183,6 +188,8 @@ properties:
     - set@1
     set_key:
     - Key
+  /QueueUrl:
+    classic_aliases: [url]
 overrides:
   schema:
     base: sha256:0e71c62a905cf49bbe1ad89171de41f3ed539adfdf6cc6734853de61714f2802
@@ -205,6 +212,3 @@ overrides:
   api_calls:
     base: sha256:3d8c44ae3f4b29c0d5af3f959bb473032ae7cc8e3abd148d1dd2689f28b1ccca
     reason: the calls the native driver makes
-  description:
-    base: sha256:4fa3dee3b2c68f1f9dcf63e7e44b43bba1d437a498493c661c3b6c174e28649e
-    reason: not used by the native AWS driver

@@ -1,6 +1,6 @@
 # Curated overlay for aws:AWS::IAM::ManagedPolicy on the generated CloudFormation layer (11 § Overlay files).
 type: aws:AWS::IAM::ManagedPolicy
-description: 'M4 infrastructure slice: attachments to roles only (Roles); Users and Groups are not served (docs/plan/m4-infra-types.md).'
+description: 'M4 infrastructure slice: attachments to roles only (Roles) (docs/plan/m4-infra-types.md).'
 schema:
   type: object
   additionalProperties: false
@@ -118,12 +118,14 @@ timeouts:
   delete: PT2M
 properties:
   /ManagedPolicyName:
+    classic_aliases: [name, name_prefix]
     autoname:
       charset: '[A-Za-z0-9+=,.@_-]'
       case: any
       max_len: 128
       suffix_len: 7
   /PolicyDocument:
+    classic_aliases: [policy]
     normalize:
     - iam_policy@1
   /Roles:
@@ -141,6 +143,8 @@ properties:
     - Key
   /PolicyId:
     provider_computed: true
+  /PolicyArn:
+    classic_aliases: [arn]
 overrides:
   description:
     base: sha256:a8cc10eeaa8a1a58ba408a526c65961ae4cedd90ce7df9ffb9dfac09f8c515bc

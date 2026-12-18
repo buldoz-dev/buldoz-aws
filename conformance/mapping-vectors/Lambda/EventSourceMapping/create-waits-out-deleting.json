@@ -1,0 +1,177 @@
+{
+  "format": 1,
+  "description": "A mapping of the same source still Deleting (DeleteEventSourceMapping is asynchronous) would make the create fail ResourceConflictException: waited until none is Deleting (delay 2), then created",
+  "covers": [
+    "wait",
+    "create.calls"
+  ],
+  "mapping": {
+    "path": "AWS/Lambda/EventSourceMapping.yaml",
+    "type": "aws:AWS::Lambda::EventSourceMapping",
+    "sha256": "af6b769257f7143aba9377bc6cb6aec8a52d54a0f5c4d5c7ec1fef08e247074a"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Enabled": true
+    },
+    "create_only": [
+      "EventSourceArn",
+      "StartingPosition"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "FunctionName": "jobs",
+      "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+      "BatchSize": 10,
+      "Enabled": true
+    },
+    "tags": {
+      "team": "platform",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "ListEventSourceMappings",
+      "params": {
+        "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs"
+      },
+      "response": {
+        "output": {
+          "EventSourceMappings": [
+            {
+              "UUID": "99999999-2222-3333-4444-555555555555",
+              "BatchSize": 10,
+              "MaximumBatchingWindowInSeconds": 0,
+              "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+              "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+              "LastModified": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              },
+              "State": "Deleting",
+              "StateTransitionReason": "USER_INITIATED",
+              "FunctionResponseTypes": [],
+              "EventSourceMappingArn": "arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "ListEventSourceMappings",
+      "params": {
+        "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs"
+      },
+      "response": {
+        "output": {
+          "EventSourceMappings": [
+            {
+              "UUID": "99999999-2222-3333-4444-555555555555",
+              "BatchSize": 10,
+              "MaximumBatchingWindowInSeconds": 0,
+              "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+              "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+              "LastModified": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              },
+              "State": "Deleting",
+              "StateTransitionReason": "USER_INITIATED",
+              "FunctionResponseTypes": [],
+              "EventSourceMappingArn": "arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "ListEventSourceMappings",
+      "params": {
+        "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs"
+      },
+      "response": {
+        "output": {
+          "EventSourceMappings": []
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "CreateEventSourceMapping",
+      "params": {
+        "FunctionName": "jobs",
+        "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+        "BatchSize": 10,
+        "Enabled": true,
+        "Tags": {
+          "team": "platform",
+          "buldoz:managed-by": "store",
+          "buldoz:stack": "app",
+          "buldoz:address": "jobs"
+        }
+      },
+      "response": {
+        "output": {
+          "UUID": "11111111-2222-3333-4444-555555555555",
+          "BatchSize": 10,
+          "MaximumBatchingWindowInSeconds": 0,
+          "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "LastModified": {
+            "$timestamp": "2026-01-02T03:04:05Z"
+          },
+          "State": "Creating",
+          "StateTransitionReason": "USER_INITIATED",
+          "FunctionResponseTypes": [],
+          "EventSourceMappingArn": "arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555"
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "output": {
+          "UUID": "11111111-2222-3333-4444-555555555555",
+          "BatchSize": 10,
+          "MaximumBatchingWindowInSeconds": 0,
+          "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "LastModified": {
+            "$timestamp": "2026-01-02T03:04:05Z"
+          },
+          "State": "Enabled",
+          "StateTransitionReason": "USER_INITIATED",
+          "FunctionResponseTypes": [],
+          "EventSourceMappingArn": "arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "Id": "11111111-2222-3333-4444-555555555555"
+    },
+    "sleeps": [
+      2.0
+    ]
+  }
+}

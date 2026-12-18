@@ -32,7 +32,7 @@
             "properties": {"props": {"$ref": "#/$defs/props"}, "unless": {"$ref": "#/$defs/expr"}}
           }
         },
-        "call": {"$ref": "#/$defs/call"},
+        "call": {"$ref": "#/$defs/calls", "description": "one call, or a list run in order (`out`: the last one's result)"},
         "identifier": {"$ref": "#/$defs/identifier"},
         "returns_existing": {
           "type": "object", "additionalProperties": false,
@@ -95,7 +95,19 @@
         "as": {"type": "string", "description": "items stand for the read call bound under this name"},
         "identifier": {"$ref": "#/$defs/identifier"},
         "created_at": {"$ref": "#/$defs/expr"},
-        "unreadable": {"type": "array", "items": {"type": "string"}, "description": "read calls (by `as`) that yield the tag property: a listed object whose read is Forbidden (a key or resource policy) is read through these alone and skipped unless it carries ownership markers"}
+        "unreadable": {"type": "array", "items": {"type": "string"}, "description": "read calls (by `as`) that yield the tag property: a listed object whose read is Forbidden (a key or resource policy) is read through these alone and skipped unless it carries ownership markers"},
+        "tag_reads": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "by_owner with the client tag filter: read calls (by `as`) that yield the tag property, made first for every listed object; the full read only for the objects carrying the owner's tags"},
+        "owned": {
+          "type": "object",
+          "required": ["resource_type", "identifier"],
+          "additionalProperties": false,
+          "description": "by_owner through the Resource Groups Tagging API (GetResources on the owner's tags) when the provider trusts its index for the type (tagindex.py): per tagged ARN (`arn`), the call(s) give `out` and `identifier` the object to read; NotFound skips the ARN (the index lags deletes)",
+          "properties": {
+            "resource_type": {"type": "string", "pattern": "^[a-z0-9-]+(:[A-Za-z0-9-]+)?$", "description": "GetResources ResourceTypeFilters entry (service[:resourceType])"},
+            "call": {"$ref": "#/$defs/calls"},
+            "identifier": {"$ref": "#/$defs/identifier"}
+          }
+        }
       },
       "oneOf": [{"required": ["as"]}, {"required": ["identifier"]}]
     },
@@ -190,7 +202,8 @@
         "cleared": {"description": "wire value sent for a property set back to 'no value' (scalar = every covered property)"},
         "per_property": {"type": "boolean", "description": "one call per changed property (`name`, `value`)"},
         "add": {"$ref": "#/$defs/calls"},
-        "remove": {"$ref": "#/$defs/calls"}
+        "remove": {"$ref": "#/$defs/calls"},
+        "key": {"$ref": "#/$defs/expr", "description": "collection diff by this key of each item (`item`): `remove` per key gone, `add` per key new or whose item changed (an upsert: IAM PutRolePolicy); without it items compare whole"}
       },
       "oneOf": [
         {"required": ["call"], "not": {"anyOf": [{"required": ["add"]}, {"required": ["remove"]}]}},

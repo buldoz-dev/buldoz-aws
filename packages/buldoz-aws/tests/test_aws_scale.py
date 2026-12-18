@@ -197,3 +197,31 @@ def test_provider_starts_without_reading_every_entry():
     assert registry.types._specs == {}  # noqa: SLF001
     registry.get("aws:AWS::SNS::Topic")
     assert list(registry.types._specs) == ["aws:AWS::SNS::Topic"]  # noqa: SLF001
+
+
+def test_provider_start_defers_botocore_and_the_mappings():
+    """DX audit A6: importing the provider module no longer imports botocore
+    (~0.1-0.3 s) nor parses the native mappings; ``warm_up`` (a background thread
+    from ``main``, while the engine connects) or the first call that needs them
+    does. The mappings parse with libyaml when present, to the same documents."""
+    code = textwrap.dedent("""
+        import sys
+        import buldoz_aws.provider
+        from buldoz_aws import types
+        from buldoz_aws.provider import BUNDLE, AwsCloud
+        from buldoz_provider.registry import Registry
+        cloud = AwsCloud(Registry(BUNDLE))
+        print("botocore.session" in sys.modules, "botocore.config" in sys.modules, bool(types._loaded))
+        cloud.warm_up()
+        print("botocore.session" in sys.modules, bool(types._loaded), cloud.session() is cloud.session())
+    """)
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
+    assert out == ["False", "False", "False", "True", "True", "True"]
+
+    import yaml
+
+    from buldoz_aws import native
+
+    for path in sorted(native.MAPPINGS.rglob("*.yaml")):
+        text = path.read_text("utf-8")
+        assert yaml.load(text, Loader=native.LOADER) == yaml.safe_load(text), path

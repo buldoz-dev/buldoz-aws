@@ -326,13 +326,16 @@ class Clock:
 
 @contextmanager
 def _fake_time(clock: Clock) -> Iterator[None]:
+    """The fake clock, and the reads of listed objects one at a time: a listing may
+    read its objects concurrently (§ 10.8), the vector gives the calls in item order."""
     fake = SimpleNamespace(monotonic=clock.monotonic, sleep=clock.sleep)
-    saved = driver_module.time, cloud_module.time
+    saved = driver_module.time, cloud_module.time, driver_module.READ_CONCURRENCY
     driver_module.time = cloud_module.time = fake
+    driver_module.READ_CONCURRENCY = 1
     try:
         yield
     finally:
-        driver_module.time, cloud_module.time = saved
+        driver_module.time, cloud_module.time, driver_module.READ_CONCURRENCY = saved
 
 
 # --------------------------------------------------------------------------- operations

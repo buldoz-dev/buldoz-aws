@@ -1,10 +1,13 @@
 {
   "format": 1,
-  "description": "DeleteRole",
+  "description": "IAM refuses to delete a role with policies: each attachment detached, each inline policy deleted, then DeleteRole",
+  "covers": [
+    "call.for_each"
+  ],
   "mapping": {
     "path": "AWS/IAM/Role.yaml",
     "type": "aws:AWS::IAM::Role",
-    "sha256": "3fb98944f8db594f8e25a8d2bad0de9d5d300062d14958bbc9189663e862ce4a"
+    "sha256": "b96afa0fbf38bb8f75c0ed17702c0ab4c37c2f825cef74f72ffe5a1d34f86135"
   },
   "registry": {
     "tag_property": "Tags",
@@ -32,6 +35,61 @@
     }
   },
   "calls": [
+    {
+      "service": "iam",
+      "op": "ListAttachedRolePolicies",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "AttachedPolicies": [
+            {
+              "PolicyName": "jobs-read",
+              "PolicyArn": "arn:aws:iam::123456789012:policy/jobs-read"
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DetachRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyArn": "arn:aws:iam::123456789012:policy/jobs-read"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListRolePolicies",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "PolicyNames": [
+            "inline"
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyName": "inline"
+      },
+      "response": {
+        "output": {}
+      }
+    },
     {
       "service": "iam",
       "op": "DeleteRole",

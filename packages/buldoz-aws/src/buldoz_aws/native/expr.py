@@ -104,6 +104,11 @@ class _Functions(functions.Functions):
         return _json_or_none(value)
 
     @functions.signature({"types": []})
+    def _func_iam_json(self, value):
+        """An IAM policy document as IAM answers it (URL-encoded JSON text) → the object."""
+        return _iam_doc_from(value)
+
+    @functions.signature({"types": []})
     def _func_epoch(self, value):
         """datetime, number or numeric string → seconds since the epoch."""
         return _epoch(value)

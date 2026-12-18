@@ -564,6 +564,25 @@
       "result": null
     },
     {
+      "description": "iam_json of URL-encoded JSON text",
+      "value": "$iam_json('%7B%22Version%22%3A%20%222012-10-17%22%7D')",
+      "result": {
+        "Version": "2012-10-17"
+      }
+    },
+    {
+      "description": "iam_json of an object (decoded by the SDK) passes",
+      "value": "$iam_json(`{\"Version\": \"2012-10-17\"}`)",
+      "result": {
+        "Version": "2012-10-17"
+      }
+    },
+    {
+      "description": "iam_json of null is null",
+      "value": "$iam_json(props.missing)",
+      "result": null
+    },
+    {
       "description": "built-in to_string of a string is itself",
       "value": "$to_string('x')",
       "result": "x"

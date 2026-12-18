@@ -176,3 +176,213 @@ def test_secret_sink_tags_are_written_in_a_form_ssm_takes(monkeypatch):
                           {"ResourceType": "Parameter", "ResourceId": "/app/key"})
         meta = cloud.cloud("secret_meta", uri="ssm:/app/key")
     assert meta["tags"] == tags
+
+
+def test_build_cli_writes_the_tracked_files_only_when_asked(monkeypatch, tmp_path, capsys):
+    """DX audit A7: ``--help`` printed nothing and built into ``./--help``, and every
+    build rewrote the tracked report and tag index table. ``--help`` prints the
+    usage; a build writes the bundle alone unless ``--write-report``."""
+    import pytest
+
+    from buldoz_aws import tagindex
+    from buldoz_aws.registry import build as aws_build
+
+    calls = []
+
+    def fake_build(out, report=aws_build.REPORT, table=tagindex.TABLE):
+        calls.append((out, report, table))
+        return aws_build.expected_root()
+
+    monkeypatch.setattr(aws_build, "build", fake_build)
+    with pytest.raises(SystemExit) as raised:
+        aws_build.main(["--help"])
+    assert raised.value.code == 0 and "usage: python -m buldoz_aws.registry.build" in capsys.readouterr().out
+    assert calls == []
+    assert aws_build.main(["--out", str(tmp_path)]) == 0
+    assert calls == [(tmp_path, None, None)]
+    assert aws_build.main(["--out", str(tmp_path), "--write-report"]) == 0
+    assert calls[-1] == (tmp_path, aws_build.REPORT, tagindex.TABLE)
+    for wrong in (["--check", "--write-report"], ["--check", "--out", str(tmp_path)], ["somewhere"]):
+        with pytest.raises(SystemExit) as raised:
+            aws_build.main(wrong)
+        assert raised.value.code == 2
+    assert len(calls) == 2
+
+
+def _bundle_with_root(directory, root: str):
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "manifest.json").write_text(json.dumps({"root": root}))
+    return directory
+
+
+def test_a_stale_bundle_is_refused(monkeypatch, tmp_path, capsys):
+    """DX audit A3: a checkout's bundle built before a registry change (the Lambda
+    Function autoname missing) served programs until they failed at apply. The
+    provider refuses to start on a bundle whose root is not the one the report
+    records, and ``build --verify`` refuses a wheel shipping one."""
+    import zipfile
+
+    from buldoz_aws import provider
+    from buldoz_aws.registry import WHEEL_MANIFEST, bundle_root, recorded_root, stale
+    from buldoz_aws.registry import build as aws_build
+
+    want = recorded_root()
+    assert want == aws_build.expected_root()
+    assert stale(BUNDLE) is None  # the session's bundle (conftest.py)
+    old = _bundle_with_root(tmp_path / "old", "sha256:" + "0" * 64)
+    assert "is stale" in stale(old) and want in stale(old)
+    assert "no registry bundle" in stale(tmp_path / "missing")
+    assert stale(old, report=tmp_path / "no-report.json") is None  # an installed wheel: nothing to compare with
+
+    monkeypatch.delenv(provider.REGISTRY_ENV, raising=False)
+    monkeypatch.setattr(provider, "BUNDLE", old)
+    assert provider.main() == 1
+    assert "buldoz-aws: the registry bundle in" in capsys.readouterr().err
+
+    for name, root, code in (("good", want, 0), ("stale", "sha256:" + "1" * 64, 1)):
+        wheel = tmp_path / f"buldoz_aws-{name}-py3-none-any.whl"
+        with zipfile.ZipFile(wheel, "w") as archive:
+            archive.writestr(WHEEL_MANIFEST, json.dumps({"root": root}))
+        assert bundle_root(wheel) == root
+        assert aws_build.main(["--verify", str(wheel)]) == code
+    assert aws_build.main(["--verify", str(_bundle_with_root(tmp_path / "fresh", want))]) == 0
+    assert "is stale" in capsys.readouterr().err
+
+
+def test_classic_aliases_of_the_native_types(tmp_path):
+    """DX audit A1: the Pulumi-classic / Terraform names of the native types'
+    properties (``visibility_timeout_seconds``, ``assume_role_policy``, ``name``…)
+    are registry data (``classic_aliases``, 11 § Per-property metadata), so the
+    front-end's "did you mean" names the property exactly. Each alias is a
+    snake_case top-level name that no property of the type has, and names one
+    property only."""
+    import re
+
+    from buldoz.testing import synth
+
+    bundle = Bundle.open(BUNDLE)
+    count = 0
+    for type_name in DRIVERS:
+        entry = bundle.entry(type_name)
+        top = {name for pointer, name in entry["names"].items() if pointer.count("/") == 1}
+        seen: dict[str, str] = {}
+        for pointer, meta in (entry.get("properties") or {}).items():
+            for alias in meta.get("classic_aliases", []):
+                assert pointer.count("/") == 1 and pointer[1:] in entry["schema"]["properties"], (type_name, pointer)
+                assert re.fullmatch(r"[a-z][a-z0-9_]*", alias), (type_name, alias)
+                assert alias not in top, (type_name, alias, "is the name of a property")
+                assert alias not in seen, (type_name, alias, seen.get(alias), pointer)
+                seen[alias] = pointer
+                count += 1
+    assert count >= 40
+
+    def aliases(type_name: str, prop: str) -> list[str]:
+        return bundle.entry(type_name)["properties"][f"/{prop}"]["classic_aliases"]
+
+    assert "visibility_timeout_seconds" in aliases("aws:AWS::SQS::Queue", "VisibilityTimeout")
+    assert "message_retention_seconds" in aliases("aws:AWS::SQS::Queue", "MessageRetentionPeriod")
+    assert "url" in aliases("aws:AWS::SQS::Queue", "QueueUrl")
+    assert "assume_role_policy" in aliases("aws:AWS::IAM::Role", "AssumeRolePolicyDocument")
+    assert "description" in aliases("aws:AWS::EC2::SecurityGroup", "GroupDescription")
+    assert "function" in aliases("aws:AWS::Lambda::Permission", "FunctionName")
+    for type_name, prop in (("aws:AWS::SQS::Queue", "QueueName"), ("aws:AWS::IAM::Role", "RoleName"),
+                            ("aws:AWS::Lambda::Function", "FunctionName"), ("aws:AWS::EC2::SecurityGroup", "GroupName")):
+        assert "name" in aliases(type_name, prop)
+    # the KMS KeySpec block keeps the generated default under its alias
+    assert bundle.entry("aws:AWS::KMS::Key")["properties"]["/KeySpec"]["default"] == "SYMMETRIC_DEFAULT"
+
+    program = tmp_path / "main.py"
+    program.write_text("from buldoz.providers import aws\n"
+                       "aws.sqs.Queue('q', visibility_timeout_seconds=60, message_retention_seconds=3600)\n")
+    import pytest
+
+    from buldoz import BuldozError
+
+    with pytest.raises(BuldozError) as raised:
+        synth(program, config={"aws:region": "eu-west-1", "aws:account": "123456789012"}, registries={"aws": BUNDLE})
+    text = str(raised.value)
+    assert "'visibility_timeout_seconds'; did you mean 'visibility_timeout'? (Pulumi-classic name)" in text
+    assert "'message_retention_seconds'; did you mean 'message_retention_period'? (Pulumi-classic name)" in text
+
+
+def test_first_sentence_of_an_upstream_description():
+    from buldoz_aws.registry.build import _MAX, first_sentence
+
+    assert first_sentence("The time in seconds.\n More text. Even more.") == "The time in seconds."
+    assert first_sentence("Use e.g. a name. Then more.") == "Use e.g. a name."
+    assert first_sentence("See [the guide](https://docs.aws/x) first. Next.") == "See the guide first."
+    assert first_sentence("<p>Details about the content.</p> More.") == "Details about the content."
+    assert first_sentence("The strategy. + *OPTIMISTIC*: reject. + *AUTOMERGE*: merge.") == "The strategy."
+    assert first_sentence("The method, by country: + ``none``: no restriction") == "The method, by country:"
+    assert first_sentence("version 1.2 of the API") == "version 1.2 of the API"
+    long = first_sentence("word " * 200)
+    assert len(long) <= _MAX + 1 and long.endswith("…")
+    assert first_sentence("<p></p>") == ""
+
+
+def test_descriptions_ship_in_the_bundle():
+    """DX audit A2: the CloudFormation importer kept a type's description but
+    dropped its properties', so stubs had no docstrings and editors no hover.
+    The build puts back the first sentence of each upstream description, on
+    generated and curated schemas alike, at every depth (definitions too); a
+    description a curated schema writes, and a curated type description, stay."""
+    bundle = Bundle.open(BUNDLE)
+    queue = bundle.entry("aws:AWS::SQS::Queue")
+    props = queue["schema"]["properties"]
+    assert props["VisibilityTimeout"]["description"].startswith("The length of time during which a message")
+    assert props["RedrivePolicy"]["description"].endswith(".")
+    assert queue["description"].startswith(  # then what it leaves out (test_unserved_properties_are_data)
+        "The ``AWS::SQS::Queue`` resource creates an SQS standard or FIFO queue. Not served")
+
+    function = bundle.entry("aws:AWS::Lambda::Function")
+    schema = function["schema"]
+    assert schema["properties"]["Environment"]["description"] == (
+        "Environment variables that are accessible from function code during execution.")
+    variables = schema["definitions"]["Environment"]["properties"]["Variables"]
+    assert variables["description"] == "Environment variable key-value pairs."
+    # curated text stays: a curated-only attribute and the type's notes
+    assert schema["properties"]["CodeSha256"]["description"].startswith("base64 SHA-256 of the deployed package")
+    assert function["description"].startswith("Native mapping (docs/plan/m2-lambda.md)")
+
+    # a type of the archive (generated layer only): first sentences, type and properties
+    instance = bundle.entry("aws:AWS::EC2::Instance")
+    assert instance["description"] == "Resource Type definition for AWS::EC2::Instance"
+    assert instance["schema"]["properties"]["InstanceType"]["description"] == "The instance type."
+    assert all(node.get("description") for node in instance["schema"]["properties"].values())
+
+
+def test_unserved_properties_are_data(tmp_path):
+    """DX audit A4: what a native type's schema leaves out of CloudFormation's was
+    prose written by hand in its description. It is computed by the build (every
+    writable top-level upstream property the schema lacks), recorded in the report
+    per type, and ends the type's description in the program's spelling: the
+    front-end shows it when no spelling explains a name."""
+    import pytest
+
+    from buldoz import BuldozError
+    from buldoz.testing import synth
+    from buldoz_aws.registry import REPORT
+    from buldoz_aws.registry.build import unserved, upstream_schemas
+
+    bundle = Bundle.open(BUNDLE)
+    recorded = json.loads(REPORT.read_text())["unserved"]
+    for type_name in DRIVERS:
+        entry = bundle.entry(type_name)
+        props = unserved(entry["schema"], upstream_schemas()[type_name])
+        assert recorded.get(type_name, []) == props, type_name
+        if props:
+            assert entry["description"].endswith("."), type_name
+            assert "Not served by the native mapping: " in entry["description"], type_name
+    # served since the audit: Lambda VpcConfig, IAM Role ManagedPolicyArns and Policies
+    assert "VpcConfig" not in recorded["aws:AWS::Lambda::Function"]
+    assert "aws:AWS::IAM::Role" not in recorded
+    assert "Layers" in recorded["aws:AWS::Lambda::Function"]
+    assert "SecretString" in recorded["aws:AWS::SecretsManager::Secret"]  # by design (out of band)
+
+    program = tmp_path / "main.py"
+    program.write_text("from buldoz.providers import aws\n"
+                       "aws.sqs.Queue('q', sqs_managed_sse_enabled=True)\n")
+    with pytest.raises(BuldozError) as raised:
+        synth(program, config={"aws:region": "eu-west-1", "aws:account": "123456789012"}, registries={"aws": BUNDLE})
+    assert "Not served by the native mapping: " in str(raised.value)
+    assert "sqs_managed_sse_enabled" in str(raised.value).split("type notes:", 1)[1]

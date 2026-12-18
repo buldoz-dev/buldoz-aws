@@ -204,8 +204,10 @@ properties:
       - Invalid
       for: PT1M
   /TimeoutInMinutes:
+    classic_aliases: [build_timeout]
     default: 60
   /QueuedTimeoutInMinutes:
+    classic_aliases: [queued_timeout]
     default: 480
   # BatchGetProjects answers privilegedMode false for a project created without it (real
   # AWS, run of 12-18 (b)); the mapping reads false back as unset: a nested default

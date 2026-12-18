@@ -17,6 +17,7 @@ from botocore.stub import Stubber
 
 from buldoz_aws.cloud import _Guarded
 from buldoz_aws.native import MAPPINGS, MappingError, check, load_all, schema
+from buldoz_aws.native import driver as native_driver
 from buldoz_aws.native.driver import MappedDriver
 from buldoz_aws.native.hooks import HOOKS
 from buldoz_aws.provider import BUNDLE
@@ -58,7 +59,10 @@ class Clients:
 
 
 @pytest.fixture
-def aws():
+def aws(monkeypatch):
+    # the Stubber answers in order: listed objects are read one at a time here
+    # (test_listing_reads_concurrently covers READ_CONCURRENCY)
+    monkeypatch.setattr(native_driver, "READ_CONCURRENCY", 1)
     clients = Clients()
     yield clients
     clients.done()
@@ -1344,6 +1348,8 @@ def test_event_source_mapping_waits_while_moving_and_delete_waits_until_gone(aws
     ctx, driver = ctx_for(aws, "aws:AWS::Lambda::EventSourceMapping")
     lam = aws.stub("lambda")
     queue = "arn:aws:sqs:eu-west-3:123456789012:jobs"
+    for _ in range(2):  # no mapping of the source Deleting: the list, its first poll
+        lam.add_response("list_event_source_mappings", {"EventSourceMappings": []}, {"EventSourceArn": queue})
     lam.add_response("create_event_source_mapping", {"UUID": ESM, "State": "Creating"}, {
         "FunctionName": FN, "EventSourceArn": queue, "BatchSize": 5, "Tags": {"t": "1"}})
     lam.add_response("get_event_source_mapping", {"UUID": ESM, "State": "Creating"}, {"UUID": ESM})
@@ -1390,17 +1396,18 @@ def test_event_source_mapping_reads_enabled_only_from_states_that_say_it(aws, st
 def test_bad_waits_are_refused():
     good = yaml.safe_load((MAPPINGS / "AWS/Lambda/Function.yaml").read_text())
     wait = good["create"]["call"]["wait"]
-    with pytest.raises(MappingError, match="until"):
+    # (create.call takes one call or a list: a bad one is "not valid under any of the given schemas")
+    with pytest.raises(MappingError, match="until|not valid under any"):
         check({**good, "create": {**good["create"], "call": {**good["create"]["call"], "wait": {"call": wait["call"]}}}})
     with pytest.raises(MappingError, match="bad expression"):
         check({**good, "create": {**good["create"], "call": {**good["create"]["call"],
                                                              "wait": {**wait, "until": "$poll.["}}}})
     # a wait follows one API call: on a for_each or a hook the driver would never run it
     looped = {**good["create"]["call"], "for_each": {"op": "ListFunctions", "items": "Functions"}}
-    with pytest.raises(MappingError, match="should not be valid under"):
+    with pytest.raises(MappingError, match="should not be valid under|not valid under any"):
         check({**good, "create": {**good["create"], "call": looped}})
     hooked = {"hook": next(iter(HOOKS)), "wait": wait}
-    with pytest.raises(MappingError, match="should not be valid under"):
+    with pytest.raises(MappingError, match="should not be valid under|not valid under any"):
         check({**good, "create": {**good["create"], "call": hooked}})
 
 
@@ -1473,3 +1480,266 @@ def test_eventually_consistent_types_declare_their_lag_and_pairs():
     for name, prop in (("KMS::Key", "KeyPolicy"), ("IAM::Role", "AssumeRolePolicyDocument")):
         pair = REGISTRY.get(f"aws:AWS::{name}").meta(prop)["consistency"]
         assert pair["after"] == "aws:AWS::IAM::Role" and "Invalid" in pair["retry"], name
+
+
+# --------------------------------------------------------------------------- owner listings (DX audit A5)
+
+OTHER_QUEUE = "https://sqs.eu-west-3.amazonaws.com/123456789012/leftover"
+QUEUE_ARN = "arn:aws:sqs:eu-west-3:123456789012:jobs"
+OWNER = {"buldoz:managed-by": "store", "buldoz:stack": "app"}
+
+
+def test_owner_listing_reads_the_tags_first(aws):
+    """DX audit A5: ``by_owner`` with the client tag filter read every queue of
+    the account in full (~300 leftovers on Floci: 2.7 s of a 4.3 s plan). The
+    tags come first (``list.tag_reads``); only the owner's objects are read in
+    full. A queue whose tags cannot be read is read in full (the read decides)."""
+    ctx, driver = ctx_for(aws, "aws:AWS::SQS::Queue")
+    sqs = aws.stub("sqs")
+    sqs.add_response("list_queues", {"QueueUrls": [OTHER_QUEUE, QUEUE]}, {"MaxResults": 1000})
+    sqs.add_response("list_queue_tags", {"Tags": {"team": "x"}}, {"QueueUrl": OTHER_QUEUE})
+    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
+    sqs.add_response("get_queue_attributes", {"Attributes": {}}, {"QueueUrl": QUEUE, "AttributeNames": ["All"]})
+    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
+    assert [f.identifier for f in driver.list_tagged(ctx, OWNER)] == [{"QueueUrl": QUEUE}]
+
+
+def test_every_tag_read_is_a_read_call_of_the_mapping():
+    good = yaml.safe_load((MAPPINGS / "AWS/SQS/Queue.yaml").read_text())
+    with pytest.raises(MappingError, match="no read call binds it"):
+        check({**good, "list": {**good["list"], "tag_reads": ["tags"]}})
+    clients = {path.relative_to(MAPPINGS).as_posix() for path in FILES
+               if (yaml.safe_load(path.read_text()).get("list") or {}).get("tag_reads")}
+    assert {"AWS/SQS/Queue.yaml", "AWS/S3/Bucket.yaml", "AWS/Lambda/Function.yaml", "AWS/IAM/Role.yaml"} <= clients
+
+
+def _cloud(clients: Clients, mode):
+    from buldoz_aws.cloud import AwsCloud
+
+    cloud = AwsCloud(REGISTRY)
+    cloud.owned_types_mode = mode
+    cloud.clients = lambda instance, credentials=None: clients
+    return cloud
+
+
+def test_owner_listing_through_the_tag_index(aws):
+    """Where the Tagging API's index is trusted for the type (tagindex.py), the
+    owner's queues come from ``GetResources`` on the owner's tags: no ListQueues,
+    no read of another queue. An ARN the index still holds after a delete is skipped."""
+    sqs, tagging = aws.stub("sqs"), aws.stub("resourcegroupstaggingapi")
+    gone_arn = QUEUE_ARN + "-gone"
+    tagging.add_response("get_resources", {"ResourceTagMappingList": [
+        {"ResourceARN": QUEUE_ARN, "Tags": [{"Key": k, "Value": v} for k, v in MARKERS.items()]},
+        {"ResourceARN": gone_arn, "Tags": [{"Key": k, "Value": v} for k, v in OWNER.items()]}]}, {
+        "TagFilters": [{"Key": k, "Values": [v]} for k, v in sorted(OWNER.items())],
+        "ResourceTypeFilters": ["sqs"], "ResourcesPerPage": 100})
+    sqs.add_response("get_queue_url", {"QueueUrl": QUEUE}, {"QueueName": "jobs"})
+    sqs.add_response("get_queue_attributes", {"Attributes": {}}, {"QueueUrl": QUEUE, "AttributeNames": ["All"]})
+    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
+    sqs.add_client_error("get_queue_url", "AWS.SimpleQueueService.NonExistentQueue", http_status_code=400,
+                         expected_params={"QueueName": "jobs-gone"})
+    out = _cloud(aws, frozenset({"sqs"})).op_list(INSTANCE, "aws:AWS::SQS::Queue", {"by_owner": {"tags": OWNER}})
+    assert [item["identifier"] for item in out["items"]] == [{"QueueUrl": QUEUE}]
+
+
+@pytest.mark.parametrize("why", ["off", "denied", "untrusted"])
+def test_owner_listing_lists_without_a_trusted_index(aws, why):
+    """No index (an emulator by default), one not trusted for the namespace, or
+    ``tag:GetResources`` denied: the queues are listed, tags first."""
+    sqs = aws.stub("sqs")
+    mode = {"off": None, "denied": "aws", "untrusted": frozenset({"sns"})}[why]
+    if why == "denied":
+        aws.stub("resourcegroupstaggingapi").add_client_error("get_resources", "AccessDeniedException",
+                                                              http_status_code=400)
+    sqs.add_response("list_queues", {"QueueUrls": [QUEUE]}, {"MaxResults": 1000})
+    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
+    sqs.add_response("get_queue_attributes", {"Attributes": {}}, {"QueueUrl": QUEUE, "AttributeNames": ["All"]})
+    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
+    out = _cloud(aws, mode).op_list(INSTANCE, "aws:AWS::SQS::Queue", {"by_owner": {"tags": OWNER}})
+    assert [item["identifier"] for item in out["items"]] == [{"QueueUrl": QUEUE}]
+
+
+def test_listing_reads_concurrently_in_order_under_the_deadline(monkeypatch):
+    import threading
+    import time
+
+    from buldoz_aws.native.driver import _each, _engine_deadline, call_deadline
+
+    monkeypatch.setattr(native_driver, "READ_CONCURRENCY", 8)
+    seen: list[tuple[str, float | None]] = []
+
+    def read(i: int) -> int:
+        time.sleep(0.05)
+        seen.append((threading.current_thread().name, _engine_deadline()))
+        return i * 10
+
+    start = time.monotonic()
+    with call_deadline(1000.0):
+        assert _each(list(range(16)), read) == [i * 10 for i in range(16)]
+    assert time.monotonic() - start < 0.5  # 16 reads of 50 ms, 8 at a time
+    assert len({name for name, _ in seen}) > 1
+    assert {at for _, at in seen} == {1000.0 - native_driver.DEADLINE_MARGIN}
+
+
+# --------------------------------------------------------------------------- served since the DX audit (A4)
+
+POLICY_DOC = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "sqs:*", "Resource": "*"}]}
+
+
+def test_role_attachments_and_inline_policies_are_diffed(aws):
+    """Role ``ManagedPolicyArns``: detach the ARNs gone, attach the new ones.
+    ``Policies`` (keyed by name, ``key``): delete the names gone, put the new
+    and the changed ones, with no removal in between (PutRolePolicy replaces)."""
+    ctx, driver = ctx_for(aws, "aws:AWS::IAM::Role")
+    iam = aws.stub("iam")
+    old_arn, new_arn = "arn:aws:iam::123456789012:policy/old", "arn:aws:iam::123456789012:policy/new"
+    changed = {**POLICY_DOC, "Statement": [{**POLICY_DOC["Statement"][0], "Action": "sqs:SendMessage"}]}
+    current = Found({"RoleName": "r"}, {"ManagedPolicyArns": [old_arn, "arn:aws:iam::aws:policy/kept"],
+                                        "Policies": [{"PolicyName": "gone", "PolicyDocument": POLICY_DOC},
+                                                     {"PolicyName": "same", "PolicyDocument": POLICY_DOC},
+                                                     {"PolicyName": "edit", "PolicyDocument": POLICY_DOC}]})
+    iam.add_response("detach_role_policy", {}, {"RoleName": "r", "PolicyArn": old_arn})
+    iam.add_response("attach_role_policy", {}, {"RoleName": "r", "PolicyArn": new_arn})
+    iam.add_response("delete_role_policy", {}, {"RoleName": "r", "PolicyName": "gone"})
+    iam.add_response("put_role_policy", {}, {"RoleName": "r", "PolicyName": "edit",
+                                             "PolicyDocument": json.dumps(changed)})
+    iam.add_response("put_role_policy", {}, {"RoleName": "r", "PolicyName": "new",
+                                             "PolicyDocument": json.dumps(POLICY_DOC)})
+    driver.update(ctx, {"RoleName": "r"}, {
+        "ManagedPolicyArns": ["arn:aws:iam::aws:policy/kept", new_arn],
+        "Policies": [{"PolicyName": "same", "PolicyDocument": POLICY_DOC},
+                     {"PolicyName": "edit", "PolicyDocument": changed},
+                     {"PolicyName": "new", "PolicyDocument": POLICY_DOC}]}, current)
+
+
+def test_role_reads_its_policies_and_goes_without_them(aws):
+    """Read: the attached ARNs (sorted) and the inline documents (URL-encoded JSON
+    decoded); none read as empty lists. Delete: IAM refuses a role that still has
+    policies (DeleteConflict), so they are detached and deleted first."""
+    from urllib.parse import quote
+
+    A_ARN, B_ARN = "arn:aws:iam::aws:policy/a-policy", "arn:aws:iam::aws:policy/b-policy"
+
+    ctx, driver = ctx_for(aws, "aws:AWS::IAM::Role")
+    iam = aws.stub("iam")
+    role = {"RoleName": "r", "RoleId": "AROA1234567890ABCD", "Arn": "arn:aws:iam::123456789012:role/r", "Path": "/",
+            "CreateDate": dt.datetime(2026, 12, 18), "AssumeRolePolicyDocument": quote(json.dumps(POLICY_DOC))}
+    for attached, names in (([{"PolicyArn": B_ARN}, {"PolicyArn": A_ARN}], ["q"]), ([], [])):
+        iam.add_response("get_role", {"Role": dict(role)}, {"RoleName": "r"})
+        iam.add_response("list_role_tags", {"Tags": []}, {"RoleName": "r"})
+        iam.add_response("list_attached_role_policies", {"AttachedPolicies": attached}, {"RoleName": "r"})
+        iam.add_response("list_role_policies", {"PolicyNames": names}, {"RoleName": "r"})
+        for name in names:
+            iam.add_response("get_role_policy", {"RoleName": "r", "PolicyName": name,
+                                                 "PolicyDocument": quote(json.dumps(POLICY_DOC))},
+                             {"RoleName": "r", "PolicyName": name})
+        props = driver.read(ctx, {"RoleName": "r"}).properties
+        if names:
+            assert props["ManagedPolicyArns"] == [A_ARN, B_ARN]
+            assert props["Policies"] == [{"PolicyName": "q", "PolicyDocument": POLICY_DOC}]
+        else:
+            assert props["ManagedPolicyArns"] == [] and props["Policies"] == []
+    iam.add_response("list_attached_role_policies", {"AttachedPolicies": [{"PolicyArn": A_ARN}]}, {"RoleName": "r"})
+    iam.add_response("detach_role_policy", {}, {"RoleName": "r", "PolicyArn": A_ARN})
+    iam.add_response("list_role_policies", {"PolicyNames": ["q"]}, {"RoleName": "r"})
+    iam.add_response("delete_role_policy", {}, {"RoleName": "r", "PolicyName": "q"})
+    iam.add_response("delete_role", {}, {"RoleName": "r"})
+    driver.delete(ctx, {"RoleName": "r"})
+
+
+def test_function_vpc_config_is_sent_read_and_cleared(aws):
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Function")
+    doc = driver.doc
+    assert "VpcConfig" in doc["create"]["call"]["params"]
+    [config] = [e for e in doc["update"] if "VpcConfig" in e["covers"]]
+    assert config["cleared"]["VpcConfig"] == {"SubnetIds": [], "SecurityGroupIds": []}
+    lam = aws.stub("lambda")
+    arn = "arn:aws:lambda:eu-west-3:123456789012:function:f"
+    for vpc, want in (({"SubnetIds": ["s-1"], "SecurityGroupIds": ["g-1"], "VpcId": "v",
+                        "Ipv6AllowedForDualStack": False},
+                       {"SubnetIds": ["s-1"], "SecurityGroupIds": ["g-1"], "Ipv6AllowedForDualStack": False}),
+                      ({"SubnetIds": [], "SecurityGroupIds": [], "VpcId": ""}, None), (None, None)):
+        configuration = {"FunctionName": "f", "FunctionArn": arn, **({"VpcConfig": vpc} if vpc else {})}
+        lam.add_response("get_function", {"Configuration": configuration}, {"FunctionName": "f"})
+        lam.add_response("list_tags", {"Tags": {}}, {"Resource": arn})
+        assert driver.read(ctx, {"FunctionName": "f"}).properties.get("VpcConfig") == want
+
+
+# --------------------------------------------------------------------------- real AWS run of 12-18 (e)
+
+OLD_ESM = "0f1e2d3c-0000-4000-8000-000000000002"
+
+
+def test_event_source_mapping_create_waits_out_a_mapping_being_deleted(aws, no_sleep):
+    """Real AWS: a drift deleted the mapping and its function out of band; the
+    revert created the function, then the mapping 14 s after the delete, while
+    the old one was still Deleting: ResourceConflictException "already exists
+    ... UUID <old>", classified AlreadyExists, never ours. The create now waits
+    until no mapping of the source is Deleting."""
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::EventSourceMapping")
+    lam = aws.stub("lambda")
+    queue = "arn:aws:sqs:eu-west-3:123456789012:jobs"
+    deleting = {"EventSourceMappings": [{"UUID": OLD_ESM, "State": "Deleting", "EventSourceArn": queue}]}
+    lam.add_response("list_event_source_mappings", deleting, {"EventSourceArn": queue})
+    lam.add_response("list_event_source_mappings", deleting, {"EventSourceArn": queue})  # first poll
+    lam.add_response("list_event_source_mappings", {"EventSourceMappings": []}, {"EventSourceArn": queue})
+    lam.add_response("create_event_source_mapping", {"UUID": ESM, "State": "Creating"}, {
+        "FunctionName": FN, "EventSourceArn": queue, "Tags": {"t": "1"}})
+    lam.add_response("get_event_source_mapping", {"UUID": ESM, "State": "Enabled"}, {"UUID": ESM})
+    assert driver.create(ctx, {"FunctionName": FN, "EventSourceArn": queue}, {"t": "1"}, None) == {"Id": ESM}
+
+
+ROLE_DOC = {"Version": "2012-10-17", "Statement": []}
+
+
+def _role(name: str) -> dict:
+    from urllib.parse import quote
+
+    return {"RoleName": name, "RoleId": "AROA1234567890ABCD", "Arn": f"arn:aws:iam::123456789012:role/{name}",
+            "Path": "/", "CreateDate": dt.datetime(2026, 12, 18), "AssumeRolePolicyDocument": quote(json.dumps(ROLE_DOC))}
+
+
+def test_role_listings_need_no_policy_reads_on_foreign_roles(aws):
+    """Since the Role reads its policies (A4), a full read of a role the caller
+    may not read the policies of (the nightly's bootstrap roles) is Forbidden.
+    by_owner reads the tags first (no policy read on a foreign role); a listing
+    that reads every role (unowned_since, inventory) skips such a role when its
+    tags say it is not ours (``unreadable``), and fails as before when they do."""
+    ctx, driver = ctx_for(aws, "aws:AWS::IAM::Role")
+    iam = aws.stub("iam")
+    # by_owner: the foreign role costs its tags only
+    iam.add_response("list_roles", {"Roles": [_role("buldoz-bootstrap-deploy")]}, {})
+    iam.add_response("list_role_tags", {"Tags": [{"Key": "team", "Value": "infra"}]},
+                     {"RoleName": "buldoz-bootstrap-deploy"})
+    assert list(driver.list_tagged(ctx, OWNER)) == []
+    # every role: the denied foreign one is skipped
+    for marked, fails in (([{"Key": "team", "Value": "infra"}], False), ([{"Key": "buldoz:stack", "Value": "app"}], True)):
+        iam.add_response("list_roles", {"Roles": [_role("buldoz-bootstrap-deploy")]}, {})
+        iam.add_response("get_role", {"Role": _role("buldoz-bootstrap-deploy")}, {"RoleName": "buldoz-bootstrap-deploy"})
+        iam.add_response("list_role_tags", {"Tags": marked}, {"RoleName": "buldoz-bootstrap-deploy"})
+        iam.add_client_error("list_attached_role_policies", "AccessDenied", http_status_code=403)
+        iam.add_response("list_role_tags", {"Tags": marked}, {"RoleName": "buldoz-bootstrap-deploy"})  # unreadable
+        if fails:
+            with pytest.raises(CloudError) as raised:
+                list(driver.list_all(ctx))
+            assert raised.value.error_class == "Forbidden"
+        else:
+            assert list(driver.list_all(ctx)) == []
+
+
+def test_role_natural_key_reads_the_named_role_alone(aws):
+    """by_natural_key asks GetRole for the name (``lookup``) instead of reading every
+    role in full; a role of that name whose policies are denied is answered by its
+    tags (another's: the engine then says AlreadyExists)."""
+    ctx, driver = ctx_for(aws, "aws:AWS::IAM::Role")
+    iam = aws.stub("iam")
+    name = "buldoz-bootstrap-reader"
+    iam.add_response("get_role", {"Role": _role(name)}, {"RoleName": name})  # lookup
+    iam.add_response("get_role", {"Role": _role(name)}, {"RoleName": name})  # read
+    iam.add_response("list_role_tags", {"Tags": [{"Key": "team", "Value": "infra"}]}, {"RoleName": name})
+    iam.add_client_error("list_attached_role_policies", "AccessDenied", http_status_code=403)
+    iam.add_response("list_role_tags", {"Tags": [{"Key": "team", "Value": "infra"}]}, {"RoleName": name})
+    iam.add_client_error("get_role", "NoSuchEntity", http_status_code=404, expected_params={"RoleName": "none"})
+    [found] = driver.find_by_natural_key(ctx, [{"RoleName": name}, {"RoleName": "none"}])
+    assert found.identifier == {"RoleName": name}
+    assert found.properties == {"RoleName": name, "Tags": [{"Key": "team", "Value": "infra"}]}

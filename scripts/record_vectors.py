@@ -374,6 +374,21 @@ def role(name: str = "worker", path: str = "/", **extra: Any) -> dict[str, Any]:
             "CreateDate": T0, **extra}
 
 
+POLICY_ARN = f"arn:aws:iam::{ACCOUNT}:policy/jobs-read"
+INLINE = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "sqs:ReceiveMessage", "Resource": "*"}]}
+
+
+def role_policies(attached: tuple[str, ...] = (POLICY_ARN,), inline: tuple[str, ...] = ("inline",),
+                  name: str = "worker") -> list[dict[str, Any]]:
+    """The read calls after GetRole and ListRoleTags: attachments, then each inline policy (its
+    document URL-encoded, as IAM answers it: botocore leaves GetRolePolicy's text alone)."""
+    return [ok("iam", "ListAttachedRolePolicies", {"AttachedPolicies": [
+                {"PolicyName": a.rsplit("/", 1)[-1], "PolicyArn": a} for a in attached], "IsTruncated": False}),
+            ok("iam", "ListRolePolicies", {"PolicyNames": list(inline), "IsTruncated": False}),
+            *[ok("iam", "GetRolePolicy", {"RoleName": name, "PolicyName": n,
+                                          "PolicyDocument": quote(json.dumps(INLINE))}) for n in inline]]
+
+
 vec(ROLE, "create", "create",
     "CreateRole: the trust policy as JSON text (iam_json), every optional parameter present only when set",
     [ok("iam", "CreateRole", {"Role": role()})], covers=("codec.iam_json",),
@@ -385,8 +400,16 @@ vec(ROLE, "read", "read",
     [ok("iam", "GetRole", {"Role": role(AssumeRolePolicyDocument=TRUST, Description="", MaxSessionDuration=7200,
                                         PermissionsBoundary={"PermissionsBoundaryType": "Policy",
                                                              "PermissionsBoundaryArn": BOUNDARY})}),
-     ok("iam", "ListRoleTags", {"Tags": kv(TAGS), "IsTruncated": False})],
-    covers=("value.iam_policy_document", "fn.nonempty"), identifier={"RoleName": "worker"})
+     ok("iam", "ListRoleTags", {"Tags": kv(TAGS), "IsTruncated": False}),
+     *role_policies(attached=(f"arn:aws:iam::{ACCOUNT}:policy/z-last", POLICY_ARN), inline=("inline", "second"))],
+    covers=("value.iam_policy_document", "fn.nonempty", "fn.iam_json", "call.for_each"),
+    identifier={"RoleName": "worker"})
+vec(ROLE, "read-no-policies", "read",
+    "No attachment and no inline policy read as [] (what a program detaching them all sends), not as unset",
+    [ok("iam", "GetRole", {"Role": role(AssumeRolePolicyDocument=TRUST)}),
+     ok("iam", "ListRoleTags", {"Tags": [], "IsTruncated": False}),
+     *role_policies(attached=(), inline=())],
+    identifier={"RoleName": "worker"})
 vec(ROLE, "read-not-found", "read", "NoSuchEntity: NotFound", [err("iam", "GetRole", "NoSuchEntity", 404)],
     identifier={"RoleName": "worker"})
 vec(ROLE, "update", "update",
@@ -398,6 +421,22 @@ vec(ROLE, "update", "update",
     patch={"AssumeRolePolicyDocument": TRUST, "Description": None, "MaxSessionDuration": None,
            "PermissionsBoundary": None},
     current={"RoleName": "worker", "Description": "old", "MaxSessionDuration": 7200, "PermissionsBoundary": BOUNDARY})
+vec(ROLE, "update-policies", "update",
+    "Attachments diffed as a set (detach gone, attach new); inline policies diffed by name (update.key): one "
+    "gone is deleted, a changed or new document is put (PutRolePolicy replaces: no delete in between)",
+    [ok("iam", "DetachRolePolicy"), ok("iam", "AttachRolePolicy"),
+     ok("iam", "DeleteRolePolicy"), ok("iam", "PutRolePolicy"), ok("iam", "PutRolePolicy")],
+    covers=("update.add_remove", "update.key", "fn.json_encode"),
+    identifier={"RoleName": "worker"},
+    patch={"ManagedPolicyArns": [POLICY_ARN, f"arn:aws:iam::{ACCOUNT}:policy/new"],
+           "Policies": [{"PolicyName": "changed", "PolicyDocument": INLINE},
+                        {"PolicyName": "kept", "PolicyDocument": INLINE},
+                        {"PolicyName": "added", "PolicyDocument": INLINE}]},
+    current={"RoleName": "worker",
+             "ManagedPolicyArns": [f"arn:aws:iam::{ACCOUNT}:policy/old", POLICY_ARN],
+             "Policies": [{"PolicyName": "changed", "PolicyDocument": TRUST},
+                          {"PolicyName": "gone", "PolicyDocument": INLINE},
+                          {"PolicyName": "kept", "PolicyDocument": INLINE}]})
 vec(ROLE, "update-unparsable-answer", "update",
     "An answer the SDK cannot parse (Floci's UpdateRole: KeyError) is listed in the call's optional codes: "
     "bound null, no error",
@@ -405,7 +444,16 @@ vec(ROLE, "update-unparsable-answer", "update",
     identifier={"RoleName": "worker"}, patch={"Description": "new"}, current={"Description": "old"})
 vec(ROLE, "update-create-only", "update", "RoleName is create-only: NotUpdatable",
     identifier={"RoleName": "worker"}, patch={"RoleName": "x"}, current={})
-vec(ROLE, "delete", "delete", "DeleteRole", [ok("iam", "DeleteRole")], identifier={"RoleName": "worker"})
+vec(ROLE, "delete", "delete",
+    "IAM refuses to delete a role with policies: each attachment detached, each inline policy deleted, then "
+    "DeleteRole",
+    [ok("iam", "ListAttachedRolePolicies", {"AttachedPolicies": [{"PolicyName": "jobs-read", "PolicyArn": POLICY_ARN}],
+                                            "IsTruncated": False}),
+     ok("iam", "DetachRolePolicy"),
+     ok("iam", "ListRolePolicies", {"PolicyNames": ["inline"], "IsTruncated": False}),
+     ok("iam", "DeleteRolePolicy"),
+     ok("iam", "DeleteRole")],
+    covers=("call.for_each",), identifier={"RoleName": "worker"})
 vec(ROLE, "tag", "tag", "TagRole", [ok("iam", "TagRole")], identifier={"RoleName": "worker"}, tags={"env": "prod"})
 vec(ROLE, "untag", "untag", "UntagRole", [ok("iam", "UntagRole")], identifier={"RoleName": "worker"}, keys=["env"])
 vec(ROLE, "list-where", "list",
@@ -413,8 +461,56 @@ vec(ROLE, "list-where", "list",
     [ok("iam", "ListRoles", {"Roles": [role("AWSServiceRoleForSupport", "/aws-service-role/support.amazonaws.com/"),
                                        role()], "IsTruncated": False}),
      ok("iam", "GetRole", {"Role": role(AssumeRolePolicyDocument=TRUST)}),
-     ok("iam", "ListRoleTags", {"Tags": [], "IsTruncated": False})],
+     ok("iam", "ListRoleTags", {"Tags": [], "IsTruncated": False}),
+     *role_policies(attached=(), inline=())],
     covers=("list.where",))
+vec(ROLE, "list-by-owner-tags-first", "list_by_owner",
+    "tag_reads: every listed role's tags first (ListRoleTags alone); the full read, policies included, only for "
+    "the role carrying the owner's tags",
+    [ok("iam", "ListRoles", {"Roles": [role("bootstrap"), role()], "IsTruncated": False}),
+     ok("iam", "ListRoleTags", {"Tags": kv({"team": "platform"}), "IsTruncated": False}),
+     ok("iam", "ListRoleTags", {"Tags": kv(TAGS), "IsTruncated": False}),
+     ok("iam", "GetRole", {"Role": role(AssumeRolePolicyDocument=TRUST)}),
+     ok("iam", "ListRoleTags", {"Tags": kv(TAGS), "IsTruncated": False}),
+     *role_policies(attached=(), inline=())],
+    covers=("list.tag_reads",), tags=MARKERS)
+vec(ROLE, "list-unreadable-foreign", "list",
+    "A listed role whose policies may not be read (a bootstrap role: AccessDenied) is read through its tags "
+    "alone (list.unreadable): no markers, so it is someone else's and skipped",
+    [ok("iam", "ListRoles", {"Roles": [role("bootstrap"), role()], "IsTruncated": False}),
+     ok("iam", "GetRole", {"Role": role("bootstrap", AssumeRolePolicyDocument=TRUST)}),
+     ok("iam", "ListRoleTags", {"Tags": [], "IsTruncated": False}),
+     err("iam", "ListAttachedRolePolicies", "AccessDenied", 403),
+     ok("iam", "ListRoleTags", {"Tags": [], "IsTruncated": False}),
+     ok("iam", "GetRole", {"Role": role(AssumeRolePolicyDocument=TRUST)}),
+     ok("iam", "ListRoleTags", {"Tags": kv(TAGS), "IsTruncated": False}),
+     *role_policies(attached=(), inline=())],
+    covers=("list.unreadable",))
+vec(ROLE, "lookup", "find_by_natural_key",
+    "lookup: GetRole per name, then a full read; a name no role answers to is skipped; no role is listed",
+    [ok("iam", "GetRole", {"Role": role()}),
+     ok("iam", "GetRole", {"Role": role(AssumeRolePolicyDocument=TRUST)}),
+     ok("iam", "ListRoleTags", {"Tags": kv(TAGS), "IsTruncated": False}),
+     *role_policies(attached=(), inline=()),
+     err("iam", "GetRole", "NoSuchEntity", 404)],
+    covers=("lookup",), keys=[{"RoleName": "worker"}, {"RoleName": "other"}])
+vec(ROLE, "lookup-unreadable-foreign", "find_by_natural_key",
+    "A role of that name whose full read is Forbidden: its tags alone (list.unreadable's calls); without "
+    "markers it is answered with the key and its tags (someone else's: the engine reports AlreadyExists)",
+    [ok("iam", "GetRole", {"Role": role("bootstrap")}),
+     ok("iam", "GetRole", {"Role": role("bootstrap", AssumeRolePolicyDocument=TRUST)}),
+     ok("iam", "ListRoleTags", {"Tags": [], "IsTruncated": False}),
+     err("iam", "ListAttachedRolePolicies", "AccessDenied", 403),
+     ok("iam", "ListRoleTags", {"Tags": kv({"team": "platform"}), "IsTruncated": False})],
+    covers=("lookup", "list.unreadable"), keys=[{"RoleName": "bootstrap"}])
+vec(ROLE, "lookup-unreadable-ours", "find_by_natural_key",
+    "A Forbidden role whose tags carry ownership markers may be ours: the full read's error stands",
+    [ok("iam", "GetRole", {"Role": role()}),
+     ok("iam", "GetRole", {"Role": role(AssumeRolePolicyDocument=TRUST)}),
+     ok("iam", "ListRoleTags", {"Tags": kv(TAGS), "IsTruncated": False}),
+     err("iam", "ListAttachedRolePolicies", "AccessDenied", 403),
+     ok("iam", "ListRoleTags", {"Tags": kv(TAGS), "IsTruncated": False})],
+    covers=("lookup", "list.unreadable"), keys=[{"RoleName": "worker"}])
 
 
 # =========================================================================== SecretsManager::Secret
@@ -870,11 +966,26 @@ def mapping(**extra: Any) -> dict[str, Any]:
 
 
 vec(ESM, "create", "create",
-    "CreateEventSourceMapping, waited until it leaves the transitional states; identifier from the answer",
-    [ok("lambda", "CreateEventSourceMapping", mapping(State="Creating")),
+    "The source's mappings listed first (none Deleting: no wait); CreateEventSourceMapping, waited until it "
+    "leaves the transitional states; identifier from the answer (`out`: the last call's)",
+    [ok("lambda", "ListEventSourceMappings", {"EventSourceMappings": []}),
+     ok("lambda", "ListEventSourceMappings", {"EventSourceMappings": []}),
+     ok("lambda", "CreateEventSourceMapping", mapping(State="Creating")),
      ok("lambda", "GetEventSourceMapping", mapping(State="Creating")),
      ok("lambda", "GetEventSourceMapping", mapping())],
     covers=("wait",),
+    properties={"FunctionName": "jobs", "EventSourceArn": QUEUE_ARN, "BatchSize": 10, "Enabled": True}, tags=TAGS)
+vec(ESM, "create-waits-out-deleting", "create",
+    "A mapping of the same source still Deleting (DeleteEventSourceMapping is asynchronous) would make the create "
+    "fail ResourceConflictException: waited until none is Deleting (delay 2), then created",
+    [ok("lambda", "ListEventSourceMappings", {"EventSourceMappings": [
+        mapping(UUID="99999999-2222-3333-4444-555555555555", State="Deleting")]}),
+     ok("lambda", "ListEventSourceMappings", {"EventSourceMappings": [
+        mapping(UUID="99999999-2222-3333-4444-555555555555", State="Deleting")]}),
+     ok("lambda", "ListEventSourceMappings", {"EventSourceMappings": []}),
+     ok("lambda", "CreateEventSourceMapping", mapping(State="Creating")),
+     ok("lambda", "GetEventSourceMapping", mapping())],
+    covers=("wait", "create.calls"),
     properties={"FunctionName": "jobs", "EventSourceArn": QUEUE_ARN, "BatchSize": 10, "Enabled": True}, tags=TAGS)
 vec(ESM, "read", "read", "GetEventSourceMapping + ListTags on the let ARN",
     [ok("lambda", "GetEventSourceMapping", mapping(FunctionResponseTypes=["ReportBatchItemFailures"])),
@@ -1448,6 +1559,9 @@ FUNCTION_CASES: list[tuple[str, str]] = [
     ("sha256_base64 of a string (UTF-8)", "$sha256_base64('abc')"),
     ("sha256_base64 of bytes", "$sha256_base64(inline_zip('python3.12', 'print(1)\\n'))"),
     ("sha256_base64 of null is null", "$sha256_base64(props.missing)"),
+    ("iam_json of URL-encoded JSON text", "$iam_json('%7B%22Version%22%3A%20%222012-10-17%22%7D')"),
+    ("iam_json of an object (decoded by the SDK) passes", "$iam_json(`{\"Version\": \"2012-10-17\"}`)"),
+    ("iam_json of null is null", "$iam_json(props.missing)"),
     ("built-in to_string of a string is itself", "$to_string('x')"),
     ("built-in to_string of an integer", "$to_string(props.n)"),
     ("built-in to_string of a float", "$to_string(`20.5`)"),

@@ -54,3 +54,4 @@ tags:
 list:  # customer-managed policies only: AWS-managed ones are not ownable
   call: {op: ListPolicies, params: {Scope: Local}, items: Policies}
   identifier: {PolicyArn: $item.Arn}
+  tag_reads: [tags]  # by_owner: the tags first, a full read for the owner's objects only

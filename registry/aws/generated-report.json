@@ -5,7 +5,7 @@
     "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
   },
   "bundle": {
-    "bytes": 30099059,
+    "bytes": 32185212,
     "files": 1702
   },
   "counts": {
@@ -26,7 +26,7 @@
     },
     "types": 1698
   },
-  "root": "sha256:8aa387d486f089041c40cd711efec1c54155ecd3156132750b9e225b49b2cc7e",
+  "root": "sha256:68ece6426b9398c235e65c5e480af48d7902bc3d3391e1311332a2d8352d8a25",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"
@@ -357,6 +357,167 @@
     ],
     "aws:Alexa::ASK::Skill": [
       "no create handler (non-provisionable)"
+    ]
+  },
+  "unserved": {
+    "aws:AWS::CodeBuild::Project": [
+      "AutoRetryLimit",
+      "BadgeEnabled",
+      "BuildBatchConfig",
+      "Cache",
+      "ConcurrentBuildLimit",
+      "EncryptionKey",
+      "FileSystemLocations",
+      "ResourceAccessRole",
+      "SecondaryArtifacts",
+      "SecondarySourceVersions",
+      "SecondarySources",
+      "Triggers",
+      "Visibility",
+      "VpcConfig"
+    ],
+    "aws:AWS::EC2::SecurityGroup": [
+      "SecurityGroupEgress",
+      "SecurityGroupIngress"
+    ],
+    "aws:AWS::EC2::SecurityGroupIngress": [
+      "GroupName",
+      "SourceSecurityGroupName",
+      "SourceSecurityGroupOwnerId"
+    ],
+    "aws:AWS::EC2::Subnet": [
+      "AssignIpv6AddressOnCreation",
+      "AvailabilityZoneId",
+      "EnableDns64",
+      "EnableLniAtDeviceIndex",
+      "Ipv4IpamPoolId",
+      "Ipv4NetmaskLength",
+      "Ipv6CidrBlock",
+      "Ipv6IpamPoolId",
+      "Ipv6Native",
+      "Ipv6NetmaskLength",
+      "OutpostArn",
+      "PrivateDnsNameOptionsOnLaunch"
+    ],
+    "aws:AWS::EC2::VPC": [
+      "Ipv4IpamPoolId",
+      "Ipv4NetmaskLength",
+      "VpcEncryptionControl"
+    ],
+    "aws:AWS::IAM::ManagedPolicy": [
+      "Groups",
+      "Users"
+    ],
+    "aws:AWS::KMS::Key": [
+      "BypassPolicyLockoutSafetyCheck",
+      "MultiRegion",
+      "Origin",
+      "PendingWindowInDays",
+      "RotationPeriodInDays"
+    ],
+    "aws:AWS::Lambda::EventSourceMapping": [
+      "AmazonManagedKafkaEventSourceConfig",
+      "BisectBatchOnFunctionError",
+      "DestinationConfig",
+      "DocumentDBEventSourceConfig",
+      "FilterCriteria",
+      "KmsKeyArn",
+      "LoggingConfig",
+      "MaximumRecordAgeInSeconds",
+      "MaximumRetryAttempts",
+      "MetricsConfig",
+      "ParallelizationFactor",
+      "ProvisionedPollerConfig",
+      "Queues",
+      "ScalingConfig",
+      "SelfManagedEventSource",
+      "SelfManagedKafkaEventSourceConfig",
+      "SourceAccessConfigurations",
+      "StartingPositionTimestamp",
+      "Topics",
+      "TumblingWindowInSeconds"
+    ],
+    "aws:AWS::Lambda::Function": [
+      "AcceleratorConfig",
+      "CapacityProviderConfig",
+      "CodeSigningConfigArn",
+      "DeadLetterConfig",
+      "DurableConfig",
+      "EphemeralStorage",
+      "FileSystemConfigs",
+      "FunctionScalingConfig",
+      "ImageConfig",
+      "KmsKeyArn",
+      "Layers",
+      "LoggingConfig",
+      "PackageType",
+      "PublishToLatestPublished",
+      "RecursiveLoop",
+      "RuntimeConfig",
+      "RuntimeManagementConfig",
+      "SnapStart",
+      "TenancyConfig",
+      "TracingConfig"
+    ],
+    "aws:AWS::Lambda::Permission": [
+      "InvokedViaFunctionUrl"
+    ],
+    "aws:AWS::Logs::LogGroup": [
+      "BearerTokenAuthenticationEnabled",
+      "DataProtectionPolicy",
+      "DeletionProtectionEnabled",
+      "FieldIndexPolicies",
+      "KmsKeyId",
+      "LogGroupClass",
+      "ResourcePolicyDocument"
+    ],
+    "aws:AWS::S3::Bucket": [
+      "AbacStatus",
+      "AccelerateConfiguration",
+      "AccessControl",
+      "AnalyticsConfigurations",
+      "BucketNamePrefix",
+      "BucketNamespace",
+      "CorsConfiguration",
+      "DefaultStorageClass",
+      "IntelligentTieringConfigurations",
+      "InventoryConfigurations",
+      "LifecycleConfiguration",
+      "LoggingConfiguration",
+      "MetadataConfiguration",
+      "MetadataTableConfiguration",
+      "MetricsConfigurations",
+      "NotificationConfiguration",
+      "ObjectLockConfiguration",
+      "ReplicationConfiguration",
+      "WebsiteConfiguration"
+    ],
+    "aws:AWS::SNS::Topic": [
+      "ArchivePolicy",
+      "DataProtectionPolicy",
+      "DeliveryStatusLogging",
+      "FifoThroughputScope",
+      "MaximumMessageSize",
+      "Subscription"
+    ],
+    "aws:AWS::SQS::Queue": [
+      "DeduplicationScope",
+      "FifoThroughputLimit",
+      "KmsDataKeyReusePeriodSeconds",
+      "RedriveAllowPolicy",
+      "SqsManagedSseEnabled"
+    ],
+    "aws:AWS::Scheduler::Schedule": [
+      "EndDate",
+      "GroupName",
+      "KmsKeyArn",
+      "StartDate"
+    ],
+    "aws:AWS::SecretsManager::Secret": [
+      "GenerateSecretString",
+      "ReplicaRegions",
+      "SecretString",
+      "Type"
     ]
   },
   "version": "2026.12.2"

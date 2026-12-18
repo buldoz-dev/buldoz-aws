@@ -1,6 +1,6 @@
 # Curated overlay for aws:AWS::SNS::Topic on the generated CloudFormation layer (11 § Overlay files).
 type: aws:AWS::SNS::Topic
-description: 'Drafted from the CloudFormation handler (docs/plan/m2-native-mapping.md, mappings/SOURCES.md): name, display name, KMS key, FIFO, signature version, tracing and tags; subscriptions, data-protection, archive and delivery-logging policies are not served.'
+description: 'Drafted from the CloudFormation handler (docs/plan/m2-native-mapping.md, mappings/SOURCES.md): name, display name, KMS key, FIFO, signature version, tracing and tags.'
 schema:
   type: object
   additionalProperties: false
@@ -100,6 +100,7 @@ timeouts:
   delete: PT2M
 properties:
   /TopicName:
+    classic_aliases: [name, name_prefix]
     autoname:
       charset: '[A-Za-z0-9_-]'
       case: any
@@ -121,6 +122,8 @@ properties:
     - set@1
     set_key:
     - Key
+  /TopicArn:
+    classic_aliases: [arn]
 overrides:
   description:
     base: sha256:597bf37865e1a09bbf45196db164915950117dfe64841c4cacf222ec279c26b2

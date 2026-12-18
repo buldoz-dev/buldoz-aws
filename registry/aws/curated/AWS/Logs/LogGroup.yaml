@@ -1,6 +1,6 @@
 # Curated overlay for aws:AWS::Logs::LogGroup on the generated CloudFormation layer (11 § Overlay files).
 type: aws:AWS::Logs::LogGroup
-description: 'M4 infrastructure slice: name, retention and tags; KMS key, log-group class and policies are not served (docs/plan/m4-infra-types.md).'
+description: 'M4 infrastructure slice: name, retention and tags (docs/plan/m4-infra-types.md).'
 schema:
   type: object
   additionalProperties: false
@@ -92,6 +92,7 @@ timeouts:
   delete: PT2M
 properties:
   /LogGroupName:
+    classic_aliases: [name, name_prefix]
     autoname:
       charset: '[A-Za-z0-9._/#-]'
       case: any

@@ -1,0 +1,199 @@
+{
+  "format": 1,
+  "description": "Attachments diffed as a set (detach gone, attach new); inline policies diffed by name (update.key): one gone is deleted, a changed or new document is put (PutRolePolicy replaces: no delete in between)",
+  "covers": [
+    "update.add_remove",
+    "update.key",
+    "fn.json_encode"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/Role.yaml",
+    "type": "aws:AWS::IAM::Role",
+    "sha256": "b96afa0fbf38bb8f75c0ed17702c0ab4c37c2f825cef74f72ffe5a1d34f86135"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "MaxSessionDuration": 3600,
+      "Path": "/"
+    },
+    "create_only": [
+      "Path",
+      "RoleName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "RoleName": "worker"
+    },
+    "patch": {
+      "ManagedPolicyArns": [
+        "arn:aws:iam::123456789012:policy/jobs-read",
+        "arn:aws:iam::123456789012:policy/new"
+      ],
+      "Policies": [
+        {
+          "PolicyName": "changed",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "sqs:ReceiveMessage",
+                "Resource": "*"
+              }
+            ]
+          }
+        },
+        {
+          "PolicyName": "kept",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "sqs:ReceiveMessage",
+                "Resource": "*"
+              }
+            ]
+          }
+        },
+        {
+          "PolicyName": "added",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "sqs:ReceiveMessage",
+                "Resource": "*"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "current": {
+      "RoleName": "worker",
+      "ManagedPolicyArns": [
+        "arn:aws:iam::123456789012:policy/old",
+        "arn:aws:iam::123456789012:policy/jobs-read"
+      ],
+      "Policies": [
+        {
+          "PolicyName": "changed",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Principal": {
+                  "Service": "lambda.amazonaws.com"
+                },
+                "Action": "sts:AssumeRole"
+              }
+            ]
+          }
+        },
+        {
+          "PolicyName": "gone",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "sqs:ReceiveMessage",
+                "Resource": "*"
+              }
+            ]
+          }
+        },
+        {
+          "PolicyName": "kept",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "sqs:ReceiveMessage",
+                "Resource": "*"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "DetachRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyArn": "arn:aws:iam::123456789012:policy/old"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "AttachRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyArn": "arn:aws:iam::123456789012:policy/new"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyName": "gone"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "PutRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyName": "added",
+        "PolicyDocument": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"sqs:ReceiveMessage\", \"Resource\": \"*\"}]}"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "PutRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyName": "changed",
+        "PolicyDocument": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"sqs:ReceiveMessage\", \"Resource\": \"*\"}]}"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

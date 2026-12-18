@@ -164,7 +164,8 @@ Floci returns for values the drivers send. M4 adds vectors from real AWS.
 
 Deviations from the spec examples: S3 `tag_on_create: true` and no
 `lifecycle` step yet; IAM Role without inline `Policies` /
-`ManagedPolicyArns` yet.
+`ManagedPolicyArns` until the DX audit's A4 (12-18: served, both `provider_computed`, read
+back `[]` when none, a role deleted with its policies detached and deleted first).
 
 ## Decisions (proposals, for review)
 
@@ -220,7 +221,7 @@ Left in M2 and after:
 - AWS credential sources needing STS (`profile:<name>`, `web_identity`,
   `assume_role`) and refresh before expiry; permission tests with Floci IAM
   enforcement (`FLOCI_SERVICES_IAM_ENFORCEMENT_ENABLED=true`, real IAM keys);
-- S3 `lifecycle` step; IAM inline policies and managed-policy attachments;
+- S3 `lifecycle` step (IAM inline policies and managed-policy attachments: served since 12-18);
 - VPC/Subnet: IPv6, IPAM, `DefaultSecurityGroup`/`CidrBlockAssociations` outputs;
 - widening drivers to the full CloudFormation schemas (then dropping the
   curated `schema` overrides);

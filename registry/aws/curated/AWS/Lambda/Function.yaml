@@ -1,7 +1,7 @@
 # Curated overlay for aws:AWS::Lambda::Function on the generated CloudFormation layer (11 § Overlay files).
 # Native mapping: mappings/AWS/Lambda/Function.yaml (docs/plan/m2-lambda.md).
 type: aws:AWS::Lambda::Function
-description: 'Native mapping (docs/plan/m2-lambda.md): zip packages from inline source (Code.ZipFile, zipped as index.py / index.js) or an S3 object; runtime, handler, role, memory, timeout, description, environment, architecture, reserved concurrency and tags. Container images, layers, VPC, file systems, SnapStart, dead-letter, tracing and logging configuration are not served.'
+description: 'Native mapping (docs/plan/m2-lambda.md): zip packages from inline source (Code.ZipFile, zipped as index.py / index.js) or an S3 object; runtime, handler, role, memory, timeout, description, environment, VPC (subnets and security groups), architecture, reserved concurrency and tags.'
 schema:
   type: object
   additionalProperties: false
@@ -45,6 +45,22 @@ schema:
           type: object
           additionalProperties:
             type: string
+    VpcConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        SubnetIds:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+        SecurityGroupIds:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+        Ipv6AllowedForDualStack:
+          type: boolean
   required:
   - Code
   - Role
@@ -77,6 +93,8 @@ schema:
       maxLength: 256
     Environment:
       $ref: '#/definitions/Environment'
+    VpcConfig:
+      $ref: '#/definitions/VpcConfig'
     Architectures:
       type: array
       minItems: 1
@@ -151,6 +169,9 @@ api_calls:
   - iam:PassRole
   - s3:GetObject
   - s3:GetObjectVersion
+  - ec2:DescribeSecurityGroups  # VpcConfig: Lambda checks the groups and subnets as the caller
+  - ec2:DescribeSubnets
+  - ec2:DescribeVpcs
   update:attributes:
   - lambda:UpdateFunctionConfiguration
   - lambda:UpdateFunctionCode
@@ -160,6 +181,9 @@ api_calls:
   - iam:PassRole
   - s3:GetObject
   - s3:GetObjectVersion
+  - ec2:DescribeSecurityGroups
+  - ec2:DescribeSubnets
+  - ec2:DescribeVpcs
   update:tags:
   - lambda:TagResource
   - lambda:UntagResource
@@ -171,6 +195,7 @@ timeouts:  # two waits per update (configuration, then code) on real AWS
   delete: PT5M
 properties:
   /FunctionName:
+    classic_aliases: [name]
     autoname:
       charset: '[A-Za-z0-9_-]'
       case: any
@@ -199,6 +224,14 @@ properties:
     set_key:
     - Key
   /DurableConfig/RetentionPeriodInDays: null
+  /Code:
+    classic_aliases: [filename, s3_bucket, s3_key, s3_object_version]
+  /VpcConfig/SubnetIds:  # an unordered set: Lambda answers them in its own order
+    normalize:
+    - set@1
+  /VpcConfig/SecurityGroupIds:
+    normalize:
+    - set@1
 overrides:
   description:
     base: sha256:058f7fd74a2419365110ec64bbcafb3bb1e3a9a3ad86f6347214343fe1e91e08
