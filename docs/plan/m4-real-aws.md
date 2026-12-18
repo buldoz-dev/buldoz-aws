@@ -565,6 +565,14 @@ known benign warnings (`BENIGN`): the night was red for the tests only.
 | Kit Secret `update_and_delete`: "deleted object must be Absent" | a forced `DeleteSecret` is asynchronous: `DescribeSecret` still answered the secret (no `DeletedDate`), and the cleanup's second `DeleteSecret` found it | the delete waits until the secret reads as gone or scheduled (≤ 60 s) |
 | Plain IAM Role lifecycle: import `AssumeRolePolicyDocument` principals in another order | import knows no earlier spelling: it answers IAM's (`codebuild, scheduler, lambda`), the state keeps the configuration's (`lambda, codebuild, scheduler`); equal once normalized (`iam_policy@1`) | ◆ contract kit (buldoz-python): compare the import equivalently (a driver hook over the registry normalizers), or require a no-op plan of the configuration over the imported state |
 
+## Findings of the run of 12-18 (c)
+
+157 passed, 1 failed.
+
+| Finding | Cause (proved) | Fix |
+|---|---|---|
+| Engine `test_lifecycle_create_noop_update_destroy`: the second `run(case="update")` planned `jobs` (SQS Queue) again | `SetQueueAttributes` propagates for up to 60 s, reads answering the old and the new value in turn meanwhile. CloudTrail: one `CreateQueue` (`VisibilityTimeout` 30), one `SetQueueAttributes` (60) and no second one: past the update's read-back waiting for 60 and the engine's lag wait (EN-45), the next plan read 30 and planned the update; its apply read 60 and sent nothing. Not a normalizer gap: the no-op plan after the create was empty and only `VisibilityTimeout` changed | mapping `settle: {reads: 6, every: 5}` (Terraform's SQS waiter): the update's read-back answers once 6 reads in a row, 5 s apart, show the values set, or one does past `observe.lag` (PT1M); at most 90 s, cut at the engine's deadline (cloud.py `_read_settled`). An SQS attribute update takes ≥ 25 s, on Floci too. `MessageRetentionPeriod` (up to 15 min) can still show stale past that: the next plan's update then reads the new value and sends nothing |
+
 ## Proposals (◆)
 
 1. Budget cap 20 USD (console, README § 2b).

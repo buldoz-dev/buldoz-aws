@@ -60,6 +60,16 @@
       }
     },
     "update": {"type": "array", "items": {"$ref": "#/$defs/entry"}},
+    "settle": {
+      "type": "object",
+      "required": ["reads", "every"],
+      "additionalProperties": false,
+      "description": "an update's read-back on a type whose writes propagate for a while (registry observe.lag): meanwhile reads answer the old and the new value in turn, so one read showing the values just set proves nothing. Answered once `reads` reads in a row, `every` s apart, show them, or one does after observe.lag has passed since the update; at the latest after observe.lag + reads × every s or at the engine's deadline (the last read)",
+      "properties": {
+        "reads": {"type": "integer", "minimum": 2, "maximum": 20},
+        "every": {"type": "number", "minimum": 0.5, "maximum": 30}
+      }
+    },
     "delete": {"$ref": "#/$defs/calls"},
     "delete_steps": {"type": "object", "additionalProperties": {"$ref": "#/$defs/calls"}},
     "tags": {

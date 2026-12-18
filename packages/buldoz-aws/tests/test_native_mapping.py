@@ -757,6 +757,75 @@ def test_a_key_policy_removed_still_resets_through_its_cleared_value(aws):
                   Found({"KeyId": KEY}, {"KeyPolicy": {"Version": "2012-10-17", "Statement": []}}))
 
 
+class _Clock:
+    """``time`` for cloud.py: ``sleep`` moves ``monotonic`` on."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.sleeps: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+def _queue_read(sqs, visibility: int) -> None:
+    sqs.add_response("get_queue_attributes", {"Attributes": {"VisibilityTimeout": str(visibility)}},
+                     {"QueueUrl": QUEUE, "AttributeNames": ["All"]})
+    sqs.add_response("list_queue_tags", {"Tags": {}}, {"QueueUrl": QUEUE})
+
+
+def _queue_update(aws, monkeypatch, reads_after: list[int], deadline: float | None = None):
+    """VisibilityTimeout 30 → 60, the reads after SetQueueAttributes answering ``reads_after``."""
+    from buldoz_aws.cloud import AwsCloud
+    from buldoz_aws.native.driver import call_deadline
+
+    cloud = AwsCloud(REGISTRY)
+    clock = _Clock()
+    monkeypatch.setattr(cloud, "clients", lambda instance, credentials=None: aws)
+    monkeypatch.setattr("buldoz_aws.cloud.time", clock)
+    sqs = aws.stub("sqs")
+    _queue_read(sqs, 30)
+    sqs.add_response("set_queue_attributes", {}, {"QueueUrl": QUEUE, "Attributes": {"VisibilityTimeout": "60"}})
+    for visibility in reads_after:
+        _queue_read(sqs, visibility)
+    with call_deadline(deadline):
+        done = cloud.op_update(INSTANCE, "aws:AWS::SQS::Queue", {"QueueUrl": QUEUE}, {"VisibilityTimeout": 60})
+    return cloud, clock, done["done"]
+
+
+def test_a_queue_update_answers_once_its_attributes_have_settled(aws, monkeypatch):
+    """M4 run of 12-18 (c): SetQueueAttributes propagates for up to 60 s, its reads
+    answering the old and the new value in turn meanwhile. The update's read-back
+    saw VisibilityTimeout 60 once and answered; the next plan read 30 and planned
+    the update again. The read-back now answers after 6 reads in a row, 5 s apart,
+    show it (mapping ``settle``), so the next read is past the propagation."""
+    cloud, clock, done = _queue_update(aws, monkeypatch, [60, 30] + [60] * 6)
+    _queue_read(aws.stub("sqs"), 60)  # the next plan's read
+    assert done["properties"]["VisibilityTimeout"] == 60
+    assert cloud.op_read(INSTANCE, "aws:AWS::SQS::Queue", {"QueueUrl": QUEUE})["properties"]["VisibilityTimeout"] == 60
+    assert clock.sleeps == [5.0] * 7
+
+
+def test_a_queue_update_read_alternating_answers_the_new_value_once_the_lag_has_passed(aws, monkeypatch):
+    """Never 6 in a row: past the registry's observe.lag (PT1M) one read showing
+    the value is enough (every replica has it by then)."""
+    _, clock, done = _queue_update(aws, monkeypatch, [60, 30] * 6 + [60])
+    assert done["properties"]["VisibilityTimeout"] == 60 and clock.now == 60
+
+
+def test_a_queue_update_never_read_back_answers_the_last_read_within_its_bound(aws, monkeypatch):
+    """Still the old value: the last read at the latest after the lag plus the 6
+    reads (90 s, within the 2-minute update timeout), or the engine's deadline."""
+    _, clock, done = _queue_update(aws, monkeypatch, [30] * 19)
+    assert done["properties"]["VisibilityTimeout"] == 30 and clock.now == 90
+    _, clock, done = _queue_update(aws, monkeypatch, [30] * 4, deadline=20.0)
+    assert done["properties"]["VisibilityTimeout"] == 30 and clock.now == 15
+
+
 def test_a_budget_notification_read_without_threshold_type_is_percentage(aws):
     """12-16 night: real AWS returns no ThresholdType for PERCENTAGE (Terraform's
     provider fills it the same way), so the create-only notifications never
