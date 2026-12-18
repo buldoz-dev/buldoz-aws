@@ -25,5 +25,3 @@ verify:
   update:
     - call: {service: lambda, op: GetEventSourceMapping, params: {UUID: "{id.Id}"}}
       expect: {BatchSize: 7, State: Disabled}
-skip:
-  real_aws: the nightly runner may not manage Lambda functions yet

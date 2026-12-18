@@ -26,5 +26,3 @@ verify:
         "json_decode(Policy).Statement[0].Sid": "{id.Id}"
         "json_decode(Policy).Statement[0].Principal": {Service: events.amazonaws.com}
         "json_decode(Policy).Statement[0].Condition.StringEquals.\"AWS:SourceAccount\"": "{account}"
-skip:
-  real_aws: the nightly runner may not manage Lambda functions yet
