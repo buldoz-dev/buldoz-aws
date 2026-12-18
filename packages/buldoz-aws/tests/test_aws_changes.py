@@ -74,6 +74,20 @@ def test_an_equivalent_policy_is_not_sent_again():
                    {"RoleName": "r", "AssumeRolePolicyDocument": read, "Description": "d"}) == {}
 
 
+def test_a_trust_policy_whose_principals_iam_reordered_is_not_sent_again():
+    """Night of 12-18 (main before review 12-18): IAM answered the sample's three
+    service principals in another order, the update of the description sent
+    UpdateAssumeRolePolicy too, which the runner may never call (explicit deny)."""
+    def trust(*services):
+        return {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "sts:AssumeRole",
+                                                        "Principal": {"Service": list(services)}}]}
+    sent = trust("lambda.amazonaws.com", "codebuild.amazonaws.com", "scheduler.amazonaws.com")
+    read = trust("scheduler.amazonaws.com", "codebuild.amazonaws.com", "lambda.amazonaws.com")
+    assert changes("aws:AWS::IAM::Role", {"AssumeRolePolicyDocument": sent, "Description": "worker v2"},
+                   {"RoleName": "r", "AssumeRolePolicyDocument": read, "Description": "worker"}) == {
+        "Description": "worker v2"}
+
+
 def test_a_nested_member_the_program_leaves_out_is_no_change():
     """Schedule's Target read back with AWS's default retry policy: an update of the
     description alone does not send the target again (UpdateSchedule then keeps it)."""
