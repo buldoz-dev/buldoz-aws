@@ -42,12 +42,12 @@ def test_token_roundtrip_is_self_contained():
     assert token.startswith("cc1:")
     assert cloudcontrol.decode_token(token) == {
         "instance": INSTANCE, "op": "delete", "type": "aws:AWS::EC2::VPC", "request_token": "rt-1",
-        "identifier": {"VpcId": "vpc-1"}, "markers": {}, "late_tags": {}}
+        "identifier": {"VpcId": "vpc-1"}, "markers": {}, "late_tags": {}, "attempt": 0}
     late = cloudcontrol.encode_token(INSTANCE, "create", "aws:AWS::SNS::Topic", "rt-2",
-                                     markers={"buldoz:pid": "p"}, late_tags={"team": "a"})
+                                     markers={"buldoz:pid": "p"}, late_tags={"team": "a"}, attempt=2)
     decoded = cloudcontrol.decode_token(late)
-    assert (decoded["identifier"], decoded["markers"], decoded["late_tags"]) == (None, {"buldoz:pid": "p"},
-                                                                                  {"team": "a"})
+    assert (decoded["identifier"], decoded["markers"], decoded["late_tags"], decoded["attempt"]) == (
+        None, {"buldoz:pid": "p"}, {"team": "a"}, 2)
     for bad in ("", "lro-1", "cc1:!!!", "cc1:e30"):
         with pytest.raises(CloudError) as exc:
             cloudcontrol.decode_token(bad)

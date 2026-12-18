@@ -294,13 +294,70 @@ def test_delete_compound_identifier_async(aws):
 
 @pytest.mark.parametrize(("code", "cls"), [("AlreadyExists", "AlreadyExists"), ("Throttling", "Throttled"),
                                            ("ServiceLimitExceeded", "QuotaExceeded"), (None, "Fatal")])
-def test_failed_operation_error_classes(aws, code, cls):
+def test_failed_operation_error_classes(aws, code, cls, no_sleep):
     cloud, stub = aws
     extra = {"ErrorCode": code} if code else {}
-    stub.add_response("create_resource", {"ProgressEvent": _event(MACHINE, "FAILED", **extra)})
+    # a retryable failure is sent again until the resubmissions are spent (review 12-18, finding 3)
+    sends = 1 + (cloudcontrol.MAX_RESUBMITS if cls in cloudcontrol.RESUBMIT else 0)
+    for _ in range(sends):
+        stub.add_response("create_resource", {"ProgressEvent": _event(MACHINE, "FAILED", **extra)})
     with pytest.raises(CloudError) as exc:
         cloud.cloud("create", instance=INSTANCE, type=MACHINE, properties={"StateMachineName": "t"})
     assert exc.value.error_class == cls
+
+
+@pytest.fixture
+def no_sleep(monkeypatch):
+    monkeypatch.setattr(time, "sleep", lambda s: None)
+
+
+@pytest.mark.parametrize("code", ["Throttling", "NotStabilized", "ServiceInternalError", "ResourceConflict"])
+def test_a_retryable_failure_is_sent_again_under_a_new_client_token(aws, code, no_sleep):
+    """Review 12-18, finding 3: a request FAILED with a retryable code stays FAILED,
+    so polling its token again never helps (the engine retried the poll until its
+    attempts ran out). The provider sends it again under a new client token and
+    answers the new request's token."""
+    cloud, stub = aws
+    desired = json.dumps({"StateMachineName": "t"}, sort_keys=True)
+    stub.add_response("create_resource", {"ProgressEvent": _event(MACHINE, "IN_PROGRESS")},
+                      {"TypeName": "AWS::StepFunctions::StateMachine", "DesiredState": desired, "ClientToken": "ct"})
+    token = cloud.cloud("create", instance=INSTANCE, type=MACHINE, properties={"StateMachineName": "t"},
+                        client_token="ct")["pending"]["token"]
+    _status(stub, _event(MACHINE, "FAILED", ErrorCode=code))
+    stub.add_response("create_resource", {"ProgressEvent": _event(MACHINE, "IN_PROGRESS", rt="rt-2")},
+                      {"TypeName": "AWS::StepFunctions::StateMachine", "DesiredState": desired, "ClientToken": "ct-r1"})
+    again = cloud.cloud("poll", token=token)["pending"]["token"]
+    assert cloudcontrol.decode_token(again)["request_token"] == "rt-2"
+    assert cloudcontrol.decode_token(again)["attempt"] == 1
+    _status(stub, _event(MACHINE, "FAILED", rt="rt-2", ErrorCode=code))
+    stub.add_response("create_resource", {"ProgressEvent": _event(MACHINE, "SUCCESS", rt="rt-3", ident=ARN)},
+                      {"TypeName": "AWS::StepFunctions::StateMachine", "DesiredState": desired, "ClientToken": "ct-r2"})
+    _get(stub, MACHINE, ARN, {"StateMachineName": "t"})
+    assert cloud.cloud("poll", token=again)["done"]["identifier"] == {"Arn": ARN}
+
+
+def test_a_failure_is_not_sent_again_when_unknown_or_the_object_was_made(aws, no_sleep):
+    cloud, stub = aws
+    # a request this process never sent (a restart): the error stands
+    _status(stub, _event(MACHINE, "FAILED", ErrorCode="Throttling", rt="rt-old"))
+    with pytest.raises(CloudError) as exc:
+        cloud.cloud("poll", token=cloudcontrol.encode_token(INSTANCE, "create", MACHINE, "rt-old"))
+    assert exc.value.error_class == "Throttled"
+    # a create that got as far as making the object: the engine looks for it instead
+    stub.add_response("create_resource", {"ProgressEvent": _event(MACHINE, "FAILED", ident=ARN,
+                                                                  ErrorCode="NotStabilized")})
+    with pytest.raises(CloudError) as exc:
+        cloud.cloud("create", instance=INSTANCE, type=MACHINE, properties={"StateMachineName": "t"})
+    assert exc.value.error_class == "Transient"
+    # a delete is sent again (no client token)
+    ident = {"LogGroupName": "g", "LogStreamName": "s"}
+    for rt in ("rt-d1", "rt-d2"):
+        stub.add_response("delete_resource", {"ProgressEvent": _event(STREAM, "IN_PROGRESS", op="DELETE", rt=rt)},
+                          {"TypeName": "AWS::Logs::LogStream", "Identifier": "g|s"})
+        if rt == "rt-d1":
+            token = cloud.cloud("delete", instance=INSTANCE, type=STREAM, identifier=ident)["pending"]["token"]
+            _status(stub, _event(STREAM, "FAILED", op="DELETE", rt=rt, ErrorCode="ServiceInternalError"))
+    assert cloudcontrol.decode_token(cloud.cloud("poll", token=token)["pending"]["token"])["request_token"] == "rt-d2"
 
 
 @pytest.mark.parametrize(("code", "status", "cls"), [

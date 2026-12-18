@@ -28,7 +28,7 @@ after a crash, ``recover`` polls the same token. The token is self-contained
 operation, the type, the request token, for a delete the identifier, and for
 a create the ownership markers sent (``mk``, to refuse a create that landed on
 a foreign object) or the tags still to write after it (``lt``, types without
-tag-on-create).
+tag-on-create), and how many times a retryable failure was resubmitted (``n``).
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ def mode(instance: dict[str, Any], type_name: str, *, native: bool, composite: b
 
 def encode_token(instance: dict[str, Any], op: str, type_name: str, request_token: str,
                  identifier: dict[str, Any] | None = None, *, markers: dict[str, str] | None = None,
-                 late_tags: dict[str, str] | None = None) -> str:
+                 late_tags: dict[str, str] | None = None, attempt: int = 0) -> str:
     body: dict[str, Any] = {"p": instance.get("partition", "aws"), "a": instance["account"],
                             "r": instance.get("region", ""), "op": op, "t": type_name, "rt": request_token}
     if identifier is not None:
@@ -102,6 +102,8 @@ def encode_token(instance: dict[str, Any], op: str, type_name: str, request_toke
         body["mk"] = markers
     if late_tags:
         body["lt"] = late_tags
+    if attempt:
+        body["n"] = attempt  # resubmissions after a retryable failure (AwsCloud._cc_resubmit)
     raw = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
     return TOKEN_PREFIX + base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
@@ -114,9 +116,16 @@ def decode_token(token: str) -> dict[str, Any]:
         body = json.loads(base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)))
         instance = {"partition": body["p"], "account": body["a"], "region": body["r"]}
         return {"instance": instance, "op": body["op"], "type": body["t"], "request_token": body["rt"],
-                "identifier": body.get("id"), "markers": body.get("mk") or {}, "late_tags": body.get("lt") or {}}
+                "identifier": body.get("id"), "markers": body.get("mk") or {}, "late_tags": body.get("lt") or {},
+                "attempt": int(body.get("n") or 0)}
     except (ValueError, KeyError, TypeError) as exc:
         raise cloud_error("Invalid", "BadLroToken", f"malformed Cloud Control LRO token: {exc}") from None
+
+
+# Classes of a FAILED request worth sending again: the request token stays FAILED,
+# so a poll never sees it succeed (AwsCloud resubmits it under a new client token).
+RESUBMIT = frozenset({"Throttled", "Transient", "OperationInProgress"})
+MAX_RESUBMITS = 4
 
 
 def failure(event: dict[str, Any]) -> CloudError:

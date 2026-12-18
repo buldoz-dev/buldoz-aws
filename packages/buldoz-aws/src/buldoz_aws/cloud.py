@@ -30,6 +30,7 @@ import json
 import os
 import threading
 import time
+from collections import OrderedDict
 from typing import Any
 from urllib.parse import quote, unquote
 
@@ -53,6 +54,8 @@ _READ_AFTER_WRITE_TRIES = 6  # eventual consistency right after a create (≈3 s
 MAX_INFLIGHT = 16
 POOL_CONNECTIONS = MAX_INFLIGHT * READ_CONCURRENCY
 _TAG_INDEX_RETRY_AFTER = 1.0  # the Tagging API's ThrottledException carries no wait
+_CC_REQUESTS_KEPT = 4096  # Cloud Control requests remembered for a resubmission
+_CC_RESUBMIT_DELAY = 0.5  # seconds before the first resubmission, doubled each time (max 4 s)
 
 
 def local_type(type_name: str) -> str:
@@ -159,6 +162,9 @@ class AwsCloud:
         self._lock = threading.Lock()
         self._local = threading.local()  # credential set of the operation running on this thread
         self._generic: dict[str, CloudControlDriver] = {}  # generic drivers, built per type on first use
+        # Cloud Control requests sent by this process, by request token: what a retryable
+        # FAILED resubmits (_cc_resubmit). Bounded; lost on a restart (the error then stands).
+        self._cc_requests: OrderedDict[str, tuple[str, dict[str, Any], str | None]] = OrderedDict()
         self._session_lock = threading.Lock()  # botocore sessions are not thread-safe (Clients.get)
         # owned_types (tagindex.py): "aws", trusted namespaces, or None (capability off)
         self.owned_types_mode = tagindex.mode()
@@ -308,14 +314,48 @@ class AwsCloud:
                                   "DesiredState": json.dumps(desired, sort_keys=True)}
         if client_token:
             params["ClientToken"] = client_token
-        event = ctx.client("cloudcontrol").create_resource(**params)["ProgressEvent"]
+        event = self._cc_send(ctx, "create_resource", params)
         markers = {k: v for k, v in (tags or {}).items() if k.startswith(MARKER_PREFIXES)}
         return self._cc_progress(ctx, event, "create", None, markers=markers, late_tags=late_tags)
 
+    def _cc_send(self, ctx: Ctx, method: str, params: dict[str, Any], base_token: str | None = None) -> dict[str, Any]:
+        """One Cloud Control mutation; the request is remembered by its request token
+        (``base_token``: the client token its resubmissions derive theirs from)."""
+        event = getattr(ctx.client("cloudcontrol"), method)(**params)["ProgressEvent"]
+        if event.get("RequestToken"):
+            with self._lock:
+                self._cc_requests[event["RequestToken"]] = (method, params, base_token or params.get("ClientToken"))
+                self._cc_requests.move_to_end(event["RequestToken"])
+                while len(self._cc_requests) > _CC_REQUESTS_KEPT:
+                    self._cc_requests.popitem(last=False)
+        return event
+
+    def _cc_resubmit(self, ctx: Ctx, event: dict[str, Any], op: str, attempt: int) -> dict[str, Any] | None:
+        """A request FAILED with a retryable class (Throttling, NotStabilized,
+        ServiceInternalError…) stays FAILED: polling its token again never helps,
+        and the same client token answers the same failed request. Send it again
+        under a new client token (``<token>-r<n>``); the event of the new request,
+        or ``None`` when this process never sent it (a restart) or the
+        resubmissions are spent. A create that failed with an identifier got as far
+        as making the object: never sent again (the engine looks for it instead)."""
+        if op == "create" and event.get("Identifier"):
+            return None
+        with self._lock:
+            request = self._cc_requests.get(event.get("RequestToken") or "")
+        if request is None or attempt >= cloudcontrol.MAX_RESUBMITS:
+            return None
+        method, params, base = request
+        params = dict(params)
+        if base:
+            params["ClientToken"] = f"{base}-r{attempt + 1}"
+        time.sleep(min(_CC_RESUBMIT_DELAY * 2 ** attempt, 4.0))
+        return self._cc_send(ctx, method, params, base)
+
     def _cc_progress(self, ctx: Ctx, event: dict[str, Any], op: str, identifier: dict[str, Any] | None, *,
                      markers: dict[str, str] | None = None,
-                     late_tags: dict[str, str] | None = None) -> dict[str, Any]:
-        """One ProgressEvent → ``pending`` (still running) or ``done``; FAILED raises.
+                     late_tags: dict[str, str] | None = None, attempt: int = 0) -> dict[str, Any]:
+        """One ProgressEvent → ``pending`` (still running) or ``done``; FAILED raises,
+        unless retryable and resubmitted (``attempt``: resubmissions so far).
         ``markers``: ownership markers a create sent (its read-back must carry
         them); ``late_tags``: tags still to write after a create."""
         status = event.get("OperationStatus")
@@ -324,10 +364,15 @@ class AwsCloud:
             if known is None and event.get("Identifier"):
                 known = cloudcontrol.identifier_of(ctx.spec.primary, event["Identifier"])
             token = cloudcontrol.encode_token(ctx.instance, op, ctx.spec.name, event["RequestToken"], identifier,
-                                              markers=markers, late_tags=late_tags)
+                                              markers=markers, late_tags=late_tags, attempt=attempt)
             return {"pending": {"token": token, "identifier": known}}
         if status == "FAILED":
-            raise cloudcontrol.failure(event)
+            error = cloudcontrol.failure(event)
+            again = self._cc_resubmit(ctx, event, op, attempt) if error.error_class in cloudcontrol.RESUBMIT else None
+            if again is None:
+                raise error
+            return self._cc_progress(ctx, again, op, identifier, markers=markers, late_tags=late_tags,
+                                     attempt=attempt + 1)
         if status != "SUCCESS":
             raise cloud_error("Fatal", "CloudControlStatus", f"unexpected Cloud Control status {status!r}")
         if op == "delete":
@@ -357,9 +402,10 @@ class AwsCloud:
         merged = {**self._tags(ctx.spec, found.properties), **late_tags}
         patch = generic.json_patch(ctx.spec, found.properties, {prop: generic.tags_value(ctx.spec, merged)})
         try:
-            event = ctx.client("cloudcontrol").update_resource(
-                TypeName=local_type(ctx.spec.name), Identifier=cloudcontrol.cc_identifier(ctx.spec.primary, identifier),
-                PatchDocument=json.dumps(patch))["ProgressEvent"]
+            event = self._cc_send(ctx, "update_resource", {
+                "TypeName": local_type(ctx.spec.name),
+                "Identifier": cloudcontrol.cc_identifier(ctx.spec.primary, identifier),
+                "PatchDocument": json.dumps(patch)})
         except CloudError as exc:
             if exc.error_class != "OperationInProgress":
                 raise
@@ -382,9 +428,9 @@ class AwsCloud:
         patch = generic.json_patch(spec, current.properties, self._changes(ctx, props, current))
         if not patch:
             return {"done": self.view(ctx, current)}
-        event = ctx.client("cloudcontrol").update_resource(
-            TypeName=local_type(spec.name), Identifier=cloudcontrol.cc_identifier(spec.primary, identifier),
-            PatchDocument=json.dumps(patch))["ProgressEvent"]
+        event = self._cc_send(ctx, "update_resource", {
+            "TypeName": local_type(spec.name), "Identifier": cloudcontrol.cc_identifier(spec.primary, identifier),
+            "PatchDocument": json.dumps(patch)})
         return self._cc_progress(ctx, event, "update", identifier)
 
     def _cc_retag(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any], add: dict[str, str],
@@ -398,9 +444,9 @@ class AwsCloud:
         return self._cc_update(ctx, driver, identifier, {prop: generic.tags_value(ctx.spec, {**merged, **add})})
 
     def _cc_delete(self, ctx: Ctx, identifier: dict[str, Any]) -> dict[str, Any]:
-        event = ctx.client("cloudcontrol").delete_resource(
-            TypeName=local_type(ctx.spec.name),
-            Identifier=cloudcontrol.cc_identifier(ctx.spec.primary, identifier))["ProgressEvent"]
+        event = self._cc_send(ctx, "delete_resource", {
+            "TypeName": local_type(ctx.spec.name),
+            "Identifier": cloudcontrol.cc_identifier(ctx.spec.primary, identifier)})
         return self._cc_progress(ctx, event, "delete", identifier)
 
     def _changes(self, ctx: Ctx, patch: dict[str, Any], current: Found) -> dict[str, Any]:
@@ -560,7 +606,7 @@ class AwsCloud:
                     from None
             raise
         return self._cc_progress(ctx, event, lro["op"], lro["identifier"], markers=lro["markers"],
-                                 late_tags=lro["late_tags"])
+                                 late_tags=lro["late_tags"], attempt=lro["attempt"])
 
     def op_owned_types(self, instance: dict[str, Any], tags: dict[str, str]) -> dict[str, Any]:
         """05 § owned_types (proposal): the types holding objects that carry every
