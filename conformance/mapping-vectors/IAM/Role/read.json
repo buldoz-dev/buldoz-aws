@@ -3,12 +3,14 @@
   "description": "GetRole (the trust policy decoded by the SDK, the boundary nested), tags paginated",
   "covers": [
     "value.iam_policy_document",
-    "fn.nonempty"
+    "fn.nonempty",
+    "fn.iam_json",
+    "call.for_each"
   ],
   "mapping": {
     "path": "AWS/IAM/Role.yaml",
     "type": "aws:AWS::IAM::Role",
-    "sha256": "3fb98944f8db594f8e25a8d2bad0de9d5d300062d14958bbc9189663e862ce4a"
+    "sha256": "b96afa0fbf38bb8f75c0ed17702c0ab4c37c2f825cef74f72ffe5a1d34f86135"
   },
   "registry": {
     "tag_property": "Tags",
@@ -103,6 +105,74 @@
           "IsTruncated": false
         }
       }
+    },
+    {
+      "service": "iam",
+      "op": "ListAttachedRolePolicies",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "AttachedPolicies": [
+            {
+              "PolicyName": "z-last",
+              "PolicyArn": "arn:aws:iam::123456789012:policy/z-last"
+            },
+            {
+              "PolicyName": "jobs-read",
+              "PolicyArn": "arn:aws:iam::123456789012:policy/jobs-read"
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListRolePolicies",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "PolicyNames": [
+            "inline",
+            "second"
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyName": "inline"
+      },
+      "response": {
+        "output": {
+          "RoleName": "worker",
+          "PolicyName": "inline",
+          "PolicyDocument": "%7B%22Version%22%3A%20%222012-10-17%22%2C%20%22Statement%22%3A%20%5B%7B%22Effect%22%3A%20%22Allow%22%2C%20%22Action%22%3A%20%22sqs%3AReceiveMessage%22%2C%20%22Resource%22%3A%20%22%2A%22%7D%5D%7D"
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetRolePolicy",
+      "params": {
+        "RoleName": "worker",
+        "PolicyName": "second"
+      },
+      "response": {
+        "output": {
+          "RoleName": "worker",
+          "PolicyName": "second",
+          "PolicyDocument": "%7B%22Version%22%3A%20%222012-10-17%22%2C%20%22Statement%22%3A%20%5B%7B%22Effect%22%3A%20%22Allow%22%2C%20%22Action%22%3A%20%22sqs%3AReceiveMessage%22%2C%20%22Resource%22%3A%20%22%2A%22%7D%5D%7D"
+        }
+      }
     }
   ],
   "expect": {
@@ -145,6 +215,38 @@
           {
             "Key": "team",
             "Value": "platform"
+          }
+        ],
+        "ManagedPolicyArns": [
+          "arn:aws:iam::123456789012:policy/jobs-read",
+          "arn:aws:iam::123456789012:policy/z-last"
+        ],
+        "Policies": [
+          {
+            "PolicyName": "inline",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sqs:ReceiveMessage",
+                  "Resource": "*"
+                }
+              ]
+            }
+          },
+          {
+            "PolicyName": "second",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sqs:ReceiveMessage",
+                  "Resource": "*"
+                }
+              ]
+            }
           }
         ]
       },

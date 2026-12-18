@@ -1,0 +1,257 @@
+{
+  "format": 1,
+  "description": "tag_reads: every listed role's tags first (ListRoleTags alone); the full read, policies included, only for the role carrying the owner's tags",
+  "covers": [
+    "list.tag_reads"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/Role.yaml",
+    "type": "aws:AWS::IAM::Role",
+    "sha256": "b96afa0fbf38bb8f75c0ed17702c0ab4c37c2f825cef74f72ffe5a1d34f86135"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "MaxSessionDuration": 3600,
+      "Path": "/"
+    },
+    "create_only": [
+      "Path",
+      "RoleName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list_by_owner",
+  "input": {
+    "tags": {
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "ListRoles",
+      "params": {},
+      "response": {
+        "output": {
+          "Roles": [
+            {
+              "Path": "/",
+              "RoleName": "bootstrap",
+              "RoleId": "AROAEXAMPLE1234567",
+              "Arn": "arn:aws:iam::123456789012:role/bootstrap",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            },
+            {
+              "Path": "/",
+              "RoleName": "worker",
+              "RoleId": "AROAEXAMPLE1234567",
+              "Arn": "arn:aws:iam::123456789012:role/worker",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListRoleTags",
+      "params": {
+        "RoleName": "bootstrap"
+      },
+      "response": {
+        "output": {
+          "Tags": [
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListRoleTags",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "Tags": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetRole",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "Role": {
+            "Path": "/",
+            "RoleName": "worker",
+            "RoleId": "AROAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:role/worker",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            },
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Principal": {
+                    "Service": "lambda.amazonaws.com"
+                  },
+                  "Action": "sts:AssumeRole"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListRoleTags",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "Tags": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListAttachedRolePolicies",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "AttachedPolicies": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListRolePolicies",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "PolicyNames": [],
+          "IsTruncated": false
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "RoleName": "worker"
+        },
+        "properties": {
+          "RoleName": "worker",
+          "Arn": "arn:aws:iam::123456789012:role/worker",
+          "RoleId": "AROAEXAMPLE1234567",
+          "Path": "/",
+          "AssumeRolePolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Principal": {
+                  "Service": "lambda.amazonaws.com"
+                },
+                "Action": "sts:AssumeRole"
+              }
+            ]
+          },
+          "MaxSessionDuration": 3600,
+          "Tags": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ],
+          "ManagedPolicyArns": [],
+          "Policies": []
+        },
+        "created_at": 1767323045.0
+      }
+    ],
+    "sleeps": []
+  }
+}

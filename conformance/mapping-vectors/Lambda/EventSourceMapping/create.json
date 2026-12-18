@@ -1,13 +1,13 @@
 {
   "format": 1,
-  "description": "CreateEventSourceMapping, waited until it leaves the transitional states; identifier from the answer",
+  "description": "The source's mappings listed first (none Deleting: no wait); CreateEventSourceMapping, waited until it leaves the transitional states; identifier from the answer (`out`: the last call's)",
   "covers": [
     "wait"
   ],
   "mapping": {
     "path": "AWS/Lambda/EventSourceMapping.yaml",
     "type": "aws:AWS::Lambda::EventSourceMapping",
-    "sha256": "e66f9e527f27d2b5449dfc5db03e1ceb1cef0d30b27d6b0c0098cae5e4949733"
+    "sha256": "af6b769257f7143aba9377bc6cb6aec8a52d54a0f5c4d5c7ec1fef08e247074a"
   },
   "registry": {
     "tag_property": "Tags",
@@ -43,6 +43,30 @@
     }
   },
   "calls": [
+    {
+      "service": "lambda",
+      "op": "ListEventSourceMappings",
+      "params": {
+        "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs"
+      },
+      "response": {
+        "output": {
+          "EventSourceMappings": []
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "ListEventSourceMappings",
+      "params": {
+        "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs"
+      },
+      "response": {
+        "output": {
+          "EventSourceMappings": []
+        }
+      }
+    },
     {
       "service": "lambda",
       "op": "CreateEventSourceMapping",

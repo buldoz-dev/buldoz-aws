@@ -8,7 +8,7 @@
   "mapping": {
     "path": "AWS/S3/Bucket.yaml",
     "type": "aws:AWS::S3::Bucket",
-    "sha256": "1112b44a49b672f2668a618381719c094fa1815aa0e1c4042f2696b65d0a5a89"
+    "sha256": "84ee5f8e5fd698c306ef14168e5997110090e8cb1e00b86240219afc369afe55"
   },
   "registry": {
     "tag_property": "Tags",

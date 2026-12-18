@@ -9,7 +9,7 @@
   "mapping": {
     "path": "AWS/SQS/Queue.yaml",
     "type": "aws:AWS::SQS::Queue",
-    "sha256": "f17c0aa22c695519a48205aab2d75f6757b430055325ee89ebbd7f980a179c96"
+    "sha256": "378873202a72615f803bdc6548b23b7719e52eaedaff827df80fc49a63a2a5c7"
   },
   "registry": {
     "tag_property": "Tags",

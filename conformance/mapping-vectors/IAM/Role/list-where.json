@@ -7,7 +7,7 @@
   "mapping": {
     "path": "AWS/IAM/Role.yaml",
     "type": "aws:AWS::IAM::Role",
-    "sha256": "3fb98944f8db594f8e25a8d2bad0de9d5d300062d14958bbc9189663e862ce4a"
+    "sha256": "b96afa0fbf38bb8f75c0ed17702c0ab4c37c2f825cef74f72ffe5a1d34f86135"
   },
   "registry": {
     "tag_property": "Tags",
@@ -105,6 +105,32 @@
           "IsTruncated": false
         }
       }
+    },
+    {
+      "service": "iam",
+      "op": "ListAttachedRolePolicies",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "AttachedPolicies": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListRolePolicies",
+      "params": {
+        "RoleName": "worker"
+      },
+      "response": {
+        "output": {
+          "PolicyNames": [],
+          "IsTruncated": false
+        }
+      }
     }
   ],
   "expect": {
@@ -131,7 +157,9 @@
             ]
           },
           "MaxSessionDuration": 3600,
-          "Tags": []
+          "Tags": [],
+          "ManagedPolicyArns": [],
+          "Policies": []
         },
         "created_at": 1767323045.0
       }

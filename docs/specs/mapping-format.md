@@ -103,7 +103,8 @@ Two layers take part in an operation; vectors pin both, separately.
 added after the first release are additive and keep `format: 1`: `call.wait`,
 `call.fail`, `call.retry` deadline cut, top-level `settle`, `create.returns_existing.before`,
 `list.unreadable`, `lookup`, `natural_key`, `inline_zip`/`sha256_base64`/`truncate`/`number`
-functions. (The task that produced this document called them "1.1"; no such version
+functions; then `list.tag_reads`, `list.owned`, update entries' `key`, a call list as
+`create.call`'s value in the schema (the text always allowed one) and the `iam_json` function. (The task that produced this document called them "1.1"; no such version
 string exists, see ◆ O-1.) Because the schema is closed, an older interpreter refuses
 a file using a key it does not know rather than ignoring it. A change of meaning of an
 existing construct would bump to `format: 2`.
@@ -160,7 +161,7 @@ Where this format takes a condition (`when`, `until`, `fail_if`, `fail.if`,
 **truthy** when it is not `null`, `""`, `[]`, `{}` or `false` (so `0` is true): the
 same as JMESPath truthiness.
 
-### 6.1 Added functions (18)
+### 6.1 Added functions (19)
 
 All accept `null` where noted and return `null` for it. "Any" means the argument is
 not type-checked by JMESPath; a type the function cannot handle is a runtime failure
@@ -174,6 +175,7 @@ not type-checked by JMESPath; a type the function cannot handle is a runtime fai
 | `kv_map(v, k, val)` | list of `{k, val}` → map | missing value → `""` |
 | `json_encode(v)` | JSON text: members in insertion order, separators `", "` and `": "`, non-ASCII escaped as `\uXXXX` (lowercase hex) | `null` → `null`; numbers as § 7.3 |
 | `json_decode(v)` | a string parsed as JSON | `""` and `null` → `null`; a non-string is returned as is; invalid JSON fails |
+| `iam_json(v)` | an IAM policy document as IAM answers it: as the codec `iam_json` decodes (§ 12), for documents read inside a call's result (IAM `GetRolePolicy`) | `null` → `null`; an object passes |
 | `epoch(v)` | seconds since the Unix epoch, a float: a timestamp, a number, or a numeric string | `""`/`null` → `null`; a non-numeric string fails |
 | `epoch_ms(v)` | `v / 1000` (a float) for a number of milliseconds | `null` → `null`; a string fails |
 | `when(c, v)` | `v` when `c` is truthy, else `null` | `when(0, x)` → `x` |
@@ -510,7 +512,10 @@ Then:
    (missing → `[]`), each keyed by itself (strings, numbers, booleans) or by its
    JSON text with sorted keys (objects). `remove` runs once per key in `have` not in
    `want`, then `add` once per key in `want` not in `have`, each in ascending key
-   order, with `item` bound (◆ O-13).
+   order, with `item` bound (◆ O-13). With the entry's **`key`** (an expression over
+   `item`), items are keyed by its value instead, and `add` also runs for a key in
+   both whose item differs (JSON equality): an upsert, for APIs that replace by name
+   (IAM `PutRolePolicy`), with no `remove` before it.
 2. **`per_property`**: `call` runs once per changed key (in `changes` order) with
    `name` and `value` (its wire value).
 3. Otherwise, if every `effective` value is empty (`null`, `""`, `[]`, `{}`) and the
@@ -565,8 +570,9 @@ fails `tag`/`untag` with `Invalid`/`TagsUnsupported`.
 list:
   call: {op: ListQueues, items: QueueUrls, page_size: 1000}
   identifier: {QueueUrl: $item}          # or  as: <read call name>
-  items: …  where: …  created_at: …  unreadable: [t]
+  items: …  where: …  created_at: …  unreadable: [t]  tag_reads: [t]
   params: {by_ids: {…}, by_owner: {…}, children_of: {…}}
+  owned: {resource_type: sqs, call: …, identifier: …}   # provider shell, below
 ```
 
 `list` (all objects), `list_by_owner(tags)`, `read_many(identifiers)` and
@@ -591,11 +597,30 @@ list:
      errors are raised.
    - `list.created_at`, if present, replaces `created_at` (evaluated with `item`).
 
+   The per-item reads MAY run concurrently (the Python driver runs 8 at a time); the
+   results keep the item order. Vectors give the calls of a sequential run, item after
+   item, and the Python runner reads one item at a time.
+
 Without a selector's `params`: `read_many` reads each identifier (NotFound → absent;
 result `{found, absent}`, where with `by_ids` the absent ones are those not returned);
 `list_by_owner` lists all and keeps the objects whose tag property (a `[{Key, Value}]`
-list) carries every wanted tag; `children` fails `Invalid`/`NoChildren`. Without
+list) carries every wanted tag. With **`tag_reads`** (read calls by `as`; the schema
+refuses it alongside `params.by_owner`), `list_by_owner` first runs, for each listed
+item (after `where`), only the read calls named there (in `read.calls` order, `id`
+from `identifier`, or the seed for `as`) and evaluates the tag property: an item
+without every wanted tag is skipped before its full read; a NotFound there skips it;
+a Forbidden leaves the decision to the full read (and `unreadable`). The full reads
+then proceed as in step 3, and the wanted tags are checked again on the result; `children` fails `Invalid`/`NoChildren`. Without
 `list`, `list` fails `Invalid`/`NoListApi`.
+
+**`owned`** is not interpreted by the driver: the provider shell may answer
+`list_by_owner` from the Resource Groups Tagging API (`GetResources` with the owner's
+tags and `ResourceTypeFilters: [resource_type]`) for the types whose index it trusts
+(an emulator's is off unless configured). For each returned ARN (`arn` in the
+context), `owned.call`, if present, gives `out`, `owned.identifier` the object to
+read in full; a NotFound skips the ARN, and an object no longer carrying the tags is
+left out (the index lags). A denied or untrusted index falls back to the listing.
+Vectors do not cover it (no shell operation for it).
 
 ### 10.9 Result shapes
 
@@ -613,7 +638,12 @@ list) carries every wanted tag; `children` fails `Invalid`/`NoChildren`. Without
 `find_by_natural_key(keys)`. With `lookup: {call, identifier}`: for each key, the
 calls run with `key` bound (`out` = their result), the identifier is evaluated and
 the object read; a NotFound (lookup or read) skips the key; the found object is kept
-if it matches the key, at most once per identifier. Without `lookup`: every object is
+if it matches the key, at most once per identifier. A read failing Forbidden, when
+`list.unreadable` is declared, runs those calls alone (as in § 10.8): if they succeed
+and the tag property carries no ownership marker, the object is
+`{identifier, properties: key + the tag property, created_at: null}` (someone
+else's; the engine reports it as existing); if they fail, or the tags carry a
+marker, the read's Forbidden is raised. Without `lookup`: every object is
 listed and kept if it matches one key.
 
 Matching: with `natural_key` (expressions), each is evaluated over the key (as the
@@ -913,7 +943,8 @@ codecs (all five), `absent_if`, `fail`, `match`, `optional`/`gone`, pagination
 (single and two-token, `more_results`, `page_size`), `for_each` (per item, batched),
 the hook (with and without room), tag diffs (incremental, whole-set, `aws:` keys),
 `returns_existing` (after, before), create rollback, selectors (`by_ids`, `by_owner`,
-`children_of`), `unreadable`, `lookup`, `natural_key`, `retry`, call/type `errors`,
+`children_of`), `unreadable` (listing and lookup), `tag_reads`, update `key`, `lookup`,
+`natural_key`, `retry`, call/type `errors`,
 `ParamValidationError` remap, HEAD 404, parse failure.
 
 ## 18. Open items
