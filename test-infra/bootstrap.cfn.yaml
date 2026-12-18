@@ -226,10 +226,19 @@ Resources:
           # deletes those objects every night; README § External access).
           - Sid: NoSharing
             Effect: Deny
-            Action: [s3:PutBucketPolicy, s3:PutBucketAcl, s3:PutObjectAcl, kms:PutKeyPolicy, kms:CreateGrant,
+            Action: [s3:PutBucketPolicy, s3:PutBucketAcl, s3:PutObjectAcl, kms:PutKeyPolicy,
                      sns:AddPermission, sqs:AddPermission, lambda:AddLayerVersionPermission, ram:*,
                      ec2:ModifySnapshotAttribute, ec2:ModifyImageAttribute, iam:UpdateAssumeRolePolicy]
             Resource: "*"
+          # Grants only through Lambda: a function with environment variables makes Lambda
+          # create a grant on aws/lambda with the caller's credentials, Lambda picking the
+          # grantee (night of 12-18).
+          - Sid: GrantsOnlyThroughLambda
+            Effect: Deny
+            Action: kms:CreateGrant
+            Resource: "*"
+            Condition:
+              StringNotEqualsIfExists: {kms:ViaService: !Sub "lambda.${AWS::Region}.amazonaws.com"}
           - Sid: FunctionsForServicesOnly
             Effect: Deny
             Action: lambda:AddPermission
