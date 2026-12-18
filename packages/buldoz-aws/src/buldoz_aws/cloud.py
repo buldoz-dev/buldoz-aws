@@ -144,9 +144,10 @@ class Clients:
                     keys = {"aws_access_key_id": self._credentials["access_key_id"],
                             "aws_secret_access_key": self._credentials.get("secret_access_key"),
                             "aws_session_token": self._credentials.get("session_token")}
-                region = "us-east-1" if service in ("iam", "budgets") else self._region  # global APIs
+                # global APIs (IAM, Budgets) too: botocore resolves the partition's global
+                # endpoint from any of its regions (aws-cn, aws-us-gov have their own)
                 with self._session_lock:
-                    raw = self._session.create_client(service, region_name=region, config=config, **keys)
+                    raw = self._session.create_client(service, region_name=self._region, config=config, **keys)
                 client = self._clients[service] = _Guarded(raw)
             return client
 
@@ -181,15 +182,17 @@ class AwsCloud:
         call's (backend, phase) via UpdateCredentials. Key material selects a
         credential set (named by a digest, never logged); none = ambient."""
         material = (auth or {}).get("credentials") or {}
-        if not material.get("access_key_id"):
-            self._local.credentials = ""
-            return
+        self._local.credentials = self._credential_set(material) if material.get("access_key_id") else ""
+
+    def _credential_set(self, material: dict[str, Any]) -> str:
+        """The credential set holding ``material``, named by a digest of it (never
+        logged): calls with other keys, at the same time, never share its clients."""
         name = "set-" + hashlib.sha256(json.dumps(material, sort_keys=True).encode()).hexdigest()[:16]
         with self._lock:
             known = self._credentials.get(name) == material
         if not known:
             self.set_credentials(name, material)
-        self._local.credentials = name
+        return name
 
     def clients(self, instance: dict[str, Any], credentials: str | None = None) -> Clients:
         if credentials is None:
@@ -257,8 +260,8 @@ class AwsCloud:
 
     def op_whoami(self, credentials: dict[str, Any] | None = None) -> dict[str, Any]:
         credentials = credentials or {}
-        name = "whoami"
-        self.set_credentials(name, credentials if credentials.get("access_key_id") else None)
+        # one set per key material (two backends checked at once never swap clients)
+        name = self._credential_set(credentials) if credentials.get("access_key_id") else ""
         sts = self.clients({"region": credentials.get("region") or "us-east-1"}, name).get("sts")
         who = sts.get_caller_identity()
         arn = who["Arn"]

@@ -78,3 +78,60 @@ def test_upstream_change_fails_the_build_as_stale_override(tmp_path):
         build_layers([generated, load_layer("curated", aws_build.CURATED)], ns="aws", version="0")
     codes = {(d.code, tuple(d.path[:2])) for d in raised.value.diagnostics}
     assert ("registry.build.stale_override", ("aws:AWS::SQS::Queue", "/schema")) in codes
+
+
+def test_global_apis_use_the_backends_partition(monkeypatch):
+    """Review 12-18, finding 8: IAM and Budgets were pinned to us-east-1, so aws-cn
+    and aws-us-gov backends signed for the wrong partition (InvalidClientTokenId).
+    botocore resolves each partition's global endpoint from the backend's region."""
+    import botocore.session
+
+    from buldoz_aws.cloud import Clients
+
+    monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
+    keys = {"access_key_id": "k", "secret_access_key": "s"}
+    for region, iam_host, budgets_host in (
+            ("cn-north-1", "https://iam.cn-north-1.amazonaws.com.cn", "https://budgets.amazonaws.com.cn"),
+            ("us-gov-west-1", "https://iam.us-gov.amazonaws.com", None),
+            ("eu-west-3", "https://iam.amazonaws.com", "https://budgets.amazonaws.com")):
+        clients = Clients(botocore.session.Session(), region, keys)
+        for service, op, params, host in (("iam", "GetUser", {}, iam_host),
+                                          ("budgets", "DescribeBudgets", {"AccountId": "1"}, budgets_host)):
+            raw = clients.get(service)._client
+            if host:
+                model = raw._service_model.operation_model(op)
+                assert raw._resolve_endpoint_ruleset(model, params, {})[0] == host, (service, region)
+
+
+def test_identity_checks_never_share_a_credential_set():
+    """Review 12-18, finding 9: every whoami used one set named "whoami", so two
+    backends checked at once could create clients with each other's keys."""
+    from buldoz_aws.cloud import AwsCloud
+
+    cloud = AwsCloud(Registry(BUNDLE))
+    seen: dict[str, str] = {}
+
+    class Sts:
+        def __init__(self, name):
+            self.name = name
+
+        def get_caller_identity(self):
+            key = cloud._credentials[self.name]["access_key_id"]
+            return {"Arn": f"arn:aws:iam::{key}:user/u", "Account": key}
+
+    class Fake:
+        def __init__(self, name):
+            self.name = name
+
+        def get(self, service):
+            return Sts(self.name)
+
+    def clients(instance, credentials=None):
+        seen[credentials] = cloud._credentials[credentials]["access_key_id"]
+        return Fake(credentials)
+
+    cloud.clients = clients
+    for account in ("111111111111", "222222222222"):
+        out = cloud.op_whoami({"access_key_id": account, "secret_access_key": "s"})
+        assert out["identity"]["account"] == account
+    assert sorted(seen.values()) == ["111111111111", "222222222222"]  # two sets, each its own keys
