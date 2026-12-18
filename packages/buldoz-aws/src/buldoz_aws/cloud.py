@@ -48,6 +48,7 @@ from .types.base import Ctx, Driver, Found
 
 MARKER_PREFIXES = ("buldoz:", "buldoz-")
 _READ_AFTER_WRITE_TRIES = 6  # eventual consistency right after a create (≈3 s in total)
+_READ_BACK_RETRIED = frozenset({"NotFound", "Throttled", "Transient", "OperationInProgress"})
 # HTTP connections per client: the engine runs up to `max_inflight` listings at once
 # (provider.py Describe), a Cloud Control listing up to READ_CONCURRENCY reads; with
 # botocore's default (10) the extra calls wait for, then discard, connections.
@@ -271,16 +272,29 @@ class AwsCloud:
         ctx, driver = self._ctx(instance, type)
         return self.view(ctx, driver.read(ctx, identifier))
 
-    def _read_back(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any]) -> Found:
-        """Read right after a write: AWS reads are eventually consistent."""
+    def _read_back(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any],
+                   sent: dict[str, Any] | None = None) -> Found:
+        """Read right after a write: AWS reads are eventually consistent (NotFound) and
+        may fail for a moment (a retryable class): tried again a few times.
+
+        ``sent``: the properties of a create that succeeded. A read-back that still
+        fails then answers them with the identifier instead of an error: the object
+        exists, and an error would make the engine send the create again, which for
+        a tagless type (Lambda permission, ingress rule) finds AlreadyExists it cannot
+        prove ours and stops. The engine's own read (post-apply check, next plan) sees
+        the real object."""
         delay = 0.1
         for attempt in range(_READ_AFTER_WRITE_TRIES):
             try:
                 return driver.read(ctx, identifier)
             except CloudError as exc:
-                if exc.error_class != "NotFound" or attempt == _READ_AFTER_WRITE_TRIES - 1:
+                if exc.error_class not in _READ_BACK_RETRIED:
                     raise
-            time.sleep(delay)
+                if attempt == _READ_AFTER_WRITE_TRIES - 1:
+                    if sent is None:
+                        raise
+                    return Found(dict(identifier), {**{k: v for k, v in sent.items() if v is not None}, **identifier})
+                time.sleep(min(max(delay, float(exc.retry_after or 0)), 2.0))
             delay *= 2
         raise AssertionError("unreachable")
 
@@ -300,7 +314,8 @@ class AwsCloud:
         if late_tags:
             raise cloud_error("Invalid", "LateTags", f"{type}: late tags are a Cloud Control create option")
         identifier = driver.create(ctx, props, tags, client_token)
-        return {"done": {**self.view(ctx, self._read_back(ctx, driver, identifier)), "generated": {}}}
+        sent = {**props, **({tag_prop: generic.tags_value(ctx.spec, tags)} if tag_prop and tags else {})}
+        return {"done": {**self.view(ctx, self._read_back(ctx, driver, identifier, sent)), "generated": {}}}
 
     @staticmethod
     def _tags(spec: TypeSpec, props: dict[str, Any]) -> dict[str, str]:

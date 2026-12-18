@@ -2,7 +2,8 @@
 program with what AWS answers as the engine's diff does (registry normalizers,
 nested defaults, nested members the program leaves out), so a property AWS
 spells differently is neither refused as a create-only change nor sent again
-(review 12-18, finding 1)."""
+(review 12-18, finding 1); and what a create answers when its read-back fails
+(finding 15)."""
 
 from __future__ import annotations
 
@@ -120,3 +121,46 @@ def test_normalizers_follow_the_engine_catalog():
     assert normalize.normalize_property("10.0.0.1/8", {"normalize": ["cidr@1"]}) == "10.0.0.0/8"
     assert not normalize.exact({"normalize": [{"cel": "v"}]}) and normalize.exact({"normalize": ["set@1"]})
     assert normalize.nested_defaults("P", [{"N": {}}], {"/P/*/N/T": {"default": "X"}}) == [{"N": {"T": "X"}}]
+
+
+class _Flaky:
+    """A driver whose create succeeds and whose reads fail with ``errors`` first."""
+
+    def __init__(self, errors):
+        self.errors = list(errors)
+
+    def create(self, ctx, props, tags, client_token):
+        return {"Id": "sgr-1"}
+
+    def read(self, ctx, identifier):
+        if self.errors:
+            raise CloudError({"class": self.errors.pop(0), "code": "X", "message": "x"})
+        return Found(identifier, {"Id": "sgr-1", "GroupId": "sg-1", "Description": "read"})
+
+
+def _create_with(monkeypatch, driver):
+    cloud = AwsCloud(REGISTRY)
+    monkeypatch.setattr("buldoz_aws.cloud.time.sleep", lambda s: None)
+    monkeypatch.setattr(cloud, "_ctx", lambda instance, type_name, tier=None: (
+        Ctx(None, INSTANCE, REGISTRY.get(type_name)), driver))
+    return cloud.cloud("create", instance=INSTANCE, type="aws:AWS::EC2::SecurityGroupIngress",
+                       properties={"GroupId": "sg-1", "IpProtocol": "tcp", "FromPort": 443, "ToPort": 443,
+                                   "CidrIp": "10.0.0.0/8"})
+
+
+def test_a_read_back_failing_for_a_moment_after_a_create_is_tried_again(monkeypatch):
+    """Review 12-18, finding 15: a create that succeeded is not failed by a read that
+    is throttled for a moment (the engine's retry would find AlreadyExists it cannot
+    prove ours for a tagless type)."""
+    done = _create_with(monkeypatch, _Flaky(["Throttled", "Transient", "NotFound"]))["done"]
+    assert done["properties"]["Description"] == "read"
+
+
+def test_a_read_back_still_failing_answers_what_the_create_sent(monkeypatch):
+    done = _create_with(monkeypatch, _Flaky(["Throttled"] * 10))["done"]
+    assert done["identifier"] == {"Id": "sgr-1"}
+    assert done["properties"] == {"Id": "sgr-1", "GroupId": "sg-1", "IpProtocol": "tcp", "FromPort": 443,
+                                  "ToPort": 443, "CidrIp": "10.0.0.0/8"}
+    with pytest.raises(CloudError) as raised:  # anything else stands
+        _create_with(monkeypatch, _Flaky(["Forbidden"]))
+    assert raised.value.error_class == "Forbidden"
