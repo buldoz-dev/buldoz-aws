@@ -130,7 +130,6 @@ timeouts:
   create: PT2M
   update: PT2M
   delete: PT2M
-description: null
 properties:
   /QueueName:
     classic_aliases: [name, name_prefix]
@@ -212,6 +211,3 @@ overrides:
   api_calls:
     base: sha256:3d8c44ae3f4b29c0d5af3f959bb473032ae7cc8e3abd148d1dd2689f28b1ccca
     reason: the calls the native driver makes
-  description:
-    base: sha256:4fa3dee3b2c68f1f9dcf63e7e44b43bba1d437a498493c661c3b6c174e28649e
-    reason: not used by the native AWS driver

@@ -82,7 +82,6 @@ api_calls:
 timeouts:
   create: PT2M
   delete: PT2M
-description: null
 properties:
   /IpProtocol:
     classic_aliases: [protocol]
@@ -132,6 +131,3 @@ overrides:
   api_calls:
     base: sha256:808919f19b79f99a2b5aecb09bb53b098100905aa068b3df697f90e04943eb6d
     reason: the calls the native driver makes
-  description:
-    base: sha256:fca995611df15b81770af5ae27e6d7a87e04e07ae90c48d6ef3ec450f8cb2e94
-    reason: not used by the native AWS driver

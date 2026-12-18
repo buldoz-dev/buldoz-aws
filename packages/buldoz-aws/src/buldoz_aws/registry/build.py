@@ -38,9 +38,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -65,7 +67,102 @@ def layers() -> list[Any]:
     generated.source = " + ".join(p.relative_to(REPO).as_posix() for p in (UPSTREAM, ARCHIVE))
     curated = load_layer("curated", CURATED)
     curated.source = CURATED.relative_to(REPO).as_posix()  # manifest: same bytes in every checkout
+    describe(generated, curated, tagindex._schemas(UPSTREAM, ARCHIVE))  # noqa: SLF001
     return [generated, curated]
+
+
+# --------------------------------------------------------------------------- descriptions
+#
+# The engine's CloudFormation importer keeps a type's description but drops the
+# properties' (DX audit A2). They are put back here, in both layers, before the merge:
+# the first sentence of each upstream description, on the schema node of the same
+# place. A curated overlay that replaces the schema gets them in its own schema (the
+# upstream text is the source; a description the overlay writes stays), and its type
+# keeps the generated schema's override base: the generated schema of a type whose
+# schema a curated overlay replaces is left as the importer made it. Type
+# descriptions are cut to their first sentence the same way, unless a curated
+# overlay sets the type's description (its override base is the full upstream text).
+
+_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+_TAG = re.compile(r"</?[a-zA-Z][^>]*>")  # a few schemas write HTML (<p>, <code>)
+# a sentence ends at ". " before a capital, a quote, a parenthesis, markup or a list bullet
+# ("+"); not after "e.g", "i.e", "etc", "vs" (fixed-width look-behinds: one per abbreviation)
+_END = re.compile(r"(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bvs)\.(?=\s+[A-Z(`*\[\"'+]|$)")
+_BULLET = re.compile(r"\s\+\s")  # a Markdown list flattened onto one line: its items are not the summary
+_MAX = 300  # characters: a hover line, not the manual
+
+
+def first_sentence(text: str) -> str:
+    """The first sentence of an upstream description, whitespace collapsed,
+    Markdown links and HTML tags reduced to their text, a flattened list cut
+    off, at most ``_MAX`` characters."""
+    text = _LINK.sub(r"\1", " ".join(_TAG.sub(" ", text).split()))
+    end = _END.search(text)
+    if end:
+        text = text[:end.end()]
+    bullet = _BULLET.search(text)
+    if bullet and bullet.start() > 0:
+        text = text[:bullet.start()].rstrip()
+    if len(text) > _MAX:
+        text = text[:_MAX].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return text
+
+
+def _resolve(node: Any, root: Mapping[str, Any]) -> Any:
+    for _ in range(8):
+        ref = node.get("$ref") if isinstance(node, Mapping) else None
+        if not (isinstance(ref, str) and ref.startswith("#/definitions/")):
+            break
+        node = (root.get("definitions") or {}).get(ref.rsplit("/", 1)[1])
+    return node
+
+
+def _describe_node(node: Any, upstream: Any, root: Mapping[str, Any]) -> None:
+    """Fill ``node``'s missing descriptions (its own, its members') from ``upstream``,
+    the upstream schema node of the same place; a ``$ref`` node's definition is
+    described where it is defined."""
+    if not isinstance(node, dict) or not isinstance(upstream, Mapping):
+        return
+    text = upstream.get("description")
+    if "description" not in node and isinstance(text, str) and first_sentence(text):
+        node["description"] = first_sentence(text)
+    if "$ref" in node:
+        return
+    upstream = _resolve(upstream, root)
+    if not isinstance(upstream, Mapping):
+        return
+    members = upstream.get("properties") or {}
+    for name, child in (node.get("properties") or {}).items():
+        _describe_node(child, members.get(name), root)
+    _describe_node(node.get("items"), upstream.get("items"), root)
+    values = upstream.get("additionalProperties")
+    if not isinstance(values, Mapping):
+        values = next(iter((upstream.get("patternProperties") or {}).values()), None)
+    _describe_node(node.get("additionalProperties"), values, root)
+
+
+def describe_schema(schema: dict[str, Any], doc: Mapping[str, Any]) -> None:
+    """Fill the descriptions of an entry schema from the CloudFormation schema ``doc``."""
+    for name, node in (schema.get("properties") or {}).items():
+        _describe_node(node, (doc.get("properties") or {}).get(name), doc)
+    for name, node in (schema.get("definitions") or {}).items():
+        _describe_node(node, (doc.get("definitions") or {}).get(name), doc)
+
+
+def describe(generated: Any, curated: Any, docs: Mapping[str, Mapping[str, Any]]) -> None:
+    """Descriptions in both layers (see above); ``docs``: upstream schemas by type."""
+    replaced = {o.doc["type"]: o.doc for o in curated.overlays if isinstance(o.doc, Mapping) and "type" in o.doc}
+    for overlay in generated.overlays:
+        doc, type_name = overlay.doc, overlay.doc["type"]
+        upstream = docs.get(type_name) or {}
+        lower = replaced.get(type_name) or {}
+        if "schema" not in lower:
+            describe_schema(doc["schema"], upstream)
+        if "description" not in lower and isinstance(doc.get("description"), str):
+            doc["description"] = first_sentence(doc["description"]) or doc["description"]
+    for type_name, doc in replaced.items():
+        if isinstance(doc.get("schema"), dict):
+            describe_schema(doc["schema"], docs.get(type_name) or {})
 
 
 def result(out: Path | None = None) -> BuildResult:

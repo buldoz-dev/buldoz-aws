@@ -303,3 +303,48 @@ def test_classic_aliases_of_the_native_types(tmp_path):
     text = str(raised.value)
     assert "'visibility_timeout_seconds'; did you mean 'visibility_timeout'? (Pulumi-classic name)" in text
     assert "'message_retention_seconds'; did you mean 'message_retention_period'? (Pulumi-classic name)" in text
+
+
+def test_first_sentence_of_an_upstream_description():
+    from buldoz_aws.registry.build import _MAX, first_sentence
+
+    assert first_sentence("The time in seconds.\n More text. Even more.") == "The time in seconds."
+    assert first_sentence("Use e.g. a name. Then more.") == "Use e.g. a name."
+    assert first_sentence("See [the guide](https://docs.aws/x) first. Next.") == "See the guide first."
+    assert first_sentence("<p>Details about the content.</p> More.") == "Details about the content."
+    assert first_sentence("The strategy. + *OPTIMISTIC*: reject. + *AUTOMERGE*: merge.") == "The strategy."
+    assert first_sentence("The method, by country: + ``none``: no restriction") == "The method, by country:"
+    assert first_sentence("version 1.2 of the API") == "version 1.2 of the API"
+    long = first_sentence("word " * 200)
+    assert len(long) <= _MAX + 1 and long.endswith("…")
+    assert first_sentence("<p></p>") == ""
+
+
+def test_descriptions_ship_in_the_bundle():
+    """DX audit A2: the CloudFormation importer kept a type's description but
+    dropped its properties', so stubs had no docstrings and editors no hover.
+    The build puts back the first sentence of each upstream description, on
+    generated and curated schemas alike, at every depth (definitions too); a
+    description a curated schema writes, and a curated type description, stay."""
+    bundle = Bundle.open(BUNDLE)
+    queue = bundle.entry("aws:AWS::SQS::Queue")
+    props = queue["schema"]["properties"]
+    assert props["VisibilityTimeout"]["description"].startswith("The length of time during which a message")
+    assert props["RedrivePolicy"]["description"].endswith(".")
+    assert queue["description"] == "The ``AWS::SQS::Queue`` resource creates an SQS standard or FIFO queue."
+
+    function = bundle.entry("aws:AWS::Lambda::Function")
+    schema = function["schema"]
+    assert schema["properties"]["Environment"]["description"] == (
+        "Environment variables that are accessible from function code during execution.")
+    variables = schema["definitions"]["Environment"]["properties"]["Variables"]
+    assert variables["description"] == "Environment variable key-value pairs."
+    # curated text stays: a curated-only attribute and the type's notes
+    assert schema["properties"]["CodeSha256"]["description"].startswith("base64 SHA-256 of the deployed package")
+    assert function["description"].startswith("Native mapping (docs/plan/m2-lambda.md)")
+
+    # a type of the archive (generated layer only): first sentences, type and properties
+    instance = bundle.entry("aws:AWS::EC2::Instance")
+    assert instance["description"] == "Resource Type definition for AWS::EC2::Instance"
+    assert instance["schema"]["properties"]["InstanceType"]["description"] == "The instance type."
+    assert all(node.get("description") for node in instance["schema"]["properties"].values())
