@@ -573,45 +573,115 @@ Phase A, ≈ $15/month after Phase B; ◆ budget cap 20 → 40 USD at Phase B.
 
 ## CI minutes (GitHub Actions)
 
-Today: one job, ~6 min per run, `BULDOZ_MATRIX=full` on pushes to `main` and
-the 03:17 nightly, `changed` + smoke on pull requests. Per type, the full
-Floci matrix costs ≈ 60–90 worker-s (≈ 20 s wall on 4 workers), smoke
-≈ 8 s. At 200 types that is +65 min per push to `main`, and any change to
-shared code (interpreter, cloud layer, matrix) makes every type full on a
-pull request too. The rule: **per-push cost stays flat as types grow**.
+**Built** (build order step 2, 12-19). Before: one job, ~6 min per run,
+`BULDOZ_MATRIX=full` on pushes to `main` and the 03:17 nightly, `changed` +
+smoke on pull requests; any change to shared code (interpreter, cloud layer,
+matrix, `BULDOZ_REV`, `uv.lock`) made every type full on a pull request too.
+At 200 types that would have been +65 min per push to `main`. The rule:
+**per-push cost stays flat as types grow**.
 
-| Trigger | Today | Proposed |
+| Trigger | Before | Now (`conformance/aws/matrix.py` § Selection) |
 |---|---|---|
-| pull request | full for changed types, smoke for the rest; all full on a shared-code change | vectors replay (all types, offline, xdist) + full Floci for changed types; shared-code change → full Floci for a **sentinel set** (≈ 12 types covering every construct: SQS, S3 composite, EC2 list params, IAM retry, Lambda waits, KMS settle, CodeBuild for_each…) |
-| push to main | full, every type | `changed` against the previous main commit (the merged PR's types) + vectors |
-| nightly (03:17, engine `main`) | full | sentinel set full + vectors; ◆ rotate 1/7 of the other types each night so every type runs in full weekly |
-| weekly (new) | — | full Floci matrix, sharded over a job matrix (◆ 4 jobs) |
+| pull request | full for changed types, smoke for the rest; all full on a shared-code change | vectors (every type, offline, spread over the xdist workers) + full Floci for the **touched** types; a shared-code change adds the **sentinel set** |
+| push to main | full, every type | the same `changed` against the previous main commit (`github.event.before`) |
+| nightly (03:17, engine `main`) | full | `sentinel` + vectors (◆ rotation not built: the weekly run covers the rest) |
+| weekly (Sunday 04:41) | — | `floci-weekly.yml`: every type full, 4 shards (`BULDOZ_MATRIX_SHARD=k/4`), Floci divergence probes |
+| manual | full | ci.yml: mode input (default `sentinel`); a full run is `floci-weekly.yml` by hand, on any branch |
 
-Vectors: 239 today replay in ≈ 15 s; ~12 per type → ≈ 2,500 at 200 types,
-≈ 2–3 min single-threaded, < 1 min with xdist. The per-push cost then grows
-by the vectors only (sub-linear in wall time with xdist).
-◆ `smoke` for unchanged types goes: the vectors and the sentinel set
-catch shared regressions, the weekly full run catches the rest.
+A type is **touched** by its samples, mapping, curated overlay, pinned
+schema, hand-written driver or `floci-divergences.yaml` entries. Its vectors
+and scenarios select nothing: they replay offline on every push. Smoke for
+untouched types is gone (the vectors and the sentinels catch shared
+regressions, the weekly run the rest).
+
+**Sentinel set** (`matrix.SENTINELS`, 11 of 18): SQS Queue (default kit
+sample, settle, string codecs, returns_existing), S3 Bucket (composite steps,
+for_each, optional/gone, HEAD 404, more_results), IAM Role (retries and
+consistency pairs, add/remove, iam_json, update key, tag_reads), IAM
+ManagedPolicy (the Python hook), Lambda Function (waits with fail_if,
+rollback, inline zip, the secret role), EC2 VPC (EC2 tag filters, waits,
+absent_if, quota), EC2 SecurityGroupIngress (tagless, children_of, a need's
+need), Lambda EventSourceMapping (shared needs, create.calls, poll_again,
+type errors), SNS Topic (natural key, per_property), CodeBuild Project
+(for_each batches, list items, whole-set tags), Secrets Manager Secret (wait
+in_row and timeout, settle). Chosen by set cover over the vectors' `covers`
+(pure evaluation left out: functions, codecs, values),
+every role and kit check, a shared need and a quota type;
+`test_sentinels_cover_every_construct` fails when a new type brings a
+construct no sentinel drives (two exceptions, `VECTORS_ONLY`: Scheduler's
+message-matched retry, which Floci never triggers, and `let`). Out of it:
+Budget, EC2 SecurityGroup and Subnet, KMS Key, Lambda Permission, Logs
+LogGroup, Scheduler Schedule (most still created as needs of a sentinel).
+
+Measured (12-19, local: 4 xdist workers, Floci 2.6.0, the whole suite as
+the CI job runs it; the 2-vCPU runner is slower, the proportions hold):
+
+| Push | Before | Now |
+|---|---|---|
+| shared code (18 of the last 25 merges to main) | 329 s wall, 1,041 worker-s, matrix 537 (18 types) | 311 s, 894 worker-s, matrix 396 (11 sentinels) |
+| one type (SQS, the costliest: 141 worker-s, 25 s settle per write) | 329 s on main; PR ≈ 141 + 64 smoke | 178 s, 638 worker-s |
+| no type (docs, workflows, vectors) | 329 s on main; PR: smoke 64 worker-s | 155 s, 499 worker-s |
+| weekly, 4 shards | — | tests 91 / 57 / 75 / 38 s per shard (matrix 143 / 132 / 170 / 102 worker-s); the shards' union = the 127 matrix tests of the old full run |
+
+The floor is now the rest of the suite (≈ 490 worker-s: fault scenarios,
+generic tier, rebuilds, package tests), bound by `test_5xx_transient_retries`
+(123 s). At 200 types a push costs that floor + its touched types (+ the
+sentinels on a shared change) + ≈ 2,500 vectors (< 1 min with xdist); the
+weekly run ≈ 200 × 30 worker-s ≈ 6,000 worker-s, over 4 shards of 4
+workers ≈ 6–7 min of tests each here (more on the runners: more shards are
+one line of the job matrix).
+
+**Floci divergences** (`conformance/aws/floci-divergences.yaml`, empty at
+12-19: every type passes on Floci as written): entries `{type, check,
+differs, since}`, `check` a kit or plain check or an engine stage; skipped on
+Floci only, and probed whenever the type runs full on Floci
+(`test_floci_divergence_still_needed`: xfail while still needed, fails once
+Floci passes, i.e. a stale entry). Floci quirks a mapping tolerates (both
+targets pass) stay comments in the mapping.
+
+**Coverage** (`conformance/aws/coverage.py`, `test_coverage.py`;
+`python -m conformance.aws.coverage` prints the table): per native type,
+mapping, overlay, pinned schema, samples (update, replace, drift, verify
+after create and update where they apply), scenarios, § 17.5's vector
+minimum, derived and cross-checked permissions, no `x-draft`. Seven gaps
+predate the definition of done (`KNOWN_GAPS`: Budget's list vector, create
+verifies of KMS Key, EventSourceMapping, Function, SNS Topic, Schedule, the
+update verify of SecurityGroup) and fail the test once closed. Not checkable
+here: the janitor type (buldoz-testinfra) and the real-AWS record (◆).
+
+Open:
+
+- ◆ **Engine bumps.** `BULDOZ_REV` and `uv.lock` are shared code: a bump
+  runs the sentinels only, and the engine's `main` reaches the other types
+  in the weekly run. Proposal: run `floci-weekly.yml` by hand on the bump
+  branch before merging (≈ 4 × 3 min), or make bump PRs full.
+- ◆ **Settle on Floci.** A mapping's `settle` is a fixed wait on Floci too
+  (SQS 25 s per write, KMS and Secrets Manager 8 s): ≈ 250 of the 537
+  matrix worker-s. A test-only knob shortening it on Floci (no eventual
+  consistency there) would halve the weekly run, at the price of not running
+  the settle path as written.
+- Divergence granularity is a check or a stage (`verify` = every verify
+  list); finer (one verify call) when a real entry needs it.
 
 ## Conformance additions
 
-- **`conformance/aws/floci-divergences.yaml`** (new): per type, the checks
-  Floci cannot pass and why (`{type, check, reason, seen: <date>}`); the
-  matrix skips them on Floci with the reason, never on real AWS. A
-  divergence nobody hits any more is reported (stale entry).
+- **`conformance/aws/floci-divergences.yaml`** (built, § CI minutes): per
+  type, the checks Floci cannot pass and why (`{type, check, differs,
+  since}`); the matrix skips them on Floci with the reason, never on real
+  AWS. A divergence nobody hits any more fails its probe (stale entry).
 - **Vectors recorded from real exchanges**: a botocore event hook in the
   matrix records each call and answer of a stage (`BULDOZ_RECORD_VECTORS=dir`),
   written as vector candidates; on real AWS this pins the AWS behaviour
   (the answer Floci gets wrong) offline. Reviewed by hand like every vector;
   account ids and ARNs rewritten to the vectors' fixed instance.
-- **Scenarios as data**: `record_vectors.py`'s per-type scenarios move to
-  `conformance/mapping-vectors/scenarios/<Service>/<Type>.yaml` (the
-  generator writes the skeleton); the script stays the runner. One Python
-  file for 200 types does not scale.
-- **Coverage check** (test): every native type has samples, the § 17.5
-  minimum of vectors, no `x-draft`, a janitor type, and a real-AWS record
-  (`verified: {commit, build, date}` in its samples file, written by the
-  batch run's report).
+- **Scenarios as data** (built): `record_vectors.py`'s per-type scenarios
+  are `conformance/mapping-vectors/scenarios/<Service>/<Type>.yaml`
+  (`scenarios.schema.json`; the generator writes the skeleton); the script
+  stays the runner. One Python file for 200 types does not scale.
+- **Coverage check** (built, § CI minutes, but for the last two): every
+  native type has samples, the § 17.5 minimum of vectors, no `x-draft`, a
+  janitor type, and a real-AWS record (`verified: {commit, build, date}` in
+  its samples file, written by the batch run's report).
 - **Cloud Control parity** (real AWS only, ◆): after the create stage, read
   the object through the native mapping and through Cloud Control
   `GetResource`; equal once normalized, or the difference is listed. Free
@@ -950,9 +1020,9 @@ Grouped; each is marked where it is discussed.
 7. **Real-AWS cadence after promotion**: nightly changed + smoke, weekly
    full, costly/slow weekly only; budget 20 → 40 USD at Phase B
    (§ Recurring cost).
-8. **CI shape** (§ CI minutes): sentinel set instead of "every type full" on
-   shared changes, `changed` on pushes to main, smoke dropped, weekly full
-   Floci in 4 shards, nightly rotation.
+8. **CI shape** (§ CI minutes): built as proposed (sentinel set, `changed`
+   on pushes to main, smoke dropped, weekly full Floci in 4 shards) but the
+   nightly rotation; open: engine bumps, settle on Floci.
 9. **Cloud Control parity** as part of the definition of done.
 10. **Sources for drafting**: Terraform AWS provider (MPL-2.0) as
     documentation or not at all; CloudFormation handlers (Apache-2.0) as
