@@ -9,7 +9,7 @@
   "mapping": {
     "path": "AWS/SNS/Topic.yaml",
     "type": "aws:AWS::SNS::Topic",
-    "sha256": "7830fd9cb54145d469651336c4dc249a25b62458b9716ea1b5a863d829336e09"
+    "sha256": "c2ebe6e3f72a2f709cd94c65ab3fbc9c8dff086ad547a4b9d631fce11fb9c50f"
   },
   "registry": {
     "tag_property": "Tags",

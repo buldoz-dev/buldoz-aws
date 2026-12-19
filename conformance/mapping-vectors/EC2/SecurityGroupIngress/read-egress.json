@@ -7,7 +7,7 @@
   "mapping": {
     "path": "AWS/EC2/SecurityGroupIngress.yaml",
     "type": "aws:AWS::EC2::SecurityGroupIngress",
-    "sha256": "ea4acee673cf31217a3d4d45f1fd4128c6d3f58ea487631f2ec5a63c080e8e65"
+    "sha256": "1f22808a39d6017bff47071218070d32f062f3ba98b30fef4433dd1039f68cdd"
   },
   "registry": {
     "tag_property": null,

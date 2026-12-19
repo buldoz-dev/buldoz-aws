@@ -42,3 +42,21 @@ list:
   tag_reads: [t]  # by_owner: the tags first, a full read for the owner's objects only
   # a foreign object a key or resource policy keeps from us: skipped unless its tags say ours
   unreadable: [t]
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    sns:topic: {TopicName: "$id.TopicArn && last_segment(id.TopicArn, ':') || props.TopicName"}
+  calls:
+    CreateTopic:
+      sns:TagResource: always  # the markers ride on the create
+      iam:PassRole: never  # only with delivery-status role attributes, which the mapping never sends
+      sns:PutDataProtectionPolicy: never  # DataProtectionPolicy is not served
+    SetTopicAttributes: {iam:PassRole: never}  # same: no role attribute among the served ones
+  dismissed:
+    sns:Subscribe: Subscription is not served (subscriptions are their own type)
+    sns:Unsubscribe: Subscription is not served
+    sns:ListSubscriptionsByTopic: Subscription is not served
+    sns:GetDataProtectionPolicy: DataProtectionPolicy is not served
+    sns:PutDataProtectionPolicy: DataProtectionPolicy is not served
+    iam:GetRole: delivery-status roles are not served
+    iam:PassRole: delivery-status roles are not served

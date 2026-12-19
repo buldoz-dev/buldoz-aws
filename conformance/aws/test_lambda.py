@@ -5,7 +5,13 @@ per-type matrix (test_matrix.py; samples/AWS/Lambda/)."""
 
 from __future__ import annotations
 
-from .conftest import finished
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from .conftest import finished, rewritten_bundle
 
 PROGRAM = "functions.py"
 
@@ -36,12 +42,47 @@ def test_function_right_after_its_role_is_retried(fault_engine):
         finished(fe.run(PROGRAM, case="empty"))
 
 
-def test_same_error_with_an_old_role_is_not_retried(fault_engine):
-    """With a role from an earlier run, the same error is a real one: Invalid,
-    reported at once (no retry); the next run creates the function."""
+def test_role_from_an_earlier_run_is_retried(fault_engine):
+    """EN-56: the role was created by the previous run, seconds ago (its row's
+    ``applied_at`` opens the pair's window, PT2M): the refusal real AWS gives a
+    function replaced 37 s after its role was made is retried, as in one run."""
     fe = fault_engine
     try:
         finished(fe.run(PROGRAM, case="role"))
+        fe.proxy.error(400, {"service": "lambda", "action": "CreateFunction"}, code="InvalidParameterValueException",
+                       message=ROLE_NOT_READY, times=2)
+        finished(fe.run(PROGRAM))
+        assert _creates(fe) == [400, 400, 201]
+    finally:
+        fe.proxy.clear()
+        finished(fe.run(PROGRAM, case="empty"))
+
+
+# xdist (--dist loadgroup): the bundle is built once, on one worker
+SHORT_WINDOW = pytest.mark.xdist_group("lambda-short-window-bundle")
+
+
+@pytest.fixture(scope="session")
+def short_window_bundle(tmp_path_factory) -> Path:
+    """The AWS bundle with the Function's consistency pair on /Role shortened
+    to one second (the engine's EN-56 counter-cases shorten it the same way)."""
+    def short(entry: dict[str, Any]) -> None:
+        entry["properties"]["/Role"]["consistency"]["for"] = "PT1S"
+
+    return rewritten_bundle(tmp_path_factory.mktemp("short-window") / "bundle", "m7-short-window",
+                            {"aws:AWS::Lambda::Function": short})
+
+
+@SHORT_WINDOW
+def test_same_error_with_an_old_role_is_not_retried(fault_engine, short_window_bundle):
+    """With a role written longer ago than the pair's window, the same error is
+    a real one: Invalid, reported at once (no retry); the next run creates the
+    function."""
+    fe = fault_engine
+    fe.use_bundle(short_window_bundle)
+    try:
+        finished(fe.run(PROGRAM, case="role"))
+        time.sleep(1.2)  # applied_at has second precision: its age is never under-estimated
         fe.proxy.error(400, {"service": "lambda", "action": "CreateFunction"},
                        code="InvalidParameterValueException", message=ROLE_NOT_READY)
         failed = fe.run(PROGRAM)

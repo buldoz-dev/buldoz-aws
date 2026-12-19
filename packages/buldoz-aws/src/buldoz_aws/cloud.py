@@ -881,6 +881,61 @@ class AwsCloud:
     def op_find_by_token(self, instance: dict[str, Any], type: str, client_token: str) -> dict[str, Any]:  # noqa: A002
         return {"items": []}  # no client-token type in this slice
 
+    # -- permission check (engine 18 § Checking; permissions/check.py) ----------------------
+
+    def op_check_permissions(self, instance: dict[str, Any], principal: str,
+                             batches: list[dict[str, Any]]) -> dict[str, Any]:
+        """``iam:SimulatePrincipalPolicy`` for ``principal`` (an assumed-role session:
+        its role, through ``iam:GetRole``), one call per planned batch, pages
+        followed. A batch the simulator refuses answers ``{"error": …}``; a
+        principal it cannot simulate (the root) fails the whole check."""
+        from .permissions import check
+
+        iam = self.clients(instance).get("iam")
+        evaluated = principal
+        session = check.session_role(principal)
+        if session is not None:
+            evaluated = iam.get_role(RoleName=session[2])["Role"]["Arn"]
+        if not check.simulable(evaluated):
+            raise cloud_error("Invalid", "NotSimulable", f"{principal}: iam:SimulatePrincipalPolicy evaluates a role, "
+                              "user or group only")
+        answers: list[dict[str, Any]] = []
+        for batch in batches:
+            params: dict[str, Any] = {"PolicySourceArn": evaluated, "ActionNames": list(batch["actions"]),
+                                      "MaxItems": 1000}
+            if batch["context"]:
+                params["ContextEntries"] = batch["context"]
+            if batch["resource"] != "*":
+                params["ResourceArns"] = [batch["resource"]]
+            found: list[dict[str, Any]] = []
+            try:
+                while True:
+                    page = self._simulate(iam, params)
+                    found += page.get("EvaluationResults") or []
+                    if not page.get("IsTruncated"):
+                        break
+                    params["Marker"] = page["Marker"]
+            except CloudError as exc:
+                answers.append({"error": f"{exc.code}: {exc.message}"})
+                continue
+            answers.append({"results": found})
+        return {"principal": evaluated, "answers": answers}
+
+    @staticmethod
+    def _simulate(iam: Any, params: dict[str, Any]) -> dict[str, Any]:
+        """One simulator page, a throttled call tried again (the engine does not
+        retry a check)."""
+        delay = 0.5
+        for attempt in range(4):
+            try:
+                return iam.simulate_principal_policy(**params)
+            except CloudError as exc:
+                if exc.error_class not in ("Throttled", "Transient") or attempt == 3:
+                    raise
+                time.sleep(max(delay, float(exc.retry_after or 0)))
+                delay *= 2
+        raise AssertionError("unreachable")
+
     # -- secret sinks (15 § Sinks): SSM SecureString ------------------------------------
 
     @staticmethod

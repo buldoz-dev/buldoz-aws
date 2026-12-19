@@ -4,7 +4,7 @@
   "mapping": {
     "path": "AWS/Lambda/Function.yaml",
     "type": "aws:AWS::Lambda::Function",
-    "sha256": "84bb36c47a88e10aa42bcbac8c7bf0d844ec702450ea33bf2aa16eb49ae556e8"
+    "sha256": "f5ac3149295927e3f51fbf1bdeb4c5bd36b21eac4bbedd600a4e39895ffc75c8"
   },
   "registry": {
     "tag_property": "Tags",

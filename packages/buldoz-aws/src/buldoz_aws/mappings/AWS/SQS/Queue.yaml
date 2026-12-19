@@ -57,3 +57,10 @@ lookup:  # by_natural_key by name: ListQueues lags CreateQueue by up to a minute
   # (M4 nights of 12-16 and 12-17: a rebuild right after the create missed the queue)
   call: {op: GetQueueUrl, params: {QueueName: $key.QueueName}}
   identifier: {QueueUrl: $out.QueueUrl}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): what the
+# derivation from the calls above cannot know.
+x-permissions:
+  arn:
+    sqs:queue: {QueueName: "$id.QueueUrl && last_segment(id.QueueUrl, '/') || props.QueueName"}
+  calls:
+    CreateQueue: {sqs:TagQueue: always}  # the markers ride on the create

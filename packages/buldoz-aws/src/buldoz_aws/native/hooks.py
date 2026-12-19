@@ -29,3 +29,11 @@ def iam_policy_version_room(driver: Any, ctx: Ctx, env: dict[str, Any], args: di
 HOOKS: dict[str, Callable[[Any, Ctx, dict[str, Any], dict[str, Any]], Any]] = {
     "iam_policy_version_room": iam_policy_version_room,
 }
+
+# The API calls each hook may make, ``(botocore service, operation)``: what the
+# permission derivation (permissions/derive.py) turns into IAM actions, since it
+# cannot read Python. A test runs each hook against Floci with a call recorder
+# and fails on a call not declared here (conformance/aws/test_permissions.py).
+CALLS: dict[str, list[tuple[str, str]]] = {
+    "iam_policy_version_room": [("iam", "ListPolicyVersions"), ("iam", "DeletePolicyVersion")],
+}

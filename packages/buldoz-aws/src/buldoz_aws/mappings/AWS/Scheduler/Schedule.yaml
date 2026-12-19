@@ -75,3 +75,12 @@ delete: {op: DeleteSchedule, params: {Name: $id.Name, GroupName: default}}
 list:
   call: {op: ListSchedules, params: {GroupName: default}, items: Schedules}
   identifier: {Name: $item.Name}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    scheduler:schedule: {GroupName: default, ScheduleName: $id.Name || props.Name}
+  related:
+    - {type: iam:role, resource: $props.Target.RoleArn, actions: [iam:PassRole]}
+  calls:
+    CreateSchedule: {iam:PassRole: always}  # Target.RoleArn
+    UpdateSchedule: {iam:PassRole: always}  # the whole target is sent again

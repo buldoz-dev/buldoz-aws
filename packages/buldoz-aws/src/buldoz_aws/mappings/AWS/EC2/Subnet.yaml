@@ -51,3 +51,15 @@ list:
   params:
     by_ids: {Filters: [{Name: subnet-id, Values: "$ids[].SubnetId"}]}
     by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    ec2:subnet: {SubnetId: $id.SubnetId}
+  related:
+    - {type: ec2:vpc, arn: {VpcId: $props.VpcId}, actions: [ec2:CreateSubnet]}
+  calls:
+    CreateSubnet: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = CreateSubnet
+  dismissed:
+    ec2:DescribeNetworkAcls: CloudFormation reads the network ACL association; NetworkAclAssociationId is not served
+    ec2:AssociateSubnetCidrBlock: Ipv6CidrBlock is not served
+    ec2:DisassociateSubnetCidrBlock: Ipv6CidrBlock is not served

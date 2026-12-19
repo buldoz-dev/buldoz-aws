@@ -89,3 +89,14 @@ list:
 lookup:  # by_natural_key: the named role alone, not every role of the account read in full
   call: {op: GetRole, params: {RoleName: $key.RoleName}}
   identifier: {RoleName: $out.Role.RoleName}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    # role/<path without its leading slash><name>; a path unknown (no desired values: a delete) is `*`
+    iam:role: {RoleNameWithPath: "$join('', [remove_prefix(props && (props.Path || '/') || '*', '/'), id.RoleName || props.RoleName || '*'])"}
+  calls:
+    CreateRole: {iam:TagRole: always}  # the markers ride on the create
+  dismissed:
+    iam:UpdateRoleDescription: Description changes through UpdateRole
+  beyond_cfn:
+    iam:ListRoleTags: the tags (CloudFormation reads them with GetRole, which answers only some)

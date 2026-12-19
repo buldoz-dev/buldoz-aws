@@ -20,7 +20,7 @@ import pytest
 
 import adapter
 
-from .conftest import BUNDLE, botocore_client
+from .conftest import botocore_client, rewritten_bundle
 
 MARKER = "buldoz:managed-by"
 
@@ -156,22 +156,13 @@ LATE_TAG = pytest.mark.xdist_group("late-tag-bundle")
 @pytest.fixture(scope="session")
 def late_tag_bundle(tmp_path_factory) -> Path:
     """The AWS bundle with SQS as a create-then-tag type (no ``tag_on_create``),
-    like AWS APIs that cannot tag in the create call. Built once per session
-    (~1,700 entries rewritten): the tests only read it."""
-    from buldoz_core.registry import write_bundle
+    like AWS APIs that cannot tag in the create call. Built once per session:
+    the tests only read it."""
+    def late_tag(entry: dict[str, Any]) -> None:
+        entry["ownership"]["tag_on_create"] = False
 
-    index = json.loads((BUNDLE / "index.json").read_text("utf-8"))
-    entries = []
-    for type_name, entry_hash in sorted(index.items()):
-        entry = json.loads((BUNDLE / "types" / f"{entry_hash.split(':', 1)[1]}.json").read_text("utf-8"))
-        if type_name == "aws:AWS::SQS::Queue":
-            entry["ownership"]["tag_on_create"] = False
-        entries.append(entry)
-    out = tmp_path_factory.mktemp("late-tag") / "bundle"
-    write_bundle(out, ns="aws", version="m3-late-tag", entries=entries,
-                 vectors=json.loads((BUNDLE / "normalizers" / "vectors.json").read_text("utf-8")),
-                 provenance=json.loads((BUNDLE / "provenance.json").read_text("utf-8")))
-    return out
+    return rewritten_bundle(tmp_path_factory.mktemp("late-tag") / "bundle", "m3-late-tag",
+                            {"aws:AWS::SQS::Queue": late_tag})
 
 
 @LATE_TAG

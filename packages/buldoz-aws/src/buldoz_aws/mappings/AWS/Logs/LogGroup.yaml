@@ -37,3 +37,32 @@ list:
   call: {op: DescribeLogGroups, items: logGroups}
   as: group
   tag_reads: [t]  # by_owner: the tags first, a full read for the owner's objects only
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    logs:log-group: {LogGroupName: $id.LogGroupName || props.LogGroupName}
+  calls:
+    CreateLogGroup:
+      logs:TagResource: always  # the markers ride on the create
+      # the legacy tagging action: AWS documents TagResource for CreateLogGroup's tags, test-infra
+      # grants both; kept as `possible` until a night runs without it
+      logs:TagLogGroup: {certainty: possible, note: legacy tagging action of CreateLogGroup's tags}
+  dismissed:
+    logs:GetDataProtectionPolicy: DataProtectionPolicy is not served
+    logs:PutDataProtectionPolicy: DataProtectionPolicy is not served
+    logs:DeleteDataProtectionPolicy: DataProtectionPolicy is not served
+    logs:CreateLogDelivery: log deliveries are not served
+    s3:REST.PUT.OBJECT: log deliveries are not served (and not an IAM action)
+    firehose:TagDeliveryStream: log deliveries are not served
+    logs:PutResourcePolicy: ResourcePolicyDocument is not served
+    logs:DeleteResourcePolicy: ResourcePolicyDocument is not served
+    logs:DescribeResourcePolicies: ResourcePolicyDocument is not served
+    logs:PutIndexPolicy: FieldIndexPolicies are not served
+    logs:DeleteIndexPolicy: FieldIndexPolicies are not served
+    logs:DescribeIndexPolicies: FieldIndexPolicies are not served
+    logs:PutBearerTokenAuthentication: BearerTokenAuthenticationEnabled is not served
+    logs:PutLogGroupDeletionProtection: DeletionProtectionEnabled is not served
+    logs:AssociateKmsKey: KmsKeyId is not served
+    logs:DisassociateKmsKey: KmsKeyId is not served
+  beyond_cfn:
+    logs:TagLogGroup: the legacy tagging action, kept `possible` (see calls)

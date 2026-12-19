@@ -105,7 +105,7 @@ JMESPath functions added: `tag_list(map)`, `tag_map(list)`,
 `kv_list(map, k, v)` / `kv_map(list, k, v)` (other tag shapes),
 `json_encode`, `json_decode`, `epoch`, `epoch_ms`, `when(cond, value)`,
 `nonempty` (`""`/`[]`/`{}` → null), `to_bool`, `last_segment(s, sep)`,
-`remove_suffix`, `compact`, `inline_zip(runtime, source)` (CloudFormation's
+`remove_suffix`, `remove_prefix`, `compact`, `inline_zip(runtime, source)` (CloudFormation's
 inline Lambda package, a deterministic zip), `sha256_base64`. JMESPath traps: literals need backticks
 (`` `true` ``), `!a.b` parses as `(!a).b` (write `!(a.b)`).
 
@@ -148,6 +148,7 @@ inline Lambda package, a deterministic zip), `sha256_base64`. JMESPath traps: li
 | `tags` | the tag API |
 | `list` | bulk observe |
 | `lookup` | `by_natural_key` by one read per key instead of listing (optional) |
+| `x-permissions` | the IAM permissions overlay: what the derivation cannot read from the calls ([m7-aws-permissions.md](m7-aws-permissions.md)) |
 | `x-*` | free: YAML anchors, notes |
 
 ### Calls
@@ -369,7 +370,9 @@ SecretsManager Secret settle `{5, 2}` since the run of 12-18 (d); a type with
    `native/hooks.py` with `(driver, ctx, env, args)`; the schema check refuses
    unknown names. One today: `iam_policy_version_room` (delete the oldest
    non-default policy version at the 5-version quota before
-   `CreatePolicyVersion`). *(proposal)* A hook must stay under ~20 lines and be
+   `CreatePolicyVersion`). A hook declares the API calls it may make in
+   `hooks.CALLS` (the permission derivation cannot read Python; a Floci test
+   records each hook's calls against it). *(proposal)* A hook must stay under ~20 lines and be
    reusable; beyond that the type stays hand-written.
 2. **Hand-written drivers**: a type in `HAND_WRITTEN` is untouched. A mapping
    and a Python driver for the same type is an error.

@@ -9,7 +9,7 @@
   "mapping": {
     "path": "AWS/IAM/ManagedPolicy.yaml",
     "type": "aws:AWS::IAM::ManagedPolicy",
-    "sha256": "94810f3220f3cf1c22f24d7dddba5616caf005b95833fac29fcce4ea8807a40f"
+    "sha256": "6855bbbdb55aca69adbd459176f134b60863f173486ab14c16c4112b6d1a7aa1"
   },
   "registry": {
     "tag_property": "Tags",

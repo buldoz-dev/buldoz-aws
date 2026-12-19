@@ -79,3 +79,18 @@ list:
   params:
     by_ids: {Filters: [{Name: security-group-rule-id, Values: "$ids[].Id"}]}
     children_of: {Filters: [{Name: group-id, Values: [$parent_id]}]}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): a rule is
+# authorized on its security group (and on the rule itself, once it exists)
+x-permissions:
+  arn:
+    ec2:security-group: {SecurityGroupId: $props.GroupId}
+  related:
+    - {type: ec2:security-group-rule, arn: {SecurityGroupRuleId: $id.Id},
+       actions: [ec2:AuthorizeSecurityGroupIngress, ec2:ModifySecurityGroupRules]}
+  calls:
+    AuthorizeSecurityGroupIngress: {ec2:CreateTags: never}  # no TagSpecifications: a rule is tagless
+  dismissed:
+    ec2:UpdateSecurityGroupRuleDescriptionsIngress: Description changes through ModifySecurityGroupRules
+    ec2:DescribeSecurityGroups: rules are read with DescribeSecurityGroupRules
+  beyond_cfn:
+    ec2:ModifySecurityGroupRules: Description changes through ModifySecurityGroupRules (CloudFormation uses UpdateSecurityGroupRuleDescriptionsIngress)

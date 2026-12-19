@@ -86,3 +86,13 @@ list:
   call: {op: ListEventSourceMappings, items: EventSourceMappings, page_size: 100}
   as: m
   where: "$item.State != 'Deleting'"
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    lambda:eventSourceMapping: {UUID: $id.Id}
+  calls:
+    CreateEventSourceMapping: {lambda:TagResource: always}  # the markers ride on the create
+  dismissed:
+    kms:DescribeKey: KMSKeyArn (filter criteria encryption) is not served
+    kms:GenerateDataKey: KMSKeyArn is not served
+    kms:Decrypt: KMSKeyArn is not served

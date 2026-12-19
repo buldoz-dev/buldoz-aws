@@ -23,9 +23,12 @@ types), by the generic Cloud Control tier otherwise (~1,700 types;
 |---|---|
 | `packages/buldoz-aws` | the provider (native drivers, generic Cloud Control tier) |
 | `packages/buldoz-aws/src/buldoz_aws/mappings` | declarative native mappings, one YAML per type, run by one interpreter ([docs/plan/m2-native-mapping.md](docs/plan/m2-native-mapping.md)); a type that doesn't fit would get a hand-written driver in `types/` (none today) |
+| `packages/buldoz-aws/src/buldoz_aws/permissions` | least-privilege permissions (engine spec 18): derivation from the mappings at build time (`derive.py` → `derived.json`), `Permissions` answers, `aws-iam-policy` render, `SimulatePrincipalPolicy` check ([docs/plan/m7-aws-permissions.md](docs/plan/m7-aws-permissions.md)) |
 | `packages/buldoz-faultproxy` | fault-injection HTTP proxy for AWS-compatible endpoints |
 | `packages/buldoz-tfaws` | **tfaws**: the unmodified hashicorp/aws Terraform provider through the engine's plain-provider layer, a user escape hatch beside the native provider — its registry bundle (types `tfaws:aws_*`, generated from the provider's schema: MPL-2.0) and plain-provider overlay, built by `python -m buldoz_tfaws.build` ([docs/plan/tfaws.md](docs/plan/tfaws.md)) |
 | `registry/upstream/cloudformation` | CloudFormation schemas pinned for the natively implemented types (`SOURCES.json`) |
+| `registry/upstream/service-reference` | AWS Service Authorization Reference files of the services the provider calls, gzipped, pinned (`SOURCES.json`; `scripts/sync_service_reference.py`) |
+| `registry/aws/permissions-crosscheck.json` | derived permissions vs the CloudFormation handler permissions, per type, each difference explained (checked) |
 | `registry/upstream/cloudformation-archive` | the whole CloudFormation schema archive, verbatim (`SOURCES.json`) |
 | `registry/aws/generated-report.json` | root, counts and skipped types of the registry build (checked; the bundle is not) |
 | `registry/aws/curated` | curated overlays (ownership, composites, normalizers) |
@@ -35,7 +38,7 @@ types), by the generic Cloud Control tier otherwise (~1,700 types;
 | `conformance/tfaws` | tfaws on Floci (`BULDOZ_TEST_TFAWS=1`; its own CI workflow, `.github/workflows/tfaws.yml`): contract kit (plain mode), backend operations, engine lifecycle, drift, rebuild |
 | `conformance/aws/samples` | per-type test data, one YAML per type (`AWS/<Service>/<Type>.yaml`, format in `conformance/aws/matrix.py`): the matrix (`test_matrix.py`) runs the contract kit and the engine lifecycle over each; a natively served type needs one. `BULDOZ_MATRIX=full\|changed\|smoke` picks how much (default `changed`: types touched vs `origin/main` whole, smoke for the rest) |
 | `test-infra` | the nightly run on real AWS (CodeBuild, reported on GitHub): a CloudFormation bootstrap + a Buldoz stack the bootstrap's deploy job applies: [test-infra/README.md](test-infra/README.md) |
-| `docs/plan` | M2 (native provider, native mappings, generic Cloud Control tier), M3 (Cloud Control, fault proxy), M4 (real AWS) plans |
+| `docs/plan` | M2 (native provider, native mappings, generic Cloud Control tier), M3 (Cloud Control, fault proxy), M4 (real AWS), M7 (permissions) plans |
 
 The engine repository never depends on this one: all AWS testing lives here.
 CI runs the suite against the engine commit pinned in `BULDOZ_REV` on every
@@ -72,6 +75,8 @@ uvx ruff check .
 uv run python -m buldoz_aws.registry.build                  # rebuild the bundle
 uv run python -m buldoz_aws.registry.build --write-report   # … and the tracked report + tag table, after registry changes
 uv run python -m buldoz_aws.registry.build --check          # does a clean build give the recorded report?
+uv run python -m buldoz_aws.permissions.derive --write      # derived.json + cross-check, after a mapping or x-permissions change
+uv run python scripts/sync_service_reference.py --refresh   # fetch the service reference again (then derive --write)
 ```
 
 The registry bundle (`src/buldoz_aws/bundle`, ~30 MB) is built, not checked

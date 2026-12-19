@@ -8,7 +8,7 @@
   "mapping": {
     "path": "AWS/EC2/Subnet.yaml",
     "type": "aws:AWS::EC2::Subnet",
-    "sha256": "06cd52cadcf80480a9e8bdd204e6d4835c80a79c0bb1adce709303ddcdb0223c"
+    "sha256": "1a3ab0f75d0b3dbbf916e71657870f3dcd3f5c6819efc4037c52cdc079c8b465"
   },
   "registry": {
     "tag_property": "Tags",
