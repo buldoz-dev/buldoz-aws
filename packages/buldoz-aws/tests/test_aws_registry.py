@@ -137,6 +137,34 @@ def test_identity_checks_never_share_a_credential_set():
     assert sorted(seen.values()) == ["111111111111", "222222222222"]  # two sets, each its own keys
 
 
+def test_identity_check_asks_the_regional_sts_of_the_run(monkeypatch):
+    """Real AWS 12-19: WhoAmI asked STS in us-east-1 (the default) from a run in
+    eu-north-1 and timed out. The credentials' region, else the run's region
+    (``AWS_REGION``, then the session's), before the us-east-1 default."""
+    from buldoz_aws.cloud import AwsCloud
+
+    cloud = AwsCloud(Registry(BUNDLE))
+    regions: list[str] = []
+
+    class Sts:
+        def get_caller_identity(self):
+            return {"Arn": "arn:aws:iam::111111111111:user/u", "Account": "111111111111"}
+
+    def clients(instance, credentials=None):
+        regions.append(instance["region"])
+        return type("C", (), {"get": lambda self, service: Sts()})()
+
+    cloud.clients = clients
+    monkeypatch.setenv("AWS_REGION", "eu-north-1")
+    cloud.op_whoami({})
+    cloud.op_whoami({"region": "eu-west-3"})
+    monkeypatch.delenv("AWS_REGION")
+    monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
+    monkeypatch.setattr(cloud, "session", lambda: type("S", (), {"get_config_variable": lambda self, k: None})())
+    cloud.op_whoami({})
+    assert regions == ["eu-north-1", "eu-west-3", "us-east-1"]
+
+
 def test_secret_sink_tags_are_written_in_a_form_ssm_takes(monkeypatch):
     """Review 12-18, finding 16: the ``buldoz:pid`` tag of a secret sink is a pid,
     with ``%`` (URL-encoded identifiers) and ``|`` (compound ones), which SSM's tag
