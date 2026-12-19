@@ -1,0 +1,6 @@
+# Curated overlay for aws:AWS::CloudWatch::DomainAccessGrantForOrganization (generic Cloud Control tier):
+# front-end method names only (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stem repeats
+# the object's name.
+type: aws:AWS::CloudWatch::DomainAccessGrantForOrganization
+methods:
+  /Principal/PrincipalAttributes: principal_attribute

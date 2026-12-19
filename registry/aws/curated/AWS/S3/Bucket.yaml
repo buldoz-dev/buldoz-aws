@@ -85,6 +85,130 @@ schema:
           enum:
           - Enabled
           - Suspended
+    LifecycleConfiguration:
+      type: object
+      additionalProperties: false
+      required:
+      - Rules
+      properties:
+        Rules:
+          type: array
+          uniqueItems: true
+          items:
+            type: object
+            additionalProperties: false
+            # Id required here (optional in CloudFormation): S3 names a rule sent without
+            # one at random, which would read back as a change on every plan
+            required:
+            - Id
+            - Status
+            properties:
+              Id:
+                type: string
+                minLength: 1
+                maxLength: 255
+              Status:
+                type: string
+                enum:
+                - Enabled
+                - Disabled
+              Prefix:
+                type: string
+              ExpirationInDays:
+                type: integer
+                minimum: 1
+              NoncurrentVersionExpiration:
+                type: object
+                additionalProperties: false
+                required:
+                - NoncurrentDays
+                properties:
+                  NoncurrentDays:
+                    type: integer
+                    minimum: 1
+                  NewerNoncurrentVersions:
+                    type: integer
+                    minimum: 1
+              AbortIncompleteMultipartUpload:
+                type: object
+                additionalProperties: false
+                required:
+                - DaysAfterInitiation
+                properties:
+                  DaysAfterInitiation:
+                    type: integer
+                    minimum: 0
+              Transitions:
+                type: array
+                uniqueItems: true
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - StorageClass
+                  - TransitionInDays
+                  properties:
+                    StorageClass:
+                      type: string
+                      enum:
+                      - DEEP_ARCHIVE
+                      - GLACIER
+                      - GLACIER_IR
+                      - INTELLIGENT_TIERING
+                      - ONEZONE_IA
+                      - STANDARD_IA
+                    TransitionInDays:
+                      type: integer
+                      minimum: 0
+    CorsConfiguration:
+      type: object
+      additionalProperties: false
+      required:
+      - CorsRules
+      properties:
+        CorsRules:
+          type: array
+          uniqueItems: true
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - AllowedMethods
+            - AllowedOrigins
+            properties:
+              Id:
+                type: string
+                maxLength: 255
+              AllowedMethods:
+                type: array
+                uniqueItems: true
+                items:
+                  type: string
+                  enum:
+                  - GET
+                  - PUT
+                  - HEAD
+                  - POST
+                  - DELETE
+              AllowedOrigins:
+                type: array
+                uniqueItems: true
+                items:
+                  type: string
+              AllowedHeaders:
+                type: array
+                uniqueItems: true
+                items:
+                  type: string
+              ExposedHeaders:
+                type: array
+                uniqueItems: true
+                items:
+                  type: string
+              MaxAge:
+                type: integer
+                minimum: 0
     Arn:
       type: string
     DomainName:
@@ -138,6 +262,14 @@ composite:
   - name: versioning
     covers:
     - - VersioningConfiguration
+  - name: lifecycle
+    covers:
+    - - LifecycleConfiguration
+    reset: s3:DeleteBucketLifecycle
+  - name: cors
+    covers:
+    - - CorsConfiguration
+    reset: s3:DeleteBucketCors
   delete_steps:
   - name: empty
     optional: true
@@ -165,6 +297,7 @@ api_calls:
   - s3:GetEncryptionConfiguration
   - s3:GetBucketVersioning
   - s3:GetLifecycleConfiguration
+  - s3:GetBucketCORS
   - s3:GetBucketObjectLockConfiguration
   create:
   - s3:CreateBucket
@@ -180,6 +313,10 @@ api_calls:
   - s3:PutEncryptionConfiguration
   update:versioning:
   - s3:PutBucketVersioning
+  update:lifecycle:
+  - s3:PutLifecycleConfiguration
+  update:cors:
+  - s3:PutBucketCORS
   delete:empty:
   - s3:ListBucket
   - s3:ListBucketVersions
@@ -191,8 +328,8 @@ timeouts:
   create: PT5M
   update: PT5M
   delete: PT30M
-description: 'M2 slice: tags on create (CreateBucketConfiguration.Tags, botocore 1.44 model); the lifecycle step
-  is not served yet (docs/plan/m2-aws.md).'
+description: 'M2 slice: tags on create (CreateBucketConfiguration.Tags, botocore 1.44 model); lifecycle rules
+  (a reviewed subset: Id required) and CORS rules are steps of their own (docs/plan/m2-aws.md).'
 write_only: null
 properties:
   /BucketName:
@@ -230,10 +367,31 @@ properties:
   /NotificationConfiguration/EventBridgeConfiguration/EventBridgeEnabled: null
   /VersioningConfiguration:
     classic_aliases: [versioning]
+  /LifecycleConfiguration:
+    classic_aliases: [lifecycle_rule]
+  /LifecycleConfiguration/Rules:
+    normalize:
+    - set@1
+    set_key:
+    - Id
+  /CorsConfiguration:
+    classic_aliases: [cors_rule]
   /DomainName:
     classic_aliases: [bucket_domain_name]
   /RegionalDomainName:
     classic_aliases: [bucket_regional_domain_name]
+# Front-end methods (12 § A9): the derived stems named as a program says them
+# (b.set_versioning(status="Enabled"), b.add_lifecycle_rule(id="logs", ...)); docs/plan/m2-aws.md § Method names
+methods:
+  /VersioningConfiguration: versioning
+  /BucketEncryption: encryption
+  /BucketEncryption/ServerSideEncryptionConfiguration: encryption_rule
+  /PublicAccessBlockConfiguration: public_access_block
+  /OwnershipControls/Rules: ownership_rule
+  /LifecycleConfiguration: lifecycle
+  /LifecycleConfiguration/Rules: lifecycle_rule
+  /CorsConfiguration: cors
+  /CorsConfiguration/CorsRules: cors_rule
 overrides:
   schema:
     base: sha256:0b5170acedbd234f2692030e8f5e5a99c3fc97b370871e3b5f3102665154707d

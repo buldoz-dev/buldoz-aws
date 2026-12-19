@@ -29,15 +29,6 @@ NO_SAMPLE = {
     "lro": "the provider waits inside ApplyResourceChange; no type of the slice is asynchronous on Floci",
     "secrets": "no M2 type has a sensitive or write-only attribute (tf-aws.md § Per-type schemas)",
 }
-# A kit bug (buldoz-python contract_kit at the pinned commit), run and expected to
-# fail (strict, that exception only): a fixed kit shows as XPASS. Checked with the
-# comparison taught nested blocks: the lifecycle then passes on Floci.
-KIT_BUGS = {
-    "lifecycle": (KeyError, "plain_check_lifecycle compares the imported state key by key through "
-                            "attributes[name].sensitive, but PlainKit.attributes lists the block's attributes "
-                            "only: a nested block in the state (aws_cloudwatch_event_bus.dead_letter_config) "
-                            "raises KeyError (docs/plan/tfaws.md § Kit changes)"),
-}
 
 
 class TfawsDriver:
@@ -113,12 +104,7 @@ def _name(check) -> str:
 
 
 def _param(check) -> object:
-    name = _name(check)
-    marks = []
-    if name in KIT_BUGS:
-        raises, reason = KIT_BUGS[name]
-        marks = [pytest.mark.xfail(strict=True, raises=raises, reason=reason)]
-    return pytest.param(check, id=name, marks=marks)
+    return pytest.param(check, id=_name(check))
 
 
 @pytest.mark.parametrize("check", [_param(c) for c in PLAIN_CHECKS])
