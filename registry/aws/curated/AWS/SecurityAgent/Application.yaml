@@ -1,0 +1,5 @@
+# Curated overlay for aws:AWS::SecurityAgent::Application (generic Cloud Control tier): front-end method names
+# only (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stem splits IdC (id_c).
+type: aws:AWS::SecurityAgent::Application
+methods:
+  /IdCConfiguration: idc_configuration

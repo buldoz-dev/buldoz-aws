@@ -1,0 +1,5 @@
+# Curated overlay for aws:AWS::EKS::Nodegroup (generic Cloud Control tier): front-end method names only
+# (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stem repeats the object's name.
+type: aws:AWS::EKS::Nodegroup
+methods:
+  /NodeRepairConfig/NodeRepairConfigOverrides: node_repair_config_override

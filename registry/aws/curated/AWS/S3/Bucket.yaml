@@ -380,6 +380,18 @@ properties:
     classic_aliases: [bucket_domain_name]
   /RegionalDomainName:
     classic_aliases: [bucket_regional_domain_name]
+# Front-end methods (12 § A9): the derived stems named as a program says them
+# (b.set_versioning(status="Enabled"), b.add_lifecycle_rule(id="logs", ...)); docs/plan/m2-aws.md § Method names
+methods:
+  /VersioningConfiguration: versioning
+  /BucketEncryption: encryption
+  /BucketEncryption/ServerSideEncryptionConfiguration: encryption_rule
+  /PublicAccessBlockConfiguration: public_access_block
+  /OwnershipControls/Rules: ownership_rule
+  /LifecycleConfiguration: lifecycle
+  /LifecycleConfiguration/Rules: lifecycle_rule
+  /CorsConfiguration: cors
+  /CorsConfiguration/CorsRules: cors_rule
 overrides:
   schema:
     base: sha256:0b5170acedbd234f2692030e8f5e5a99c3fc97b370871e3b5f3102665154707d

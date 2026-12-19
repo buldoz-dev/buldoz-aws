@@ -1,0 +1,7 @@
+# Curated overlay for aws:AWS::CodeDeploy::DeploymentGroup (generic Cloud Control tier): front-end method
+# names only (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stem repeats the object's name
+# (each item holds one tag group).
+type: aws:AWS::CodeDeploy::DeploymentGroup
+methods:
+  /Ec2TagSet/Ec2TagSetList: ec2_tag_group
+  /OnPremisesTagSet/OnPremisesTagSetList: on_premises_tag_group

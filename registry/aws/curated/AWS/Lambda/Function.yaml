@@ -232,6 +232,10 @@ properties:
   /VpcConfig/SecurityGroupIds:
     normalize:
     - set@1
+# Front-end methods (12 § A9): add_vpc_subnet_id, not add_vpc_config_subnet_id
+methods:
+  /VpcConfig/SecurityGroupIds: vpc_security_group_id
+  /VpcConfig/SubnetIds: vpc_subnet_id
 overrides:
   description:
     base: sha256:058f7fd74a2419365110ec64bbcafb3bb1e3a9a3ad86f6347214343fe1e91e08

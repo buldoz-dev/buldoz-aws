@@ -1,0 +1,6 @@
+# Curated overlay for aws:AWS::ApiGateway::Authorizer (generic Cloud Control tier): front-end method names
+# only (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stem splits an acronym's plural (ARNs
+# → ar_n).
+type: aws:AWS::ApiGateway::Authorizer
+methods:
+  /ProviderARNs: provider_arn
