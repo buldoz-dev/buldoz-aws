@@ -236,6 +236,28 @@ def finished(result: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def rewritten_bundle(out: Path, version: str, edits: dict[str, Callable[[dict[str, Any]], None]]) -> Path:
+    """The AWS bundle with some entries edited in place (``edits``: type name →
+    function changing its entry), written under ``out`` for a test that runs
+    engine and provider with it (``FaultEngine.use_bundle``). ~1,700 entries
+    rewritten: build it once per session."""
+    import json
+
+    from buldoz_core.registry import write_bundle
+
+    index = json.loads((BUNDLE / "index.json").read_text("utf-8"))
+    entries = []
+    for type_name, entry_hash in sorted(index.items()):
+        entry = json.loads((BUNDLE / "types" / f"{entry_hash.split(':', 1)[1]}.json").read_text("utf-8"))
+        if type_name in edits:
+            edits[type_name](entry)
+        entries.append(entry)
+    write_bundle(out, ns="aws", version=version, entries=entries,
+                 vectors=json.loads((BUNDLE / "normalizers" / "vectors.json").read_text("utf-8")),
+                 provenance=json.loads((BUNDLE / "provenance.json").read_text("utf-8")))
+    return out
+
+
 @functools.cache
 def _bundle_registry() -> Any:
     """The provider's registry bundle, as the provider reads it (entries on first use)."""
