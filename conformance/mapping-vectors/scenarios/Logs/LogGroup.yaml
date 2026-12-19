@@ -1,0 +1,134 @@
+# Vector scenarios of AWS::Logs::LogGroup: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::Logs::LogGroup
+scenarios:
+- name: create
+  operation: create
+  description: CreateLogGroup with tags as a map, then the after_create entry for the retention set
+  covers: [update.after_create]
+  input:
+    properties: {LogGroupName: /app/jobs, RetentionInDays: 14}
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - {service: logs, op: CreateLogGroup}
+  - {service: logs, op: PutRetentionPolicy}
+- name: plan-identifier
+  operation: plan_identifier
+  description: 'The identifier is the name: known at plan'
+  input:
+    properties: {LogGroupName: /app/jobs}
+- name: read
+  operation: read
+  description: DescribeLogGroups by prefix; match picks the exact name; without logGroupArn the tag ARN is the arn minus
+    ':*'; created_at from milliseconds
+  covers: [call.match, fn.remove_suffix, fn.epoch_ms]
+  input:
+    identifier: {LogGroupName: /app/jobs}
+  calls:
+  - service: logs
+    op: DescribeLogGroups
+    output:
+      logGroups:
+      - {logGroupName: /app/jobs, creationTime: 1767323045123, metricFilterCount: 0, arn: 'arn:aws:logs:eu-west-3:123456789012:log-group:/app/jobs:*',
+        storedBytes: 0, retentionInDays: 14}
+      - {logGroupName: /app/jobs-old, creationTime: 1767323045123, metricFilterCount: 0, arn: 'arn:aws:logs:eu-west-3:123456789012:log-group:/app/jobs-old:*',
+        storedBytes: 0}
+  - service: logs
+    op: ListTagsForResource
+    output:
+      tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: read-not-found-paginated
+  operation: read
+  description: 'Every page of the prefix search is read (nextToken); no item matches the name: NotFound with the mapping''s
+    not_found code'
+  covers: [call.match, call.not_found, pagination]
+  input:
+    identifier: {LogGroupName: /app/jobs}
+  calls:
+  - service: logs
+    op: DescribeLogGroups
+    output:
+      logGroups:
+      - {logGroupName: /app/jobs-a, creationTime: 1767323045123, metricFilterCount: 0, arn: 'arn:aws:logs:eu-west-3:123456789012:log-group:/app/jobs-a:*',
+        storedBytes: 0}
+      nextToken: t2
+  - service: logs
+    op: DescribeLogGroups
+    output:
+      logGroups:
+      - {logGroupName: /app/jobsx, creationTime: 1767323045123, metricFilterCount: 0, arn: 'arn:aws:logs:eu-west-3:123456789012:log-group:/app/jobsx:*',
+        storedBytes: 0}
+- name: update
+  operation: update
+  description: PutRetentionPolicy with the new value
+  input:
+    identifier: {LogGroupName: /app/jobs}
+    patch: {RetentionInDays: 30}
+    current: {LogGroupName: /app/jobs, RetentionInDays: 14}
+  calls:
+  - {service: logs, op: PutRetentionPolicy}
+- name: update-unset
+  operation: update
+  description: 'Retention back to None (no default, no cleared): the unset call, since it was set'
+  covers: [update.unset]
+  input:
+    identifier: {LogGroupName: /app/jobs}
+    patch: {RetentionInDays: null}
+    current: {LogGroupName: /app/jobs, RetentionInDays: 14}
+  calls:
+  - {service: logs, op: DeleteRetentionPolicy}
+- name: update-create-only
+  operation: update
+  description: 'LogGroupName is create-only: NotUpdatable'
+  input:
+    identifier: {LogGroupName: /app/jobs}
+    patch: {LogGroupName: /app/other}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteLogGroup
+  input:
+    identifier: {LogGroupName: /app/jobs}
+  calls:
+  - {service: logs, op: DeleteLogGroup}
+- name: delete-not-found
+  operation: delete
+  description: 'Already gone: NotFound'
+  input:
+    identifier: {LogGroupName: /app/jobs}
+  calls:
+  - {service: logs, op: DeleteLogGroup, error: {code: ResourceNotFoundException, http_status: 400}}
+- name: tag
+  operation: tag
+  description: TagResource on the ARN built by let (template over instance and id)
+  covers: [let, template]
+  input:
+    identifier: {LogGroupName: /app/jobs}
+    tags: {env: prod}
+  calls:
+  - {service: logs, op: TagResource}
+- name: untag
+  operation: untag
+  description: UntagResource on the let ARN
+  input:
+    identifier: {LogGroupName: /app/jobs}
+    keys: [env]
+  calls:
+  - {service: logs, op: UntagResource}
+- name: list
+  operation: list
+  description: 'list.as: each listed group is the read call bound as `group`; only the other read calls run'
+  covers: [list.as]
+  input: {}
+  calls:
+  - service: logs
+    op: DescribeLogGroups
+    output:
+      logGroups:
+      - {logGroupName: /app/a, creationTime: 1767323045123, metricFilterCount: 0, arn: 'arn:aws:logs:eu-west-3:123456789012:log-group:/app/a:*',
+        storedBytes: 0, logGroupArn: 'arn:aws:logs:eu-west-3:123456789012:log-group:/app/a'}
+      - {logGroupName: /app/b, creationTime: 1767323045123, metricFilterCount: 0, arn: 'arn:aws:logs:eu-west-3:123456789012:log-group:/app/b:*',
+        storedBytes: 0}
+  - {service: logs, op: ListTagsForResource, output: {tags: {team: a}}}
+  - {service: logs, op: ListTagsForResource, output: {tags: {}}}

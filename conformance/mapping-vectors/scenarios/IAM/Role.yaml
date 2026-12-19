@@ -1,0 +1,536 @@
+# Vector scenarios of AWS::IAM::Role: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::IAM::Role
+scenarios:
+- name: create
+  operation: create
+  description: 'CreateRole: the trust policy as JSON text (iam_json), every optional parameter present only when set'
+  covers: [codec.iam_json]
+  input:
+    properties:
+      RoleName: worker
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal: {Service: lambda.amazonaws.com}
+          Action: sts:AssumeRole
+      MaxSessionDuration: 7200
+      PermissionsBoundary: arn:aws:iam::123456789012:policy/boundary
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - service: iam
+    op: CreateRole
+    output:
+      Role:
+        Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+- name: plan-identifier
+  operation: plan_identifier
+  description: The identifier is the name
+  input:
+    properties: {RoleName: worker}
+- name: read
+  operation: read
+  description: GetRole (the trust policy decoded by the SDK, the boundary nested), tags paginated
+  covers: [value.iam_policy_document, fn.nonempty, fn.iam_json, call.for_each]
+  input:
+    identifier: {RoleName: worker}
+  calls:
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+        Description: ''
+        MaxSessionDuration: 7200
+        PermissionsBoundary: {PermissionsBoundaryType: Policy, PermissionsBoundaryArn: 'arn:aws:iam::123456789012:policy/boundary'}
+  - service: iam
+    op: ListRoleTags
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+      IsTruncated: false
+  - service: iam
+    op: ListAttachedRolePolicies
+    output:
+      AttachedPolicies:
+      - {PolicyName: z-last, PolicyArn: 'arn:aws:iam::123456789012:policy/z-last'}
+      - {PolicyName: jobs-read, PolicyArn: 'arn:aws:iam::123456789012:policy/jobs-read'}
+      IsTruncated: false
+  - {service: iam, op: ListRolePolicies, output: {PolicyNames: [inline, second], IsTruncated: false}}
+  - service: iam
+    op: GetRolePolicy
+    output: {RoleName: worker, PolicyName: inline, PolicyDocument: '%7B%22Version%22%3A%20%222012-10-17%22%2C%20%22Statement%22%3A%20%5B%7B%22Effect%22%3A%20%22Allow%22%2C%20%22Action%22%3A%20%22sqs%3AReceiveMessage%22%2C%20%22Resource%22%3A%20%22%2A%22%7D%5D%7D'}
+  - service: iam
+    op: GetRolePolicy
+    output: {RoleName: worker, PolicyName: second, PolicyDocument: '%7B%22Version%22%3A%20%222012-10-17%22%2C%20%22Statement%22%3A%20%5B%7B%22Effect%22%3A%20%22Allow%22%2C%20%22Action%22%3A%20%22sqs%3AReceiveMessage%22%2C%20%22Resource%22%3A%20%22%2A%22%7D%5D%7D'}
+- name: read-no-policies
+  operation: read
+  description: No attachment and no inline policy read as [] (what a program detaching them all sends), not as unset
+  input:
+    identifier: {RoleName: worker}
+  calls:
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+  - {service: iam, op: ListRoleTags, output: {Tags: [], IsTruncated: false}}
+  - {service: iam, op: ListAttachedRolePolicies, output: {AttachedPolicies: [], IsTruncated: false}}
+  - {service: iam, op: ListRolePolicies, output: {PolicyNames: [], IsTruncated: false}}
+- name: read-not-found
+  operation: read
+  description: 'NoSuchEntity: NotFound'
+  input:
+    identifier: {RoleName: worker}
+  calls:
+  - {service: iam, op: GetRole, error: {code: NoSuchEntity, http_status: 404}}
+- name: update
+  operation: update
+  description: 'Entries in order: the trust policy; one UpdateRole for Description (cleared "") and MaxSessionDuration (back
+    to its default); the boundary removed runs its unset call'
+  covers: [update.cleared, update.default, update.unset]
+  input:
+    identifier: {RoleName: worker}
+    patch:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal: {Service: lambda.amazonaws.com}
+          Action: sts:AssumeRole
+      Description: null
+      MaxSessionDuration: null
+      PermissionsBoundary: null
+    current: {RoleName: worker, Description: old, MaxSessionDuration: 7200, PermissionsBoundary: 'arn:aws:iam::123456789012:policy/boundary'}
+  calls:
+  - {service: iam, op: UpdateAssumeRolePolicy}
+  - {service: iam, op: UpdateRole}
+  - {service: iam, op: DeleteRolePermissionsBoundary}
+- name: update-policies
+  operation: update
+  description: 'Attachments diffed as a set (detach gone, attach new); inline policies diffed by name (update.key): one
+    gone is deleted, a changed or new document is put (PutRolePolicy replaces: no delete in between)'
+  covers: [update.add_remove, update.key, fn.json_encode]
+  input:
+    identifier: {RoleName: worker}
+    patch:
+      ManagedPolicyArns: ['arn:aws:iam::123456789012:policy/jobs-read', 'arn:aws:iam::123456789012:policy/new']
+      Policies:
+      - PolicyName: changed
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'sqs:ReceiveMessage', Resource: '*'}
+      - PolicyName: kept
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'sqs:ReceiveMessage', Resource: '*'}
+      - PolicyName: added
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'sqs:ReceiveMessage', Resource: '*'}
+    current:
+      RoleName: worker
+      ManagedPolicyArns: ['arn:aws:iam::123456789012:policy/old', 'arn:aws:iam::123456789012:policy/jobs-read']
+      Policies:
+      - PolicyName: changed
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      - PolicyName: gone
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'sqs:ReceiveMessage', Resource: '*'}
+      - PolicyName: kept
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'sqs:ReceiveMessage', Resource: '*'}
+  calls:
+  - {service: iam, op: DetachRolePolicy}
+  - {service: iam, op: AttachRolePolicy}
+  - {service: iam, op: DeleteRolePolicy}
+  - {service: iam, op: PutRolePolicy}
+  - {service: iam, op: PutRolePolicy}
+- name: update-unparsable-answer
+  operation: update
+  description: 'An answer the SDK cannot parse (Floci''s UpdateRole: KeyError) is listed in the call''s optional codes:
+    bound null, no error'
+  covers: [call.optional, sdk.parse_failure]
+  input:
+    identifier: {RoleName: worker}
+    patch: {Description: new}
+    current: {Description: old}
+  calls:
+  - {service: iam, op: UpdateRole, sdk_error: KeyError}
+- name: update-create-only
+  operation: update
+  description: 'RoleName is create-only: NotUpdatable'
+  input:
+    identifier: {RoleName: worker}
+    patch: {RoleName: x}
+    current: {}
+- name: delete
+  operation: delete
+  description: 'IAM refuses to delete a role with policies: each attachment detached, each inline policy deleted, then DeleteRole'
+  covers: [call.for_each]
+  input:
+    identifier: {RoleName: worker}
+  calls:
+  - service: iam
+    op: ListAttachedRolePolicies
+    output:
+      AttachedPolicies:
+      - {PolicyName: jobs-read, PolicyArn: 'arn:aws:iam::123456789012:policy/jobs-read'}
+      IsTruncated: false
+  - {service: iam, op: DetachRolePolicy}
+  - {service: iam, op: ListRolePolicies, output: {PolicyNames: [inline], IsTruncated: false}}
+  - {service: iam, op: DeleteRolePolicy}
+  - {service: iam, op: DeleteRole}
+- name: tag
+  operation: tag
+  description: TagRole
+  input:
+    identifier: {RoleName: worker}
+    tags: {env: prod}
+  calls:
+  - {service: iam, op: TagRole}
+- name: untag
+  operation: untag
+  description: UntagRole
+  input:
+    identifier: {RoleName: worker}
+    keys: [env]
+  calls:
+  - {service: iam, op: UntagRole}
+- name: list-where
+  operation: list
+  description: where drops service-linked roles (path /aws-service-role/) before any read
+  covers: [list.where]
+  input: {}
+  calls:
+  - service: iam
+    op: ListRoles
+    output:
+      Roles:
+      - Path: /aws-service-role/support.amazonaws.com/
+        RoleName: AWSServiceRoleForSupport
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/aws-service-role/support.amazonaws.com/AWSServiceRoleForSupport
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      - Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      IsTruncated: false
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+  - {service: iam, op: ListRoleTags, output: {Tags: [], IsTruncated: false}}
+  - {service: iam, op: ListAttachedRolePolicies, output: {AttachedPolicies: [], IsTruncated: false}}
+  - {service: iam, op: ListRolePolicies, output: {PolicyNames: [], IsTruncated: false}}
+- name: list-by-owner-tags-first
+  operation: list_by_owner
+  description: 'tag_reads: every listed role''s tags first (ListRoleTags alone); the full read, policies included, only
+    for the role carrying the owner''s tags'
+  covers: [list.tag_reads]
+  input:
+    tags: {'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - service: iam
+    op: ListRoles
+    output:
+      Roles:
+      - Path: /
+        RoleName: bootstrap
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/bootstrap
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      - Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      IsTruncated: false
+  - {service: iam, op: ListRoleTags, output: {Tags: [{Key: team, Value: platform}], IsTruncated: false}}
+  - service: iam
+    op: ListRoleTags
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+      IsTruncated: false
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+  - service: iam
+    op: ListRoleTags
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+      IsTruncated: false
+  - {service: iam, op: ListAttachedRolePolicies, output: {AttachedPolicies: [], IsTruncated: false}}
+  - {service: iam, op: ListRolePolicies, output: {PolicyNames: [], IsTruncated: false}}
+- name: list-unreadable-foreign
+  operation: list
+  description: 'A listed role whose policies may not be read (a bootstrap role: AccessDenied) is read through its tags alone
+    (list.unreadable): no markers, so it is someone else''s and skipped'
+  covers: [list.unreadable]
+  input: {}
+  calls:
+  - service: iam
+    op: ListRoles
+    output:
+      Roles:
+      - Path: /
+        RoleName: bootstrap
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/bootstrap
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      - Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      IsTruncated: false
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: bootstrap
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/bootstrap
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+  - {service: iam, op: ListRoleTags, output: {Tags: [], IsTruncated: false}}
+  - {service: iam, op: ListAttachedRolePolicies, error: {code: AccessDenied, http_status: 403}}
+  - {service: iam, op: ListRoleTags, output: {Tags: [], IsTruncated: false}}
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+  - service: iam
+    op: ListRoleTags
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+      IsTruncated: false
+  - {service: iam, op: ListAttachedRolePolicies, output: {AttachedPolicies: [], IsTruncated: false}}
+  - {service: iam, op: ListRolePolicies, output: {PolicyNames: [], IsTruncated: false}}
+- name: lookup
+  operation: find_by_natural_key
+  description: 'lookup: GetRole per name, then a full read; a name no role answers to is skipped; no role is listed'
+  covers: [lookup]
+  input:
+    keys:
+    - {RoleName: worker}
+    - {RoleName: other}
+  calls:
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+  - service: iam
+    op: ListRoleTags
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+      IsTruncated: false
+  - {service: iam, op: ListAttachedRolePolicies, output: {AttachedPolicies: [], IsTruncated: false}}
+  - {service: iam, op: ListRolePolicies, output: {PolicyNames: [], IsTruncated: false}}
+  - {service: iam, op: GetRole, error: {code: NoSuchEntity, http_status: 404}}
+- name: lookup-unreadable-foreign
+  operation: find_by_natural_key
+  description: 'A role of that name whose full read is Forbidden: its tags alone (list.unreadable''s calls); without markers
+    it is answered with the key and its tags (someone else''s: the engine reports AlreadyExists)'
+  covers: [lookup, list.unreadable]
+  input:
+    keys:
+    - {RoleName: bootstrap}
+  calls:
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: bootstrap
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/bootstrap
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: bootstrap
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/bootstrap
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+  - {service: iam, op: ListRoleTags, output: {Tags: [], IsTruncated: false}}
+  - {service: iam, op: ListAttachedRolePolicies, error: {code: AccessDenied, http_status: 403}}
+  - {service: iam, op: ListRoleTags, output: {Tags: [{Key: team, Value: platform}], IsTruncated: false}}
+- name: lookup-unreadable-ours
+  operation: find_by_natural_key
+  description: 'A Forbidden role whose tags carry ownership markers may be ours: the full read''s error stands'
+  covers: [lookup, list.unreadable]
+  input:
+    keys:
+    - {RoleName: worker}
+  calls:
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+  - service: iam
+    op: GetRole
+    output:
+      Role:
+        Path: /
+        RoleName: worker
+        RoleId: AROAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:role/worker
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        AssumeRolePolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+  - service: iam
+    op: ListRoleTags
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+      IsTruncated: false
+  - {service: iam, op: ListAttachedRolePolicies, error: {code: AccessDenied, http_status: 403}}
+  - service: iam
+    op: ListRoleTags
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+      IsTruncated: false

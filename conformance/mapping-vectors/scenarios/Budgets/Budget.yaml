@@ -1,0 +1,187 @@
+# Vector scenarios of AWS::Budgets::Budget: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::Budgets::Budget
+scenarios:
+- name: create
+  operation: create
+  description: 'CreateBudget: the amount as a string (to_string), notifications compacted, tags in ResourceTags'
+  covers: [value.numbers]
+  input:
+    properties:
+      Budget:
+        BudgetName: monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: 20, Unit: USD}
+      NotificationsWithSubscribers:
+      - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: null}
+        Subscribers:
+        - {SubscriptionType: EMAIL, Address: ops@example.com}
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - {service: budgets, op: CreateBudget}
+- name: plan-identifier
+  operation: plan_identifier
+  description: The identifier is the nested name
+  input:
+    properties:
+      Budget:
+        BudgetName: monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: 20, Unit: USD}
+- name: read
+  operation: read
+  description: DescribeBudget (items on a call that cannot paginate); for_each over the notifications (paginated) with one
+    subscriber listing each, bound as [{item, out}]; amounts back as numbers; the ThresholdType AWS leaves out reads as
+    PERCENTAGE
+  covers: [call.for_each, fn.number, pagination]
+  input:
+    identifier: {Id: monthly}
+  calls:
+  - service: budgets
+    op: DescribeBudget
+    output:
+      Budget:
+        BudgetName: monthly
+        BudgetLimit: {Amount: '20.0', Unit: USD}
+        TimeUnit: MONTHLY
+        BudgetType: COST
+        TimePeriod:
+          Start: {$timestamp: '2026-01-02T03:04:05Z'}
+          End: {$timestamp: '2087-06-15T00:00:00Z'}
+        CostTypes: {IncludeTax: true, IncludeCredit: false}
+  - service: budgets
+    op: DescribeNotificationsForBudget
+    output:
+      Notifications:
+      - {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80.0, NotificationState: OK}
+      NextToken: n2
+  - service: budgets
+    op: DescribeSubscribersForNotification
+    output:
+      Subscribers:
+      - {SubscriptionType: EMAIL, Address: ops@example.com}
+  - service: budgets
+    op: DescribeNotificationsForBudget
+    output:
+      Notifications:
+      - {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100.5, ThresholdType: ABSOLUTE_VALUE}
+  - service: budgets
+    op: DescribeSubscribersForNotification
+    output:
+      Subscribers:
+      - {SubscriptionType: EMAIL, Address: ops@example.com}
+  - service: budgets
+    op: ListTagsForResource
+    output:
+      ResourceTags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+- name: read-not-found
+  operation: read
+  description: 'NotFoundException: NotFound (pattern)'
+  input:
+    identifier: {Id: monthly}
+  calls:
+  - {service: budgets, op: DescribeBudget, error: {code: NotFoundException, http_status: 400}}
+- name: update
+  operation: update
+  description: 'UpdateBudget replaces the whole budget: the fields the mapping does not serve are sent back as read (timestamps
+    pass through unchanged); YAML merge keys build the parameters'
+  covers: [value.timestamp, yaml.merge]
+  input:
+    identifier: {Id: monthly}
+    patch:
+      Budget:
+        BudgetName: monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: 50.5, Unit: USD}
+    current:
+      Budget:
+        BudgetName: monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: 20, Unit: USD}
+  calls:
+  - service: budgets
+    op: DescribeBudget
+    output:
+      Budget:
+        BudgetName: monthly
+        BudgetLimit: {Amount: '20.0', Unit: USD}
+        TimeUnit: MONTHLY
+        BudgetType: COST
+        TimePeriod:
+          Start: {$timestamp: '2026-01-02T03:04:05Z'}
+          End: {$timestamp: '2087-06-15T00:00:00Z'}
+        CostTypes: {IncludeTax: true, IncludeCredit: false}
+  - {service: budgets, op: UpdateBudget}
+- name: update-create-only
+  operation: update
+  description: 'NotificationsWithSubscribers is create-only: NotUpdatable'
+  input:
+    identifier: {Id: monthly}
+    patch:
+      NotificationsWithSubscribers: []
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteBudget
+  input:
+    identifier: {Id: monthly}
+  calls:
+  - {service: budgets, op: DeleteBudget}
+- name: tag
+  operation: tag
+  description: TagResource on the let ARN
+  input:
+    identifier: {Id: monthly}
+    tags: {env: prod}
+  calls:
+  - {service: budgets, op: TagResource}
+- name: untag
+  operation: untag
+  description: UntagResource
+  input:
+    identifier: {Id: monthly}
+    keys: [env]
+  calls:
+  - {service: budgets, op: UntagResource}
+- name: find-by-natural-key
+  operation: find_by_natural_key
+  description: 'natural_key [$Budget.BudgetName]: list everything (DescribeBudgets items as the read call) and compare inside
+    the nested property'
+  covers: [natural_key, list.as]
+  input:
+    keys:
+    - Budget: {BudgetName: monthly, TimeUnit: ANNUALLY}
+  calls:
+  - service: budgets
+    op: DescribeBudgets
+    output:
+      Budgets:
+      - BudgetName: monthly
+        BudgetLimit: {Amount: '20.0', Unit: USD}
+        TimeUnit: MONTHLY
+        BudgetType: COST
+        TimePeriod:
+          Start: {$timestamp: '2026-01-02T03:04:05Z'}
+          End: {$timestamp: '2087-06-15T00:00:00Z'}
+        CostTypes: {IncludeTax: true, IncludeCredit: false}
+      - BudgetName: yearly
+        BudgetLimit: {Amount: '20.0', Unit: USD}
+        TimeUnit: MONTHLY
+        BudgetType: COST
+        TimePeriod:
+          Start: {$timestamp: '2026-01-02T03:04:05Z'}
+          End: {$timestamp: '2087-06-15T00:00:00Z'}
+        CostTypes: {IncludeTax: true, IncludeCredit: false}
+  - {service: budgets, op: DescribeNotificationsForBudget, output: {Notifications: []}}
+  - {service: budgets, op: ListTagsForResource, output: {ResourceTags: []}}
+  - {service: budgets, op: DescribeNotificationsForBudget, output: {Notifications: []}}
+  - {service: budgets, op: ListTagsForResource, output: {ResourceTags: []}}

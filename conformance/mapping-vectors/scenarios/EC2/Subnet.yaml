@@ -1,0 +1,178 @@
+# Vector scenarios of AWS::EC2::Subnet: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::Subnet
+scenarios:
+- name: create
+  operation: create
+  description: CreateSubnet, waited available (first poll), then MapPublicIpOnLaunch
+  covers: [wait, update.after_create]
+  input:
+    properties: {VpcId: vpc-0a1, CidrBlock: 10.0.1.0/24, AvailabilityZone: eu-west-3a, MapPublicIpOnLaunch: true}
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - service: ec2
+    op: CreateSubnet
+    output:
+      Subnet:
+        SubnetId: subnet-0a1
+        VpcId: vpc-0a1
+        CidrBlock: 10.0.1.0/24
+        AvailabilityZone: eu-west-3a
+        AvailableIpAddressCount: 251
+        State: pending
+        DefaultForAz: false
+        MapPublicIpOnLaunch: false
+        Tags:
+        - {Key: 'buldoz:address', Value: jobs}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: platform}
+  - service: ec2
+    op: DescribeSubnets
+    output:
+      Subnets:
+      - SubnetId: subnet-0a1
+        VpcId: vpc-0a1
+        CidrBlock: 10.0.1.0/24
+        AvailabilityZone: eu-west-3a
+        AvailableIpAddressCount: 251
+        State: available
+        DefaultForAz: false
+        MapPublicIpOnLaunch: false
+        Tags:
+        - {Key: 'buldoz:address', Value: jobs}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: platform}
+  - {service: ec2, op: ModifySubnetAttribute}
+- name: read
+  operation: read
+  description: DescribeSubnets (match by id)
+  input:
+    identifier: {SubnetId: subnet-0a1}
+  calls:
+  - service: ec2
+    op: DescribeSubnets
+    output:
+      Subnets:
+      - SubnetId: subnet-0a1
+        VpcId: vpc-0a1
+        CidrBlock: 10.0.1.0/24
+        AvailabilityZone: eu-west-3a
+        AvailableIpAddressCount: 251
+        State: available
+        DefaultForAz: false
+        MapPublicIpOnLaunch: false
+        Tags:
+        - {Key: 'buldoz:address', Value: jobs}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: platform}
+- name: read-default
+  operation: read
+  description: 'absent_if: a default subnet is AWS''s: gone'
+  covers: [call.absent_if]
+  input:
+    identifier: {SubnetId: subnet-0a1}
+  calls:
+  - service: ec2
+    op: DescribeSubnets
+    output:
+      Subnets:
+      - SubnetId: subnet-0a1
+        VpcId: vpc-0a1
+        CidrBlock: 10.0.1.0/24
+        AvailabilityZone: eu-west-3a
+        AvailableIpAddressCount: 251
+        State: available
+        DefaultForAz: true
+        MapPublicIpOnLaunch: false
+        Tags:
+        - {Key: 'buldoz:address', Value: jobs}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: platform}
+- name: read-not-found
+  operation: read
+  description: 'InvalidSubnetID.NotFound: NotFound'
+  input:
+    identifier: {SubnetId: subnet-0a1}
+  calls:
+  - {service: ec2, op: DescribeSubnets, error: {code: InvalidSubnetID.NotFound, http_status: 400}}
+- name: update
+  operation: update
+  description: 'MapPublicIpOnLaunch back to None: its registry default (false)'
+  covers: [update.default]
+  input:
+    identifier: {SubnetId: subnet-0a1}
+    patch: {MapPublicIpOnLaunch: null}
+    current: {MapPublicIpOnLaunch: true}
+  calls:
+  - {service: ec2, op: ModifySubnetAttribute}
+- name: update-create-only
+  operation: update
+  description: 'CidrBlock is create-only: NotUpdatable'
+  input:
+    identifier: {SubnetId: subnet-0a1}
+    patch: {CidrBlock: 10.0.2.0/24}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteSubnet
+  input:
+    identifier: {SubnetId: subnet-0a1}
+  calls:
+  - {service: ec2, op: DeleteSubnet}
+- name: tag
+  operation: tag
+  description: CreateTags
+  input:
+    identifier: {SubnetId: subnet-0a1}
+    tags: {env: prod}
+  calls:
+  - {service: ec2, op: CreateTags}
+- name: untag
+  operation: untag
+  description: DeleteTags
+  input:
+    identifier: {SubnetId: subnet-0a1}
+    keys: [env]
+  calls:
+  - {service: ec2, op: DeleteTags}
+- name: list
+  operation: list
+  description: where drops default subnets
+  covers: [list.where]
+  input: {}
+  calls:
+  - service: ec2
+    op: DescribeSubnets
+    output:
+      Subnets:
+      - SubnetId: subnet-def
+        VpcId: vpc-0a1
+        CidrBlock: 10.0.1.0/24
+        AvailabilityZone: eu-west-3a
+        AvailableIpAddressCount: 251
+        State: available
+        DefaultForAz: true
+        MapPublicIpOnLaunch: false
+        Tags:
+        - {Key: 'buldoz:address', Value: jobs}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: platform}
+      - SubnetId: subnet-0a1
+        VpcId: vpc-0a1
+        CidrBlock: 10.0.1.0/24
+        AvailabilityZone: eu-west-3a
+        AvailableIpAddressCount: 251
+        State: available
+        DefaultForAz: false
+        MapPublicIpOnLaunch: false
+        Tags:
+        - {Key: 'buldoz:address', Value: jobs}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: platform}

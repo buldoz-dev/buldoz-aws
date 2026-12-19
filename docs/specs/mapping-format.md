@@ -912,11 +912,13 @@ MUST reproduce them (each is pinned by at least one vector or by `classification
 conformance/mapping-vectors/
   vector.schema.json        JSON Schema of a vector
   <Service>/<Type>/<name>.json   one vector (252 today, 18 types)
+  scenarios/<Service>/<Type>.yaml   the type's scenarios: inputs and AWS answers, as data
+  scenarios.schema.json     JSON Schema of a scenarios file
   values.json               § 5, § 6, § 12: values, expressions, functions, $pack, codecs
   classification.json       § 14.1, § 14.3: AWS error → class; SDK failures
   vectorkit.py              the Python replay harness (reference for other runners)
   test_mapping_vectors.py   the pytest runner
-scripts/record_vectors.py   the scenarios; (re)records every file
+scripts/record_vectors.py   runs the scenarios; (re)records every file
 ```
 
 ### 17.2 A vector

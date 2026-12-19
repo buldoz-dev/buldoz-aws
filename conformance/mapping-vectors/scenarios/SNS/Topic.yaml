@@ -1,0 +1,165 @@
+# Vector scenarios of AWS::SNS::Topic: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::SNS::Topic
+scenarios:
+- name: create
+  operation: create
+  description: 'CreateTopic: attributes as strings, the FIFO flags omitted on a standard topic; the identifier is built
+    from the name (template), the answer checked for our markers'
+  covers: [create.omit, create.returns_existing, template]
+  input:
+    properties: {TopicName: events, DisplayName: Events, FifoTopic: false, ContentBasedDeduplication: false}
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - {service: sns, op: CreateTopic, output: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events'}}
+  - service: sns
+    op: ListTagsForResource
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+- name: create-fifo
+  operation: create
+  description: A FIFO topic sends its flags as bool_string
+  covers: [codec.bool_string]
+  input:
+    properties: {TopicName: events.fifo, FifoTopic: true, ContentBasedDeduplication: true}
+  calls:
+  - {service: sns, op: CreateTopic, output: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events.fifo'}}
+- name: create-foreign
+  operation: create
+  description: 'Another store''s topic answered back: AlreadyExists TopicAlreadyExists'
+  covers: [create.returns_existing]
+  input:
+    properties: {TopicName: events}
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - {service: sns, op: CreateTopic, output: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events'}}
+  - service: sns
+    op: ListTagsForResource
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: other-store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+- name: plan-identifier
+  operation: plan_identifier
+  description: 'The ARN is a template over instance and name: known at plan'
+  covers: [plan_identifier]
+  input:
+    properties: {TopicName: events}
+- name: plan-identifier-unknown
+  operation: plan_identifier
+  description: A template piece missing (no name yet) makes the identifier unknown
+  input:
+    properties: {}
+- name: read
+  operation: read
+  description: Empty strings read as unset (nonempty); absent FIFO flags as false
+  input:
+    identifier: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events'}
+  calls:
+  - service: sns
+    op: GetTopicAttributes
+    output:
+      Attributes: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events', Owner: '123456789012', DisplayName: '', SubscriptionsConfirmed: '0',
+        SubscriptionsPending: '0', SubscriptionsDeleted: '0', TracingConfig: Active, SignatureVersion: '2'}
+  - service: sns
+    op: ListTagsForResource
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+- name: read-not-found
+  operation: read
+  description: NotFound (404)
+  input:
+    identifier: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events'}
+  calls:
+  - {service: sns, op: GetTopicAttributes, error: {code: NotFound, http_status: 404}}
+- name: update
+  operation: update
+  description: 'per_property: one SetTopicAttributes per changed property in covers order, wire values; None → registry
+    default, else cleared'
+  covers: [update.per_property, update.cleared, update.default]
+  input:
+    identifier: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events'}
+    patch: {TracingConfig: null, DisplayName: Events, ContentBasedDeduplication: null, KmsMasterKeyId: null}
+    current: {TracingConfig: Active, KmsMasterKeyId: alias/k}
+  calls:
+  - {service: sns, op: SetTopicAttributes}
+  - {service: sns, op: SetTopicAttributes}
+  - {service: sns, op: SetTopicAttributes}
+  - {service: sns, op: SetTopicAttributes}
+- name: update-create-only
+  operation: update
+  description: 'TopicName is create-only: NotUpdatable'
+  input:
+    identifier: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events'}
+    patch: {TopicName: x}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteTopic
+  input:
+    identifier: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events'}
+  calls:
+  - {service: sns, op: DeleteTopic}
+- name: tag
+  operation: tag
+  description: TagResource
+  input:
+    identifier: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events'}
+    tags: {env: prod}
+  calls:
+  - {service: sns, op: TagResource}
+- name: untag
+  operation: untag
+  description: UntagResource
+  input:
+    identifier: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events'}
+    keys: [env]
+  calls:
+  - {service: sns, op: UntagResource}
+- name: list-unreadable
+  operation: list
+  description: 'A topic whose attributes are Forbidden and whose tags are Forbidden too counts as possibly ours: the listing
+    fails'
+  covers: [list.unreadable]
+  input: {}
+  calls:
+  - {service: sns, op: ListTopics, output: {Topics: [{TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events'}]}}
+  - {service: sns, op: GetTopicAttributes, error: {code: AuthorizationError, http_status: 403}}
+  - {service: sns, op: ListTagsForResource, error: {code: AuthorizationError, http_status: 403}}
+- name: find-by-natural-key
+  operation: find_by_natural_key
+  description: 'No lookup: list everything and compare the key''s top-level properties'
+  covers: [natural_key]
+  input:
+    keys:
+    - {TopicName: events}
+  calls:
+  - service: sns
+    op: ListTopics
+    output:
+      Topics:
+      - {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events'}
+      - {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events-b'}
+  - service: sns
+    op: GetTopicAttributes
+    output:
+      Attributes: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events', Owner: '123456789012', DisplayName: '', SubscriptionsConfirmed: '0',
+        SubscriptionsPending: '0', SubscriptionsDeleted: '0'}
+  - {service: sns, op: ListTagsForResource, output: {Tags: []}}
+  - service: sns
+    op: GetTopicAttributes
+    output:
+      Attributes: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:events-b', Owner: '123456789012', DisplayName: '', SubscriptionsConfirmed: '0',
+        SubscriptionsPending: '0', SubscriptionsDeleted: '0'}
+  - {service: sns, op: ListTagsForResource, output: {Tags: []}}
