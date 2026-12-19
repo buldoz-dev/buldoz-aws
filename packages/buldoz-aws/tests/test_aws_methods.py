@@ -85,7 +85,7 @@ def test_methods_give_the_ir_of_the_constructor_form(tmp_path):
             "data", bucket_name="data-1",
             versioning_configuration={"status": "Enabled"},
             lifecycle_configuration={"rules": [
-                {"id": "logs", "status": "Enabled", "prefix": "logs/", "expiration_in_days": 30,
+                {"id": "logs", "status": "Enabled", "prefix": "logs/", "expiration_in_days": 90,
                  "transitions": [{"storage_class": "STANDARD_IA", "transition_in_days": 30}]},
                 {"id": "uploads", "status": "Enabled",
                  "abort_incomplete_multipart_upload": {"days_after_initiation": 2}},
@@ -101,7 +101,7 @@ def test_methods_give_the_ir_of_the_constructor_form(tmp_path):
 
         b = aws.s3.Bucket("data", bucket_name="data-1")
         b.set_versioning(status="Enabled")
-        rule = expire_logs(b, 30)
+        rule = expire_logs(b, 90)
         b.add_lifecycle_rule({"id": "uploads", "status": "Enabled",
                               "abort_incomplete_multipart_upload": {"days_after_initiation": 2}})
         b.add_cors_rule(allowed_methods=["GET"], allowed_origins=["*"])
