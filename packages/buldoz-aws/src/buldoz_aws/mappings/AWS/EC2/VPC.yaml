@@ -59,3 +59,15 @@ list:
   params:  # one describe for by_ids; tag filters for by_owner (observe.tag_filter: server)
     by_ids: {Filters: [{Name: vpc-id, Values: "$ids[].VpcId"}]}
     by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    ec2:vpc: {VpcId: $id.VpcId}
+  calls:
+    CreateVpc: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = CreateVpc
+  dismissed:
+    ec2:CreateVpcEncryptionControl: VpcEncryptionControl is not served
+    ec2:DescribeVpcEncryptionControls: VpcEncryptionControl is not served
+    ec2:ModifyVpcTenancy: InstanceTenancy is create-only in the mapping
+    ec2:DescribeNetworkAcls: CloudFormation reads the default network ACL id; DefaultNetworkAcl is not served
+    ec2:DescribeSecurityGroups: CloudFormation reads the default security group id; DefaultSecurityGroup is not served

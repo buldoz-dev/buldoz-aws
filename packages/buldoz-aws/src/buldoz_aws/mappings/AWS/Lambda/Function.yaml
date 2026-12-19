@@ -97,3 +97,76 @@ list:
   call: {op: ListFunctions, items: Functions, page_size: 50}
   identifier: {FunctionName: $item.FunctionName}
   tag_reads: [t]  # by_owner: the tags first, a full read for the owner's objects only
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    lambda:function: {FunctionName: $id.FunctionName || props.FunctionName}
+  related:
+    - {type: iam:role, resource: $props.Role, actions: [iam:PassRole]}
+    - {type: s3:object, arn: {BucketName: $props.Code.S3Bucket, ObjectName: $props.Code.S3Key},
+       actions: [s3:GetObject, s3:GetObjectVersion]}
+  calls:
+    CreateFunction:
+      iam:PassRole: always  # Role, the execution role
+      lambda:TagResource: always  # the markers ride on the create
+      lambda:GetLayerVersion: never  # Layers is not served
+      lambda:AssociateRuntimeAlias: never  # RuntimeManagementConfig is not served
+      lambda:AssociateRuntimeVersion: never
+      lambda:PassCapacityProvider: never  # CapacityProviderConfig is not served
+    UpdateFunctionConfiguration:
+      iam:PassRole: {certainty: conditional, note: when Role changes}
+      lambda:GetLayerVersion: never
+      lambda:AssociateRuntimeAlias: never
+      lambda:AssociateRuntimeVersion: never
+      lambda:PassCapacityProvider: never
+    GetFunction: {lambda:ListTags: always}  # GetFunction answers the tags too
+  extra:
+    # service-side calls made with the caller's rights (engine 18 § Sources 2): with environment
+    # variables Lambda creates a grant on its key (aws/lambda unless KmsKeyArn) through Lambda
+    # (night of 12-18); S3 code is fetched with the caller's rights; a VPC configuration is validated
+    # with them
+    - &grant {op: CreateFunction, action: kms:CreateGrant, when: $props.Environment.Variables,
+              resource: "arn:${instance.partition}:kms:${instance.region}:${instance.account}:key/*",
+              conditions: [{kind: native, key: kms:ViaService, operator: StringEquals,
+                            values: ["lambda.${instance.region}.amazonaws.com"]}],
+              note: Lambda's grant on its key for the environment variables}
+    - {<<: *grant, op: UpdateFunctionConfiguration}
+    - &code {op: CreateFunction, action: s3:GetObject, when: $props.Code.S3Bucket, note: "S3 code, fetched with the caller's rights"}
+    - {<<: *code, op: UpdateFunctionCode}
+    - &version {op: CreateFunction, action: s3:GetObjectVersion, when: $props.Code.S3ObjectVersion,
+                note: S3 code of a given version}
+    - {<<: *version, op: UpdateFunctionCode}
+    - &vpc {op: CreateFunction, action: ec2:DescribeSecurityGroups, when: $props.VpcConfig.SubnetIds,
+            note: VpcConfig validated with the caller's rights}
+    - {<<: *vpc, action: ec2:DescribeSubnets}
+    - {<<: *vpc, action: ec2:DescribeVpcs}
+    - {<<: *vpc, op: UpdateFunctionConfiguration}
+    - {<<: *vpc, op: UpdateFunctionConfiguration, action: ec2:DescribeSubnets}
+    - {<<: *vpc, op: UpdateFunctionConfiguration, action: ec2:DescribeVpcs}
+  dismissed:
+    kms:Decrypt: KmsKeyArn is not served (customer keys); aws/lambda needs the grant only
+    kms:DescribeKey: KmsKeyArn is not served
+    kms:Encrypt: KmsKeyArn is not served
+    kms:GenerateDataKey: KmsKeyArn is not served
+    elasticfilesystem:DescribeMountTargets: FileSystemConfigs is not served
+    s3files:ListMountTargets: FileSystemConfigs is not served
+    ecr:BatchGetImage: image packages are not served (zip only)
+    ecr:GetDownloadUrlForLayer: image packages are not served
+    lambda:GetCodeSigningConfig: CodeSigningConfigArn is not served
+    lambda:GetFunctionCodeSigningConfig: CodeSigningConfigArn is not served
+    lambda:PutFunctionCodeSigningConfig: CodeSigningConfigArn is not served
+    lambda:DeleteFunctionCodeSigningConfig: CodeSigningConfigArn is not served
+    lambda:GetLayerVersion: Layers is not served
+    lambda:GetRuntimeManagementConfig: RuntimeManagementConfig is not served
+    lambda:PutRuntimeManagementConfig: RuntimeManagementConfig is not served
+    lambda:AssociateRuntimeAlias: RuntimeManagementConfig is not served
+    lambda:PutFunctionRecursionConfig: RecursiveLoop is not served
+    lambda:GetFunctionRecursionConfig: RecursiveLoop is not served
+    lambda:PutFunctionScalingConfig: FunctionScalingConfig is not served
+    lambda:GetFunctionScalingConfig: FunctionScalingConfig is not served
+    lambda:PassCapacityProvider: CapacityProviderConfig is not served
+    lambda:PublishVersion: AutoPublishAlias / versions are not served
+    ec2:DescribeNetworkInterfaces: CloudFormation waits for the function's ENIs on delete; the provider does not
+  beyond_cfn:
+    lambda:GetFunctionConfiguration: every write waits for the function to settle (State, LastUpdateStatus)
+    lambda:ListTags: the tags (GetFunction's dependent action; a listing's tag reads)

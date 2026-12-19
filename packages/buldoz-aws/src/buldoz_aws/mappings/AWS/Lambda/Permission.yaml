@@ -34,3 +34,8 @@ read:
     FunctionUrlAuthType: $s.Condition.StringEquals."lambda:FunctionUrlAuthType"
     EventSourceToken: $s.Condition.StringEquals."lambda:EventSourceToken"
 delete: {op: RemovePermission, params: {FunctionName: $id.FunctionName, StatementId: $id.Id}}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): a statement is
+# authorized on its function (FunctionName: a name, or an ARN, then any function)
+x-permissions:
+  arn:
+    lambda:function: {FunctionName: "$contains(id.FunctionName || props.FunctionName || '', ':') && '*' || id.FunctionName || props.FunctionName"}

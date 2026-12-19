@@ -73,3 +73,22 @@ list:
   call: {op: DescribeBudgets, params: {AccountId: $instance.account}, items: Budgets}
   as: b
   tag_reads: [tags]  # by_owner: the tags first, a full read for the owner's objects only
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md). The reference's
+# Budgets operations also authorize the legacy aws-portal:* billing actions, retired by the
+# fine-grained billing actions (2023): test-infra's runner works without them.
+x-permissions:
+  arn:
+    budgets:budget: {BudgetName: $id.Id || props.Budget.BudgetName}
+  calls:
+    CreateBudget: {budgets:ModifyBudget: always, budgets:TagResource: always, aws-portal:ModifyBilling: never}
+    UpdateBudget: {budgets:ModifyBudget: always, aws-portal:ModifyBilling: never}
+    DeleteBudget: {budgets:ModifyBudget: always, aws-portal:ModifyBilling: never}
+    DescribeBudget: {budgets:ViewBudget: always, aws-portal:ViewBilling: never}
+    DescribeBudgets: {budgets:ViewBudget: always, aws-portal:ViewBilling: never}
+    DescribeNotificationsForBudget: {budgets:ViewBudget: always, aws-portal:ViewBilling: never}
+    DescribeSubscribersForNotification: {budgets:ViewBudget: always, aws-portal:ViewBilling: never}
+    ListTagsForResource: {aws-portal:ViewBilling: never}
+    TagResource: {aws-portal:ModifyBilling: never}
+    UntagResource: {aws-portal:ModifyBilling: never}
+  dismissed:
+    billing:GetBillingViewData: BillingViewArn is not served

@@ -139,6 +139,10 @@ class _Functions(functions.Functions):
     def _func_remove_suffix(self, value, suffix):
         return None if value is None else value.removesuffix(suffix)
 
+    @functions.signature({"types": ["string", "null"]}, {"types": ["string"]})
+    def _func_remove_prefix(self, value, prefix):
+        return None if value is None else value.removeprefix(prefix)
+
     @functions.signature({"types": []})
     def _func_number(self, value):
         """A number from a number or a numeric string, whole ones as integers

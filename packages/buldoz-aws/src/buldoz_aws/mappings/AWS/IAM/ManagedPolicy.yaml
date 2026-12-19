@@ -55,3 +55,23 @@ list:  # customer-managed policies only: AWS-managed ones are not ownable
   call: {op: ListPolicies, params: {Scope: Local}, items: Policies}
   identifier: {PolicyArn: $item.Arn}
   tag_reads: [tags]  # by_owner: the tags first, a full read for the owner's objects only
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    iam:policy:
+      PolicyNameWithPath: >-
+        $id.PolicyArn && remove_prefix(last_segment(id.PolicyArn, ':'), 'policy/')
+        || join('', [remove_prefix(props && (props.Path || '/') || '*', '/'), props.ManagedPolicyName || '*'])
+  related:  # attachments: the roles named in Roles; a delete detaches every entity
+    - {type: iam:role, arn: {}, actions: [iam:AttachRolePolicy, iam:DetachRolePolicy]}
+    - {type: iam:user, arn: {}, actions: [iam:DetachUserPolicy]}
+    - {type: iam:group, arn: {}, actions: [iam:DetachGroupPolicy]}
+  calls:
+    CreatePolicy: {iam:TagPolicy: always}  # the markers ride on the create
+  dismissed:
+    iam:AttachGroupPolicy: Groups is not served (Roles only)
+    iam:AttachUserPolicy: Users is not served (Roles only)
+  beyond_cfn:
+    iam:ListPolicyTags: the markers (CloudFormation's schema has no Tags for a managed policy)
+    iam:TagPolicy: the markers (CreatePolicy's tags, tag rewrites)
+    iam:UntagPolicy: tag changes and release

@@ -7,7 +7,7 @@
   "mapping": {
     "path": "AWS/Logs/LogGroup.yaml",
     "type": "aws:AWS::Logs::LogGroup",
-    "sha256": "65e26aadb849853d55710b5e4acfeaaabea29e14a8bd0dc1c011e13c1a29ff82"
+    "sha256": "2ad29b72d4d36845ba2043bff04ed1a376b6abe92900d742181ee7fa87d98d30"
   },
   "registry": {
     "tag_property": "Tags",

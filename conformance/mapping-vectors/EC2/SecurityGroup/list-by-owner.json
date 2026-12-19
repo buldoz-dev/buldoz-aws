@@ -8,7 +8,7 @@
   "mapping": {
     "path": "AWS/EC2/SecurityGroup.yaml",
     "type": "aws:AWS::EC2::SecurityGroup",
-    "sha256": "79bb153a1dd4050b08d30dfc40daacbef7a0eb378815c01ecc822c25193ee22e"
+    "sha256": "892feb90ee3a62c993ee030497388839247003e5a8baa1a9cadd6cd14445a180"
   },
   "registry": {
     "tag_property": "Tags",

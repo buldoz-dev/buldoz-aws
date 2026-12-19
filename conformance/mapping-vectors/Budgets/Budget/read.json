@@ -9,7 +9,7 @@
   "mapping": {
     "path": "AWS/Budgets/Budget.yaml",
     "type": "aws:AWS::Budgets::Budget",
-    "sha256": "8aad61643e276ec0d649ab6f129ad62d6fea0060b12d2f8207141fcfa5be89be"
+    "sha256": "777730558a471f5897d339b3a153eae71881a47273c642b815c0ce40d0431c09"
   },
   "registry": {
     "tag_property": "ResourceTags",

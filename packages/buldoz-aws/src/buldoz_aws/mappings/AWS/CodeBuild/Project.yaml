@@ -117,3 +117,22 @@ list:  # ListProjects pages hold at most 100 names, what BatchGetProjects takes
          op: BatchGetProjects, params: {names: $items}, items: projects}
   items: "[].out[]"
   as: p
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    codebuild:project: {ProjectName: $id.Name || props.Name}
+  related:
+    - {type: iam:role, resource: $props.ServiceRole, actions: [iam:PassRole]}
+  calls:
+    CreateProject:
+      iam:PassRole: always  # serviceRole
+      secretsmanager:DescribeSecret: never  # only for Secrets Manager source credentials, not served
+    UpdateProject:
+      # UpdateProject also replaces the tags (a whole-set tag API): the role is passed only when it changes
+      iam:PassRole: {certainty: conditional, note: when ServiceRole changes}
+      secretsmanager:DescribeSecret: never
+  dismissed:
+    codebuild:UpdateProjectVisibility: Visibility is not served
+    codebuild:CreateWebhook: Triggers (webhooks) is not served
+    codebuild:UpdateWebhook: Triggers is not served
+    codebuild:DeleteWebhook: Triggers is not served

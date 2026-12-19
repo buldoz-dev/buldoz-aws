@@ -1,0 +1,258 @@
+{
+ "aws:AWS::Budgets::Budget": {
+  "cfn_only": {
+   "billing:GetBillingViewData": "BillingViewArn is not served"
+  },
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::CodeBuild::Project": {
+  "cfn_only": {
+   "codebuild:CreateWebhook": "Triggers (webhooks) is not served",
+   "codebuild:DeleteWebhook": "Triggers is not served",
+   "codebuild:UpdateProjectVisibility": "Visibility is not served",
+   "codebuild:UpdateWebhook": "Triggers is not served"
+  },
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::EC2::SecurityGroup": {
+  "cfn_only": {
+   "ec2:AuthorizeSecurityGroupEgress": "SecurityGroupEgress is not served (the default egress rule stays)",
+   "ec2:AuthorizeSecurityGroupIngress": "inline SecurityGroupIngress is not served (AWS::EC2::SecurityGroupIngress is)",
+   "ec2:DescribeInstances": "CloudFormation waits for instances to leave the group on delete; the provider does not",
+   "ec2:ModifySecurityGroupAttribute": "not served",
+   "ec2:ResetSecurityGroupAttribute": "not served",
+   "ec2:RevokeSecurityGroupEgress": "SecurityGroupEgress is not served",
+   "ec2:RevokeSecurityGroupIngress": "inline SecurityGroupIngress is not served",
+   "ec2:UpdateSecurityGroupRuleDescriptionsEgress": "inline rules are not served",
+   "ec2:UpdateSecurityGroupRuleDescriptionsIngress": "inline rules are not served"
+  },
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::EC2::SecurityGroupIngress": {
+  "cfn_only": {
+   "ec2:DescribeSecurityGroups": "rules are read with DescribeSecurityGroupRules",
+   "ec2:UpdateSecurityGroupRuleDescriptionsIngress": "Description changes through ModifySecurityGroupRules"
+  },
+  "derived_only": {
+   "ec2:ModifySecurityGroupRules": "Description changes through ModifySecurityGroupRules (CloudFormation uses UpdateSecurityGroupRuleDescriptionsIngress)"
+  },
+  "stale": []
+ },
+ "aws:AWS::EC2::Subnet": {
+  "cfn_only": {
+   "ec2:AssociateSubnetCidrBlock": "Ipv6CidrBlock is not served",
+   "ec2:DescribeNetworkAcls": "CloudFormation reads the network ACL association; NetworkAclAssociationId is not served",
+   "ec2:DisassociateSubnetCidrBlock": "Ipv6CidrBlock is not served"
+  },
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::EC2::VPC": {
+  "cfn_only": {
+   "ec2:CreateVpcEncryptionControl": "VpcEncryptionControl is not served",
+   "ec2:DescribeNetworkAcls": "CloudFormation reads the default network ACL id; DefaultNetworkAcl is not served",
+   "ec2:DescribeSecurityGroups": "CloudFormation reads the default security group id; DefaultSecurityGroup is not served",
+   "ec2:DescribeVpcEncryptionControls": "VpcEncryptionControl is not served",
+   "ec2:ModifyVpcTenancy": "InstanceTenancy is create-only in the mapping"
+  },
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::IAM::ManagedPolicy": {
+  "cfn_only": {
+   "iam:AttachGroupPolicy": "Groups is not served (Roles only)",
+   "iam:AttachUserPolicy": "Users is not served (Roles only)"
+  },
+  "derived_only": {
+   "iam:ListPolicyTags": "the markers (CloudFormation's schema has no Tags for a managed policy)",
+   "iam:TagPolicy": "the markers (CreatePolicy's tags, tag rewrites)",
+   "iam:UntagPolicy": "tag changes and release"
+  },
+  "stale": []
+ },
+ "aws:AWS::IAM::Role": {
+  "cfn_only": {
+   "iam:UpdateRoleDescription": "Description changes through UpdateRole"
+  },
+  "derived_only": {
+   "iam:ListRoleTags": "the tags (CloudFormation reads them with GetRole, which answers only some)"
+  },
+  "stale": []
+ },
+ "aws:AWS::KMS::Key": {
+  "cfn_only": {},
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::Lambda::EventSourceMapping": {
+  "cfn_only": {
+   "kms:Decrypt": "KMSKeyArn is not served",
+   "kms:DescribeKey": "KMSKeyArn (filter criteria encryption) is not served",
+   "kms:GenerateDataKey": "KMSKeyArn is not served"
+  },
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::Lambda::Function": {
+  "cfn_only": {
+   "ec2:DescribeNetworkInterfaces": "CloudFormation waits for the function's ENIs on delete; the provider does not",
+   "ecr:BatchGetImage": "image packages are not served (zip only)",
+   "ecr:GetDownloadUrlForLayer": "image packages are not served",
+   "elasticfilesystem:DescribeMountTargets": "FileSystemConfigs is not served",
+   "kms:Decrypt": "KmsKeyArn is not served (customer keys); aws/lambda needs the grant only",
+   "kms:DescribeKey": "KmsKeyArn is not served",
+   "kms:Encrypt": "KmsKeyArn is not served",
+   "kms:GenerateDataKey": "KmsKeyArn is not served",
+   "lambda:AssociateRuntimeAlias": "RuntimeManagementConfig is not served",
+   "lambda:DeleteFunctionCodeSigningConfig": "CodeSigningConfigArn is not served",
+   "lambda:GetCodeSigningConfig": "CodeSigningConfigArn is not served",
+   "lambda:GetFunctionCodeSigningConfig": "CodeSigningConfigArn is not served",
+   "lambda:GetFunctionRecursionConfig": "RecursiveLoop is not served",
+   "lambda:GetFunctionScalingConfig": "FunctionScalingConfig is not served",
+   "lambda:GetLayerVersion": "Layers is not served",
+   "lambda:GetRuntimeManagementConfig": "RuntimeManagementConfig is not served",
+   "lambda:PassCapacityProvider": "CapacityProviderConfig is not served",
+   "lambda:PublishVersion": "AutoPublishAlias / versions are not served",
+   "lambda:PutFunctionCodeSigningConfig": "CodeSigningConfigArn is not served",
+   "lambda:PutFunctionRecursionConfig": "RecursiveLoop is not served",
+   "lambda:PutFunctionScalingConfig": "FunctionScalingConfig is not served",
+   "lambda:PutRuntimeManagementConfig": "RuntimeManagementConfig is not served",
+   "s3files:ListMountTargets": "FileSystemConfigs is not served"
+  },
+  "derived_only": {
+   "lambda:GetFunctionConfiguration": "every write waits for the function to settle (State, LastUpdateStatus)",
+   "lambda:ListTags": "the tags (GetFunction's dependent action; a listing's tag reads)"
+  },
+  "stale": []
+ },
+ "aws:AWS::Lambda::Permission": {
+  "cfn_only": {},
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::Logs::LogGroup": {
+  "cfn_only": {
+   "firehose:TagDeliveryStream": "log deliveries are not served",
+   "logs:AssociateKmsKey": "KmsKeyId is not served",
+   "logs:CreateLogDelivery": "log deliveries are not served",
+   "logs:DeleteDataProtectionPolicy": "DataProtectionPolicy is not served",
+   "logs:DeleteIndexPolicy": "FieldIndexPolicies are not served",
+   "logs:DeleteResourcePolicy": "ResourcePolicyDocument is not served",
+   "logs:DescribeIndexPolicies": "FieldIndexPolicies are not served",
+   "logs:DescribeResourcePolicies": "ResourcePolicyDocument is not served",
+   "logs:DisassociateKmsKey": "KmsKeyId is not served",
+   "logs:GetDataProtectionPolicy": "DataProtectionPolicy is not served",
+   "logs:PutBearerTokenAuthentication": "BearerTokenAuthenticationEnabled is not served",
+   "logs:PutDataProtectionPolicy": "DataProtectionPolicy is not served",
+   "logs:PutIndexPolicy": "FieldIndexPolicies are not served",
+   "logs:PutLogGroupDeletionProtection": "DeletionProtectionEnabled is not served",
+   "logs:PutResourcePolicy": "ResourcePolicyDocument is not served",
+   "s3:REST.PUT.OBJECT": "log deliveries are not served (and not an IAM action)"
+  },
+  "derived_only": {
+   "logs:TagLogGroup": "the legacy tagging action, kept `possible` (see calls)"
+  },
+  "stale": []
+ },
+ "aws:AWS::S3::Bucket": {
+  "cfn_only": {
+   "iam:PassRole": "ReplicationConfiguration (its role) is not served",
+   "s3:CreateBucketMetadataTableConfiguration": "MetadataTableConfiguration is not served",
+   "s3:DeleteBucketAnalyticsConfiguration": "AnalyticsConfigurations are not served",
+   "s3:DeleteBucketCors": "CorsConfiguration is not served",
+   "s3:DeleteBucketEncryption": "not an IAM action (the DeleteBucketEncryption API authorizes s3:PutEncryptionConfiguration)",
+   "s3:DeleteBucketLifecycle": "LifecycleConfiguration is not served",
+   "s3:DeleteBucketMetadataTableConfiguration": "MetadataTableConfiguration is not served",
+   "s3:DeleteBucketMetricsConfiguration": "MetricsConfigurations are not served",
+   "s3:DeleteBucketReplication": "ReplicationConfiguration is not served",
+   "s3:DeleteBucketWebsite": "WebsiteConfiguration is not served",
+   "s3:GetAccelerateConfiguration": "AccelerateConfiguration is not served",
+   "s3:GetAnalyticsConfiguration": "AnalyticsConfigurations are not served",
+   "s3:GetBucketAbac": "ABAC is not served",
+   "s3:GetBucketAcl": "AccessControl is not served",
+   "s3:GetBucketCORS": "CorsConfiguration is not served",
+   "s3:GetBucketDefaultStorageClass": "not served",
+   "s3:GetBucketLogging": "LoggingConfiguration is not served",
+   "s3:GetBucketMetadataTableConfiguration": "MetadataTableConfiguration is not served",
+   "s3:GetBucketNotification": "NotificationConfiguration is not served",
+   "s3:GetBucketWebsite": "WebsiteConfiguration is not served",
+   "s3:GetIntelligentTieringConfiguration": "IntelligentTieringConfigurations are not served",
+   "s3:GetInventoryConfiguration": "InventoryConfigurations are not served",
+   "s3:GetLifecycleConfiguration": "LifecycleConfiguration is not served",
+   "s3:GetMetricsConfiguration": "MetricsConfigurations are not served",
+   "s3:GetReplicationConfiguration": "ReplicationConfiguration is not served",
+   "s3:ListTagsForResource": "the tags are read with GetBucketTagging",
+   "s3:PutAccelerateConfiguration": "AccelerateConfiguration is not served",
+   "s3:PutAnalyticsConfiguration": "AnalyticsConfigurations are not served",
+   "s3:PutBucketAbac": "ABAC is not served",
+   "s3:PutBucketAcl": "AccessControl is not served (test-infra denies it: NoBucketExposure)",
+   "s3:PutBucketCORS": "CorsConfiguration is not served",
+   "s3:PutBucketDefaultStorageClass": "not served",
+   "s3:PutBucketLogging": "LoggingConfiguration is not served",
+   "s3:PutBucketNotification": "NotificationConfiguration is not served",
+   "s3:PutBucketReplication": "ReplicationConfiguration is not served",
+   "s3:PutBucketWebsite": "WebsiteConfiguration is not served",
+   "s3:PutIntelligentTieringConfiguration": "IntelligentTieringConfigurations are not served",
+   "s3:PutInventoryConfiguration": "InventoryConfigurations are not served",
+   "s3:PutLifecycleConfiguration": "LifecycleConfiguration is not served",
+   "s3:PutMetricsConfiguration": "MetricsConfigurations are not served",
+   "s3:PutObjectAcl": "AccessControl is not served",
+   "s3:PutObjectLockConfiguration": "ObjectLockConfiguration (rules) is not served; ObjectLockEnabled is a create flag",
+   "s3:PutReplicationConfiguration": "ReplicationConfiguration is not served",
+   "s3:UntagResource": "tag changes go through PutBucketTagging / DeleteBucketTagging (a whole-set API)",
+   "s3:UpdateBucketMetadataAnnotationTableConfiguration": "MetadataTableConfiguration is not served",
+   "s3:UpdateBucketMetadataInventoryTableConfiguration": "MetadataTableConfiguration is not served",
+   "s3:UpdateBucketMetadataJournalTableConfiguration": "MetadataTableConfiguration is not served",
+   "s3tables:CreateNamespace": "MetadataTableConfiguration is not served",
+   "s3tables:CreateTable": "MetadataTableConfiguration is not served",
+   "s3tables:CreateTableBucket": "MetadataTableConfiguration is not served",
+   "s3tables:GetTable": "MetadataTableConfiguration is not served",
+   "s3tables:GetTableMetadataLocation": "MetadataTableConfiguration is not served",
+   "s3tables:PutTableBucketPolicy": "MetadataTableConfiguration is not served",
+   "s3tables:PutTableEncryption": "MetadataTableConfiguration is not served",
+   "s3tables:PutTablePolicy": "MetadataTableConfiguration is not served",
+   "s3tables:UpdateTableMetadataLocation": "MetadataTableConfiguration is not served"
+  },
+  "derived_only": {
+   "s3:DeleteObjectVersion": "the opt-in empty delete step deletes every object version",
+   "s3:ListBucketVersions": "the opt-in empty delete step lists every object version"
+  },
+  "stale": []
+ },
+ "aws:AWS::SNS::Topic": {
+  "cfn_only": {
+   "iam:GetRole": "delivery-status roles are not served",
+   "iam:PassRole": "delivery-status roles are not served",
+   "sns:GetDataProtectionPolicy": "DataProtectionPolicy is not served",
+   "sns:ListSubscriptionsByTopic": "Subscription is not served",
+   "sns:PutDataProtectionPolicy": "DataProtectionPolicy is not served",
+   "sns:Subscribe": "Subscription is not served (subscriptions are their own type)",
+   "sns:Unsubscribe": "Subscription is not served"
+  },
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::SQS::Queue": {
+  "cfn_only": {},
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::Scheduler::Schedule": {
+  "cfn_only": {},
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::SecretsManager::Secret": {
+  "cfn_only": {
+   "secretsmanager:GetRandomPassword": "GenerateSecretString is not served (the value is never managed)",
+   "secretsmanager:GetSecretValue": "the value is never read",
+   "secretsmanager:RemoveRegionsFromReplication": "ReplicaRegions is not served",
+   "secretsmanager:ReplicateSecretToRegions": "ReplicaRegions is not served"
+  },
+  "derived_only": {},
+  "stale": []
+ }
+}

@@ -10,7 +10,7 @@
   "mapping": {
     "path": "AWS/KMS/Key.yaml",
     "type": "aws:AWS::KMS::Key",
-    "sha256": "0f5df5e2c908c7e3e12d76cc55778f8debbafa4d3a29f9da47e52c615dafbb03"
+    "sha256": "d511c6e664963430109a75633bd74193af0b7166c10364ba813812b6c22540da"
   },
   "registry": {
     "tag_property": "Tags",

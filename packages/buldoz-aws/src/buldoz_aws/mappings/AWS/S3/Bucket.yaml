@@ -98,3 +98,87 @@ list:
   tag_reads: [tagging]  # by_owner: the tags first, a full read for the owner's objects only
   # a foreign object a key or resource policy keeps from us: skipped unless its tags say ours
   unreadable: [tagging]
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    s3:bucket: {BucketName: $id.BucketName || props.BucketName}
+  related:
+    - {type: s3:object, arn: {BucketName: $id.BucketName}, actions: [s3:DeleteObject, s3:DeleteObjectVersion]}
+  resource_tag_off:
+    # S3 evaluates aws:ResourceTag on a general purpose bucket only once ABAC is enabled on it
+    # (PutBucketAbac), which the provider never does: a condition on it would deny every call
+    s3:bucket: ABAC is not enabled on the buckets the provider makes (S3 then ignores bucket tags in policies)
+  calls:
+    CreateBucket:
+      s3:PutBucketAcl: never  # no ACL or grant header is ever sent (test-infra denies it: NoBucketExposure)
+      s3:PutBucketOwnershipControls: never  # no x-amz-object-ownership: OwnershipControls is its own step
+      s3:PutBucketObjectLockConfiguration: {when: $props.ObjectLockEnabled}
+      s3:PutBucketVersioning: {when: $props.ObjectLockEnabled}  # object lock turns versioning on
+    DeleteObjects:  # the empty step: every version and delete marker
+      s3:DeleteObject: always
+      s3:DeleteObjectVersion: always
+      s3:BypassGovernanceRetention: never  # no x-amz-bypass-governance-retention header
+  extra:
+    # tags in CreateBucketConfiguration: S3 checks s3:TagResource for them (S3 ABAC, 2025); the
+    # reference's CreateBucket entry predates them
+    - {op: CreateBucket, action: s3:TagResource, note: tags at creation (CreateBucketConfiguration.Tags)}
+  dismissed:
+    s3:DeleteBucketEncryption: not an IAM action (the DeleteBucketEncryption API authorizes s3:PutEncryptionConfiguration)
+    s3:PutBucketAbac: ABAC is not served
+    s3:GetBucketAbac: ABAC is not served
+    s3:PutBucketDefaultStorageClass: not served
+    s3:GetBucketDefaultStorageClass: not served
+    s3:PutAnalyticsConfiguration: AnalyticsConfigurations are not served
+    s3:GetAnalyticsConfiguration: AnalyticsConfigurations are not served
+    s3:DeleteBucketAnalyticsConfiguration: AnalyticsConfigurations are not served
+    s3:PutBucketCORS: CorsConfiguration is not served
+    s3:GetBucketCORS: CorsConfiguration is not served
+    s3:DeleteBucketCors: CorsConfiguration is not served
+    s3:PutInventoryConfiguration: InventoryConfigurations are not served
+    s3:GetInventoryConfiguration: InventoryConfigurations are not served
+    s3:PutLifecycleConfiguration: LifecycleConfiguration is not served
+    s3:GetLifecycleConfiguration: LifecycleConfiguration is not served
+    s3:DeleteBucketLifecycle: LifecycleConfiguration is not served
+    s3:PutMetricsConfiguration: MetricsConfigurations are not served
+    s3:GetMetricsConfiguration: MetricsConfigurations are not served
+    s3:DeleteBucketMetricsConfiguration: MetricsConfigurations are not served
+    s3:PutBucketNotification: NotificationConfiguration is not served
+    s3:GetBucketNotification: NotificationConfiguration is not served
+    s3:PutBucketReplication: ReplicationConfiguration is not served
+    s3:PutReplicationConfiguration: ReplicationConfiguration is not served
+    s3:GetReplicationConfiguration: ReplicationConfiguration is not served
+    s3:DeleteBucketReplication: ReplicationConfiguration is not served
+    s3:PutBucketWebsite: WebsiteConfiguration is not served
+    s3:GetBucketWebsite: WebsiteConfiguration is not served
+    s3:DeleteBucketWebsite: WebsiteConfiguration is not served
+    s3:PutAccelerateConfiguration: AccelerateConfiguration is not served
+    s3:GetAccelerateConfiguration: AccelerateConfiguration is not served
+    s3:PutBucketLogging: LoggingConfiguration is not served
+    s3:GetBucketLogging: LoggingConfiguration is not served
+    s3:PutIntelligentTieringConfiguration: IntelligentTieringConfigurations are not served
+    s3:GetIntelligentTieringConfiguration: IntelligentTieringConfigurations are not served
+    s3:GetBucketMetadataTableConfiguration: MetadataTableConfiguration is not served
+    s3:CreateBucketMetadataTableConfiguration: MetadataTableConfiguration is not served
+    s3:DeleteBucketMetadataTableConfiguration: MetadataTableConfiguration is not served
+    s3:UpdateBucketMetadataJournalTableConfiguration: MetadataTableConfiguration is not served
+    s3:UpdateBucketMetadataInventoryTableConfiguration: MetadataTableConfiguration is not served
+    s3:UpdateBucketMetadataAnnotationTableConfiguration: MetadataTableConfiguration is not served
+    s3tables:CreateNamespace: MetadataTableConfiguration is not served
+    s3tables:CreateTable: MetadataTableConfiguration is not served
+    s3tables:CreateTableBucket: MetadataTableConfiguration is not served
+    s3tables:GetTable: MetadataTableConfiguration is not served
+    s3tables:PutTableBucketPolicy: MetadataTableConfiguration is not served
+    s3tables:PutTableEncryption: MetadataTableConfiguration is not served
+    s3tables:PutTablePolicy: MetadataTableConfiguration is not served
+    s3tables:GetTableMetadataLocation: MetadataTableConfiguration is not served
+    s3tables:UpdateTableMetadataLocation: MetadataTableConfiguration is not served
+    s3:PutObjectLockConfiguration: ObjectLockConfiguration (rules) is not served; ObjectLockEnabled is a create flag
+    s3:PutBucketAcl: "AccessControl is not served (test-infra denies it: NoBucketExposure)"
+    s3:PutObjectAcl: AccessControl is not served
+    s3:GetBucketAcl: AccessControl is not served
+    s3:ListTagsForResource: the tags are read with GetBucketTagging
+    s3:UntagResource: tag changes go through PutBucketTagging / DeleteBucketTagging (a whole-set API)
+    iam:PassRole: ReplicationConfiguration (its role) is not served
+  beyond_cfn:
+    s3:ListBucketVersions: the opt-in empty delete step lists every object version
+    s3:DeleteObjectVersion: the opt-in empty delete step deletes every object version

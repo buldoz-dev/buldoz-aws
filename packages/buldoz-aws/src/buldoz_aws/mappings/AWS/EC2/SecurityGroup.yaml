@@ -41,3 +41,21 @@ list:
   params:
     by_ids: {Filters: [{Name: group-id, Values: "$ids[].Id"}]}
     by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    ec2:security-group: {SecurityGroupId: $id.Id}
+  related:
+    - {type: ec2:vpc, arn: {VpcId: $props.VpcId}, actions: [ec2:CreateSecurityGroup]}
+  calls:
+    CreateSecurityGroup: {ec2:CreateTags: always}  # TagSpecifications; ec2:CreateAction = CreateSecurityGroup
+  dismissed:
+    ec2:AuthorizeSecurityGroupEgress: SecurityGroupEgress is not served (the default egress rule stays)
+    ec2:RevokeSecurityGroupEgress: SecurityGroupEgress is not served
+    ec2:AuthorizeSecurityGroupIngress: inline SecurityGroupIngress is not served (AWS::EC2::SecurityGroupIngress is)
+    ec2:RevokeSecurityGroupIngress: inline SecurityGroupIngress is not served
+    ec2:UpdateSecurityGroupRuleDescriptionsIngress: inline rules are not served
+    ec2:UpdateSecurityGroupRuleDescriptionsEgress: inline rules are not served
+    ec2:ModifySecurityGroupAttribute: not served
+    ec2:ResetSecurityGroupAttribute: not served
+    ec2:DescribeInstances: CloudFormation waits for instances to leave the group on delete; the provider does not
