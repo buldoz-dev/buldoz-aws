@@ -5,7 +5,7 @@
     "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
   },
   "bundle": {
-    "bytes": 32384421,
+    "bytes": 32390864,
     "files": 1702
   },
   "counts": {
@@ -26,7 +26,7 @@
     },
     "types": 1698
   },
-  "root": "sha256:11c3371c243cecc6fecd405abbcdea21449e1356791de63a7c4a56644a8a7016",
+  "root": "sha256:2c66d1c22538c12cc451b7a45724a93e8481c87ef59a7671d48151470536d2be",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"
@@ -478,11 +478,9 @@
       "AnalyticsConfigurations",
       "BucketNamePrefix",
       "BucketNamespace",
-      "CorsConfiguration",
       "DefaultStorageClass",
       "IntelligentTieringConfigurations",
       "InventoryConfigurations",
-      "LifecycleConfiguration",
       "LoggingConfiguration",
       "MetadataConfiguration",
       "MetadataTableConfiguration",

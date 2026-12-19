@@ -162,8 +162,9 @@ Test vectors (rule 7): one set per normalizer the bundle uses (`set@1`,
 `arn_or_name@1`, the ingress `IpProtocol` CEL); inputs are the spellings
 Floci returns for values the drivers send. M4 adds vectors from real AWS.
 
-Deviations from the spec examples: S3 `tag_on_create: true` and no
-`lifecycle` step yet; IAM Role without inline `Policies` /
+Deviations from the spec examples: S3 `tag_on_create: true` (the `lifecycle`
+step, with a `cors` step, served since 12-19: a reviewed subset of the rule, `Id`
+required since S3 names a rule sent without one at random); IAM Role without inline `Policies` /
 `ManagedPolicyArns` until the DX audit's A4 (12-18: served, both `provider_computed`, read
 back `[]` when none, a role deleted with its policies detached and deleted first).
 
@@ -221,7 +222,9 @@ Left in M2 and after:
 - AWS credential sources needing STS (`profile:<name>`, `web_identity`,
   `assume_role`) and refresh before expiry; permission tests with Floci IAM
   enforcement (`FLOCI_SERVICES_IAM_ENFORCEMENT_ENABLED=true`, real IAM keys);
-- S3 `lifecycle` step (IAM inline policies and managed-policy attachments: served since 12-18);
+- S3 lifecycle rules beyond the served subset (tag and size filters, dates, noncurrent
+  transitions), website and logging configurations (S3 `lifecycle` and `cors` steps:
+  served since 12-19; IAM inline policies and managed-policy attachments: since 12-18);
 - VPC/Subnet: IPv6, IPAM, `DefaultSecurityGroup`/`CidrBlockAssociations` outputs;
 - widening drivers to the full CloudFormation schemas (then dropping the
   curated `schema` overrides);

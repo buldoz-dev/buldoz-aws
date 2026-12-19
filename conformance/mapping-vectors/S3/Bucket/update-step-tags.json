@@ -8,7 +8,7 @@
   "mapping": {
     "path": "AWS/S3/Bucket.yaml",
     "type": "aws:AWS::S3::Bucket",
-    "sha256": "f79298e9a4614675447f9250780191c4dda1f2f87c6a2ccd9d24e2cb09a4419d"
+    "sha256": "ab31a0c3a4db7b94586875669d6cfb42693d3ad48d186cc5368e4c853979e1eb"
   },
   "registry": {
     "tag_property": "Tags",
@@ -31,6 +31,12 @@
       ],
       "versioning": [
         "VersioningConfiguration"
+      ],
+      "lifecycle": [
+        "LifecycleConfiguration"
+      ],
+      "cors": [
+        "CorsConfiguration"
       ]
     },
     "defaults": {

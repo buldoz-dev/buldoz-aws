@@ -456,6 +456,8 @@ def test_optional_sub_resources_read_as_unset_but_a_gone_bucket_is_not_found(aws
     s3.add_response("get_bucket_versioning", {"Status": "Enabled"}, b)
     s3.add_client_error("get_bucket_ownership_controls", "SomeOtherNotFoundCode", http_status_code=404)
     s3.add_client_error("get_object_lock_configuration", "ObjectLockConfigurationNotFoundError", http_status_code=404)
+    s3.add_client_error("get_bucket_lifecycle_configuration", "NoSuchLifecycleConfiguration", http_status_code=404)
+    s3.add_client_error("get_bucket_cors", "NoSuchCORSConfiguration", http_status_code=404)
     found = driver.read(ctx, {"BucketName": "b"})
     assert found.properties == {
         "BucketName": "b", "Tags": [], "VersioningConfiguration": {"Status": "Enabled"}, "ObjectLockEnabled": False,
@@ -486,6 +488,8 @@ def test_list_asks_for_the_instance_region_and_skips_other_regions(aws):
     s3.add_response("get_bucket_versioning", {}, b)
     s3.add_client_error("get_bucket_ownership_controls", "OwnershipControlsNotFoundError", http_status_code=404)
     s3.add_client_error("get_object_lock_configuration", "ObjectLockConfigurationNotFoundError", http_status_code=404)
+    s3.add_client_error("get_bucket_lifecycle_configuration", "NoSuchLifecycleConfiguration", http_status_code=404)
+    s3.add_client_error("get_bucket_cors", "NoSuchCORSConfiguration", http_status_code=404)
     assert [f.identifier for f in driver.list_all(ctx)] == [{"BucketName": "here"}]
 
 
@@ -516,9 +520,21 @@ def test_steps_put_or_reset_only_what_the_step_covers(aws):
     s3.add_response("put_bucket_versioning", {}, {"Bucket": "b", "VersioningConfiguration": {"Status": "Suspended"}})
     driver.update_step(ctx, {"BucketName": "b"}, "versioning", {}, Found({}, {
         "VersioningConfiguration": {"Status": "Enabled"}}))
+    # lifecycle rules: one Filter per rule (empty without a prefix), Expiration only with days
+    s3.add_response("put_bucket_lifecycle_configuration", {}, {"Bucket": "b", "LifecycleConfiguration": {"Rules": [
+        {"ID": "all", "Status": "Enabled", "Filter": {}, "Expiration": {"Days": 3}},
+        {"ID": "mpu", "Status": "Disabled", "Filter": {"Prefix": "up/"},
+         "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 1}}]}})
+    driver.update_step(ctx, {"BucketName": "b"}, "lifecycle", {"LifecycleConfiguration": {"Rules": [
+        {"Id": "all", "Status": "Enabled", "ExpirationInDays": 3},
+        {"Id": "mpu", "Status": "Disabled", "Prefix": "up/", "AbortIncompleteMultipartUpload": {
+            "DaysAfterInitiation": 1}}]}}, Found({}, {}))
+    s3.add_response("delete_bucket_cors", {}, {"Bucket": "b"})
+    driver.update_step(ctx, {"BucketName": "b"}, "cors", {}, Found({}, {"CorsConfiguration": {"CorsRules": [
+        {"AllowedMethods": ["GET"], "AllowedOrigins": ["*"]}]}}))
     driver.update_step(ctx, {"BucketName": "b"}, "create", {"BucketName": "b"}, Found({}, {}))
     with pytest.raises(CloudError, match="no step"):
-        driver.update_step(ctx, {"BucketName": "b"}, "lifecycle", {}, Found({}, {}))
+        driver.update_step(ctx, {"BucketName": "b"}, "website", {}, Found({}, {}))
 
 
 def test_empty_deletes_versions_one_batch_per_page(aws):

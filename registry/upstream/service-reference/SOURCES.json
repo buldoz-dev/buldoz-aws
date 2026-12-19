@@ -61,6 +61,12 @@
       "sha256": "60b19b1a04a330a87aa8e90a9f84f65859d21975bf3876fb04a4023c3708ae4b",
       "url": "https://servicereference.us-east-1.amazonaws.com/v1/s3/s3.json"
     },
+    "s3express": {
+      "bytes": 20073,
+      "modified": 1792604737,
+      "sha256": "9a19bdc47d6a882a38b1a2cdc08f636442406a064054ef4c43726ac42949f231",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/s3express/s3express.json"
+    },
     "scheduler": {
       "bytes": 10472,
       "modified": 1792604723,

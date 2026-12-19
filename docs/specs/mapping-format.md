@@ -881,7 +881,7 @@ MUST reproduce them (each is pinned by at least one vector or by `classification
 ```
 conformance/mapping-vectors/
   vector.schema.json        JSON Schema of a vector
-  <Service>/<Type>/<name>.json   one vector (239 today, 18 types)
+  <Service>/<Type>/<name>.json   one vector (250 today, 18 types)
   values.json               § 5, § 6, § 12: values, expressions, functions, $pack, codecs
   classification.json       § 14.1, § 14.3: AWS error → class; SDK failures
   vectorkit.py              the Python replay harness (reference for other runners)
