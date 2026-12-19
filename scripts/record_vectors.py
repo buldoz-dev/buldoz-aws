@@ -780,7 +780,7 @@ LIFECYCLE_SET = {"TransitionDefaultMinimumObjectSize": "all_storage_classes_128K
 _step_reads = [bucket_read(lifecycle=lc) for lc in (None, LIFECYCLE_SET, LIFECYCLE_API, LIFECYCLE_SET,
                                                      LIFECYCLE_SET, LIFECYCLE_SET)]
 vec(BUCKET, "apply-update-step-lifecycle-settle", "apply_update",
-    "The lifecycle step's read-back (the shell, a composite step): its entry's settle {reads: 3, every: 5} wants 3 "
+    "The lifecycle step's read-back (the shell, a composite step): its entry's settle {reads: 3, every: 1} wants 3 "
     "reads in a row showing the rules sent; none yet, then the old ones in between, restart the count",
     [*bucket_read(lifecycle=None), ok("s3", "PutBucketLifecycleConfiguration"), *[c for r in _step_reads for c in r]],
     covers=("settle", "shell.read_back", "update_step"), identifier={"BucketName": "app-bucket"}, step="lifecycle",

@@ -95,8 +95,9 @@ update:
           Transitions: Transitions[].{Days: TransitionInDays, StorageClass: StorageClass}}})
     unset: {op: DeleteBucketLifecycle, params: *bucket}
     # lifecycle rules propagate for a while: real AWS read the old rules back right after the put
-    # (run of 12-19); the step's read-back wants 3 reads in a row showing them (Terraform's waiter)
-    settle: {reads: 3, every: 5}
+    # (run of 12-19); the step's read-back wants 3 reads in a row showing them, 1 s apart
+    # (about 2 s; 5 s apart cost 10 s per change even where reads are consistent at once)
+    settle: {reads: 3, every: 1}
   - covers: [CorsConfiguration]
     call:
       op: PutBucketCors
