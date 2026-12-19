@@ -711,8 +711,12 @@ Columns of `ranking.csv`: `rank`, `tf_type`, `usage`, `module_usage`,
   subdomain (e.g. `aws-test.buldoz.dev`) for ACM DNS validation in A4.
 - **◆6 RDS/EKS:** their `replace` stage is skipped on real AWS (45-min build
   cap) and tested on Floci only.
-- **◆1** pending: Antoine asked why Cloud Control serves more properties than
-  a native mapping (answered in conversation, 12-19).
+- **◆1 Per-resource fallback.** When a program sets a property the native
+  mapping doesn't serve, that resource goes through the Cloud Control tier,
+  and the plan says why; the property-fill track shrinks the gap. (Cloud
+  Control serves the whole CloudFormation schema because AWS's handler
+  translates each property to API calls; a native mapping only serves the
+  properties we mapped.)
 
 ## Open decisions (◆)
 
