@@ -725,19 +725,24 @@ Columns of `ranking.csv`: `rank`, `tf_type`, `usage`, `module_usage`,
   ranking. A type may ship native before parity only with the ◆1 fallback
   and a parity test that lists the unserved properties; S3 Bucket's 19 and
   Lambda Function's 20 head the property track.
-- **Three tiers by where native pays** (proposed 12-19, to confirm):
-  - **native** where bulk reads pay off: many resources per stack or frequent
-    refresh;
-  - **native reads, Cloud Control writes** for many-per-stack types with
-    complex writes (EC2 Instance, ELBv2 TargetGroup, AutoScalingGroup): only
-    the tag-filtered `Describe*` and its normalization are mapped;
-  - **Cloud Control only** for slow or paid singletons (RDS DBInstance, EKS
-    Cluster/Nodegroup, NatGateway, CloudFront Distribution): no per-type
-    real-AWS matrix, one monthly smoke run on 2–3 representative types
-    (~$1) for the generic tier's long operations (polling, timeouts, crash
-    recovery mid-create, deletion order, deletion protection / final
-    snapshot); normalization overlays added as users hit quirks.
-  This shrinks A4/A5 to their read-native types and the monthly smoke.
+- **Slow or paid types: Floci decides** (Antoine, 12-19). The generic tier
+  can't be tested on Floci (its Cloud Control has no `UpdateResource` and
+  lists ~9 types), so a slow or paid type left on Cloud Control can only be
+  tested on real AWS, which is the expensive part. Native plus Floci runs the
+  whole matrix instantly and free.
+  - **Floci emulates the service** (RDS, EKS, CloudFront, ACM, ECS, EC2 NAT,
+    Auto Scaling: all yes in `floci-services.json`): **native**, full parity,
+    Floci matrix on every batch; real AWS only a smoke run (monthly for
+    costly types, weekly for slow ones) for what Floci doesn't model: real
+    waits and state transitions (`creating` → `available`), defaults,
+    eventual consistency.
+  - **Floci lacks it**: **Cloud Control only**, no per-type real-AWS matrix,
+    one monthly smoke on 2–3 representative types (~$1) for the generic tier's
+    long operations; normalization overlays as users hit quirks.
+  - Many-per-stack types (EC2 Instance, ELBv2 TargetGroup, AutoScalingGroup)
+    are native for bulk reads either way.
+  Cost: native for big types (RDS DBInstance has ~60 properties) is mapping
+  work under the parity rule; the draft generator takes most of it.
 
 ## Open decisions (◆)
 
