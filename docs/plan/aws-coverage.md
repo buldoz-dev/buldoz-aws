@@ -712,7 +712,7 @@ Columns of `ranking.csv`: `rank`, `tf_type`, `usage`, `module_usage`,
 - **◆6 RDS/EKS:** their `replace` stage is skipped on real AWS (45-min build
   cap) and tested on Floci only.
 - **◆1** pending: Antoine asked why Cloud Control serves more properties than
-  a native mapping (answered in the PR thread).
+  a native mapping (answered in conversation, 12-19).
 
 ## Open decisions (◆)
 
