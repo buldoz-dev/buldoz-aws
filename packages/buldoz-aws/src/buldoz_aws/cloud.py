@@ -331,7 +331,11 @@ class AwsCloud:
         credentials = credentials or {}
         # one set per key material (two backends checked at once never swap clients)
         name = self._credential_set(credentials) if credentials.get("access_key_id") else ""
-        sts = self.clients({"region": credentials.get("region") or "us-east-1"}, name).get("sts")
+        # the regional STS endpoint of where the run is (real AWS 12-19: the global
+        # us-east-1 one timed out from eu-north-1 and failed a run)
+        region = (credentials.get("region") or os.environ.get("AWS_REGION")
+                  or self.session().get_config_variable("region") or "us-east-1")
+        sts = self.clients({"region": region}, name).get("sts")
         who = sts.get_caller_identity()
         arn = who["Arn"]
         return {"principal": arn, "identity": {"partition": arn.split(":")[1], "account": who["Account"]}}

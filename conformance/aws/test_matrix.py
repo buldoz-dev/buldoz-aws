@@ -311,6 +311,37 @@ def test_kit_updates_play_the_pairs_too(monkeypatch):
     assert len(calls) == 3
 
 
+@pytest.mark.offline
+def test_plain_kit_updates_play_the_pairs_too(monkeypatch):
+    """Real AWS 12-19: the plain kit's UPDATE of a CodeBuild project, right after
+    its create, refused with "CodeBuild is not authorized to perform:
+    sts:AssumeRole on service role" (IAM not propagated); RecordingPlainKit
+    retried creates only. Updates play the pairs too; a destroy does not."""
+    invalid = types.SimpleNamespace(new_state=None, diagnostics=[
+        tf.Diagnostic(severity=tf.Diagnostic.ERROR, summary="Invalid: InvalidInputException")])
+    done = types.SimpleNamespace(new_state=None, diagnostics=[])
+    answers = iter([invalid, done, invalid])
+    calls: list[tuple[str, dict | None]] = []
+
+    def apply(self: PlainKit, tf_type: str, prior: dict | None, plan: Any, config: dict | None) -> Any:
+        calls.append((tf_type, config))
+        return next(answers)
+
+    monkeypatch.setattr(PlainKit, "apply", apply)
+    clock = _Clock()
+    kit = RecordingPlainKit.__new__(RecordingPlainKit)  # no provider: PlainKit.apply is the stand-in above
+    kit._objects = types.SimpleNamespace(pairs=Pairs(clock, clock.sleep), plain=[])
+    kit._types = {"aws_codebuild_project": "aws:AWS::CodeBuild::Project"}
+    kit.value = lambda value, *_: value
+    kit._objects.pairs.created("aws:AWS::IAM::Role")
+    prior, config = {"name": "p"}, {"name": "p", "timeout_in_minutes": 45}
+    assert kit.apply("aws_codebuild_project", prior, None, config) is done
+    assert calls == [("aws_codebuild_project", config)] * 2
+    assert kit._objects.plain == []  # an update records no new object
+    assert kit.apply("aws_codebuild_project", prior, None, None) is invalid  # a destroy: sent once
+    assert len(calls) == 3
+
+
 # =========================================================================== consistency pairs
 
 
@@ -548,13 +579,17 @@ class RecordingPlainKit(PlainKit):
         self._types = {driver.tf_type(t): t for t in SAMPLES}
 
     def apply(self, tf_type: str, prior: dict | None, plan: Any, config: dict | None) -> Any:
-        if prior is not None or config is None:
+        if config is None:  # a destroy: no pair applies
             return super().apply(tf_type, prior, plan, config)
+        # creates and updates play the pairs alike (RecordingKit.apply, night of
+        # 12-18 (b)): CodeBuild checks the project's role on every UpdateProject,
+        # and the plain kit's update, right after the create, met the same
+        # "not authorized to perform: sts:AssumeRole on service role" (12-19)
         type_name = self._types.get(tf_type, "")
         applied = self._objects.pairs.retried(
             type_name, lambda: super(RecordingPlainKit, self).apply(tf_type, prior, plan, config), diagnostics_class)
         state = self.value(applied.new_state, "resource", tf_type)
-        if isinstance(state, dict):
+        if prior is None and isinstance(state, dict):
             self._objects.plain.append((self, tf_type, state))
             self._objects.pairs.created(type_name)
         return applied
