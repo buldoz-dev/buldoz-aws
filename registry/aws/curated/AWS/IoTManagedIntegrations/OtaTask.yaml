@@ -1,6 +1,6 @@
 # Curated overlay for aws:AWS::IoTManagedIntegrations::OtaTask (generic Cloud Control tier): front-end method
 # names only (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stem repeats the object's name
-# (and Criteria is plural).
+# (ota_task_execution_retry_config_retry_config_criterion).
 type: aws:AWS::IoTManagedIntegrations::OtaTask
 methods:
   /OtaTaskExecutionRetryConfig/RetryConfigCriteria: retry_criterion

@@ -1,6 +1,6 @@
 # Curated overlay for aws:AWS::CloudFront::Distribution (generic Cloud Control tier): front-end method names
-# only (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stems repeat distribution_config,
-# split CNAMEs (cnam_e) and singularize Aliases as aliase.
+# only (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stems repeat distribution_config
+# (add_distribution_config_origin): the list methods drop it.
 type: aws:AWS::CloudFront::Distribution
 methods:
   /DistributionConfig/Aliases: alias

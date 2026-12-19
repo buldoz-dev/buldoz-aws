@@ -13,7 +13,7 @@
  "provider": "registry.opentofu.org/hashicorp/aws",
  "recording": "registry/upstream/tfplugin/hashicorp-aws-6.75.0.json.gz",
  "recording_sha256": "sha256:d3372699b432ee4840b98e2a51727d88d5c39a20c06a276e82bec538b77fc66b",
- "root": "sha256:288843ff05b181fa3d094108b7fed4acd5a2c270103475c629aadaba06c77197",
+ "root": "sha256:18bc9cac4bf57171c4cef92183e170b1770bda4bc2b64cad74786f92cf1fcf11",
  "skipped": {
   "tfaws:aws_api_gateway_rest_api_put": [
    "no id attribute and no identity schema attribute required for import among the resource's attributes"

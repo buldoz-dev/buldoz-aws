@@ -1,5 +1,0 @@
-# Curated overlay for aws:AWS::WAFv2::WebACL (generic Cloud Control tier): front-end method names only (engine
-# 12 § A9; docs/plan/m2-aws.md § Method names): the derived stem splits DDoS (d_do_s).
-type: aws:AWS::WAFv2::WebACL
-methods:
-  /OnSourceDDoSProtectionConfig: on_source_ddos_protection_config

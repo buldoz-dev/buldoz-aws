@@ -1,6 +1,6 @@
 # Curated overlay for aws:AWS::DRS::ReplicationConfigurationTemplate (generic Cloud Control tier): front-end
-# method names only (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stem splits an acronym's
-# plural (ARNs → ar_n).
+# method names only (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stem keeps the plural
+# inside the name (replication_servers_security_groups_id).
 type: aws:AWS::DRS::ReplicationConfigurationTemplate
 methods:
   /ReplicationServersSecurityGroupsIDs: replication_servers_security_group_id
