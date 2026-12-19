@@ -1,0 +1,103 @@
+{
+  "description": "AWS Service Authorization Reference files, verbatim (gzip, uncompressed SHA-256 below), the input of the provider's permission derivation (docs/plan/m7-aws-permissions.md). Refreshed by scripts/sync_service_reference.py --refresh; `modified` is the index's.",
+  "files": {
+    "aws-portal": {
+      "bytes": 3267,
+      "modified": 1792604720,
+      "sha256": "573c35127752a8c6734b61c8ea15d5fa560be3d81829a35f290c891880af8322",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/aws-portal/aws-portal.json"
+    },
+    "budgets": {
+      "bytes": 16611,
+      "modified": 1796360517,
+      "sha256": "1a55200afada034cd2784660cc717282a7497cb39987c4477f273182db9cf12f",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/budgets/budgets.json"
+    },
+    "cloudformation": {
+      "bytes": 81351,
+      "modified": 1796864516,
+      "sha256": "3fa5dc1da9c3291d1f09c651ed4ed5b7ce405985002cbf762648b42191bc7580",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/cloudformation/cloudformation.json"
+    },
+    "codebuild": {
+      "bytes": 71791,
+      "modified": 1793851321,
+      "sha256": "3a0262f6d79a4648bf636c906cd9bce92c91665a039fd1996d52d0589b6aad75",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/codebuild/codebuild.json"
+    },
+    "ec2": {
+      "bytes": 897008,
+      "modified": 1797454926,
+      "sha256": "05597796a30b12481d05fd23d692a4b5d304ced44b3b48a94eb2fd7dce2f4de4",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/ec2/ec2.json"
+    },
+    "iam": {
+      "bytes": 171302,
+      "modified": 1797624122,
+      "sha256": "a08e04c4aaa82789f604944d74f8a906ee3fb7da8dc9d30056cc60f865f87dac",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/iam/iam.json"
+    },
+    "kms": {
+      "bytes": 64483,
+      "modified": 1797451324,
+      "sha256": "4175cf7ad15c23730dee3dd071093b6a6c071a92741f8cf843a0a6855282a3d2",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/kms/kms.json"
+    },
+    "lambda": {
+      "bytes": 128342,
+      "modified": 1797469322,
+      "sha256": "2ed78312191dd86b7be5ad305134e86e5c83bd5e6bcbd84ed2d68c512ea77cae",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/lambda/lambda.json"
+    },
+    "logs": {
+      "bytes": 93650,
+      "modified": 1797441164,
+      "sha256": "ed7fc383c98507ec0bc31f639662f52a264471c6c437e4435e054d486cf60e51",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/logs/logs.json"
+    },
+    "s3": {
+      "bytes": 186153,
+      "modified": 1796756524,
+      "sha256": "60b19b1a04a330a87aa8e90a9f84f65859d21975bf3876fb04a4023c3708ae4b",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/s3/s3.json"
+    },
+    "scheduler": {
+      "bytes": 10472,
+      "modified": 1792604723,
+      "sha256": "e76994420811a151e6fed96513a050bab62a6a35545395950c58ba79096f22cd",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/scheduler/scheduler.json"
+    },
+    "secretsmanager": {
+      "bytes": 29558,
+      "modified": 1797441162,
+      "sha256": "020d434f4c07ecfc0ab7b8304b877323c5e3db06a01e872c7c192b18431f15e1",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/secretsmanager/secretsmanager.json"
+    },
+    "sns": {
+      "bytes": 29808,
+      "modified": 1792604706,
+      "sha256": "36396847c543959df076d04811fa0fc7895a19ab31d946b3aacd0464c4433ed3",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/sns/sns.json"
+    },
+    "sqs": {
+      "bytes": 14995,
+      "modified": 1792604709,
+      "sha256": "ab3025f946395ff6dface0582385527a45435b149fdd3e99e3ee9e3d2eafd541",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/sqs/sqs.json"
+    },
+    "ssm": {
+      "bytes": 129307,
+      "modified": 1796756524,
+      "sha256": "44f31293e8eb5b4d9f5eea6ecf13a7ea8a40676eb645698b9de0f5a365636ce5",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/ssm/ssm.json"
+    },
+    "tag": {
+      "bytes": 5952,
+      "modified": 1792604735,
+      "sha256": "20cb721f41a576ba07ba8a1b52cb00efbc0400c2e207f7654c6fabd8f42a9969",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/tag/tag.json"
+    }
+  },
+  "index": "https://servicereference.us-east-1.amazonaws.com/",
+  "retrieved": "2026-12-19"
+}
