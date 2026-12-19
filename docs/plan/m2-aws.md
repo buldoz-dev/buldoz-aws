@@ -227,14 +227,12 @@ Deviations from the spec examples: S3 `tag_on_create: true` (the `lifecycle`
 step, with a `cors` step, served since 12-19: a reviewed subset of the rule, `Id`
 required since S3 names a rule sent without one at random; the step's read-back
 settles, 3 reads in a row 1 s apart, and the bucket declares `observe.lag: PT2M`:
-real AWS read the old rules back right after the put, run of 12-19. Open: real S3
-lifecycle reads flap for minutes (new, old, none), and the engine reads a lagging
-type again only in the apply's post-apply check (EN-45); a later run's refresh
-reading a stale replica plans drift and puts the rules again. The engine change
-asked for: within `observe.lag` of a row's last apply, a fresh observation that
-differs from the row the way a stale replica would is read again before it is
-drift. `test_faults.py::test_a_stale_lifecycle_read_after_an_apply_is_not_drift`
-reproduces it on Floci (strict xfail until then)); IAM Role without inline `Policies` /
+real AWS read the old rules back right after the put, run of 12-19. Real S3
+lifecycle reads flap for minutes (new, old, none): since engine d336d29 (buldoz#35,
+EN-57) a later run's refresh reads a lagging row again while it looks stale within
+`observe.lag` of its last apply, rather than planning drift;
+`test_faults.py::test_a_stale_lifecycle_read_after_an_apply_is_not_drift` checks it on
+Floci); IAM Role without inline `Policies` /
 `ManagedPolicyArns` until the DX audit's A4 (12-18: served, both `provider_computed`, read
 back `[]` when none, a role deleted with its policies detached and deleted first).
 

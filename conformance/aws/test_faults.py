@@ -299,19 +299,12 @@ def test_lro_token_unknown_falls_back_to_identify(fault_engine):
 
 
 # S3 lifecycle reads flap on real AWS for minutes after a put (new rules, old rules,
-# NoSuchLifecycleConfiguration; runs of 12-19). The provider's step read-back settles
-# and the registry declares observe.lag, but the engine reads a lagging type again
-# only in the apply's post-apply check (execute.py `_post_apply` / `_settle_read_back`,
-# EN-45): a later run's refresh that reads a stale replica plans it as drift and puts
-# the rules again. The engine change this waits for: within `observe.lag` of a row's
-# last apply (`applied_at`), a fresh observation differing from the row where a stale
-# replica would (absent, or its value before that write) is read again until it agrees
-# or the window has passed, before the planner calls it drift (docs/plan/m2-aws.md).
-STALE_READ_IS_DRIFT = ("engine: observe.lag only covers the post-apply check, a later run's refresh "
-                       "reading a stale replica plans drift (no lag window in observe/plan)")
+# NoSuchLifecycleConfiguration; runs of 12-19). The provider's step read-back settles,
+# the registry declares observe.lag, and since engine d336d29 (buldoz#35, EN-57) a
+# later run's refresh reads a lagging row again while it looks stale within the lag of
+# its last apply, instead of planning it as drift.
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=STALE_READ_IS_DRIFT)
 def test_a_stale_lifecycle_read_after_an_apply_is_not_drift(fault_engine):
     """A no-op run right after an apply whose refresh reads the bucket's lifecycle
     rules from a replica that has none yet (one NoSuchLifecycleConfiguration
