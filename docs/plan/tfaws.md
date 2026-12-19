@@ -10,8 +10,9 @@ hatch beside the native `aws` provider, not a tier of it. Proposals are marked
 Status: **built 2026-12-19**, on Floci; real AWS is step 7 (the nightly:
 `test-infra/**`, not touched here). The engine and kit changes it asked for
 landed the same day (engine 7f18a41, buldoz#29; buldoz-python 9fd2b60,
-buldoz-python#14): `BULDOZ_REV` 7f18a41, § Engine changes and § Kit changes
-record what is left.
+buldoz-python#14), the last kit fix with buldoz-python#15 (649d0b5, engine
+a316e2f): `BULDOZ_REV` a316e2f, nothing left as a strict xfail (§ Engine
+changes, § Kit changes).
 
 ## What step 6 built
 
@@ -215,13 +216,12 @@ The driver now sets `identity_schemas = "samples"` (1), `invalid_provider_config
 (2: `allowed_account_ids` with `forbidden_account_ids`, which conflict; every
 provider attribute is optional and `retry_mode`, `endpoints`… accept any value
 at validation) and `list_config()` → `{"region"}` (3c). `schema` and `configure`
-pass. **`lifecycle` stays a strict xfail** (`KIT_BUGS`, `raises=KeyError`): a kit
-bug left at 9fd2b60 — the import comparison reads `attributes[name].sensitive`
-for every key of the state, and `PlainKit.attributes` lists the block's
-attributes only, so the event bus's nested block `dead_letter_config` raises
-`KeyError`. With the comparison taught nested blocks (tried locally, not
-committed) the whole lifecycle passes on Floci. Kit fix: compare blocks too
-(never sensitive), e.g. `attributes.get(name)`. Passing: `unknowns`
+pass. `lifecycle` was a strict xfail (`KIT_BUGS`, `raises=KeyError`) until
+buldoz-python#15 (649d0b5, `BULDOZ_REV` a316e2f): the import comparison read
+`attributes[name].sensitive` for every key of the state, and `PlainKit.attributes`
+lists the block's attributes only, so the event bus's nested block
+`dead_letter_config` raised `KeyError`. The kit now compares blocks too (never
+sensitive) and the lifecycle passes on Floci; `KIT_BUGS` is gone. Also passing: `unknowns`
 (computed-only attributes unknown in a create plan), `composite`
 (`aws_s3_bucket`, bucket + tags + its sub-resource reads in one apply),
 `fault_diagnostics` (no injection: vacuous), `identity_data_source`
