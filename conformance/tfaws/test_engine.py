@@ -10,8 +10,6 @@ from __future__ import annotations
 import os
 import shutil
 
-import pytest
-
 import adapter
 
 from .conftest import PROGRAMS, botocore_client, finished, kinds
@@ -105,10 +103,9 @@ def test_rebuild_from_tags_after_losing_the_store(tfaws_engine):
         finished(tfaws_engine.run(queue="no", case="empty"))
 
 
-@pytest.mark.xfail(strict=True, reason="engine: Executor._do_record keeps the row's applied_unknown (set by a "
-                   "rebuild), so every later plan diffs desired against observed again and records again "
-                   "(docs/plan/tfaws.md § Engine changes 1)")
 def test_record_after_rebuild_settles(tfaws_engine):
+    """The rebuild's ``record`` (the role's trust policy in IAM's spelling) drops
+    the row's ``applied_unknown``: the run after it plans nothing (engine WP-14)."""
     try:
         _rebuilt(tfaws_engine)
         finished(tfaws_engine.run(queue="no"))
@@ -117,10 +114,10 @@ def test_record_after_rebuild_settles(tfaws_engine):
         finished(tfaws_engine.run(queue="no", case="empty"))
 
 
-@pytest.mark.xfail(strict=True, reason="engine: ReadResource is sent a state holding the identity alone, so "
-                   "SDKv2 attributes that only live in state (force_destroy) read back null and every plan "
-                   "reverts them (docs/plan/tfaws.md § Engine changes 2)")
 def test_config_only_attribute_settles(tfaws_engine):
+    """``force_destroy`` lives in state only (the API holds no such value): a
+    refresh sends the row's last provider state, so it reads back and every
+    object read plans nothing (engine WP-15)."""
     shutil.copy(PROGRAMS / "bucket.py", tfaws_engine.program_dir / "bucket.py")
     try:
         finished(tfaws_engine.run("bucket.py"))
