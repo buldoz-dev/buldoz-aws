@@ -11,8 +11,10 @@ Layers, in order (11 § Layers):
 - ``generated``: CloudFormation resource provider schemas, from two sources
   in priority order: ``registry/upstream/cloudformation`` (per-file schemas
   pinned for the curated, natively implemented types) and the whole public
-  archive vendored verbatim in ``registry/upstream/cloudformation-archive``
-  (every other type; docs/plan/m2-cloudcontrol-generic.md). Types the
+  archive, used verbatim and pinned by digest in
+  ``registry/upstream/cloudformation-archive/SOURCES.json`` (every other type;
+  docs/plan/m2-cloudcontrol-generic.md; fetched by ``inputs.ensure_archive``,
+  not tracked: docs/plan/aws-coverage.md § Tracking AWS). Types the
   importer cannot provision (no create or read handler, nested primary
   identifier) and generated-only types failing a registry rule are skipped
   with their reasons (``skip_invalid``);
@@ -51,24 +53,29 @@ from buldoz_registry.build import BuildResult, cfn_layer, load_layer
 from buldoz_registry.build import build as build_layers
 
 from .. import tagindex
-from . import REPO, REPORT, bundle_root, stale
+from . import REPO, REPORT, bundle_root, inputs, stale
 
 HERE = Path(__file__).resolve().parent
 BUNDLE = HERE.parent / "bundle"
 UPSTREAM = REPO / "registry" / "upstream" / "cloudformation"
-ARCHIVE = REPO / "registry" / "upstream" / "cloudformation-archive" / "CloudformationSchema.zip"
+ARCHIVE = inputs.ARCHIVE
 CURATED = REPO / "registry" / "aws" / "curated"
 VERSION = "2026.12.2"
 
 
-def layers() -> list[Any]:
-    if not UPSTREAM.is_dir() or not ARCHIVE.is_file() or not CURATED.is_dir():
+def layers(archive: Path | None = None) -> list[Any]:
+    """The build's layers; ``archive``: another CloudFormation archive than the
+    pinned one (scripts/input_diff.py: what a refresh would build), recorded in the
+    manifest under the pinned one's name."""
+    if not UPSTREAM.is_dir() or not inputs.SOURCES.is_file() or not CURATED.is_dir():
         raise FileNotFoundError(f"registry sources not found under {REPO}: the bundle is built from a checkout")
-    generated = cfn_layer(UPSTREAM, ARCHIVE)
+    if archive is None:
+        archive = inputs.ensure_archive()
+    generated = cfn_layer(UPSTREAM, archive)
     generated.source = " + ".join(p.relative_to(REPO).as_posix() for p in (UPSTREAM, ARCHIVE))
     curated = load_layer("curated", CURATED)
     curated.source = CURATED.relative_to(REPO).as_posix()  # manifest: same bytes in every checkout
-    docs = upstream_schemas()
+    docs = upstream_schemas(archive)
     describe(generated, curated, docs)
     note_unserved(generated, curated, docs)
     no_tag_methods(generated, curated)
@@ -76,9 +83,9 @@ def layers() -> list[Any]:
 
 
 @functools.cache
-def upstream_schemas() -> dict[str, dict[str, Any]]:
+def upstream_schemas(archive: Path = ARCHIVE) -> dict[str, dict[str, Any]]:
     """The CloudFormation schemas by registry type (pinned files first, then the archive)."""
-    return tagindex._schemas(UPSTREAM, ARCHIVE)  # noqa: SLF001
+    return tagindex._schemas(UPSTREAM, archive)  # noqa: SLF001
 
 
 # --------------------------------------------------------------------------- unserved properties
@@ -274,8 +281,8 @@ def describe(generated: Any, curated: Any, docs: Mapping[str, Mapping[str, Any]]
             describe_schema(doc["schema"], docs.get(type_name) or {})
 
 
-def result(out: Path | None = None) -> BuildResult:
-    return build_layers(layers(), ns="aws", version=VERSION, out_dir=out, skip_invalid=True)
+def result(out: Path | None = None, archive: Path | None = None) -> BuildResult:
+    return build_layers(layers(archive), ns="aws", version=VERSION, out_dir=out, skip_invalid=True)
 
 
 def report_of(built: BuildResult, bundle_dir: Path | None = None) -> dict[str, Any]:

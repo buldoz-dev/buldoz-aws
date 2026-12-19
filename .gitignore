@@ -15,3 +15,7 @@ packages/buldoz-aws/src/buldoz_aws/bundle/
 packages/buldoz-tfaws/src/buldoz_tfaws/bundle/
 packages/buldoz-tfaws/src/buldoz_tfaws/overlay/
 packages/buldoz-tfaws/src/buldoz_tfaws/.build.lock
+
+# the CloudFormation archive is fetched by digest (registry/upstream/cloudformation-archive/SOURCES.json,
+# buldoz_aws/registry/inputs.py); commits from before the switch track it
+registry/upstream/cloudformation-archive/CloudformationSchema.zip
