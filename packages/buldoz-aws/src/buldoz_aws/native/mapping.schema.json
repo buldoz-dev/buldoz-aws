@@ -156,7 +156,8 @@
             "classes": {"type": "array", "items": {"type": "string"}},
             "attempts": {"type": "integer", "minimum": 1, "maximum": 20},
             "delay": {"type": "number", "minimum": 0},
-            "max_delay": {"type": "number", "minimum": 0}
+            "max_delay": {"type": "number", "minimum": 0},
+            "message": {"type": "string", "minLength": 1, "description": "retried only when the error's message contains this text (case-insensitive)"}
           }
         },
         "when": {"$ref": "#/$defs/expr"},
@@ -180,6 +181,7 @@
             "message": {"$ref": "#/$defs/value"},
             "delay": {"type": "number", "minimum": 0},
             "max_delay": {"type": "number", "minimum": 0},
+            "in_row": {"type": "integer", "minimum": 1, "maximum": 20, "description": "`until` must hold on that many polls in a row, `delay` apart (default 1)"},
             "timeout": {"type": "number", "minimum": 1, "maximum": 3600}
           }
         }

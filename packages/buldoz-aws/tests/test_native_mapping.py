@@ -375,20 +375,63 @@ def test_secret_scheduled_for_deletion_reads_as_not_found(aws):
 def test_secret_delete_waits_until_the_secret_reads_as_gone(aws, no_sleep):
     """Real AWS, 12-18: DescribeSecret still answered a secret right after its forced
     DeleteSecret (no DeletedDate), so the kit's observe after the delete was not Absent.
-    The delete now waits until it reads as gone (or scheduled for deletion)."""
+    The delete now waits until it reads as gone (or scheduled for deletion), on 5 reads
+    in a row (12-19: the read right after the wait's answered the secret again)."""
     ctx, driver = ctx_for(aws, "aws:AWS::SecretsManager::Secret")
     arn = "arn:aws:secretsmanager:eu-west-3:123456789012:secret:n-abc123"
     sm = aws.stub("secretsmanager")
+    scheduled = {"ARN": arn, "Name": "n", "DeletedDate": dt.datetime(2026, 1, 1)}
     sm.add_response("delete_secret", {"ARN": arn, "Name": "n"}, {"SecretId": arn, "ForceDeleteWithoutRecovery": True})
     sm.add_response("describe_secret", {"ARN": arn, "Name": "n"}, {"SecretId": arn})  # still there
-    sm.add_response("describe_secret", {"ARN": arn, "Name": "n", "DeletedDate": dt.datetime(2026, 1, 1)},
-                    {"SecretId": arn})
+    sm.add_response("describe_secret", scheduled, {"SecretId": arn})
+    sm.add_response("describe_secret", {"ARN": arn, "Name": "n"}, {"SecretId": arn})  # there again: counted anew
+    for _ in range(5):
+        sm.add_response("describe_secret", scheduled, {"SecretId": arn})
     driver.delete(ctx, {"Id": arn})
-    assert no_sleep == [1.0]
+    sm.assert_no_pending_responses()
+    assert no_sleep == [2.0, 2.0, 4.0, 2.0, 2.0, 2.0, 2.0]  # a failed poll backs off, the row's are 2 s apart
+    no_sleep.clear()
     sm.add_response("delete_secret", {"ARN": arn, "Name": "n"}, {"SecretId": arn, "ForceDeleteWithoutRecovery": True})
-    sm.add_client_error("describe_secret", "ResourceNotFoundException", http_status_code=400)
-    driver.delete(ctx, {"Id": arn})  # gone at once: no more waiting
-    assert no_sleep == [1.0]
+    for _ in range(5):
+        sm.add_client_error("describe_secret", "ResourceNotFoundException", http_status_code=400)
+    driver.delete(ctx, {"Id": arn})  # gone at once: the row only
+    sm.assert_no_pending_responses()
+    assert no_sleep == [2.0] * 4
+
+
+def test_schedule_create_sends_again_while_the_role_is_not_propagated(aws, no_sleep):
+    """Real AWS, 12-19: a replace's CreateSchedule, 37 s after the role's CreateRole but in
+    the next run (no consistency pair), was refused "must allow AWS EventBridge Scheduler to
+    assume the role". Sent again, same client token, while that message comes back; any
+    other ValidationException is Invalid at once, and so is the role's after ~1 min."""
+    ctx, driver = ctx_for(aws, "aws:AWS::Scheduler::Schedule")
+    scheduler = aws.stub("scheduler")
+    props = {"Name": "s", "ScheduleExpression": "rate(1 hour)", "FlexibleTimeWindow": {"Mode": "OFF"},
+             "Target": {"Arn": "arn:aws:sqs:eu-west-3:1:q", "RoleArn": "arn:aws:iam::1:role/r"}}
+    sent = {"GroupName": "default", "ClientToken": "token", **props}
+    role = "The execution role you provide must allow AWS EventBridge Scheduler to assume the role."
+    for _ in range(2):
+        scheduler.add_client_error("create_schedule", "ValidationException", http_status_code=400,
+                                   service_message=role, expected_params=sent)
+    scheduler.add_response("create_schedule", {"ScheduleArn": "arn:s"}, sent)
+    driver.create(ctx, props, None, "token")
+    scheduler.assert_no_pending_responses()
+    assert no_sleep == [1.0, 2.0]
+
+    no_sleep.clear()
+    scheduler.add_client_error("create_schedule", "ValidationException", http_status_code=400,
+                               service_message="Invalid Schedule Expression rate(1 hours).")
+    with pytest.raises(CloudError) as raised:
+        driver.create(ctx, props, None, "token")
+    assert raised.value.error_class == "Invalid" and no_sleep == []
+
+    for _ in range(10):
+        scheduler.add_client_error("create_schedule", "ValidationException", http_status_code=400,
+                                   service_message=role)
+    with pytest.raises(CloudError) as raised:
+        driver.create(ctx, props, None, "token")
+    assert (raised.value.error_class, raised.value.message) == ("Invalid", role)
+    assert sum(no_sleep) == 55.0  # 1, 2, 4, then 8 s each
 
 
 def test_secret_update_sends_only_changed_keys_cleared_per_property(aws):
@@ -1411,6 +1454,9 @@ def test_bad_waits_are_refused():
     with pytest.raises(MappingError, match="bad expression"):
         check({**good, "create": {**good["create"], "call": {**good["create"]["call"],
                                                              "wait": {**wait, "until": "$poll.["}}}})
+    with pytest.raises(MappingError, match="in_row|not valid under any"):  # at least the one poll
+        check({**good, "create": {**good["create"], "call": {**good["create"]["call"],
+                                                             "wait": {**wait, "in_row": 0}}}})
     # a wait follows one API call: on a for_each or a hook the driver would never run it
     looped = {**good["create"]["call"], "for_each": {"op": "ListFunctions", "items": "Functions"}}
     with pytest.raises(MappingError, match="should not be valid under|not valid under any"):

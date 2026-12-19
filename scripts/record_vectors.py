@@ -546,25 +546,35 @@ vec(SECRET, "update", "update",
 vec(SECRET, "update-create-only", "update", "Name is create-only: NotUpdatable",
     identifier={"Id": SECRET_ARN}, patch={"Name": "x"}, current={})
 vec(SECRET, "delete-wait", "delete",
-    "wait after the delete: polled at once, then after 1 s, until the secret reads gone or scheduled",
+    "wait after the delete: polled at once, then after 2 s, until the secret reads gone or scheduled on 5 polls "
+    "in a row, 2 s apart",
     [ok("secretsmanager", "DeleteSecret", {"ARN": SECRET_ARN, "Name": "app/key"}),
      ok("secretsmanager", "DescribeSecret", secret()),
-     ok("secretsmanager", "DescribeSecret", secret(DeletedDate=T1))],
-    covers=("wait",), identifier={"Id": SECRET_ARN})
+     *[ok("secretsmanager", "DescribeSecret", secret(DeletedDate=T1)) for _ in range(5)]],
+    covers=("wait", "wait.in_row"), identifier={"Id": SECRET_ARN})
 vec(SECRET, "delete-wait-gone", "delete", "A poll answering NotFound binds poll null: `!poll` holds",
     [ok("secretsmanager", "DeleteSecret", {"ARN": SECRET_ARN}),
-     err("secretsmanager", "DescribeSecret", "ResourceNotFoundException")],
-    covers=("wait",), identifier={"Id": SECRET_ARN})
+     *[err("secretsmanager", "DescribeSecret", "ResourceNotFoundException") for _ in range(5)]],
+    covers=("wait", "wait.in_row"), identifier={"Id": SECRET_ARN})
+vec(SECRET, "delete-wait-in-row", "delete",
+    "in_row 5: DescribeSecret answers the deletion, then the secret again (replicas in turn, real AWS 12-19): the "
+    "count starts again; the row's polls 2 s apart, the failed one's backoff doubling as before",
+    [ok("secretsmanager", "DeleteSecret", {"ARN": SECRET_ARN}),
+     ok("secretsmanager", "DescribeSecret", secret(DeletedDate=T1)),
+     ok("secretsmanager", "DescribeSecret", secret()),
+     err("secretsmanager", "DescribeSecret", "ResourceNotFoundException"),
+     *[ok("secretsmanager", "DescribeSecret", secret(DeletedDate=T1)) for _ in range(4)]],
+    covers=("wait", "wait.in_row"), identifier={"Id": SECRET_ARN})
 vec(SECRET, "delete-wait-timeout", "delete",
-    "No `until` within the wait's timeout (60 s): delays 1, 2, 4, then 5 (max_delay); OperationInProgress "
+    "No `until` within the wait's timeout (60 s): delays 2, 4, then 5 (max_delay); OperationInProgress "
     "WaitTimeout once the next delay would pass the timeout",
     [ok("secretsmanager", "DeleteSecret", {"ARN": SECRET_ARN}),
-     *[ok("secretsmanager", "DescribeSecret", secret()) for _ in range(14)]],
+     *[ok("secretsmanager", "DescribeSecret", secret()) for _ in range(13)]],
     covers=("wait", "wait.timeout"), identifier={"Id": SECRET_ARN})
 vec(SECRET, "delete-wait-deadline", "delete",
     "The engine's deadline (10 s, less the 1 s margin) cuts the wait before its own timeout",
     [ok("secretsmanager", "DeleteSecret", {"ARN": SECRET_ARN}),
-     *[ok("secretsmanager", "DescribeSecret", secret()) for _ in range(4)]],
+     *[ok("secretsmanager", "DescribeSecret", secret()) for _ in range(3)]],
     covers=("wait", "deadline"), identifier={"Id": SECRET_ARN}, deadline=10)
 vec(SECRET, "tag", "tag", "TagResource", [ok("secretsmanager", "TagResource")], identifier={"Id": SECRET_ARN},
     tags={"env": "prod"})
@@ -1487,6 +1497,21 @@ vec(SCHEDULE, "create-conflict", "create",
     "ConflictException on create is AlreadyExists (the call's table beats the type's OperationInProgress)",
     [err("scheduler", "CreateSchedule", "ConflictException", 409)], covers=("call.errors", "errors"),
     properties={"Name": "nightly", "ScheduleExpression": "rate(1 hour)", "FlexibleTimeWindow": {"Mode": "OFF"},
+                "Target": TARGET}, client_token="tok")
+_ROLE_NOT_YET = "The execution role you provide must allow AWS EventBridge Scheduler to assume the role."
+vec(SCHEDULE, "create-role-propagating", "create",
+    "retry.message: the ValidationException of a role IAM has not propagated yet is sent again (1, 2, 4 s, same "
+    "client token) until the create goes through",
+    [*[err("scheduler", "CreateSchedule", "ValidationException", 400, _ROLE_NOT_YET) for _ in range(3)],
+     ok("scheduler", "CreateSchedule", {"ScheduleArn": SCHEDULE_ARN})],
+    covers=("call.retry", "call.retry.message"),
+    properties={"Name": "nightly", "ScheduleExpression": "rate(1 hour)", "FlexibleTimeWindow": {"Mode": "OFF"},
+                "Target": TARGET}, client_token="tok")
+vec(SCHEDULE, "create-invalid", "create",
+    "retry.message: another ValidationException is not sent again: Invalid at once",
+    [err("scheduler", "CreateSchedule", "ValidationException", 400, "Invalid Schedule Expression rate(1 hours).")],
+    covers=("call.retry", "call.retry.message"),
+    properties={"Name": "nightly", "ScheduleExpression": "rate(1 hours)", "FlexibleTimeWindow": {"Mode": "OFF"},
                 "Target": TARGET}, client_token="tok")
 vec(SCHEDULE, "plan-identifier", "plan_identifier", "The identifier is the name", properties={"Name": "nightly"})
 vec(SCHEDULE, "read", "read", "GetSchedule; the target reduced to the served fields",

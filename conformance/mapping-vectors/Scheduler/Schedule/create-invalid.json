@@ -1,0 +1,80 @@
+{
+  "format": 1,
+  "description": "retry.message: another ValidationException is not sent again: Invalid at once",
+  "covers": [
+    "call.retry",
+    "call.retry.message"
+  ],
+  "mapping": {
+    "path": "AWS/Scheduler/Schedule.yaml",
+    "type": "aws:AWS::Scheduler::Schedule",
+    "sha256": "2e7ac230b74a44ebca3919f62e8094accab78ade11ff6ce23ae3da2a2bdbaf51"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "State": "ENABLED"
+    },
+    "create_only": [
+      "Name"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "Name": "nightly",
+      "ScheduleExpression": "rate(1 hours)",
+      "FlexibleTimeWindow": {
+        "Mode": "OFF"
+      },
+      "Target": {
+        "Arn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+        "RoleArn": "arn:aws:iam::123456789012:role/worker",
+        "Input": "{}"
+      }
+    },
+    "client_token": "tok"
+  },
+  "calls": [
+    {
+      "service": "scheduler",
+      "op": "CreateSchedule",
+      "params": {
+        "GroupName": "default",
+        "Name": "nightly",
+        "ScheduleExpression": "rate(1 hours)",
+        "FlexibleTimeWindow": {
+          "Mode": "OFF"
+        },
+        "Target": {
+          "Arn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "RoleArn": "arn:aws:iam::123456789012:role/worker",
+          "Input": "{}"
+        },
+        "ClientToken": "tok"
+      },
+      "response": {
+        "error": {
+          "code": "ValidationException",
+          "http_status": 400,
+          "message": "Invalid Schedule Expression rate(1 hours)."
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "ValidationException"
+    },
+    "sleeps": []
+  }
+}

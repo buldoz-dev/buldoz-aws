@@ -7,7 +7,7 @@
   "mapping": {
     "path": "AWS/Scheduler/Schedule.yaml",
     "type": "aws:AWS::Scheduler::Schedule",
-    "sha256": "ebce0c0a28319cccef156eef9ce6ce00abcc9ed7dfdef71c8450088bd88aa84e"
+    "sha256": "2e7ac230b74a44ebca3919f62e8094accab78ade11ff6ce23ae3da2a2bdbaf51"
   },
   "registry": {
     "tag_property": null,
