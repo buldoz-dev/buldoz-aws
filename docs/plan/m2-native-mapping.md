@@ -337,7 +337,11 @@ call's `as`) bound to its result and `poll` to the poll's (`null` on NotFound,
 so "until gone" is `until: $!poll`), first at once, then every `delay` s
 doubling up to `max_delay` (1 / 5). `fail_if` raises `fail_class` (default
 `Invalid`) with `code`/`message`; no `until` within `timeout` (default 300 s)
-raises `OperationInProgress`/`WaitTimeout`, retryable. ◆ (review of 12-17)
+raises `OperationInProgress`/`WaitTimeout`, retryable. ◆ (real AWS 12-19) A
+poll answered `Throttled` or `Transient` is no answer: polled again (at least its
+`retry_after` later), never raised, since the call it follows succeeded (a create
+raising `Throttled` there was sent again and met its own object; spec § 9.6).
+◆ (review of 12-17)
 The wait, and a call's busy `retry`, also stop 1 s before the deadline the
 engine sends with `Apply` (engine 05 § apply, Deadline; `call_deadline`):
 the engine's call lasts until that deadline, and a create answered

@@ -586,6 +586,58 @@ with f30fcd1, and the AWS calls show reads trailing writes.
 | Plain `SecretsManager.Secret` lifecycle: "import: Description = 'app key', want 'app key v2'" | CloudTrail: `UpdateSecret`, then three `DescribeSecret` within the second: the update's read-back and the SDK's read after it showed `app key v2`, the import's `app key` again (reads answer old and new in turn). Same lag as the update failures of runs 12-18 and (b) | mapping `settle: {reads: 5, every: 2}` and registry `observe.lag: PT30S` (Secret declared none: `settle` needs it) |
 | Engine `test_engine[KMS.Key]`, stage `back`: the no-op plan (asked until empty) was empty, the apply right after planned an action on `subject` | CloudTrail on the key: `UpdateKeyDescription` + `DisableKeyRotation` (back), then no write until the teardown's `ScheduleKeyDeletion` 4 s later: the apply read an old value again and sent nothing. The read-back waited for one read of `Description` only; `EnableKeyRotation`, removed, was never waited for | mapping `settle: {reads: 5, every: 2}` (Terraform's KMS waiters: 5 in a row); the read-back waits for a removed property's registry default (cloud.py `_waited`, spec § 11) |
 
+## Findings of the run of 12-19 (ESM `identify_recover`)
+
+One failed test, a different one from the two runs before it the same day.
+
+| Finding | Cause (inferred; to confirm in CloudTrail) | Fix |
+|---|---|---|
+| Kit `test_kit[Lambda.EventSourceMapping-identify_recover]`: the check's second create (`desired("b")`, its own queue) answered `ALREADY_EXISTS`, "An event source mapping with SQS arn (…-b-queue) and function (…) already exists … UUID …" | Not list lag: the recover by tags waits `lag_s` (30 s) and had found the first mapping. The kit sends a create twice only on `Throttled` (no lookup: 05 says a throttled create made nothing), on `Transient` after a lookup finding nothing (the lookup by the shared markers finds the first mapping, so never here), or on a consistency pair's `Invalid`. The create made the mapping, then its `wait` polled `GetEventSourceMapping`, which shares Lambda's 15 req/s control-plane quota with every Lambda test running in parallel: a `TooManyRequestsException` there was raised as the create's error, `Throttled` without an identifier; the kit sent the create again and Lambda refused the duplicate. The engine does the same (it would then adopt the mapping by its markers; a type without a natural key would get a second object). On Floci, a 429 injected on the first two polls made 3 `CreateEventSourceMapping` | the mapping interpreter's `wait` takes a poll answered `Throttled` or `Transient` as no answer: polled again (at least `retry_after` later), never raised; out of time, `WaitTimeout` (`OperationInProgress`: the engine looks before sending again). Mapping spec § 9.6, vectors `create-poll-throttled`, `delete-wait-throttled-timeout`, Floci fault test `test_a_mapping_whose_poll_is_throttled_is_created_once`. ◆ Left: a `Throttled` from a call after the object was made outside a wait (`after_create` entries: KMS Key, Lambda Function, IAM Role…) still says nothing was made; and the kit (buldoz-python) does not play the engine's `AlreadyExists` → `identify(recover)` → ours |
+
+## Flakes
+
+**(proposal)** Three real-AWS runs on 12-19 each failed exactly one test, a
+different one each time, from AWS timing: IAM propagation, an STS connect
+timeout, a throttled poll (above). Each was a real gap a user's apply would
+meet too, and each was fixed; but each held the night red until then. How a
+one-off timing failure should count:
+
+| Option | What it does | Hidden real bug |
+|---|---|---|
+| A. Strict (today) | any failed test: red, streak issue | nothing hidden; one throttled call blocks a day's work |
+| B. One rerun of the failed tests, reported as flakes | after the suite, the failed tests (only those) run once more in the same build; passed on rerun = **flaky**: the night is green with a flake note, and the flake is filed | the first failure stays on record (traceback, run link) and is triaged like a red one; repeat flakes turn red |
+| C. Retries inside the tests (`pytest-rerunfailures`) | each failed test retried at once on its worker | same contention (throttling, quota) as the failure; the retry is invisible in the junit totals |
+| D. Quarantine (known flaky tests `xfail`) | the test runs, its failure ignored | hides exactly the bugs these runs found; no |
+
+**Recommendation: B**, with what keeps a real bug visible:
+
+- **Rerun pass.** `test-infra/nightly/buildspec.yml`: when the suite fails with
+  at most 3 failed or errored tests (more is a systemic failure: no rerun, red),
+  run those node ids (from `results.xml`) once more, serially (`-n 0`: less of
+  the contention that caused them), before the sweep (which then covers both
+  passes), into `rerun.xml`. Every test makes uniquely named objects and
+  cleans up in `finally`, so a rerun is safe.
+- **Verdict** (`report.py`): failed in both passes, or errored in the rerun:
+  red, as today. Failed then passed: flaky. A night with flakes only is
+  green; the commit status description says it (`158 passed, 1 flaky:
+  test_kit[Lambda.EventSourceMapping-identify_recover]`). Sweep leftovers
+  and janitor failures stay red whatever the tests did (an object a flaky
+  test leaked is a provider bug).
+- **Filed, never silent.** One issue per flaky test id (label
+  `nightly-aws-flake`, found by title), a comment per flaky night with the
+  first attempt's error and traceback head (redacted), the build link and
+  the commits. A green night does not close it: a person does, with the
+  finding written down here (cause, fix or accepted).
+- **Escalation.** The same test flaky twice in 7 nights (counted from its
+  issue's comments: no new state), or flaky the night after its issue was
+  closed: red. A repeated timing failure is a missing wait, not noise.
+- **Tests:** `report.py` unit tests against the fake GitHub API (both
+  passes, flake only, flake + leftover, escalation, too many failures: no
+  rerun); the node ids read from a junit file with failures and errors.
+
+The change lives in test-infra (the owner reviews it); nothing in the suite
+changes. Until it lands, A holds: a one-off failure is fixed, as today.
+
 ## Proposals (◆)
 
 1. Budget cap 20 USD (console, README § 2b).
@@ -610,6 +662,8 @@ with f30fcd1, and the AWS calls show reads trailing writes.
     the dry run and caps a night at 300 removals.
 14. What the janitor removes is listed, not red; its failures are red.
 15. The janitor's time comes from the sweep's (10 min).
+16. A test failing once then passing on a single rerun of the failed tests is
+    a flake: green night, filed in its own issue, red when repeated (§ Flakes).
 
 ## Remaining
 

@@ -1,0 +1,141 @@
+{
+  "format": 1,
+  "description": "Polls throttled until the engine's deadline (20 s, less the 1 s margin): OperationInProgress WaitTimeout (the outcome is unknown), not Throttled",
+  "covers": [
+    "wait",
+    "wait.poll_again",
+    "deadline"
+  ],
+  "mapping": {
+    "path": "AWS/Lambda/EventSourceMapping.yaml",
+    "type": "aws:AWS::Lambda::EventSourceMapping",
+    "sha256": "1cf4185db1a2dc2208c10e592ca08e24946d59afdc11ac5a362603d636158bce"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Enabled": true
+    },
+    "create_only": [
+      "EventSourceArn",
+      "StartingPosition"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "Id": "11111111-2222-3333-4444-555555555555"
+    },
+    "deadline": 20
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "DeleteEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "output": {
+          "UUID": "11111111-2222-3333-4444-555555555555",
+          "BatchSize": 10,
+          "MaximumBatchingWindowInSeconds": 0,
+          "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "LastModified": {
+            "$timestamp": "2026-01-02T03:04:05Z"
+          },
+          "State": "Deleting",
+          "StateTransitionReason": "USER_INITIATED",
+          "FunctionResponseTypes": [],
+          "EventSourceMappingArn": "arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555"
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "error": {
+          "code": "TooManyRequestsException",
+          "http_status": 429
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "error": {
+          "code": "TooManyRequestsException",
+          "http_status": 429
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "error": {
+          "code": "TooManyRequestsException",
+          "http_status": 429
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "error": {
+          "code": "TooManyRequestsException",
+          "http_status": 429
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "error": {
+          "code": "TooManyRequestsException",
+          "http_status": 429
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "OperationInProgress",
+      "code": "WaitTimeout"
+    },
+    "sleeps": [
+      2.0,
+      4.0,
+      5.0,
+      5.0
+    ]
+  }
+}

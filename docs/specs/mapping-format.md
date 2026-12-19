@@ -385,7 +385,12 @@ every = delay; held = 0
 loop:
     poll = once(wait.call)          # § 9.1 step 4: params, retry, fail/match/absent_if;
                                      # its when, as, hook, for_each, wait are ignored
-           NotFound → poll = null; other errors are raised
+           NotFound → poll = null
+           Throttled, Transient → no answer:          # ◆ (real AWS 12-19)
+               held = 0; pause = max(delay, the error's retry_after); delay = min(delay × 2, max_delay)
+               if now + pause > deadline: fail OperationInProgress, code "WaitTimeout"
+               sleep(pause); next loop (fail_if and until are not evaluated)
+           other errors are raised
     if fail_if is truthy: fail with fail_class, code (evaluated, or "WaitFailed"), message
     if until is truthy:
         held += 1; if held >= in_row: done
@@ -401,6 +406,19 @@ while: one poll showing the change proves nothing (Secrets Manager's `DescribeSe
 right after a forced `DeleteSecret`, real AWS 12-19). Example
 (`SecretsManager/Secret/delete-wait-in-row`): gone, there again, then gone 5 times:
 sleeps `2, 2, 2, 2, 2, 2`.
+
+◆ (real AWS, run of 12-19) A poll answered `Throttled` or `Transient` is no answer,
+polled again rather than raised: the call the wait follows succeeded, so its object
+exists, and a create failing `Throttled` tells the engine that nothing was made (engine
+05 § Executor details): its re-sent create meets the object. Lambda's shared
+control-plane quota throttled an event source mapping's `GetEventSourceMapping` poll;
+the re-sent `CreateEventSourceMapping` answered ResourceConflictException "already
+exists". Out of time while unanswered, the wait fails `WaitTimeout` (the outcome is
+unknown: the engine looks for the object before sending again). Examples
+(`Lambda/EventSourceMapping/create-poll-throttled`: a 429 then a 500, sleeps `1, 2`;
+`delete-wait-throttled-timeout`). A poll call's own `retry` still runs first (`once`).
+Before this, both errors were raised: a mapping file means the same, only an
+unanswered poll waits longer.
 
 The first poll is immediate; `fail_if` is checked before `until`. "Until gone" is
 written `until: $!poll`. A `fail_if` failure during `create` makes the create roll

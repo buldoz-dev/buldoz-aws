@@ -1,0 +1,163 @@
+{
+  "format": 1,
+  "description": "A wait's poll answered Throttled (Lambda's shared control-plane quota, real AWS 12-19) or Transient is no answer: polled again, backing off as when `until` is false; never raised, the mapping exists (a create answering Throttled says nothing was made: the re-sent create met ResourceConflictException)",
+  "covers": [
+    "wait",
+    "wait.poll_again"
+  ],
+  "mapping": {
+    "path": "AWS/Lambda/EventSourceMapping.yaml",
+    "type": "aws:AWS::Lambda::EventSourceMapping",
+    "sha256": "1cf4185db1a2dc2208c10e592ca08e24946d59afdc11ac5a362603d636158bce"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Enabled": true
+    },
+    "create_only": [
+      "EventSourceArn",
+      "StartingPosition"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "FunctionName": "jobs",
+      "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+      "BatchSize": 10,
+      "Enabled": true
+    },
+    "tags": {
+      "team": "platform",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "lambda",
+      "op": "ListEventSourceMappings",
+      "params": {
+        "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs"
+      },
+      "response": {
+        "output": {
+          "EventSourceMappings": []
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "ListEventSourceMappings",
+      "params": {
+        "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs"
+      },
+      "response": {
+        "output": {
+          "EventSourceMappings": []
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "CreateEventSourceMapping",
+      "params": {
+        "FunctionName": "jobs",
+        "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+        "BatchSize": 10,
+        "Enabled": true,
+        "Tags": {
+          "team": "platform",
+          "buldoz:managed-by": "store",
+          "buldoz:stack": "app",
+          "buldoz:address": "jobs"
+        }
+      },
+      "response": {
+        "output": {
+          "UUID": "11111111-2222-3333-4444-555555555555",
+          "BatchSize": 10,
+          "MaximumBatchingWindowInSeconds": 0,
+          "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "LastModified": {
+            "$timestamp": "2026-01-02T03:04:05Z"
+          },
+          "State": "Creating",
+          "StateTransitionReason": "USER_INITIATED",
+          "FunctionResponseTypes": [],
+          "EventSourceMappingArn": "arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555"
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "error": {
+          "code": "TooManyRequestsException",
+          "http_status": 429,
+          "message": "Rate exceeded"
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "error": {
+          "code": "ServiceException",
+          "http_status": 500
+        }
+      }
+    },
+    {
+      "service": "lambda",
+      "op": "GetEventSourceMapping",
+      "params": {
+        "UUID": "11111111-2222-3333-4444-555555555555"
+      },
+      "response": {
+        "output": {
+          "UUID": "11111111-2222-3333-4444-555555555555",
+          "BatchSize": 10,
+          "MaximumBatchingWindowInSeconds": 0,
+          "EventSourceArn": "arn:aws:sqs:eu-west-3:123456789012:jobs",
+          "FunctionArn": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+          "LastModified": {
+            "$timestamp": "2026-01-02T03:04:05Z"
+          },
+          "State": "Enabled",
+          "StateTransitionReason": "USER_INITIATED",
+          "FunctionResponseTypes": [],
+          "EventSourceMappingArn": "arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "Id": "11111111-2222-3333-4444-555555555555"
+    },
+    "sleeps": [
+      1.0,
+      2.0
+    ]
+  }
+}
