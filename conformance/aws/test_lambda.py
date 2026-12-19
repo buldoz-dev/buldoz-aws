@@ -94,3 +94,27 @@ def test_same_error_with_an_old_role_is_not_retried(fault_engine, short_window_b
     finally:
         fe.proxy.clear()
         finished(fe.run(PROGRAM, case="empty"))
+
+
+# -- a throttled poll after the create (real AWS, run of 12-19) ---------------------------------
+
+
+def test_a_mapping_whose_poll_is_throttled_is_created_once(fault_engine):
+    """Real AWS 12-19: Lambda's shared control-plane quota throttled the
+    ``GetEventSourceMapping`` poll that waits for a new mapping to settle. The
+    create answered ``Throttled`` with the mapping made; the engine (and the
+    contract kit) send a ``Throttled`` create again (05: it made nothing), and the
+    second ``CreateEventSourceMapping`` met the first ("already exists"). A
+    throttled poll is no answer: polled again, the mapping created once."""
+    fe = fault_engine
+    fe.proxy.error(429, {"service": "lambda", "action": "GetEventSourceMapping"}, times=2)
+    try:
+        finished(fe.run(PROGRAM))
+        log = fe.proxy.log()
+        assert [e["status"] for e in log if e["action"] == "GetEventSourceMapping"][:2] == [429, 429]
+        assert len([e for e in log if e["action"] == "CreateEventSourceMapping"]) == 1
+        fe.proxy.clear()
+        assert fe.run(PROGRAM)["actions"] == []
+    finally:
+        fe.proxy.clear()
+        finished(fe.run(PROGRAM, case="empty"))

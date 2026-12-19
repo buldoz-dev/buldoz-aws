@@ -1016,6 +1016,24 @@ vec(ESM, "create-waits-out-deleting", "create",
      ok("lambda", "GetEventSourceMapping", mapping())],
     covers=("wait", "create.calls"),
     properties={"FunctionName": "jobs", "EventSourceArn": QUEUE_ARN, "BatchSize": 10, "Enabled": True}, tags=TAGS)
+vec(ESM, "create-poll-throttled", "create",
+    "A wait's poll answered Throttled (Lambda's shared control-plane quota, real AWS 12-19) or Transient is no "
+    "answer: polled again, backing off as when `until` is false; never raised, the mapping exists (a create "
+    "answering Throttled says nothing was made: the re-sent create met ResourceConflictException)",
+    [ok("lambda", "ListEventSourceMappings", {"EventSourceMappings": []}),
+     ok("lambda", "ListEventSourceMappings", {"EventSourceMappings": []}),
+     ok("lambda", "CreateEventSourceMapping", mapping(State="Creating")),
+     err("lambda", "GetEventSourceMapping", "TooManyRequestsException", 429, "Rate exceeded"),
+     err("lambda", "GetEventSourceMapping", "ServiceException", 500),
+     ok("lambda", "GetEventSourceMapping", mapping())],
+    covers=("wait", "wait.poll_again"),
+    properties={"FunctionName": "jobs", "EventSourceArn": QUEUE_ARN, "BatchSize": 10, "Enabled": True}, tags=TAGS)
+vec(ESM, "delete-wait-throttled-timeout", "delete",
+    "Polls throttled until the engine's deadline (20 s, less the 1 s margin): OperationInProgress WaitTimeout "
+    "(the outcome is unknown), not Throttled",
+    [ok("lambda", "DeleteEventSourceMapping", mapping(State="Deleting")),
+     *[err("lambda", "GetEventSourceMapping", "TooManyRequestsException", 429) for _ in range(5)]],
+    covers=("wait", "wait.poll_again", "deadline"), identifier={"Id": UUID}, deadline=20)
 vec(ESM, "read", "read", "GetEventSourceMapping + ListTags on the let ARN",
     [ok("lambda", "GetEventSourceMapping", mapping(FunctionResponseTypes=["ReportBatchItemFailures"])),
      ok("lambda", "ListTags", {"Tags": TAGS})], identifier={"Id": UUID})

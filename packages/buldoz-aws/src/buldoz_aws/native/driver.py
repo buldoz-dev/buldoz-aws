@@ -35,6 +35,8 @@ OWNER_PREFIX = "buldoz:"
 # call. Monotonic seconds; the margin leaves the answer time to arrive.
 _engine = threading.local()
 DEADLINE_MARGIN = 1.0
+# A wait's poll answered with one of these got no answer: it is polled again (_wait).
+_POLL_AGAIN = frozenset({"Throttled", "Transient"})
 
 
 @contextmanager
@@ -208,7 +210,15 @@ class MappedDriver(Driver):
         the count again. ``fail_if`` holding fails with ``fail_class`` (default Invalid),
         ``code`` and ``message``; no answer within ``timeout`` seconds, or before the
         engine's deadline (``call_deadline``), is ``OperationInProgress`` (05: the
-        object may exist, not yet settled; the engine retries or looks for it)."""
+        object may exist, not yet settled; the engine retries or looks for it).
+
+        A poll answered ``Throttled`` or ``Transient`` is no answer: polled again after
+        the pause (at least the error's ``retry_after``), never raised. The call it
+        follows succeeded, so the object exists: a create raising ``Throttled`` here
+        would tell the engine nothing was made, and its re-sent create would meet the
+        object (real AWS, run of 12-19: Lambda's shared control-plane quota throttled
+        an event source mapping's ``GetEventSourceMapping`` poll; the re-sent create
+        answered ResourceConflictException "already exists")."""
         timeout = float(spec.get("timeout", 300))
         deadline = time.monotonic() + timeout
         engine = _engine_deadline()
@@ -221,6 +231,16 @@ class MappedDriver(Driver):
             try:
                 poll = self._once(ctx, spec["call"], env)
             except CloudError as exc:
+                if exc.error_class in _POLL_AGAIN:  # no answer: neither until nor fail_if is judged
+                    held = 0
+                    pause, delay = max(delay, float(exc.retry_after or 0)), min(delay * 2, max_delay)
+                    if time.monotonic() + pause > deadline:
+                        when = "at the engine's deadline" if cut else f"after {timeout:g} s"
+                        raise cloud_error("OperationInProgress", "WaitTimeout",
+                                          f"{self.type_name}: {spec['until']} unknown {when} (last poll: "
+                                          f"{exc.error_class} {exc.code}: {exc.message})") from None
+                    time.sleep(pause)
+                    continue
                 if exc.error_class != "NotFound":
                     raise
                 poll = None
