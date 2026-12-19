@@ -1,0 +1,538 @@
+{
+ "metadata": {
+  "apiVersion": "2016-11-15",
+  "endpointPrefix": "ec2",
+  "protocol": "ec2",
+  "serviceId": "EC2"
+ },
+ "operations": {
+  "CreateSecurityGroup": {
+   "http": {
+    "method": "POST",
+    "requestUri": "/"
+   },
+   "input": {
+    "shape": "CreateSecurityGroupRequest"
+   },
+   "name": "CreateSecurityGroup",
+   "output": {
+    "shape": "CreateSecurityGroupResult"
+   }
+  },
+  "DescribeSecurityGroups": {
+   "http": {
+    "method": "POST",
+    "requestUri": "/"
+   },
+   "input": {
+    "shape": "DescribeSecurityGroupsRequest"
+   },
+   "name": "DescribeSecurityGroups",
+   "output": {
+    "shape": "DescribeSecurityGroupsResult"
+   }
+  }
+ },
+ "shapes": {
+  "Boolean": {
+   "type": "boolean"
+  },
+  "CreateSecurityGroupRequest": {
+   "members": {
+    "Description": {
+     "locationName": "GroupDescription",
+     "shape": "String"
+    },
+    "DryRun": {
+     "locationName": "dryRun",
+     "shape": "Boolean"
+    },
+    "GroupName": {
+     "shape": "String"
+    },
+    "TagSpecifications": {
+     "locationName": "TagSpecification",
+     "shape": "TagSpecificationList"
+    },
+    "VpcId": {
+     "shape": "VpcId"
+    }
+   },
+   "required": [
+    "Description",
+    "GroupName"
+   ],
+   "type": "structure"
+  },
+  "CreateSecurityGroupResult": {
+   "members": {
+    "GroupId": {
+     "locationName": "groupId",
+     "shape": "String"
+    },
+    "SecurityGroupArn": {
+     "locationName": "securityGroupArn",
+     "shape": "String"
+    },
+    "Tags": {
+     "locationName": "tagSet",
+     "shape": "TagList"
+    }
+   },
+   "type": "structure"
+  },
+  "DescribeSecurityGroupsMaxResults": {
+   "max": 1000,
+   "min": 5,
+   "type": "integer"
+  },
+  "DescribeSecurityGroupsRequest": {
+   "members": {
+    "DryRun": {
+     "locationName": "dryRun",
+     "shape": "Boolean"
+    },
+    "Filters": {
+     "locationName": "Filter",
+     "shape": "FilterList"
+    },
+    "GroupIds": {
+     "locationName": "GroupId",
+     "shape": "GroupIdStringList"
+    },
+    "GroupNames": {
+     "locationName": "GroupName",
+     "shape": "GroupNameStringList"
+    },
+    "MaxResults": {
+     "shape": "DescribeSecurityGroupsMaxResults"
+    },
+    "NextToken": {
+     "shape": "String"
+    }
+   },
+   "type": "structure"
+  },
+  "DescribeSecurityGroupsResult": {
+   "members": {
+    "NextToken": {
+     "locationName": "nextToken",
+     "shape": "String"
+    },
+    "SecurityGroups": {
+     "locationName": "securityGroupInfo",
+     "shape": "SecurityGroupList"
+    }
+   },
+   "type": "structure"
+  },
+  "Filter": {
+   "members": {
+    "Name": {
+     "shape": "String"
+    },
+    "Values": {
+     "locationName": "Value",
+     "shape": "ValueStringList"
+    }
+   },
+   "type": "structure"
+  },
+  "FilterList": {
+   "member": {
+    "locationName": "Filter",
+    "shape": "Filter"
+   },
+   "type": "list"
+  },
+  "GroupIdStringList": {
+   "member": {
+    "locationName": "groupId",
+    "shape": "SecurityGroupId"
+   },
+   "type": "list"
+  },
+  "GroupNameStringList": {
+   "member": {
+    "locationName": "GroupName",
+    "shape": "SecurityGroupName"
+   },
+   "type": "list"
+  },
+  "Integer": {
+   "type": "integer"
+  },
+  "IpPermission": {
+   "members": {
+    "FromPort": {
+     "locationName": "fromPort",
+     "shape": "Integer"
+    },
+    "IpProtocol": {
+     "locationName": "ipProtocol",
+     "shape": "String"
+    },
+    "IpRanges": {
+     "locationName": "ipRanges",
+     "shape": "IpRangeList"
+    },
+    "Ipv6Ranges": {
+     "locationName": "ipv6Ranges",
+     "shape": "Ipv6RangeList"
+    },
+    "PrefixListIds": {
+     "locationName": "prefixListIds",
+     "shape": "PrefixListIdList"
+    },
+    "ToPort": {
+     "locationName": "toPort",
+     "shape": "Integer"
+    },
+    "UserIdGroupPairs": {
+     "locationName": "groups",
+     "shape": "UserIdGroupPairList"
+    }
+   },
+   "type": "structure"
+  },
+  "IpPermissionList": {
+   "member": {
+    "locationName": "item",
+    "shape": "IpPermission"
+   },
+   "type": "list"
+  },
+  "IpRange": {
+   "members": {
+    "CidrIp": {
+     "locationName": "cidrIp",
+     "shape": "String"
+    },
+    "Description": {
+     "locationName": "description",
+     "shape": "String"
+    }
+   },
+   "type": "structure"
+  },
+  "IpRangeList": {
+   "member": {
+    "locationName": "item",
+    "shape": "IpRange"
+   },
+   "type": "list"
+  },
+  "Ipv6Range": {
+   "members": {
+    "CidrIpv6": {
+     "locationName": "cidrIpv6",
+     "shape": "String"
+    },
+    "Description": {
+     "locationName": "description",
+     "shape": "String"
+    }
+   },
+   "type": "structure"
+  },
+  "Ipv6RangeList": {
+   "member": {
+    "locationName": "item",
+    "shape": "Ipv6Range"
+   },
+   "type": "list"
+  },
+  "PrefixListId": {
+   "members": {
+    "Description": {
+     "locationName": "description",
+     "shape": "String"
+    },
+    "PrefixListId": {
+     "locationName": "prefixListId",
+     "shape": "String"
+    }
+   },
+   "type": "structure"
+  },
+  "PrefixListIdList": {
+   "member": {
+    "locationName": "item",
+    "shape": "PrefixListId"
+   },
+   "type": "list"
+  },
+  "ResourceType": {
+   "enum": [
+    "capacity-reservation",
+    "client-vpn-endpoint",
+    "customer-gateway",
+    "carrier-gateway",
+    "coip-pool",
+    "declarative-policies-report",
+    "dedicated-host",
+    "dhcp-options",
+    "egress-only-internet-gateway",
+    "elastic-ip",
+    "elastic-gpu",
+    "export-image-task",
+    "export-instance-task",
+    "fca-policy",
+    "fleet",
+    "fpga-image",
+    "host-reservation",
+    "image",
+    "image-usage-report",
+    "import-image-task",
+    "import-snapshot-task",
+    "instance",
+    "instance-event-window",
+    "internet-gateway",
+    "ipam",
+    "ipam-pool",
+    "ipam-scope",
+    "ipv4pool-ec2",
+    "ipv6pool-ec2",
+    "key-pair",
+    "launch-template",
+    "local-gateway",
+    "local-gateway-route-table",
+    "local-gateway-virtual-interface",
+    "local-gateway-virtual-interface-group",
+    "local-gateway-route-table-vpc-association",
+    "local-gateway-route-table-virtual-interface-group-association",
+    "natgateway",
+    "network-acl",
+    "network-interface",
+    "network-insights-analysis",
+    "network-insights-path",
+    "network-insights-access-scope",
+    "network-insights-access-scope-analysis",
+    "outpost-lag",
+    "placement-group",
+    "prefix-list",
+    "replace-root-volume-task",
+    "reserved-instances",
+    "route-table",
+    "security-group",
+    "security-group-rule",
+    "service-link-virtual-interface",
+    "snapshot",
+    "spot-fleet-request",
+    "spot-instances-request",
+    "subnet",
+    "subnet-cidr-reservation",
+    "traffic-mirror-filter",
+    "traffic-mirror-session",
+    "traffic-mirror-target",
+    "transit-gateway",
+    "transit-gateway-attachment",
+    "transit-gateway-connect-peer",
+    "transit-gateway-multicast-domain",
+    "transit-gateway-policy-table",
+    "transit-gateway-metering-policy",
+    "transit-gateway-route-table",
+    "transit-gateway-route-table-announcement",
+    "volume",
+    "vpc",
+    "vpc-endpoint",
+    "vpc-endpoint-connection",
+    "vpc-endpoint-service",
+    "vpc-endpoint-service-permission",
+    "vpc-peering-connection",
+    "vpn-connection",
+    "vpn-gateway",
+    "vpc-flow-log",
+    "capacity-reservation-fleet",
+    "traffic-mirror-filter-rule",
+    "vpc-endpoint-connection-device-type",
+    "verified-access-instance",
+    "verified-access-group",
+    "verified-access-endpoint",
+    "verified-access-policy",
+    "verified-access-trust-provider",
+    "vpn-connection-device-type",
+    "vpc-block-public-access-exclusion",
+    "vpc-encryption-control",
+    "route-server",
+    "route-server-endpoint",
+    "route-server-peer",
+    "ipam-resource-discovery",
+    "ipam-resource-discovery-association",
+    "instance-connect-endpoint",
+    "verified-access-endpoint-target",
+    "ipam-external-resource-verification-token",
+    "capacity-block",
+    "mac-modification-task",
+    "ipam-prefix-list-resolver",
+    "ipam-policy",
+    "ipam-prefix-list-resolver-target",
+    "ipam-internet-registry-association",
+    "secondary-interface",
+    "secondary-network",
+    "secondary-subnet",
+    "capacity-manager-data-export",
+    "vpn-concentrator",
+    "ipam-pool-allocation",
+    "capacity-reservation-cancellation-quote",
+    "application-status-check",
+    "capacity-reservation-modification-quote",
+    "secondary-network-acl",
+    "secondary-network-acl-association",
+    "metric-category",
+    "virtual-edge-network-gateway",
+    "virtual-edge-network-gateway-route-table",
+    "virtual-edge-network-gateway-route-table-association",
+    "virtual-edge-network-route-server-peer"
+   ],
+   "type": "string"
+  },
+  "SecurityGroup": {
+   "members": {
+    "Description": {
+     "locationName": "groupDescription",
+     "shape": "String"
+    },
+    "GroupId": {
+     "locationName": "groupId",
+     "shape": "String"
+    },
+    "GroupName": {
+     "locationName": "groupName",
+     "shape": "String"
+    },
+    "IpPermissions": {
+     "locationName": "ipPermissions",
+     "shape": "IpPermissionList"
+    },
+    "IpPermissionsEgress": {
+     "locationName": "ipPermissionsEgress",
+     "shape": "IpPermissionList"
+    },
+    "OwnerId": {
+     "locationName": "ownerId",
+     "shape": "String"
+    },
+    "SecurityGroupArn": {
+     "locationName": "securityGroupArn",
+     "shape": "String"
+    },
+    "Tags": {
+     "locationName": "tagSet",
+     "shape": "TagList"
+    },
+    "VpcId": {
+     "locationName": "vpcId",
+     "shape": "String"
+    }
+   },
+   "type": "structure"
+  },
+  "SecurityGroupId": {
+   "type": "string"
+  },
+  "SecurityGroupList": {
+   "member": {
+    "locationName": "item",
+    "shape": "SecurityGroup"
+   },
+   "type": "list"
+  },
+  "SecurityGroupName": {
+   "type": "string"
+  },
+  "String": {
+   "type": "string"
+  },
+  "Tag": {
+   "members": {
+    "Key": {
+     "locationName": "key",
+     "shape": "String"
+    },
+    "Value": {
+     "locationName": "value",
+     "shape": "String"
+    }
+   },
+   "type": "structure"
+  },
+  "TagList": {
+   "member": {
+    "locationName": "item",
+    "shape": "Tag"
+   },
+   "type": "list"
+  },
+  "TagSpecification": {
+   "members": {
+    "ResourceType": {
+     "locationName": "resourceType",
+     "shape": "ResourceType"
+    },
+    "Tags": {
+     "locationName": "Tag",
+     "shape": "TagList"
+    }
+   },
+   "type": "structure"
+  },
+  "TagSpecificationList": {
+   "member": {
+    "locationName": "item",
+    "shape": "TagSpecification"
+   },
+   "type": "list"
+  },
+  "UserIdGroupPair": {
+   "members": {
+    "Description": {
+     "locationName": "description",
+     "shape": "String"
+    },
+    "GroupId": {
+     "locationName": "groupId",
+     "shape": "String"
+    },
+    "GroupName": {
+     "locationName": "groupName",
+     "shape": "String"
+    },
+    "PeeringStatus": {
+     "locationName": "peeringStatus",
+     "shape": "String"
+    },
+    "UserId": {
+     "locationName": "userId",
+     "shape": "String"
+    },
+    "VpcId": {
+     "locationName": "vpcId",
+     "shape": "String"
+    },
+    "VpcPeeringConnectionId": {
+     "locationName": "vpcPeeringConnectionId",
+     "shape": "String"
+    }
+   },
+   "type": "structure"
+  },
+  "UserIdGroupPairList": {
+   "member": {
+    "locationName": "item",
+    "shape": "UserIdGroupPair"
+   },
+   "type": "list"
+  },
+  "ValueStringList": {
+   "member": {
+    "locationName": "item",
+    "shape": "String"
+   },
+   "type": "list"
+  },
+  "VpcId": {
+   "type": "string"
+  }
+ }
+}

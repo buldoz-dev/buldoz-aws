@@ -1,0 +1,1117 @@
+{
+ "metadata": {
+  "apiVersion": "2016-10-06",
+  "endpointPrefix": "codebuild",
+  "protocol": "smithy-rpc-v2-cbor",
+  "serviceId": "CodeBuild"
+ },
+ "operations": {
+  "CreateProject": {
+   "errors": [
+    {
+     "shape": "InvalidInputException"
+    },
+    {
+     "shape": "ResourceAlreadyExistsException"
+    },
+    {
+     "shape": "AccountLimitExceededException"
+    }
+   ],
+   "http": {
+    "method": "POST",
+    "requestUri": "/"
+   },
+   "input": {
+    "shape": "CreateProjectInput"
+   },
+   "name": "CreateProject",
+   "output": {
+    "shape": "CreateProjectOutput"
+   }
+  }
+ },
+ "shapes": {
+  "ArtifactNamespace": {
+   "enum": [
+    "NONE",
+    "BUILD_ID"
+   ],
+   "type": "string"
+  },
+  "ArtifactPackaging": {
+   "enum": [
+    "NONE",
+    "ZIP"
+   ],
+   "type": "string"
+  },
+  "ArtifactsType": {
+   "enum": [
+    "CODEPIPELINE",
+    "S3",
+    "NO_ARTIFACTS"
+   ],
+   "type": "string"
+  },
+  "BatchReportModeType": {
+   "enum": [
+    "REPORT_INDIVIDUAL_BUILDS",
+    "REPORT_AGGREGATED_BATCH"
+   ],
+   "type": "string"
+  },
+  "BatchRestrictions": {
+   "members": {
+    "computeTypesAllowed": {
+     "shape": "ComputeTypesAllowed"
+    },
+    "fleetsAllowed": {
+     "shape": "FleetsAllowed"
+    },
+    "maximumBuildsAllowed": {
+     "shape": "WrapperInt"
+    }
+   },
+   "type": "structure"
+  },
+  "Boolean": {
+   "type": "boolean"
+  },
+  "BucketOwnerAccess": {
+   "enum": [
+    "NONE",
+    "READ_ONLY",
+    "FULL"
+   ],
+   "type": "string"
+  },
+  "BuildStatusConfig": {
+   "members": {
+    "context": {
+     "shape": "String"
+    },
+    "targetUrl": {
+     "shape": "String"
+    }
+   },
+   "type": "structure"
+  },
+  "BuildTimeOut": {
+   "max": 2160,
+   "min": 5,
+   "type": "integer"
+  },
+  "CacheMode": {
+   "enum": [
+    "LOCAL_DOCKER_LAYER_CACHE",
+    "LOCAL_SOURCE_CACHE",
+    "LOCAL_CUSTOM_CACHE"
+   ],
+   "type": "string"
+  },
+  "CacheType": {
+   "enum": [
+    "NO_CACHE",
+    "S3",
+    "LOCAL"
+   ],
+   "type": "string"
+  },
+  "CloudWatchLogsConfig": {
+   "members": {
+    "groupName": {
+     "shape": "String"
+    },
+    "status": {
+     "shape": "LogsConfigStatusType"
+    },
+    "streamName": {
+     "shape": "String"
+    }
+   },
+   "required": [
+    "status"
+   ],
+   "type": "structure"
+  },
+  "ComputeConfiguration": {
+   "members": {
+    "disk": {
+     "shape": "WrapperLong"
+    },
+    "instanceType": {
+     "shape": "NonEmptyString"
+    },
+    "machineType": {
+     "shape": "MachineType"
+    },
+    "memory": {
+     "shape": "WrapperLong"
+    },
+    "vCpu": {
+     "shape": "WrapperLong"
+    }
+   },
+   "type": "structure"
+  },
+  "ComputeType": {
+   "enum": [
+    "BUILD_GENERAL1_SMALL",
+    "BUILD_GENERAL1_MEDIUM",
+    "BUILD_GENERAL1_LARGE",
+    "BUILD_GENERAL1_XLARGE",
+    "BUILD_GENERAL1_2XLARGE",
+    "BUILD_LAMBDA_1GB",
+    "BUILD_LAMBDA_2GB",
+    "BUILD_LAMBDA_4GB",
+    "BUILD_LAMBDA_8GB",
+    "BUILD_LAMBDA_10GB",
+    "ATTRIBUTE_BASED_COMPUTE",
+    "CUSTOM_INSTANCE_TYPE",
+    "BUILD_MICROVM_BASE_512MB",
+    "BUILD_MICROVM_BASE_1GB",
+    "BUILD_MICROVM_BASE_2GB",
+    "BUILD_MICROVM_BASE_4GB",
+    "BUILD_MICROVM_BASE_8GB"
+   ],
+   "type": "string"
+  },
+  "ComputeTypesAllowed": {
+   "member": {
+    "shape": "NonEmptyString"
+   },
+   "type": "list"
+  },
+  "CreateProjectInput": {
+   "members": {
+    "artifacts": {
+     "shape": "ProjectArtifacts"
+    },
+    "autoRetryLimit": {
+     "shape": "WrapperInt"
+    },
+    "badgeEnabled": {
+     "shape": "WrapperBoolean"
+    },
+    "buildBatchConfig": {
+     "shape": "ProjectBuildBatchConfig"
+    },
+    "cache": {
+     "shape": "ProjectCache"
+    },
+    "concurrentBuildLimit": {
+     "shape": "WrapperInt"
+    },
+    "description": {
+     "shape": "ProjectDescription"
+    },
+    "encryptionKey": {
+     "shape": "NonEmptyString"
+    },
+    "environment": {
+     "shape": "ProjectEnvironment"
+    },
+    "fileSystemLocations": {
+     "shape": "ProjectFileSystemLocations"
+    },
+    "logsConfig": {
+     "shape": "LogsConfig"
+    },
+    "name": {
+     "shape": "ProjectName"
+    },
+    "queuedTimeoutInMinutes": {
+     "shape": "TimeOut"
+    },
+    "secondaryArtifacts": {
+     "shape": "ProjectArtifactsList"
+    },
+    "secondarySourceVersions": {
+     "shape": "ProjectSecondarySourceVersions"
+    },
+    "secondarySources": {
+     "shape": "ProjectSources"
+    },
+    "serviceRole": {
+     "shape": "NonEmptyString"
+    },
+    "source": {
+     "shape": "ProjectSource"
+    },
+    "sourceVersion": {
+     "shape": "String"
+    },
+    "tags": {
+     "shape": "TagList"
+    },
+    "timeoutInMinutes": {
+     "shape": "BuildTimeOut"
+    },
+    "vpcConfig": {
+     "shape": "VpcConfig"
+    }
+   },
+   "required": [
+    "name",
+    "source",
+    "artifacts",
+    "environment",
+    "serviceRole"
+   ],
+   "type": "structure"
+  },
+  "CreateProjectOutput": {
+   "members": {
+    "project": {
+     "shape": "Project"
+    }
+   },
+   "type": "structure"
+  },
+  "CredentialProviderType": {
+   "enum": [
+    "SECRETS_MANAGER"
+   ],
+   "type": "string"
+  },
+  "DockerServer": {
+   "members": {
+    "computeType": {
+     "shape": "ComputeType"
+    },
+    "securityGroupIds": {
+     "shape": "SecurityGroupIds"
+    },
+    "status": {
+     "shape": "DockerServerStatus"
+    }
+   },
+   "required": [
+    "computeType"
+   ],
+   "type": "structure"
+  },
+  "DockerServerStatus": {
+   "members": {
+    "message": {
+     "shape": "String"
+    },
+    "status": {
+     "shape": "String"
+    }
+   },
+   "type": "structure"
+  },
+  "EnvironmentType": {
+   "enum": [
+    "WINDOWS_CONTAINER",
+    "LINUX_CONTAINER",
+    "LINUX_GPU_CONTAINER",
+    "ARM_CONTAINER",
+    "WINDOWS_SERVER_2019_CONTAINER",
+    "WINDOWS_SERVER_2022_CONTAINER",
+    "LINUX_LAMBDA_CONTAINER",
+    "ARM_LAMBDA_CONTAINER",
+    "LINUX_EC2",
+    "ARM_EC2",
+    "WINDOWS_EC2",
+    "MAC_ARM",
+    "ARM_LAMBDA_MICROVM"
+   ],
+   "type": "string"
+  },
+  "EnvironmentVariable": {
+   "members": {
+    "name": {
+     "shape": "NonEmptyString"
+    },
+    "type": {
+     "shape": "EnvironmentVariableType"
+    },
+    "value": {
+     "shape": "String"
+    }
+   },
+   "required": [
+    "name",
+    "value"
+   ],
+   "type": "structure"
+  },
+  "EnvironmentVariableType": {
+   "enum": [
+    "PLAINTEXT",
+    "PARAMETER_STORE",
+    "SECRETS_MANAGER"
+   ],
+   "type": "string"
+  },
+  "EnvironmentVariables": {
+   "member": {
+    "shape": "EnvironmentVariable"
+   },
+   "type": "list"
+  },
+  "FileSystemType": {
+   "enum": [
+    "EFS"
+   ],
+   "type": "string"
+  },
+  "FilterGroup": {
+   "member": {
+    "shape": "WebhookFilter"
+   },
+   "type": "list"
+  },
+  "FilterGroups": {
+   "member": {
+    "shape": "FilterGroup"
+   },
+   "type": "list"
+  },
+  "FleetsAllowed": {
+   "member": {
+    "shape": "NonEmptyString"
+   },
+   "type": "list"
+  },
+  "GitCloneDepth": {
+   "min": 0,
+   "type": "integer"
+  },
+  "GitSubmodulesConfig": {
+   "members": {
+    "fetchSubmodules": {
+     "shape": "WrapperBoolean"
+    }
+   },
+   "required": [
+    "fetchSubmodules"
+   ],
+   "type": "structure"
+  },
+  "HostKernel": {
+   "enum": [
+    "LINUX_KERNEL_4",
+    "LINUX_KERNEL_6",
+    "LINUX_KERNEL_LATEST"
+   ],
+   "type": "string"
+  },
+  "ImagePullCredentialsType": {
+   "enum": [
+    "CODEBUILD",
+    "SERVICE_ROLE"
+   ],
+   "type": "string"
+  },
+  "KeyInput": {
+   "max": 127,
+   "min": 1,
+   "pattern": "^([\\p{L}\\p{Z}\\p{N}_.:/=@+\\-]*)$",
+   "type": "string"
+  },
+  "LogsConfig": {
+   "members": {
+    "cloudWatchLogs": {
+     "shape": "CloudWatchLogsConfig"
+    },
+    "s3Logs": {
+     "shape": "S3LogsConfig"
+    }
+   },
+   "type": "structure"
+  },
+  "LogsConfigStatusType": {
+   "enum": [
+    "ENABLED",
+    "DISABLED"
+   ],
+   "type": "string"
+  },
+  "MachineType": {
+   "enum": [
+    "GENERAL",
+    "NVME"
+   ],
+   "type": "string"
+  },
+  "NonEmptyString": {
+   "min": 1,
+   "type": "string"
+  },
+  "Project": {
+   "members": {
+    "arn": {
+     "shape": "String"
+    },
+    "artifacts": {
+     "shape": "ProjectArtifacts"
+    },
+    "autoRetryLimit": {
+     "shape": "WrapperInt"
+    },
+    "badge": {
+     "shape": "ProjectBadge"
+    },
+    "buildBatchConfig": {
+     "shape": "ProjectBuildBatchConfig"
+    },
+    "cache": {
+     "shape": "ProjectCache"
+    },
+    "concurrentBuildLimit": {
+     "shape": "WrapperInt"
+    },
+    "created": {
+     "shape": "Timestamp"
+    },
+    "description": {
+     "shape": "ProjectDescription"
+    },
+    "encryptionKey": {
+     "shape": "NonEmptyString"
+    },
+    "environment": {
+     "shape": "ProjectEnvironment"
+    },
+    "fileSystemLocations": {
+     "shape": "ProjectFileSystemLocations"
+    },
+    "lastModified": {
+     "shape": "Timestamp"
+    },
+    "logsConfig": {
+     "shape": "LogsConfig"
+    },
+    "name": {
+     "shape": "ProjectName"
+    },
+    "projectVisibility": {
+     "shape": "ProjectVisibilityType"
+    },
+    "publicProjectAlias": {
+     "shape": "NonEmptyString"
+    },
+    "queuedTimeoutInMinutes": {
+     "shape": "TimeOut"
+    },
+    "resourceAccessRole": {
+     "shape": "NonEmptyString"
+    },
+    "secondaryArtifacts": {
+     "shape": "ProjectArtifactsList"
+    },
+    "secondarySourceVersions": {
+     "shape": "ProjectSecondarySourceVersions"
+    },
+    "secondarySources": {
+     "shape": "ProjectSources"
+    },
+    "serviceRole": {
+     "shape": "NonEmptyString"
+    },
+    "source": {
+     "shape": "ProjectSource"
+    },
+    "sourceVersion": {
+     "shape": "String"
+    },
+    "tags": {
+     "shape": "TagList"
+    },
+    "timeoutInMinutes": {
+     "shape": "BuildTimeOut"
+    },
+    "vpcConfig": {
+     "shape": "VpcConfig"
+    },
+    "webhook": {
+     "shape": "Webhook"
+    }
+   },
+   "type": "structure"
+  },
+  "ProjectArtifacts": {
+   "members": {
+    "artifactIdentifier": {
+     "shape": "String"
+    },
+    "bucketOwnerAccess": {
+     "shape": "BucketOwnerAccess"
+    },
+    "encryptionDisabled": {
+     "shape": "WrapperBoolean"
+    },
+    "location": {
+     "shape": "String"
+    },
+    "name": {
+     "shape": "String"
+    },
+    "namespaceType": {
+     "shape": "ArtifactNamespace"
+    },
+    "overrideArtifactName": {
+     "shape": "WrapperBoolean"
+    },
+    "packaging": {
+     "shape": "ArtifactPackaging"
+    },
+    "path": {
+     "shape": "String"
+    },
+    "type": {
+     "shape": "ArtifactsType"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "type": "structure"
+  },
+  "ProjectArtifactsList": {
+   "max": 12,
+   "member": {
+    "shape": "ProjectArtifacts"
+   },
+   "min": 0,
+   "type": "list"
+  },
+  "ProjectBadge": {
+   "members": {
+    "badgeEnabled": {
+     "shape": "Boolean"
+    },
+    "badgeRequestUrl": {
+     "shape": "String"
+    }
+   },
+   "type": "structure"
+  },
+  "ProjectBuildBatchConfig": {
+   "members": {
+    "batchReportMode": {
+     "shape": "BatchReportModeType"
+    },
+    "combineArtifacts": {
+     "shape": "WrapperBoolean"
+    },
+    "restrictions": {
+     "shape": "BatchRestrictions"
+    },
+    "serviceRole": {
+     "shape": "NonEmptyString"
+    },
+    "timeoutInMins": {
+     "shape": "WrapperInt"
+    }
+   },
+   "type": "structure"
+  },
+  "ProjectCache": {
+   "members": {
+    "cacheNamespace": {
+     "shape": "String"
+    },
+    "location": {
+     "shape": "String"
+    },
+    "modes": {
+     "shape": "ProjectCacheModes"
+    },
+    "type": {
+     "shape": "CacheType"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "type": "structure"
+  },
+  "ProjectCacheModes": {
+   "member": {
+    "shape": "CacheMode"
+   },
+   "type": "list"
+  },
+  "ProjectDescription": {
+   "max": 255,
+   "min": 0,
+   "type": "string"
+  },
+  "ProjectEnvironment": {
+   "members": {
+    "certificate": {
+     "shape": "String"
+    },
+    "computeConfiguration": {
+     "shape": "ComputeConfiguration"
+    },
+    "computeType": {
+     "shape": "ComputeType"
+    },
+    "dockerServer": {
+     "shape": "DockerServer"
+    },
+    "environmentVariables": {
+     "shape": "EnvironmentVariables"
+    },
+    "fleet": {
+     "shape": "ProjectFleet"
+    },
+    "hostKernel": {
+     "shape": "HostKernel"
+    },
+    "image": {
+     "shape": "NonEmptyString"
+    },
+    "imagePullCredentialsType": {
+     "shape": "ImagePullCredentialsType"
+    },
+    "privilegedMode": {
+     "shape": "WrapperBoolean"
+    },
+    "registryCredential": {
+     "shape": "RegistryCredential"
+    },
+    "type": {
+     "shape": "EnvironmentType"
+    }
+   },
+   "required": [
+    "type",
+    "image",
+    "computeType"
+   ],
+   "type": "structure"
+  },
+  "ProjectFileSystemLocation": {
+   "members": {
+    "identifier": {
+     "shape": "String"
+    },
+    "location": {
+     "shape": "String"
+    },
+    "mountOptions": {
+     "shape": "String"
+    },
+    "mountPoint": {
+     "shape": "String"
+    },
+    "type": {
+     "shape": "FileSystemType"
+    }
+   },
+   "type": "structure"
+  },
+  "ProjectFileSystemLocations": {
+   "member": {
+    "shape": "ProjectFileSystemLocation"
+   },
+   "type": "list"
+  },
+  "ProjectFleet": {
+   "members": {
+    "fleetArn": {
+     "shape": "String"
+    }
+   },
+   "type": "structure"
+  },
+  "ProjectName": {
+   "max": 150,
+   "min": 2,
+   "pattern": "[A-Za-z0-9][A-Za-z0-9\\-_]{1,149}",
+   "type": "string"
+  },
+  "ProjectSecondarySourceVersions": {
+   "max": 12,
+   "member": {
+    "shape": "ProjectSourceVersion"
+   },
+   "min": 0,
+   "type": "list"
+  },
+  "ProjectSource": {
+   "members": {
+    "auth": {
+     "shape": "SourceAuth"
+    },
+    "buildStatusConfig": {
+     "shape": "BuildStatusConfig"
+    },
+    "buildspec": {
+     "shape": "String"
+    },
+    "gitCloneDepth": {
+     "shape": "GitCloneDepth"
+    },
+    "gitSubmodulesConfig": {
+     "shape": "GitSubmodulesConfig"
+    },
+    "insecureSsl": {
+     "shape": "WrapperBoolean"
+    },
+    "location": {
+     "shape": "String"
+    },
+    "reportBuildStatus": {
+     "shape": "WrapperBoolean"
+    },
+    "sourceIdentifier": {
+     "shape": "String"
+    },
+    "type": {
+     "shape": "SourceType"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "type": "structure"
+  },
+  "ProjectSourceVersion": {
+   "members": {
+    "sourceIdentifier": {
+     "shape": "String"
+    },
+    "sourceVersion": {
+     "shape": "String"
+    }
+   },
+   "required": [
+    "sourceIdentifier",
+    "sourceVersion"
+   ],
+   "type": "structure"
+  },
+  "ProjectSources": {
+   "max": 12,
+   "member": {
+    "shape": "ProjectSource"
+   },
+   "min": 0,
+   "type": "list"
+  },
+  "ProjectVisibilityType": {
+   "enum": [
+    "PUBLIC_READ",
+    "PRIVATE"
+   ],
+   "type": "string"
+  },
+  "PullRequestBuildApproverRole": {
+   "enum": [
+    "GITHUB_READ",
+    "GITHUB_TRIAGE",
+    "GITHUB_WRITE",
+    "GITHUB_MAINTAIN",
+    "GITHUB_ADMIN",
+    "GITLAB_GUEST",
+    "GITLAB_PLANNER",
+    "GITLAB_REPORTER",
+    "GITLAB_DEVELOPER",
+    "GITLAB_MAINTAINER",
+    "GITLAB_OWNER",
+    "BITBUCKET_READ",
+    "BITBUCKET_WRITE",
+    "BITBUCKET_ADMIN"
+   ],
+   "type": "string"
+  },
+  "PullRequestBuildApproverRoles": {
+   "member": {
+    "shape": "PullRequestBuildApproverRole"
+   },
+   "type": "list"
+  },
+  "PullRequestBuildCommentApproval": {
+   "enum": [
+    "DISABLED",
+    "ALL_PULL_REQUESTS",
+    "FORK_PULL_REQUESTS"
+   ],
+   "type": "string"
+  },
+  "PullRequestBuildPolicy": {
+   "members": {
+    "approverRoles": {
+     "shape": "PullRequestBuildApproverRoles"
+    },
+    "requiresCommentApproval": {
+     "shape": "PullRequestBuildCommentApproval"
+    }
+   },
+   "required": [
+    "requiresCommentApproval"
+   ],
+   "type": "structure"
+  },
+  "RegistryCredential": {
+   "members": {
+    "credential": {
+     "shape": "NonEmptyString"
+    },
+    "credentialProvider": {
+     "shape": "CredentialProviderType"
+    }
+   },
+   "required": [
+    "credential",
+    "credentialProvider"
+   ],
+   "type": "structure"
+  },
+  "S3LogsConfig": {
+   "members": {
+    "bucketOwnerAccess": {
+     "shape": "BucketOwnerAccess"
+    },
+    "encryptionDisabled": {
+     "shape": "WrapperBoolean"
+    },
+    "location": {
+     "shape": "String"
+    },
+    "status": {
+     "shape": "LogsConfigStatusType"
+    }
+   },
+   "required": [
+    "status"
+   ],
+   "type": "structure"
+  },
+  "ScopeConfiguration": {
+   "members": {
+    "domain": {
+     "shape": "String"
+    },
+    "name": {
+     "shape": "String"
+    },
+    "scope": {
+     "shape": "WebhookScopeType"
+    }
+   },
+   "required": [
+    "name",
+    "scope"
+   ],
+   "type": "structure"
+  },
+  "SecurityGroupIds": {
+   "max": 5,
+   "member": {
+    "shape": "NonEmptyString"
+   },
+   "type": "list"
+  },
+  "SourceAuth": {
+   "members": {
+    "resource": {
+     "shape": "String"
+    },
+    "type": {
+     "shape": "SourceAuthType"
+    }
+   },
+   "required": [
+    "type"
+   ],
+   "type": "structure"
+  },
+  "SourceAuthType": {
+   "enum": [
+    "OAUTH",
+    "CODECONNECTIONS",
+    "SECRETS_MANAGER"
+   ],
+   "type": "string"
+  },
+  "SourceType": {
+   "enum": [
+    "CODECOMMIT",
+    "CODEPIPELINE",
+    "GITHUB",
+    "GITLAB",
+    "GITLAB_SELF_MANAGED",
+    "S3",
+    "BITBUCKET",
+    "GITHUB_ENTERPRISE",
+    "NO_SOURCE"
+   ],
+   "type": "string"
+  },
+  "String": {
+   "type": "string"
+  },
+  "Subnets": {
+   "max": 16,
+   "member": {
+    "shape": "NonEmptyString"
+   },
+   "type": "list"
+  },
+  "Tag": {
+   "members": {
+    "key": {
+     "shape": "KeyInput"
+    },
+    "value": {
+     "shape": "ValueInput"
+    }
+   },
+   "type": "structure"
+  },
+  "TagList": {
+   "max": 50,
+   "member": {
+    "shape": "Tag"
+   },
+   "min": 0,
+   "type": "list"
+  },
+  "TimeOut": {
+   "max": 480,
+   "min": 5,
+   "type": "integer"
+  },
+  "Timestamp": {
+   "type": "timestamp"
+  },
+  "ValueInput": {
+   "max": 255,
+   "min": 0,
+   "pattern": "^([\\p{L}\\p{Z}\\p{N}_.:/=@+\\-]*)$",
+   "type": "string"
+  },
+  "VpcConfig": {
+   "members": {
+    "securityGroupIds": {
+     "shape": "SecurityGroupIds"
+    },
+    "subnets": {
+     "shape": "Subnets"
+    },
+    "vpcId": {
+     "shape": "NonEmptyString"
+    }
+   },
+   "type": "structure"
+  },
+  "Webhook": {
+   "members": {
+    "branchFilter": {
+     "shape": "String"
+    },
+    "buildType": {
+     "shape": "WebhookBuildType"
+    },
+    "filterGroups": {
+     "shape": "FilterGroups"
+    },
+    "lastModifiedSecret": {
+     "shape": "Timestamp"
+    },
+    "manualCreation": {
+     "shape": "WrapperBoolean"
+    },
+    "payloadUrl": {
+     "shape": "NonEmptyString"
+    },
+    "pullRequestBuildPolicy": {
+     "shape": "PullRequestBuildPolicy"
+    },
+    "scopeConfiguration": {
+     "shape": "ScopeConfiguration"
+    },
+    "secret": {
+     "shape": "NonEmptyString"
+    },
+    "status": {
+     "shape": "WebhookStatus"
+    },
+    "statusMessage": {
+     "shape": "String"
+    },
+    "url": {
+     "shape": "NonEmptyString"
+    }
+   },
+   "type": "structure"
+  },
+  "WebhookBuildType": {
+   "enum": [
+    "BUILD",
+    "BUILD_BATCH",
+    "RUNNER_BUILDKITE_BUILD"
+   ],
+   "type": "string"
+  },
+  "WebhookFilter": {
+   "members": {
+    "excludeMatchedPattern": {
+     "shape": "WrapperBoolean"
+    },
+    "pattern": {
+     "shape": "String"
+    },
+    "type": {
+     "shape": "WebhookFilterType"
+    }
+   },
+   "required": [
+    "type",
+    "pattern"
+   ],
+   "type": "structure"
+  },
+  "WebhookFilterType": {
+   "enum": [
+    "EVENT",
+    "BASE_REF",
+    "HEAD_REF",
+    "ACTOR_ACCOUNT_ID",
+    "FILE_PATH",
+    "COMMIT_MESSAGE",
+    "WORKFLOW_NAME",
+    "TAG_NAME",
+    "RELEASE_NAME",
+    "REPOSITORY_NAME",
+    "ORGANIZATION_NAME"
+   ],
+   "type": "string"
+  },
+  "WebhookScopeType": {
+   "enum": [
+    "GITHUB_ORGANIZATION",
+    "GITHUB_GLOBAL",
+    "GITLAB_GROUP"
+   ],
+   "type": "string"
+  },
+  "WebhookStatus": {
+   "enum": [
+    "CREATING",
+    "CREATE_FAILED",
+    "ACTIVE",
+    "DELETING"
+   ],
+   "type": "string"
+  },
+  "WrapperBoolean": {
+   "type": "boolean"
+  },
+  "WrapperInt": {
+   "type": "integer"
+  },
+  "WrapperLong": {
+   "type": "long"
+  }
+ }
+}

@@ -82,6 +82,7 @@ uv run python -m buldoz_aws.registry.build --write-report   # … and the tracke
 uv run python -m buldoz_aws.registry.build --check          # does a clean build give the recorded report?
 uv run python -m buldoz_aws.permissions.derive --write      # derived.json + cross-check, after a mapping or x-permissions change
 uv run python scripts/sync_service_reference.py --refresh   # fetch the service reference again (then derive --write)
+uv run python scripts/input_diff.py /tmp/stage --fetch --bundle   # what upstream moved since the vendored inputs (the weekly refresh's report)
 ```
 
 The registry bundle (`src/buldoz_aws/bundle`, ~30 MB) is built, not checked
