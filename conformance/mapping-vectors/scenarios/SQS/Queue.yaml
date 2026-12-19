@@ -1,0 +1,544 @@
+# Vector scenarios of AWS::SQS::Queue: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::SQS::Queue
+scenarios:
+- name: create
+  operation: create
+  description: Attributes travel as strings through the codecs ($pack keeps the set ones); a standard queue omits the FIFO
+    flags; None properties are dropped; the create answer is checked for our markers (returns_existing)
+  covers: [create.omit, codec.int_string, codec.json_string, $pack, create.returns_existing]
+  input:
+    properties:
+      QueueName: jobs
+      VisibilityTimeout: 60
+      FifoQueue: false
+      ContentBasedDeduplication: false
+      RedrivePolicy: {maxReceiveCount: 3, deadLetterTargetArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs-dlq'}
+      DelaySeconds: null
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+    client_token: tok-1
+  calls:
+  - {service: sqs, op: CreateQueue, output: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: create-fifo
+  operation: create
+  description: A FIFO queue keeps its flags (bool_string); without ownership markers the returns_existing check is skipped
+  covers: [create.omit, codec.bool_string, create.returns_existing]
+  input:
+    properties: {QueueName: jobs.fifo, FifoQueue: true, ContentBasedDeduplication: true}
+    tags: null
+  calls:
+  - service: sqs
+    op: CreateQueue
+    output: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs.fifo'}
+- name: create-foreign
+  operation: create
+  description: 'CreateQueue answered with an existing queue whose markers are not ours: AlreadyExists with the mapping''s
+    code'
+  covers: [create.returns_existing]
+  input:
+    properties: {QueueName: jobs}
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - {service: sqs, op: CreateQueue, output: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': other-store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: plan-identifier
+  operation: plan_identifier
+  description: 'The identifier needs the create answer (out): unknown at plan'
+  input:
+    properties: {QueueName: jobs}
+- name: read
+  operation: read
+  description: unpack copies the listed attributes, codecs decode them; absent FIFO flags read as false; created_at from
+    a numeric string
+  covers: [read.unpack, codec.decode, fn.epoch, fn.last_segment, fn.tag_list]
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+  calls:
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true', RedrivePolicy: '{"maxReceiveCount":
+          3, "deadLetterTargetArn": "arn:aws:sqs:eu-west-3:123456789012:jobs-dlq"}'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: read-not-found
+  operation: read
+  description: 'The queue is gone: the read is NotFound'
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+  calls:
+  - service: sqs
+    op: GetQueueAttributes
+    error: {code: AWS.SimpleQueueService.NonExistentQueue, http_status: 400, message: The specified queue does not exist.}
+- name: update
+  operation: update
+  description: 'One SetQueueAttributes with the changed attributes only: a property back to None is sent as its registry
+    default, else as the entry''s cleared value'
+  covers: [update.default, update.cleared, $pack]
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+    patch:
+      VisibilityTimeout: 45
+      DelaySeconds: null
+      KmsMasterKeyId: null
+      RedrivePolicy: {maxReceiveCount: 3, deadLetterTargetArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs-dlq'}
+    current: {QueueName: jobs, VisibilityTimeout: 30, DelaySeconds: 5, KmsMasterKeyId: alias/k}
+  calls:
+  - {service: sqs, op: SetQueueAttributes}
+- name: update-create-only
+  operation: update
+  description: 'A create-only property in the patch has no update entry: Invalid NotUpdatable, nothing sent (the engine
+    replaces instead)'
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+    patch: {QueueName: other}
+    current: {QueueName: jobs}
+- name: delete
+  operation: delete
+  description: DeleteQueue by URL
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+  calls:
+  - {service: sqs, op: DeleteQueue}
+- name: delete-not-found
+  operation: delete
+  description: 'A queue already gone: NotFound, which the engine takes as deleted'
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+  calls:
+  - {service: sqs, op: DeleteQueue, error: {code: AWS.SimpleQueueService.NonExistentQueue, http_status: 400}}
+- name: tag
+  operation: tag
+  description: Incremental tag API with the tags as a map
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+    tags: {env: prod}
+  calls:
+  - {service: sqs, op: TagQueue}
+- name: untag
+  operation: untag
+  description: Incremental untag API with the keys
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+    keys: [env, team]
+  calls:
+  - {service: sqs, op: UntagQueue}
+- name: list-paginated
+  operation: list
+  description: ListQueues paginated (page_size → MaxResults, NextToken), then one read per URL; a queue gone between the
+    list and its read is skipped
+  covers: [call.items, call.page_size, pagination, list.identifier]
+  input: {}
+  calls:
+  - service: sqs
+    op: ListQueues
+    output:
+      QueueUrls: ['https://sqs.eu-west-3.amazonaws.com/123456789012/jobs-gone']
+      NextToken: page-2
+  - service: sqs
+    op: ListQueues
+    output:
+      QueueUrls: ['https://sqs.eu-west-3.amazonaws.com/123456789012/jobs']
+  - service: sqs
+    op: GetQueueAttributes
+    error: {code: AWS.SimpleQueueService.NonExistentQueue, http_status: 400}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: list-unreadable-foreign
+  operation: list
+  description: 'A listed queue whose read is Forbidden is read through the unreadable calls alone (its tags): no markers,
+    so it is someone else''s and skipped'
+  covers: [list.unreadable]
+  input: {}
+  calls:
+  - service: sqs
+    op: ListQueues
+    output:
+      QueueUrls: ['https://sqs.eu-west-3.amazonaws.com/123456789012/jobs-foreign', 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs']
+  - {service: sqs, op: GetQueueAttributes, error: {code: AccessDenied, http_status: 403}}
+  - {service: sqs, op: ListQueueTags, output: {Tags: {team: other}}}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: list-unreadable-ours
+  operation: list
+  description: 'A Forbidden queue whose tags carry ownership markers may be ours: the listing fails Forbidden'
+  covers: [list.unreadable]
+  input: {}
+  calls:
+  - service: sqs
+    op: ListQueues
+    output:
+      QueueUrls: ['https://sqs.eu-west-3.amazonaws.com/123456789012/jobs']
+  - {service: sqs, op: GetQueueAttributes, error: {code: AccessDenied, http_status: 403}}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: lookup
+  operation: find_by_natural_key
+  description: 'lookup: GetQueueUrl per key, then a full read; a name no queue answers to is skipped; nothing is listed'
+  covers: [lookup]
+  input:
+    keys:
+    - {QueueName: jobs}
+    - {QueueName: other}
+  calls:
+  - {service: sqs, op: GetQueueUrl, output: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - {service: sqs, op: GetQueueUrl, error: {code: AWS.SimpleQueueService.NonExistentQueue, http_status: 400}}
+- name: apply-update-settle
+  operation: apply_update
+  description: 'settle {reads: 6, every: 5}: after SetQueueAttributes the read-back needs 6 reads in a row showing the value
+    set; an old value read in between restarts the count'
+  covers: [settle, shell.read_back]
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+    properties: {QueueName: jobs, VisibilityTimeout: 60}
+  calls:
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - {service: sqs, op: SetQueueAttributes}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: apply-update-settle-lag
+  operation: apply_update
+  description: 'settle: reads answering old and new in turn never make 6 in a row; once observe.lag (PT1M) has passed since
+    the update, one read showing the value is enough'
+  covers: [settle]
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+    properties: {QueueName: jobs, VisibilityTimeout: 60}
+  calls:
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - {service: sqs, op: SetQueueAttributes}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: apply-update-settle-deadline
+  operation: apply_update
+  description: settle stops at the engine's deadline with the last read, whatever it shows
+  covers: [settle, deadline]
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+    properties: {QueueName: jobs, VisibilityTimeout: 60}
+    deadline: 12
+  calls:
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - {service: sqs, op: SetQueueAttributes}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '60', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: apply-update-create-only
+  operation: apply_update
+  description: 'The provider shell refuses a changed create-only property after reading the object: Invalid CreateOnly (the
+    engine''s replace signal), no update call'
+  covers: [shell.create_only]
+  input:
+    identifier: {QueueUrl: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+    properties: {QueueName: renamed, VisibilityTimeout: 30}
+  calls:
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', ApproximateNumberOfMessages: '0', CreatedTimestamp: '1767323045',
+        LastModifiedTimestamp: '1767323045', VisibilityTimeout: '30', MaximumMessageSize: '262144', MessageRetentionPeriod: '345600',
+        DelaySeconds: '0', ReceiveMessageWaitTimeSeconds: '0', SqsManagedSseEnabled: 'true'}
+  - service: sqs
+    op: ListQueueTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}

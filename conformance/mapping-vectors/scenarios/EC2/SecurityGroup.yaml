@@ -1,0 +1,137 @@
+# Vector scenarios of AWS::EC2::SecurityGroup: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::SecurityGroup
+scenarios:
+- name: create
+  operation: create
+  description: CreateSecurityGroup with TagSpecifications
+  input:
+    properties: {GroupName: app, GroupDescription: app servers, VpcId: vpc-0a1}
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - {service: ec2, op: CreateSecurityGroup, output: {GroupId: sg-0a1}}
+- name: read
+  operation: read
+  description: DescribeSecurityGroups (match by id)
+  input:
+    identifier: {Id: sg-0a1}
+  calls:
+  - service: ec2
+    op: DescribeSecurityGroups
+    output:
+      SecurityGroups:
+      - GroupId: sg-0a1
+        GroupName: app
+        Description: app servers
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        IpPermissions: []
+        IpPermissionsEgress: []
+        Tags:
+        - {Key: 'buldoz:address', Value: jobs}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: platform}
+- name: read-default
+  operation: read
+  description: 'absent_if: a VPC''s default group is AWS''s: gone'
+  covers: [call.absent_if]
+  input:
+    identifier: {Id: sg-0a1}
+  calls:
+  - service: ec2
+    op: DescribeSecurityGroups
+    output:
+      SecurityGroups:
+      - GroupId: sg-0a1
+        GroupName: default
+        Description: app servers
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        IpPermissions: []
+        IpPermissionsEgress: []
+        Tags:
+        - {Key: 'buldoz:address', Value: jobs}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: platform}
+- name: read-not-found
+  operation: read
+  description: 'InvalidGroup.NotFound: NotFound'
+  input:
+    identifier: {Id: sg-0a1}
+  calls:
+  - {service: ec2, op: DescribeSecurityGroups, error: {code: InvalidGroup.NotFound, http_status: 400}}
+- name: update-create-only
+  operation: update
+  description: 'No update entry at all (only tags change in place): any patch is NotUpdatable'
+  input:
+    identifier: {Id: sg-0a1}
+    patch: {GroupDescription: x}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteSecurityGroup
+  input:
+    identifier: {Id: sg-0a1}
+  calls:
+  - {service: ec2, op: DeleteSecurityGroup}
+- name: delete-in-use
+  operation: delete
+  description: 'DependencyViolation (still referenced): its class, retried by the engine'
+  input:
+    identifier: {Id: sg-0a1}
+  calls:
+  - {service: ec2, op: DeleteSecurityGroup, error: {code: DependencyViolation, http_status: 400}}
+- name: tag
+  operation: tag
+  description: CreateTags
+  input:
+    identifier: {Id: sg-0a1}
+    tags: {env: prod}
+  calls:
+  - {service: ec2, op: CreateTags}
+- name: untag
+  operation: untag
+  description: DeleteTags
+  input:
+    identifier: {Id: sg-0a1}
+    keys: [env]
+  calls:
+  - {service: ec2, op: DeleteTags}
+- name: list-by-owner
+  operation: list_by_owner
+  description: Tag filters on the server; where drops default groups
+  covers: [list.params.by_owner, list.where]
+  input:
+    tags: {'buldoz:stack': app}
+  calls:
+  - service: ec2
+    op: DescribeSecurityGroups
+    output:
+      SecurityGroups:
+      - GroupId: sg-def
+        GroupName: default
+        Description: app servers
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        IpPermissions: []
+        IpPermissionsEgress: []
+        Tags:
+        - {Key: 'buldoz:address', Value: jobs}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: platform}
+      - GroupId: sg-0a1
+        GroupName: app
+        Description: app servers
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        IpPermissions: []
+        IpPermissionsEgress: []
+        Tags:
+        - {Key: 'buldoz:address', Value: jobs}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: platform}

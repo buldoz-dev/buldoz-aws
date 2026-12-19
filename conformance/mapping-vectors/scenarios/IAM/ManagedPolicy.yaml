@@ -1,0 +1,351 @@
+# Vector scenarios of AWS::IAM::ManagedPolicy: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::IAM::ManagedPolicy
+scenarios:
+- name: create
+  operation: create
+  description: 'CreatePolicy with the document through iam_json (JSON text), tags as [{Key, Value}]; then Roles (after_create,
+    add/remove from nothing): one AttachRolePolicy per role, in sorted order'
+  covers: [codec.iam_json, update.add_remove, update.after_create]
+  input:
+    properties:
+      ManagedPolicyName: jobs-policy
+      Path: /app/
+      Description: jobs
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - {Effect: Allow, Action: 'sqs:SendMessage', Resource: '*'}
+      Roles: [worker, api]
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - service: iam
+    op: CreatePolicy
+    output:
+      Policy:
+        PolicyName: jobs-policy
+        PolicyId: ANPAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:policy/app/jobs-policy
+        Path: /app/
+        DefaultVersionId: v1
+        AttachmentCount: 1
+        IsAttachable: true
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        UpdateDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+  - {service: iam, op: AttachRolePolicy}
+  - {service: iam, op: AttachRolePolicy}
+- name: create-attach-retry
+  operation: create
+  description: 'AttachRolePolicy retried on NotFound (a role IAM does not see yet): delay 0.5 s, doubling'
+  covers: [call.retry]
+  input:
+    properties:
+      ManagedPolicyName: jobs-policy
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - {Effect: Allow, Action: 'sqs:SendMessage', Resource: '*'}
+      Roles: [worker]
+    tags: null
+  calls:
+  - service: iam
+    op: CreatePolicy
+    output:
+      Policy:
+        PolicyName: jobs-policy
+        PolicyId: ANPAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:policy/app/jobs-policy
+        Path: /app/
+        DefaultVersionId: v1
+        AttachmentCount: 1
+        IsAttachable: true
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        UpdateDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+  - {service: iam, op: AttachRolePolicy, error: {code: NoSuchEntity, http_status: 404}}
+  - {service: iam, op: AttachRolePolicy, error: {code: NoSuchEntity, http_status: 404}}
+  - {service: iam, op: AttachRolePolicy}
+- name: plan-identifier
+  operation: plan_identifier
+  description: 'The ARN comes from the create answer: unknown at plan'
+  input:
+    properties: {ManagedPolicyName: jobs-policy, Path: /app/}
+- name: read
+  operation: read
+  description: 'Four calls: the policy, its default version (the SDK hands the document decoded), its tags (paginated with
+    IsTruncated/Marker) and the roles attached (sorted)'
+  covers: [value.iam_policy_document, pagination.more_results, fn.nonempty]
+  input:
+    identifier: {PolicyArn: 'arn:aws:iam::123456789012:policy/app/jobs-policy'}
+  calls:
+  - service: iam
+    op: GetPolicy
+    output:
+      Policy:
+        PolicyName: jobs-policy
+        PolicyId: ANPAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:policy/app/jobs-policy
+        Path: /app/
+        DefaultVersionId: v2
+        AttachmentCount: 1
+        IsAttachable: true
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        UpdateDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+        Description: jobs
+  - service: iam
+    op: GetPolicyVersion
+    output:
+      PolicyVersion:
+        Document:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'sqs:SendMessage', Resource: '*'}
+        VersionId: v2
+        IsDefaultVersion: true
+        CreateDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+  - service: iam
+    op: ListPolicyTags
+    output:
+      Tags:
+      - {Key: team, Value: platform}
+      IsTruncated: true
+      Marker: m2
+  - service: iam
+    op: ListPolicyTags
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      IsTruncated: false
+  - service: iam
+    op: ListEntitiesForPolicy
+    output:
+      PolicyGroups: []
+      PolicyUsers: []
+      PolicyRoles:
+      - {RoleName: worker, RoleId: AROAEXAMPLE1111111}
+      - {RoleName: api, RoleId: AROAEXAMPLE2222222}
+      IsTruncated: false
+- name: read-not-an-arn
+  operation: read
+  description: 'An identifier botocore refuses (PolicyArn shorter than the model''s min 20): ParamValidationError, which
+    the call''s errors table makes NotFound'
+  covers: [call.errors, sdk.param_validation]
+  input:
+    identifier: {PolicyArn: jobs-policy}
+  calls:
+  - {service: iam, op: GetPolicy, sdk_error: ParamValidationError}
+- name: read-not-found
+  operation: read
+  description: 'GetPolicy NoSuchEntity: NotFound'
+  input:
+    identifier: {PolicyArn: 'arn:aws:iam::123456789012:policy/app/jobs-policy'}
+  calls:
+  - {service: iam, op: GetPolicy, error: {code: NoSuchEntity, http_status: 404}}
+- name: update-document-room
+  operation: update
+  description: 'Hook iam_policy_version_room: at 5 versions the oldest non-default one (by CreateDate, not by name) is deleted
+    before CreatePolicyVersion'
+  covers: [hook.iam_policy_version_room]
+  input:
+    identifier: {PolicyArn: 'arn:aws:iam::123456789012:policy/app/jobs-policy'}
+    patch:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - {Effect: Allow, Action: 'sqs:*', Resource: '*'}
+    current:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - {Effect: Allow, Action: 'sqs:SendMessage', Resource: '*'}
+  calls:
+  - service: iam
+    op: ListPolicyVersions
+    output:
+      Versions:
+      - VersionId: v1
+        IsDefaultVersion: false
+        CreateDate: {$timestamp: '2026-01-06T03:04:05Z'}
+      - VersionId: v2
+        IsDefaultVersion: false
+        CreateDate: {$timestamp: '2026-01-03T03:04:05Z'}
+      - VersionId: v3
+        IsDefaultVersion: true
+        CreateDate: {$timestamp: '2026-01-07T03:04:05Z'}
+      - VersionId: v4
+        IsDefaultVersion: false
+        CreateDate: {$timestamp: '2026-01-04T03:04:05Z'}
+      - VersionId: v5
+        IsDefaultVersion: false
+        CreateDate: {$timestamp: '2026-01-05T03:04:05Z'}
+      IsTruncated: false
+  - {service: iam, op: DeletePolicyVersion}
+  - {service: iam, op: CreatePolicyVersion, output: {PolicyVersion: {VersionId: v6, IsDefaultVersion: true}}}
+- name: update-document
+  operation: update
+  description: Under the quota the hook deletes nothing
+  covers: [hook.iam_policy_version_room]
+  input:
+    identifier: {PolicyArn: 'arn:aws:iam::123456789012:policy/app/jobs-policy'}
+    patch:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - {Effect: Allow, Action: 'sqs:*', Resource: '*'}
+    current:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - {Effect: Allow, Action: 'sqs:SendMessage', Resource: '*'}
+  calls:
+  - service: iam
+    op: ListPolicyVersions
+    output:
+      Versions:
+      - VersionId: v1
+        IsDefaultVersion: false
+        CreateDate: {$timestamp: '2026-01-06T03:04:05Z'}
+      - VersionId: v2
+        IsDefaultVersion: false
+        CreateDate: {$timestamp: '2026-01-03T03:04:05Z'}
+      IsTruncated: false
+  - {service: iam, op: CreatePolicyVersion, output: {PolicyVersion: {VersionId: v6, IsDefaultVersion: true}}}
+- name: update-roles
+  operation: update
+  description: 'Collection diff: remove per item gone (sorted), then add per new item (sorted)'
+  covers: [update.add_remove]
+  input:
+    identifier: {PolicyArn: 'arn:aws:iam::123456789012:policy/app/jobs-policy'}
+    patch:
+      Roles: [worker, batch]
+    current:
+      Roles: [worker, old-b, old-a]
+  calls:
+  - {service: iam, op: DetachRolePolicy}
+  - {service: iam, op: DetachRolePolicy}
+  - {service: iam, op: AttachRolePolicy}
+- name: update-create-only
+  operation: update
+  description: 'ManagedPolicyName is create-only: NotUpdatable'
+  input:
+    identifier: {PolicyArn: 'arn:aws:iam::123456789012:policy/app/jobs-policy'}
+    patch: {ManagedPolicyName: x}
+    current: {}
+- name: delete
+  operation: delete
+  description: 'for_each: detach every role, user and group, drop the non-default versions (filtered by the items expression),
+    then DeletePolicy'
+  covers: [call.for_each]
+  input:
+    identifier: {PolicyArn: 'arn:aws:iam::123456789012:policy/app/jobs-policy'}
+  calls:
+  - service: iam
+    op: ListEntitiesForPolicy
+    output:
+      PolicyGroups: []
+      PolicyUsers: []
+      PolicyRoles:
+      - {RoleName: worker}
+      IsTruncated: false
+  - {service: iam, op: DetachRolePolicy}
+  - service: iam
+    op: ListEntitiesForPolicy
+    output:
+      PolicyGroups: []
+      PolicyUsers:
+      - {UserName: alice}
+      PolicyRoles: []
+      IsTruncated: false
+  - {service: iam, op: DetachUserPolicy}
+  - service: iam
+    op: ListEntitiesForPolicy
+    output:
+      PolicyGroups: []
+      PolicyUsers: []
+      PolicyRoles: []
+      IsTruncated: false
+  - service: iam
+    op: ListPolicyVersions
+    output:
+      Versions:
+      - VersionId: v1
+        IsDefaultVersion: false
+        CreateDate: {$timestamp: '2026-01-06T03:04:05Z'}
+      - VersionId: v2
+        IsDefaultVersion: false
+        CreateDate: {$timestamp: '2026-01-03T03:04:05Z'}
+      - VersionId: v3
+        IsDefaultVersion: true
+        CreateDate: {$timestamp: '2026-01-07T03:04:05Z'}
+      IsTruncated: false
+  - {service: iam, op: DeletePolicyVersion}
+  - {service: iam, op: DeletePolicyVersion}
+  - {service: iam, op: DeletePolicy}
+- name: tag
+  operation: tag
+  description: TagPolicy with [{Key, Value}] sorted by key
+  input:
+    identifier: {PolicyArn: 'arn:aws:iam::123456789012:policy/app/jobs-policy'}
+    tags: {b: '2', a: '1'}
+  calls:
+  - {service: iam, op: TagPolicy}
+- name: untag
+  operation: untag
+  description: UntagPolicy
+  input:
+    identifier: {PolicyArn: 'arn:aws:iam::123456789012:policy/app/jobs-policy'}
+    keys: [a]
+  calls:
+  - {service: iam, op: UntagPolicy}
+- name: list
+  operation: list
+  description: ListPolicies (Scope Local), one full read per policy
+  input: {}
+  calls:
+  - service: iam
+    op: ListPolicies
+    output:
+      Policies:
+      - PolicyName: jobs-policy
+        PolicyId: ANPAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:policy/app/jobs-policy
+        Path: /app/
+        DefaultVersionId: v2
+        AttachmentCount: 1
+        IsAttachable: true
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        UpdateDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+      IsTruncated: false
+  - service: iam
+    op: GetPolicy
+    output:
+      Policy:
+        PolicyName: jobs-policy
+        PolicyId: ANPAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:policy/app/jobs-policy
+        Path: /app/
+        DefaultVersionId: v2
+        AttachmentCount: 1
+        IsAttachable: true
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        UpdateDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+  - service: iam
+    op: GetPolicyVersion
+    output:
+      PolicyVersion:
+        Document:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'sqs:SendMessage', Resource: '*'}
+        VersionId: v2
+        IsDefaultVersion: true
+  - {service: iam, op: ListPolicyTags, output: {Tags: [], IsTruncated: false}}
+  - service: iam
+    op: ListEntitiesForPolicy
+    output:
+      PolicyGroups: []
+      PolicyUsers: []
+      PolicyRoles: []
+      IsTruncated: false

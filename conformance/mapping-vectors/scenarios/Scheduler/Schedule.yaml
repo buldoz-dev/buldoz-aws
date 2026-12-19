@@ -1,0 +1,258 @@
+# Vector scenarios of AWS::Scheduler::Schedule: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::Scheduler::Schedule
+scenarios:
+- name: create
+  operation: create
+  description: CreateSchedule from the YAML-merged definition; the client token truncated to the API's 64 characters
+  covers: [fn.truncate, yaml.merge]
+  input:
+    properties:
+      Name: nightly
+      ScheduleExpression: cron(0 3 * * ? *)
+      ScheduleExpressionTimezone: Europe/Paris
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target: {Arn: 'arn:aws:lambda:eu-west-3:123456789012:function:jobs', RoleArn: 'arn:aws:iam::123456789012:role/worker',
+        Input: '{}'}
+    client_token: tttttttttttttttttttttttttttttttttttttttt-0123456789abcdef0123456789
+  calls:
+  - service: scheduler
+    op: CreateSchedule
+    output: {ScheduleArn: 'arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly'}
+- name: create-conflict
+  operation: create
+  description: ConflictException on create is AlreadyExists (the call's table beats the type's OperationInProgress)
+  covers: [call.errors, errors]
+  input:
+    properties:
+      Name: nightly
+      ScheduleExpression: rate(1 hour)
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target: {Arn: 'arn:aws:lambda:eu-west-3:123456789012:function:jobs', RoleArn: 'arn:aws:iam::123456789012:role/worker',
+        Input: '{}'}
+    client_token: tok
+  calls:
+  - {service: scheduler, op: CreateSchedule, error: {code: ConflictException, http_status: 409}}
+- name: create-role-propagating
+  operation: create
+  description: 'retry.message: the ValidationException of a role IAM has not propagated yet is sent again (1, 2, 4 s, same
+    client token) until the create goes through'
+  covers: [call.retry, call.retry.message]
+  input:
+    properties:
+      Name: nightly
+      ScheduleExpression: rate(1 hour)
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target: {Arn: 'arn:aws:lambda:eu-west-3:123456789012:function:jobs', RoleArn: 'arn:aws:iam::123456789012:role/worker',
+        Input: '{}'}
+    client_token: tok
+  calls:
+  - service: scheduler
+    op: CreateSchedule
+    error: {code: ValidationException, http_status: 400, message: The execution role you provide must allow AWS EventBridge
+        Scheduler to assume the role.}
+  - service: scheduler
+    op: CreateSchedule
+    error: {code: ValidationException, http_status: 400, message: The execution role you provide must allow AWS EventBridge
+        Scheduler to assume the role.}
+  - service: scheduler
+    op: CreateSchedule
+    error: {code: ValidationException, http_status: 400, message: The execution role you provide must allow AWS EventBridge
+        Scheduler to assume the role.}
+  - service: scheduler
+    op: CreateSchedule
+    output: {ScheduleArn: 'arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly'}
+- name: create-invalid
+  operation: create
+  description: 'retry.message: another ValidationException is not sent again: Invalid at once'
+  covers: [call.retry, call.retry.message]
+  input:
+    properties:
+      Name: nightly
+      ScheduleExpression: rate(1 hours)
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target: {Arn: 'arn:aws:lambda:eu-west-3:123456789012:function:jobs', RoleArn: 'arn:aws:iam::123456789012:role/worker',
+        Input: '{}'}
+    client_token: tok
+  calls:
+  - service: scheduler
+    op: CreateSchedule
+    error: {code: ValidationException, http_status: 400, message: Invalid Schedule Expression rate(1 hours).}
+- name: plan-identifier
+  operation: plan_identifier
+  description: The identifier is the name
+  input:
+    properties: {Name: nightly}
+- name: read
+  operation: read
+  description: GetSchedule; the target reduced to the served fields
+  input:
+    identifier: {Name: nightly}
+  calls:
+  - service: scheduler
+    op: GetSchedule
+    output:
+      Arn: arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly
+      GroupName: default
+      Name: nightly
+      ScheduleExpression: cron(0 3 * * ? *)
+      ScheduleExpressionTimezone: Europe/Paris
+      State: ENABLED
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target:
+        Arn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        RoleArn: arn:aws:iam::123456789012:role/worker
+        Input: '{}'
+        RetryPolicy: {MaximumEventAgeInSeconds: 86400, MaximumRetryAttempts: 185}
+        DeadLetterConfig: {Arn: 'arn:aws:sqs:eu-west-3:123456789012:jobs-dlq'}
+      CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      LastModificationDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+      StartDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      KmsKeyArn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+- name: read-not-found
+  operation: read
+  description: 'ResourceNotFoundException: NotFound'
+  input:
+    identifier: {Name: nightly}
+  calls:
+  - {service: scheduler, op: GetSchedule, error: {code: ResourceNotFoundException, http_status: 404}}
+- name: update
+  operation: update
+  description: 'UpdateSchedule replaces the definition: read raw first; unserved fields (start date: a timestamp, KMS key,
+    the target''s dead-letter queue via merge) are sent back'
+  covers: [value.timestamp, fn.merge]
+  input:
+    identifier: {Name: nightly}
+    patch: {ScheduleExpression: rate(2 hours)}
+    current:
+      Name: nightly
+      ScheduleExpression: cron(0 3 * * ? *)
+      ScheduleExpressionTimezone: Europe/Paris
+      State: ENABLED
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target:
+        Arn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        RoleArn: arn:aws:iam::123456789012:role/worker
+        Input: '{}'
+        RetryPolicy: {MaximumEventAgeInSeconds: 86400, MaximumRetryAttempts: 185}
+  calls:
+  - service: scheduler
+    op: GetSchedule
+    output:
+      Arn: arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly
+      GroupName: default
+      Name: nightly
+      ScheduleExpression: cron(0 3 * * ? *)
+      ScheduleExpressionTimezone: Europe/Paris
+      State: ENABLED
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target:
+        Arn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        RoleArn: arn:aws:iam::123456789012:role/worker
+        Input: '{}'
+        RetryPolicy: {MaximumEventAgeInSeconds: 86400, MaximumRetryAttempts: 185}
+        DeadLetterConfig: {Arn: 'arn:aws:sqs:eu-west-3:123456789012:jobs-dlq'}
+      CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      LastModificationDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+      StartDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      KmsKeyArn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+  - service: scheduler
+    op: UpdateSchedule
+    output: {ScheduleArn: 'arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly'}
+- name: update-target-removed
+  operation: update
+  description: 'Target members the program removed (Input, RetryPolicy) are not kept from the schedule (as CodeBuild''s
+    O-20): dropped, so the API''s defaults apply; the unserved dead-letter queue is still sent back'
+  covers: [fn.merge, fn.compact]
+  input:
+    identifier: {Name: nightly}
+    patch:
+      Target: {Arn: 'arn:aws:lambda:eu-west-3:123456789012:function:jobs', RoleArn: 'arn:aws:iam::123456789012:role/worker'}
+    current:
+      Name: nightly
+      ScheduleExpression: cron(0 3 * * ? *)
+      ScheduleExpressionTimezone: Europe/Paris
+      State: ENABLED
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target:
+        Arn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        RoleArn: arn:aws:iam::123456789012:role/worker
+        Input: '{}'
+        RetryPolicy: {MaximumEventAgeInSeconds: 86400, MaximumRetryAttempts: 185}
+  calls:
+  - service: scheduler
+    op: GetSchedule
+    output:
+      Arn: arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly
+      GroupName: default
+      Name: nightly
+      ScheduleExpression: cron(0 3 * * ? *)
+      ScheduleExpressionTimezone: Europe/Paris
+      State: ENABLED
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target:
+        Arn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        RoleArn: arn:aws:iam::123456789012:role/worker
+        Input: '{}'
+        RetryPolicy: {MaximumEventAgeInSeconds: 86400, MaximumRetryAttempts: 185}
+        DeadLetterConfig: {Arn: 'arn:aws:sqs:eu-west-3:123456789012:jobs-dlq'}
+      CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      LastModificationDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+      StartDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      KmsKeyArn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+  - service: scheduler
+    op: UpdateSchedule
+    output: {ScheduleArn: 'arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly'}
+- name: update-create-only
+  operation: update
+  description: 'Name is create-only: NotUpdatable'
+  input:
+    identifier: {Name: nightly}
+    patch: {Name: x}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteSchedule in the default group
+  input:
+    identifier: {Name: nightly}
+  calls:
+  - {service: scheduler, op: DeleteSchedule}
+- name: delete-busy
+  operation: delete
+  description: 'ConflictException elsewhere: the type''s table makes it OperationInProgress'
+  covers: [errors]
+  input:
+    identifier: {Name: nightly}
+  calls:
+  - {service: scheduler, op: DeleteSchedule, error: {code: ConflictException, http_status: 409}}
+- name: list
+  operation: list
+  description: ListSchedules in the default group, one read each
+  input: {}
+  calls:
+  - service: scheduler
+    op: ListSchedules
+    output:
+      Schedules:
+      - {Name: nightly, GroupName: default, Arn: 'arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly', State: ENABLED}
+  - service: scheduler
+    op: GetSchedule
+    output:
+      Arn: arn:aws:scheduler:eu-west-3:123456789012:schedule/default/nightly
+      GroupName: default
+      Name: nightly
+      ScheduleExpression: cron(0 3 * * ? *)
+      ScheduleExpressionTimezone: Europe/Paris
+      State: ENABLED
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      Target:
+        Arn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        RoleArn: arn:aws:iam::123456789012:role/worker
+        Input: '{}'
+        RetryPolicy: {MaximumEventAgeInSeconds: 86400, MaximumRetryAttempts: 185}
+        DeadLetterConfig: {Arn: 'arn:aws:sqs:eu-west-3:123456789012:jobs-dlq'}
+      CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      LastModificationDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+      StartDate: {$timestamp: '2026-01-02T03:04:05Z'}
+      KmsKeyArn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab

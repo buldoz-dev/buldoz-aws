@@ -1,0 +1,494 @@
+# Vector scenarios of AWS::Lambda::Function: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::Lambda::Function
+scenarios:
+- name: create
+  operation: create
+  description: CreateFunction with inline code zipped as index.py (deterministic bytes); waited until State leaves Pending;
+    then the after_create concurrency
+  covers: [fn.inline_zip, value.bytes, wait, update.after_create]
+  input:
+    properties:
+      FunctionName: jobs
+      Role: arn:aws:iam::123456789012:role/worker
+      Runtime: python3.12
+      Handler: index.handler
+      Code:
+        ZipFile: "def handler(event, context):\n    return {'ok': True}\n"
+      MemorySize: 256
+      Timeout: 10
+      Environment:
+        Variables: {MODE: prod}
+      Architectures: [arm64]
+      ReservedConcurrentExecutions: 5
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - service: lambda
+    op: CreateFunction
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: python3.12
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Pending
+      LastUpdateStatus: Successful
+      Architectures: [arm64]
+  - service: lambda
+    op: GetFunctionConfiguration
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: python3.12
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Pending
+      LastUpdateStatus: Successful
+      Architectures: [arm64]
+  - service: lambda
+    op: GetFunctionConfiguration
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: python3.12
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Active
+      LastUpdateStatus: Successful
+      Architectures: [arm64]
+  - {service: lambda, op: PutFunctionConcurrency, output: {ReservedConcurrentExecutions: 5}}
+- name: create-failed-rolls-back
+  operation: create
+  description: 'The create''s wait reaches fail_if (State Failed): the function is deleted, the error carries the poll''s
+    code and message'
+  covers: [wait.fail_if, create.rollback]
+  exact_message: true
+  input:
+    properties:
+      FunctionName: jobs
+      Role: arn:aws:iam::123456789012:role/worker
+      Runtime: python3.12
+      Handler: index.handler
+      Code: {S3Bucket: artifacts, S3Key: jobs.zip}
+  calls:
+  - service: lambda
+    op: CreateFunction
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: python3.12
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Pending
+      LastUpdateStatus: Successful
+      Architectures: [arm64]
+  - service: lambda
+    op: GetFunctionConfiguration
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: python3.12
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Failed
+      LastUpdateStatus: Successful
+      Architectures: [arm64]
+      StateReasonCode: EniLimitExceeded
+      StateReason: ENI limit reached
+  - {service: lambda, op: DeleteFunction}
+- name: plan-identifier
+  operation: plan_identifier
+  description: The identifier is the name
+  input:
+    properties: {FunctionName: jobs}
+- name: read
+  operation: read
+  description: GetFunction + ListTags on the let ARN; empty Description and no variables read as unset
+  covers: [fn.nonempty, value.drop_null]
+  input:
+    identifier: {FunctionName: jobs}
+  calls:
+  - service: lambda
+    op: GetFunction
+    output:
+      Configuration:
+        FunctionName: jobs
+        FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        Runtime: python3.12
+        Role: arn:aws:iam::123456789012:role/worker
+        Handler: index.handler
+        CodeSize: 300
+        Description: ''
+        Timeout: 10
+        MemorySize: 256
+        LastModified: 2026-01-02T03:04:05.000+0000
+        CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+        Version: $LATEST
+        State: Active
+        LastUpdateStatus: Successful
+        Architectures: [arm64]
+      Code: {RepositoryType: S3, Location: 'https://x'}
+      Concurrency: {ReservedConcurrentExecutions: 5}
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  - service: lambda
+    op: ListTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: read-not-found
+  operation: read
+  description: 'ResourceNotFoundException (404): NotFound'
+  input:
+    identifier: {FunctionName: jobs}
+  calls:
+  - {service: lambda, op: GetFunction, error: {code: ResourceNotFoundException, http_status: 404}}
+- name: update-configuration
+  operation: update
+  description: UpdateFunctionConfiguration with the changed keys (cleared Description and Environment), retried once on
+    a busy function (409 update in progress), then waited until LastUpdateStatus leaves InProgress
+  covers: [call.retry, wait, update.cleared]
+  input:
+    identifier: {FunctionName: jobs}
+    patch: {Timeout: 30, Description: null, Environment: null}
+    current:
+      FunctionName: jobs
+      Runtime: python3.12
+      Timeout: 10
+      Description: d
+      Environment:
+        Variables: {MODE: prod}
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Architectures: [arm64]
+  calls:
+  - service: lambda
+    op: UpdateFunctionConfiguration
+    error: {code: ResourceConflictException, http_status: 409, message: 'The operation cannot be performed at this time.
+        An update is in progress for resource: arn:aws:lambda:eu-west-3:123456789012:function:jobs'}
+  - service: lambda
+    op: UpdateFunctionConfiguration
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: python3.12
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Active
+      LastUpdateStatus: InProgress
+      Architectures: [arm64]
+  - service: lambda
+    op: GetFunctionConfiguration
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: python3.12
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Active
+      LastUpdateStatus: InProgress
+      Architectures: [arm64]
+  - service: lambda
+    op: GetFunctionConfiguration
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: python3.12
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Active
+      LastUpdateStatus: Successful
+      Architectures: [arm64]
+- name: update-code-unchanged
+  operation: update
+  description: 'Inline code that zips to the deployed CodeSha256 with the same architecture: no UpdateFunctionCode'
+  covers: [fn.sha256_base64, call.when]
+  input:
+    identifier: {FunctionName: jobs}
+    patch:
+      Code:
+        ZipFile: "def handler(event, context):\n    return {'ok': True}\n"
+    current:
+      FunctionName: jobs
+      Runtime: python3.12
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Architectures: [arm64]
+- name: update-code
+  operation: update
+  description: 'New inline code for a Node.js runtime: zipped as index.js, sent with the architectures, waited for'
+  covers: [fn.inline_zip, wait]
+  input:
+    identifier: {FunctionName: jobs}
+    patch:
+      Code:
+        ZipFile: "exports.handler = async () => ({ ok: true });\n"
+    current:
+      FunctionName: jobs
+      Runtime: nodejs20.x
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Architectures: [arm64]
+  calls:
+  - service: lambda
+    op: UpdateFunctionCode
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: nodejs20.x
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Active
+      LastUpdateStatus: InProgress
+      Architectures: [arm64]
+  - service: lambda
+    op: GetFunctionConfiguration
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: nodejs20.x
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Active
+      LastUpdateStatus: Successful
+      Architectures: [arm64]
+- name: update-concurrency-unset
+  operation: update
+  description: 'Reserved concurrency removed: its unset call'
+  covers: [update.unset]
+  input:
+    identifier: {FunctionName: jobs}
+    patch: {ReservedConcurrentExecutions: null}
+    current: {ReservedConcurrentExecutions: 5}
+  calls:
+  - {service: lambda, op: DeleteFunctionConcurrency}
+- name: update-wait-failed
+  operation: update
+  description: 'An update whose wait reaches fail_if (LastUpdateStatus Failed): Invalid with the poll''s reason; no rollback
+    outside create'
+  covers: [wait.fail_if]
+  exact_message: true
+  input:
+    identifier: {FunctionName: jobs}
+    patch: {MemorySize: 512}
+    current: {MemorySize: 256}
+  calls:
+  - service: lambda
+    op: UpdateFunctionConfiguration
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: python3.12
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Active
+      LastUpdateStatus: InProgress
+      Architectures: [arm64]
+  - service: lambda
+    op: GetFunctionConfiguration
+    output:
+      FunctionName: jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      Runtime: python3.12
+      Role: arn:aws:iam::123456789012:role/worker
+      Handler: index.handler
+      CodeSize: 300
+      Description: ''
+      Timeout: 10
+      MemorySize: 256
+      LastModified: 2026-01-02T03:04:05.000+0000
+      CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+      Version: $LATEST
+      State: Active
+      LastUpdateStatus: Failed
+      Architectures: [arm64]
+      LastUpdateStatusReasonCode: SubnetOutOfIPAddresses
+      LastUpdateStatusReason: no free IP
+- name: update-create-only
+  operation: update
+  description: 'FunctionName is create-only: NotUpdatable'
+  input:
+    identifier: {FunctionName: jobs}
+    patch: {FunctionName: x}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteFunction
+  input:
+    identifier: {FunctionName: jobs}
+  calls:
+  - {service: lambda, op: DeleteFunction}
+- name: tag
+  operation: tag
+  description: TagResource on the let ARN
+  input:
+    identifier: {FunctionName: jobs}
+    tags: {env: prod}
+  calls:
+  - {service: lambda, op: TagResource}
+- name: untag
+  operation: untag
+  description: UntagResource
+  input:
+    identifier: {FunctionName: jobs}
+    keys: [env]
+  calls:
+  - {service: lambda, op: UntagResource}
+- name: list-paginated
+  operation: list
+  description: ListFunctions (page_size 50 → MaxItems; Marker/NextMarker), one read per function
+  covers: [pagination, call.page_size]
+  input: {}
+  calls:
+  - service: lambda
+    op: ListFunctions
+    output:
+      Functions:
+      - FunctionName: jobs
+        FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        Runtime: python3.12
+        Role: arn:aws:iam::123456789012:role/worker
+        Handler: index.handler
+        CodeSize: 300
+        Description: ''
+        Timeout: 10
+        MemorySize: 256
+        LastModified: 2026-01-02T03:04:05.000+0000
+        CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+        Version: $LATEST
+        State: Active
+        LastUpdateStatus: Successful
+        Architectures: [arm64]
+      NextMarker: m2
+  - service: lambda
+    op: ListFunctions
+    output:
+      Functions:
+      - FunctionName: other
+        FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:other
+        Runtime: python3.12
+        Role: arn:aws:iam::123456789012:role/worker
+        Handler: index.handler
+        CodeSize: 300
+        Description: ''
+        Timeout: 10
+        MemorySize: 256
+        LastModified: 2026-01-02T03:04:05.000+0000
+        CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+        Version: $LATEST
+        State: Active
+        LastUpdateStatus: Successful
+        Architectures: [arm64]
+  - service: lambda
+    op: GetFunction
+    output:
+      Configuration:
+        FunctionName: jobs
+        FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        Runtime: python3.12
+        Role: arn:aws:iam::123456789012:role/worker
+        Handler: index.handler
+        CodeSize: 300
+        Description: ''
+        Timeout: 10
+        MemorySize: 256
+        LastModified: 2026-01-02T03:04:05.000+0000
+        CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+        Version: $LATEST
+        State: Active
+        LastUpdateStatus: Successful
+        Architectures: [arm64]
+  - {service: lambda, op: ListTags, output: {Tags: {}}}
+  - service: lambda
+    op: GetFunction
+    output:
+      Configuration:
+        FunctionName: other
+        FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:other
+        Runtime: python3.12
+        Role: arn:aws:iam::123456789012:role/worker
+        Handler: index.handler
+        CodeSize: 300
+        Description: ''
+        Timeout: 10
+        MemorySize: 256
+        LastModified: 2026-01-02T03:04:05.000+0000
+        CodeSha256: YMXegP5PzJXLW/mQGEQXCQ5SMOgwMCQUeOOf/C/qTVA=
+        Version: $LATEST
+        State: Active
+        LastUpdateStatus: Successful
+        Architectures: [arm64]
+  - {service: lambda, op: ListTags, output: {Tags: {}}}

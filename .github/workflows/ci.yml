@@ -9,6 +9,12 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
+    inputs:
+      matrix:
+        description: "Per-type Floci matrix (conformance/aws/matrix.py § Selection); the weekly workflow runs it full, sharded"
+        type: choice
+        options: [sentinel, changed, full]
+        default: sentinel
 
 
 # A new push to a pull request cancels its run still in progress (other runs
@@ -23,16 +29,26 @@ jobs:
     timeout-minutes: 20
     env:
       BULDOZ_TEST_FLOCI_ENDPOINT: http://127.0.0.1:19566
-      # The per-type matrix (conformance/aws/matrix.py § Selection): a pull request runs
-      # it whole for the types it touches (vs its base) and smoke for the others; a push
-      # to main, the nightly and a manual run take every type whole.
-      BULDOZ_MATRIX: ${{ github.event_name == 'pull_request' && 'changed' || 'full' }}
-      BULDOZ_MATRIX_BASE: origin/${{ github.base_ref || 'main' }}
+      # The per-type Floci matrix (conformance/aws/matrix.py § Selection; docs/plan/aws-coverage.md
+      # § CI minutes): a pull request runs it whole for the types it touches (vs its base), a push
+      # to main for the types the push touches (vs the previous main), each with the sentinel
+      # types when shared code changed; the nightly runs the sentinels; nothing for the other
+      # types, whose vectors still replay (offline) and which the weekly workflow
+      # (floci-weekly.yml) runs whole, sharded.
+      BULDOZ_MATRIX: >-
+        ${{ github.event_name == 'schedule' && 'sentinel'
+        || github.event_name == 'workflow_dispatch' && inputs.matrix
+        || 'changed' }}
+      BULDOZ_MATRIX_BASE: >-
+        ${{ github.event_name == 'push' && github.event.before
+        || format('origin/{0}', github.base_ref || 'main') }}
     steps:
       - uses: actions/checkout@v4
         with:
           path: buldoz-aws
-          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}  # the merge base, for `changed` ('0': all history)
+          # `changed` diffs against the merge base (a pull request) or the previous main (a
+          # push): all history ('0'); the nightly needs none
+          fetch-depth: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '0' || '1' }}
 
       # The engine repository (buldoz-dev/buldoz, public),
       # at the commit pinned in BULDOZ_REV, or main for the nightly run. The
@@ -91,6 +107,7 @@ jobs:
       # registry/aws/generated-report.json records.
       # 4 workers (pytest-xdist; the runner has 2 vCPUs, most tests wait on Floci);
       # loadgroup keeps the tests of one xdist_group (a shared provider) on one worker.
+      # The mapping vectors (every type, offline) spread over the workers too.
       - working-directory: buldoz-aws
         run: uv run pytest -n 4 --dist loadgroup --durations=15 -m "not timing"
       # Wall-clock budgets, alone on the runner (4 parallel workers distort them).

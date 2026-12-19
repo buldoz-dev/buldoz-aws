@@ -1,0 +1,110 @@
+# Vector scenarios of AWS::Lambda::Permission: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::Lambda::Permission
+scenarios:
+- name: create
+  operation: create
+  description: AddPermission; the identifier is (FunctionName, Id) from the inputs
+  input:
+    properties: {FunctionName: jobs, Id: allow-s3, Action: 'lambda:InvokeFunction', Principal: s3.amazonaws.com, SourceArn: 'arn:aws:s3:::app-bucket',
+      SourceAccount: '123456789012'}
+  calls:
+  - service: lambda
+    op: AddPermission
+    output: {Statement: '{"Sid": "allow-s3", "Effect": "Allow", "Principal": {"Service": "s3.amazonaws.com"}, "Action":
+        "lambda:InvokeFunction", "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs", "Condition": {"ArnLike":
+        {"AWS:SourceArn": "arn:aws:s3:::app-bucket"}, "StringEquals": {"AWS:SourceAccount": "123456789012"}}}'}
+- name: plan-identifier
+  operation: plan_identifier
+  description: 'Both identifier parts are inputs: known at plan'
+  input:
+    properties: {FunctionName: jobs, Id: allow-s3}
+- name: read
+  operation: read
+  description: 'GetPolicy (not paginated): items json_decode(Policy).Statement, match by Sid; quoted keys in expressions'
+  covers: [call.items, call.match, fn.json_decode]
+  input:
+    identifier: {FunctionName: jobs, Id: allow-s3}
+  calls:
+  - service: lambda
+    op: GetPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "default", "Statement": [{"Sid": "allow-account", "Effect": "Allow",
+        "Principal": {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "lambda:InvokeFunction", "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs"},
+        {"Sid": "allow-s3", "Effect": "Allow", "Principal": {"Service": "s3.amazonaws.com"}, "Action": "lambda:InvokeFunction",
+        "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs", "Condition": {"ArnLike": {"AWS:SourceArn": "arn:aws:s3:::app-bucket"},
+        "StringEquals": {"AWS:SourceAccount": "123456789012"}}}]}', RevisionId: r1}
+- name: read-account-principal
+  operation: read
+  description: An AWS principal (no Service) reads as its ARN
+  input:
+    identifier: {FunctionName: jobs, Id: allow-account}
+  calls:
+  - service: lambda
+    op: GetPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "default", "Statement": [{"Sid": "allow-account", "Effect": "Allow",
+        "Principal": {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "lambda:InvokeFunction", "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs"}]}',
+      RevisionId: r1}
+- name: read-not-found
+  operation: read
+  description: 'No statement with that Sid: NotFound with the mapping''s code'
+  covers: [call.match, call.not_found]
+  input:
+    identifier: {FunctionName: jobs, Id: allow-s3}
+  calls:
+  - service: lambda
+    op: GetPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "default", "Statement": [{"Sid": "allow-account", "Effect": "Allow",
+        "Principal": {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "lambda:InvokeFunction", "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs"}]}',
+      RevisionId: r1}
+- name: read-no-policy
+  operation: read
+  description: 'No policy at all: ResourceNotFoundException'
+  input:
+    identifier: {FunctionName: jobs, Id: allow-s3}
+  calls:
+  - {service: lambda, op: GetPolicy, error: {code: ResourceNotFoundException, http_status: 404}}
+- name: read-many
+  operation: read_many
+  description: 'No list.params.by_ids: one read per identifier, NotFound ones answered absent'
+  input:
+    identifiers:
+    - {FunctionName: jobs, Id: allow-s3}
+    - {FunctionName: jobs, Id: gone}
+  calls:
+  - service: lambda
+    op: GetPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "default", "Statement": [{"Sid": "allow-s3", "Effect": "Allow", "Principal":
+        {"Service": "s3.amazonaws.com"}, "Action": "lambda:InvokeFunction", "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+        "Condition": {"ArnLike": {"AWS:SourceArn": "arn:aws:s3:::app-bucket"}, "StringEquals": {"AWS:SourceAccount": "123456789012"}}}]}',
+      RevisionId: r1}
+  - service: lambda
+    op: GetPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "default", "Statement": [{"Sid": "allow-s3", "Effect": "Allow", "Principal":
+        {"Service": "s3.amazonaws.com"}, "Action": "lambda:InvokeFunction", "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+        "Condition": {"ArnLike": {"AWS:SourceArn": "arn:aws:s3:::app-bucket"}, "StringEquals": {"AWS:SourceAccount": "123456789012"}}}]}',
+      RevisionId: r1}
+- name: update-create-only
+  operation: update
+  description: 'Every property is create-only: no update entry, NotUpdatable'
+  input:
+    identifier: {FunctionName: jobs, Id: allow-s3}
+    patch: {Principal: sns.amazonaws.com}
+    current: {}
+- name: delete
+  operation: delete
+  description: RemovePermission
+  input:
+    identifier: {FunctionName: jobs, Id: allow-s3}
+  calls:
+  - {service: lambda, op: RemovePermission}
+- name: tag-unsupported
+  operation: tag
+  description: 'No tags key: Invalid TagsUnsupported'
+  input:
+    identifier: {FunctionName: jobs, Id: allow-s3}
+    tags: {k: v}
+- name: list-unsupported
+  operation: list
+  description: 'No list key: Invalid NoListApi'
+  input: {}

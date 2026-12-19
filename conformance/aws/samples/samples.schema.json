@@ -181,9 +181,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "floci": {
-          "type": "string"
-        },
         "real_aws": {
           "type": "string"
         },

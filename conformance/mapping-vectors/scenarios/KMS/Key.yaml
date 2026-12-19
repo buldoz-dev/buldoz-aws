@@ -1,0 +1,613 @@
+# Vector scenarios of AWS::KMS::Key: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::KMS::Key
+scenarios:
+- name: create
+  operation: create
+  description: 'CreateKey (policy through the json codec, tags as TagKey/TagValue); then the after_create entry in its order:
+    rotation on before the key is disabled'
+  covers: [codec.json, fn.kv_list, update.after_create, call.when]
+  input:
+    properties:
+      Description: app
+      KeyPolicy:
+        Version: '2012-10-17'
+        Id: custom
+        Statement:
+        - Sid: root
+          Effect: Allow
+          Principal: {AWS: 'arn:aws:iam::123456789012:root'}
+          Action: kms:*
+          Resource: '*'
+      Enabled: false
+      EnableKeyRotation: true
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - service: kms
+    op: CreateKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - {service: kms, op: EnableKeyRotation}
+  - {service: kms, op: DisableKey}
+- name: read
+  operation: read
+  description: DescribeKey, policy (json codec decodes), rotation (only for symmetric keys), tags (TagKey/TagValue → list)
+  covers: [codec.json, fn.kv_map]
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  calls:
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: GetKeyPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "custom", "Statement": [{"Sid": "root", "Effect": "Allow", "Principal":
+        {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "kms:*", "Resource": "*"}]}', PolicyName: default}
+  - service: kms
+    op: GetKeyRotationStatus
+    output: {KeyRotationEnabled: true, KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  - service: kms
+    op: ListResourceTags
+    output:
+      Tags:
+      - {TagKey: 'buldoz:address', TagValue: jobs}
+      - {TagKey: 'buldoz:managed-by', TagValue: store}
+      - {TagKey: 'buldoz:stack', TagValue: app}
+      - {TagKey: team, TagValue: platform}
+      Truncated: false
+- name: read-asymmetric
+  operation: read
+  description: 'An asymmetric key skips the rotation call (`when`): EnableKeyRotation reads false (to_bool of null)'
+  covers: [call.when, fn.to_bool]
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  calls:
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: SIGN_VERIFY
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: RSA_2048
+  - service: kms
+    op: GetKeyPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "custom", "Statement": [{"Sid": "root", "Effect": "Allow", "Principal":
+        {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "kms:*", "Resource": "*"}]}', PolicyName: default}
+  - service: kms
+    op: ListResourceTags
+    output:
+      Tags:
+      - {TagKey: 'buldoz:address', TagValue: jobs}
+      - {TagKey: 'buldoz:managed-by', TagValue: store}
+      - {TagKey: 'buldoz:stack', TagValue: app}
+      - {TagKey: team, TagValue: platform}
+      Truncated: false
+- name: read-pending-deletion
+  operation: read
+  description: 'absent_if: a key pending deletion is gone'
+  covers: [call.absent_if]
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  calls:
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: false
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: PendingDeletion
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+        DeletionDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+- name: read-aws-managed
+  operation: read
+  description: 'absent_if: an AWS-managed key is never ours: gone'
+  covers: [call.absent_if]
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  calls:
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: AWS
+        KeySpec: SYMMETRIC_DEFAULT
+- name: update-rotation-disabled-key
+  operation: update
+  description: 'Rotation on a key that is and stays disabled: enable, rotate, disable again (calls gated by `when`)'
+  covers: [call.when]
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+    patch: {EnableKeyRotation: true}
+    current: {Enabled: false, EnableKeyRotation: false}
+  calls:
+  - {service: kms, op: EnableKey}
+  - {service: kms, op: EnableKeyRotation}
+  - {service: kms, op: DisableKey}
+- name: update-cleared
+  operation: update
+  description: 'Description back to None: cleared ""; KeyPolicy back to None (no default): the cleared template, KMS''s
+    default policy, sent as is (a cleared value is already wire form)'
+  covers: [update.cleared, template]
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+    patch: {Description: null, KeyPolicy: null}
+    current:
+      Description: app
+      KeyPolicy:
+        Version: '2012-10-17'
+        Id: custom
+        Statement:
+        - Sid: root
+          Effect: Allow
+          Principal: {AWS: 'arn:aws:iam::123456789012:root'}
+          Action: kms:*
+          Resource: '*'
+  calls:
+  - {service: kms, op: UpdateKeyDescription}
+  - {service: kms, op: PutKeyPolicy}
+- name: update-create-only
+  operation: update
+  description: 'KeyUsage is create-only: NotUpdatable'
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+    patch: {KeyUsage: SIGN_VERIFY}
+    current: {}
+- name: delete
+  operation: delete
+  description: DescribeKey first (pending deletion = already gone), then ScheduleKeyDeletion
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  calls:
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: ScheduleKeyDeletion
+    output:
+      KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+      DeletionDate: {$timestamp: '2026-02-03T04:05:06.789Z'}
+      KeyState: PendingDeletion
+      PendingWindowInDays: 7
+- name: delete-pending
+  operation: delete
+  description: 'A key already pending deletion: NotFound, nothing scheduled'
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  calls:
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: PendingDeletion
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+- name: delete-busy
+  operation: delete
+  description: 'KMSInvalidStateException on ScheduleKeyDeletion: the call''s errors table makes it OperationInProgress'
+  covers: [call.errors]
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  calls:
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Creating
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - {service: kms, op: ScheduleKeyDeletion, error: {code: KMSInvalidStateException, http_status: 400}}
+- name: tag
+  operation: tag
+  description: TagResource with TagKey/TagValue
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+    tags: {env: prod}
+  calls:
+  - {service: kms, op: TagResource}
+- name: untag
+  operation: untag
+  description: UntagResource
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+    keys: [env]
+  calls:
+  - {service: kms, op: UntagResource}
+- name: list
+  operation: list
+  description: 'ListKeys (Limit 1000); a key we may not describe is read through its tags alone (no markers: skipped); an
+    AWS-managed key reads as gone (skipped); ours is read'
+  covers: [list.unreadable, call.page_size]
+  input: {}
+  calls:
+  - service: kms
+    op: ListKeys
+    output:
+      Keys:
+      - {KeyId: foreign}
+      - {KeyId: aws-managed}
+      - {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+      Truncated: false
+  - {service: kms, op: DescribeKey, error: {code: AccessDeniedException, http_status: 400}}
+  - {service: kms, op: ListResourceTags, output: {Tags: [], Truncated: false}}
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: AWS
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: GetKeyPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "custom", "Statement": [{"Sid": "root", "Effect": "Allow", "Principal":
+        {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "kms:*", "Resource": "*"}]}', PolicyName: default}
+  - service: kms
+    op: GetKeyRotationStatus
+    output: {KeyRotationEnabled: true, KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  - service: kms
+    op: ListResourceTags
+    output:
+      Tags:
+      - {TagKey: 'buldoz:address', TagValue: jobs}
+      - {TagKey: 'buldoz:managed-by', TagValue: store}
+      - {TagKey: 'buldoz:stack', TagValue: app}
+      - {TagKey: team, TagValue: platform}
+      Truncated: false
+- name: apply-update-settle-default
+  operation: apply_update
+  description: 'settle {reads: 5, every: 2}: EnableKeyRotation removed goes back to its registry default (false, DisableKeyRotation)
+    and the read-back waits for that default like any value set: a read still showing rotation on restarts the count (M4
+    run of 12-18 (d))'
+  covers: [settle, shell.read_back]
+  input:
+    identifier: {KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+    properties: {Description: app, EnableKeyRotation: null}
+  calls:
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app v2
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: GetKeyPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "custom", "Statement": [{"Sid": "root", "Effect": "Allow", "Principal":
+        {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "kms:*", "Resource": "*"}]}', PolicyName: default}
+  - service: kms
+    op: GetKeyRotationStatus
+    output: {KeyRotationEnabled: true, KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  - service: kms
+    op: ListResourceTags
+    output:
+      Tags:
+      - {TagKey: 'buldoz:address', TagValue: jobs}
+      - {TagKey: 'buldoz:managed-by', TagValue: store}
+      - {TagKey: 'buldoz:stack', TagValue: app}
+      - {TagKey: team, TagValue: platform}
+      Truncated: false
+  - {service: kms, op: DisableKeyRotation}
+  - {service: kms, op: UpdateKeyDescription}
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: GetKeyPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "custom", "Statement": [{"Sid": "root", "Effect": "Allow", "Principal":
+        {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "kms:*", "Resource": "*"}]}', PolicyName: default}
+  - service: kms
+    op: GetKeyRotationStatus
+    output: {KeyRotationEnabled: false, KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  - service: kms
+    op: ListResourceTags
+    output:
+      Tags:
+      - {TagKey: 'buldoz:address', TagValue: jobs}
+      - {TagKey: 'buldoz:managed-by', TagValue: store}
+      - {TagKey: 'buldoz:stack', TagValue: app}
+      - {TagKey: team, TagValue: platform}
+      Truncated: false
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: GetKeyPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "custom", "Statement": [{"Sid": "root", "Effect": "Allow", "Principal":
+        {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "kms:*", "Resource": "*"}]}', PolicyName: default}
+  - service: kms
+    op: GetKeyRotationStatus
+    output: {KeyRotationEnabled: true, KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  - service: kms
+    op: ListResourceTags
+    output:
+      Tags:
+      - {TagKey: 'buldoz:address', TagValue: jobs}
+      - {TagKey: 'buldoz:managed-by', TagValue: store}
+      - {TagKey: 'buldoz:stack', TagValue: app}
+      - {TagKey: team, TagValue: platform}
+      Truncated: false
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: GetKeyPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "custom", "Statement": [{"Sid": "root", "Effect": "Allow", "Principal":
+        {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "kms:*", "Resource": "*"}]}', PolicyName: default}
+  - service: kms
+    op: GetKeyRotationStatus
+    output: {KeyRotationEnabled: false, KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  - service: kms
+    op: ListResourceTags
+    output:
+      Tags:
+      - {TagKey: 'buldoz:address', TagValue: jobs}
+      - {TagKey: 'buldoz:managed-by', TagValue: store}
+      - {TagKey: 'buldoz:stack', TagValue: app}
+      - {TagKey: team, TagValue: platform}
+      Truncated: false
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: GetKeyPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "custom", "Statement": [{"Sid": "root", "Effect": "Allow", "Principal":
+        {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "kms:*", "Resource": "*"}]}', PolicyName: default}
+  - service: kms
+    op: GetKeyRotationStatus
+    output: {KeyRotationEnabled: false, KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  - service: kms
+    op: ListResourceTags
+    output:
+      Tags:
+      - {TagKey: 'buldoz:address', TagValue: jobs}
+      - {TagKey: 'buldoz:managed-by', TagValue: store}
+      - {TagKey: 'buldoz:stack', TagValue: app}
+      - {TagKey: team, TagValue: platform}
+      Truncated: false
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: GetKeyPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "custom", "Statement": [{"Sid": "root", "Effect": "Allow", "Principal":
+        {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "kms:*", "Resource": "*"}]}', PolicyName: default}
+  - service: kms
+    op: GetKeyRotationStatus
+    output: {KeyRotationEnabled: false, KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  - service: kms
+    op: ListResourceTags
+    output:
+      Tags:
+      - {TagKey: 'buldoz:address', TagValue: jobs}
+      - {TagKey: 'buldoz:managed-by', TagValue: store}
+      - {TagKey: 'buldoz:stack', TagValue: app}
+      - {TagKey: team, TagValue: platform}
+      Truncated: false
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: GetKeyPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "custom", "Statement": [{"Sid": "root", "Effect": "Allow", "Principal":
+        {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "kms:*", "Resource": "*"}]}', PolicyName: default}
+  - service: kms
+    op: GetKeyRotationStatus
+    output: {KeyRotationEnabled: false, KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  - service: kms
+    op: ListResourceTags
+    output:
+      Tags:
+      - {TagKey: 'buldoz:address', TagValue: jobs}
+      - {TagKey: 'buldoz:managed-by', TagValue: store}
+      - {TagKey: 'buldoz:stack', TagValue: app}
+      - {TagKey: team, TagValue: platform}
+      Truncated: false
+  - service: kms
+    op: DescribeKey
+    output:
+      KeyMetadata:
+        AWSAccountId: '123456789012'
+        KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab
+        Arn: arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab
+        CreationDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        Enabled: true
+        Description: app
+        KeyUsage: ENCRYPT_DECRYPT
+        KeyState: Enabled
+        Origin: AWS_KMS
+        KeyManager: CUSTOMER
+        KeySpec: SYMMETRIC_DEFAULT
+  - service: kms
+    op: GetKeyPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "custom", "Statement": [{"Sid": "root", "Effect": "Allow", "Principal":
+        {"AWS": "arn:aws:iam::123456789012:root"}, "Action": "kms:*", "Resource": "*"}]}', PolicyName: default}
+  - service: kms
+    op: GetKeyRotationStatus
+    output: {KeyRotationEnabled: false, KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
+  - service: kms
+    op: ListResourceTags
+    output:
+      Tags:
+      - {TagKey: 'buldoz:address', TagValue: jobs}
+      - {TagKey: 'buldoz:managed-by', TagValue: store}
+      - {TagKey: 'buldoz:stack', TagValue: app}
+      - {TagKey: team, TagValue: platform}
+      Truncated: false

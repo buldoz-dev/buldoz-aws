@@ -1,0 +1,387 @@
+# Vector scenarios of AWS::Lambda::EventSourceMapping: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::Lambda::EventSourceMapping
+scenarios:
+- name: create
+  operation: create
+  description: 'The source''s mappings listed first (none Deleting: no wait); CreateEventSourceMapping, waited until it
+    leaves the transitional states; identifier from the answer (`out`: the last call''s)'
+  covers: [wait]
+  input:
+    properties: {FunctionName: jobs, EventSourceArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', BatchSize: 10, Enabled: true}
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - {service: lambda, op: ListEventSourceMappings, output: {EventSourceMappings: []}}
+  - {service: lambda, op: ListEventSourceMappings, output: {EventSourceMappings: []}}
+  - service: lambda
+    op: CreateEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Creating
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - service: lambda
+    op: GetEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Creating
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - service: lambda
+    op: GetEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Enabled
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+- name: create-waits-out-deleting
+  operation: create
+  description: 'A mapping of the same source still Deleting (DeleteEventSourceMapping is asynchronous) would make the create
+    fail ResourceConflictException: waited until none is Deleting (delay 2), then created'
+  covers: [wait, create.calls]
+  input:
+    properties: {FunctionName: jobs, EventSourceArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', BatchSize: 10, Enabled: true}
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - service: lambda
+    op: ListEventSourceMappings
+    output:
+      EventSourceMappings:
+      - UUID: 99999999-2222-3333-4444-555555555555
+        BatchSize: 10
+        MaximumBatchingWindowInSeconds: 0
+        EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+        FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+        State: Deleting
+        StateTransitionReason: USER_INITIATED
+        FunctionResponseTypes: []
+        EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - service: lambda
+    op: ListEventSourceMappings
+    output:
+      EventSourceMappings:
+      - UUID: 99999999-2222-3333-4444-555555555555
+        BatchSize: 10
+        MaximumBatchingWindowInSeconds: 0
+        EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+        FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+        State: Deleting
+        StateTransitionReason: USER_INITIATED
+        FunctionResponseTypes: []
+        EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - {service: lambda, op: ListEventSourceMappings, output: {EventSourceMappings: []}}
+  - service: lambda
+    op: CreateEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Creating
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - service: lambda
+    op: GetEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Enabled
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+- name: create-poll-throttled
+  operation: create
+  description: 'A wait''s poll answered Throttled (Lambda''s shared control-plane quota, real AWS 12-19) or Transient is
+    no answer: polled again, backing off as when `until` is false; never raised, the mapping exists (a create answering
+    Throttled says nothing was made: the re-sent create met ResourceConflictException)'
+  covers: [wait, wait.poll_again]
+  input:
+    properties: {FunctionName: jobs, EventSourceArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs', BatchSize: 10, Enabled: true}
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - {service: lambda, op: ListEventSourceMappings, output: {EventSourceMappings: []}}
+  - {service: lambda, op: ListEventSourceMappings, output: {EventSourceMappings: []}}
+  - service: lambda
+    op: CreateEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Creating
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - service: lambda
+    op: GetEventSourceMapping
+    error: {code: TooManyRequestsException, http_status: 429, message: Rate exceeded}
+  - {service: lambda, op: GetEventSourceMapping, error: {code: ServiceException, http_status: 500}}
+  - service: lambda
+    op: GetEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Enabled
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+- name: delete-wait-throttled-timeout
+  operation: delete
+  description: 'Polls throttled until the engine''s deadline (20 s, less the 1 s margin): OperationInProgress WaitTimeout
+    (the outcome is unknown), not Throttled'
+  covers: [wait, wait.poll_again, deadline]
+  input:
+    identifier: {Id: 11111111-2222-3333-4444-555555555555}
+    deadline: 20
+  calls:
+  - service: lambda
+    op: DeleteEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Deleting
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - {service: lambda, op: GetEventSourceMapping, error: {code: TooManyRequestsException, http_status: 429}}
+  - {service: lambda, op: GetEventSourceMapping, error: {code: TooManyRequestsException, http_status: 429}}
+  - {service: lambda, op: GetEventSourceMapping, error: {code: TooManyRequestsException, http_status: 429}}
+  - {service: lambda, op: GetEventSourceMapping, error: {code: TooManyRequestsException, http_status: 429}}
+  - {service: lambda, op: GetEventSourceMapping, error: {code: TooManyRequestsException, http_status: 429}}
+- name: read
+  operation: read
+  description: GetEventSourceMapping + ListTags on the let ARN
+  input:
+    identifier: {Id: 11111111-2222-3333-4444-555555555555}
+  calls:
+  - service: lambda
+    op: GetEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Enabled
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: [ReportBatchItemFailures]
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - service: lambda
+    op: ListTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+- name: read-transitional
+  operation: read
+  description: 'State Creating says nothing about Enabled: the property is left out (when → null → dropped)'
+  covers: [fn.when]
+  input:
+    identifier: {Id: 11111111-2222-3333-4444-555555555555}
+  calls:
+  - service: lambda
+    op: GetEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Creating
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+  - {service: lambda, op: ListTags, output: {Tags: {}}}
+- name: read-deleting
+  operation: read
+  description: 'absent_if: a mapping being deleted is gone'
+  covers: [call.absent_if]
+  input:
+    identifier: {Id: 11111111-2222-3333-4444-555555555555}
+  calls:
+  - service: lambda
+    op: GetEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Deleting
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+- name: read-not-a-uuid
+  operation: read
+  description: 'An Id botocore refuses (UUID shorter than its min 36): ParamValidationError, NotFound by the call''s table'
+  covers: [call.errors, sdk.param_validation]
+  input:
+    identifier: {Id: not-a-uuid}
+  calls:
+  - {service: lambda, op: GetEventSourceMapping, sdk_error: ParamValidationError}
+- name: update
+  operation: update
+  description: 'UpdateEventSourceMapping retried while busy (ResourceInUseException: OperationInProgress by the type''s
+    table), then waited on the answer''s UUID'
+  covers: [errors, call.retry, wait]
+  input:
+    identifier: {Id: 11111111-2222-3333-4444-555555555555}
+    patch: {BatchSize: 20, Enabled: false}
+    current: {BatchSize: 10, Enabled: true}
+  calls:
+  - {service: lambda, op: UpdateEventSourceMapping, error: {code: ResourceInUseException, http_status: 400}}
+  - service: lambda
+    op: UpdateEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 20
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Disabling
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - service: lambda
+    op: GetEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 20
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Disabled
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+- name: update-create-only
+  operation: update
+  description: 'EventSourceArn is create-only: NotUpdatable'
+  input:
+    identifier: {Id: 11111111-2222-3333-4444-555555555555}
+    patch: {EventSourceArn: 'arn:x'}
+    current: {}
+- name: delete
+  operation: delete
+  description: 'DeleteEventSourceMapping, then waited until gone (delay 2): a NotFound poll binds null'
+  covers: [wait]
+  input:
+    identifier: {Id: 11111111-2222-3333-4444-555555555555}
+  calls:
+  - service: lambda
+    op: DeleteEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Deleting
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - service: lambda
+    op: GetEventSourceMapping
+    output:
+      UUID: 11111111-2222-3333-4444-555555555555
+      BatchSize: 10
+      MaximumBatchingWindowInSeconds: 0
+      EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+      FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+      LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+      State: Deleting
+      StateTransitionReason: USER_INITIATED
+      FunctionResponseTypes: []
+      EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - {service: lambda, op: GetEventSourceMapping, error: {code: ResourceNotFoundException, http_status: 404}}
+- name: tag
+  operation: tag
+  description: TagResource on the let ARN
+  input:
+    identifier: {Id: 11111111-2222-3333-4444-555555555555}
+    tags: {env: prod}
+  calls:
+  - {service: lambda, op: TagResource}
+- name: untag
+  operation: untag
+  description: UntagResource
+  input:
+    identifier: {Id: 11111111-2222-3333-4444-555555555555}
+    keys: [env]
+  calls:
+  - {service: lambda, op: UntagResource}
+- name: list
+  operation: list
+  description: ListEventSourceMappings (MaxItems 100); where drops one being deleted; items are the read call (list.as)
+  covers: [list.as, list.where]
+  input: {}
+  calls:
+  - service: lambda
+    op: ListEventSourceMappings
+    output:
+      EventSourceMappings:
+      - UUID: 11111111-2222-3333-4444-555555555555
+        BatchSize: 10
+        MaximumBatchingWindowInSeconds: 0
+        EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+        FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+        State: Enabled
+        StateTransitionReason: USER_INITIATED
+        FunctionResponseTypes: []
+        EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+      - UUID: 99999999-2222-3333-4444-555555555555
+        BatchSize: 10
+        MaximumBatchingWindowInSeconds: 0
+        EventSourceArn: arn:aws:sqs:eu-west-3:123456789012:jobs
+        FunctionArn: arn:aws:lambda:eu-west-3:123456789012:function:jobs
+        LastModified: {$timestamp: '2026-01-02T03:04:05Z'}
+        State: Deleting
+        StateTransitionReason: USER_INITIATED
+        FunctionResponseTypes: []
+        EventSourceMappingArn: arn:aws:lambda:eu-west-3:123456789012:event-source-mapping:11111111-2222-3333-4444-555555555555
+  - service: lambda
+    op: ListTags
+    output:
+      Tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}

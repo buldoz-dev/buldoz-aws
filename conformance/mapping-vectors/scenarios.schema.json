@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://buldoz.dev/schemas/aws-mapping-vector-scenarios-1.json",
+  "title": "Buldoz AWS native mapping, vector scenarios of one type",
+  "description": "scenarios/<Service>/<Type>.yaml: the inputs and AWS answers scripts/record_vectors.py runs through the interpreter to write <Service>/<Type>/<name>.json (vector.schema.json). The recorder adds the mapping digest, the registry facts, the calls' parameters and the outcome; a reviewer reads the recorded vector. Values use the vector value model: JSON plus {\"$timestamp\": ISO-8601 UTC} and {\"$bytes\": base64}.",
+  "type": "object",
+  "required": ["type", "scenarios"],
+  "additionalProperties": false,
+  "properties": {
+    "type": {"type": "string", "pattern": "^aws:AWS::[A-Za-z0-9]+::[A-Za-z0-9]+$", "description": "must match the file's path"},
+    "scenarios": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/scenario"}}
+  },
+  "$defs": {
+    "scenario": {
+      "type": "object",
+      "required": ["name", "operation", "description", "input"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "the vector's file name, unique in the type"},
+        "operation": {"enum": ["create", "plan_identifier", "read", "update", "update_step", "delete", "delete_step",
+                               "tag", "untag", "list", "list_by_owner", "read_many", "children", "find_by_natural_key",
+                               "apply_update"]},
+        "description": {"type": "string", "minLength": 1},
+        "covers": {"type": "array", "items": {"type": "string"}, "description": "spec constructs exercised (coverage reports, the CI sentinel check)"},
+        "instance": {
+          "type": "object", "required": ["partition", "account", "region"], "additionalProperties": false,
+          "properties": {"partition": {"type": "string"}, "account": {"type": "string"}, "region": {"type": "string"}},
+          "description": "default: aws, 123456789012, eu-west-3"
+        },
+        "exact_message": {"type": "boolean", "description": "the error message is normative (recorded in expect)"},
+        "input": {"type": "object", "description": "vector.schema.json input"},
+        "calls": {"type": "array", "items": {"$ref": "#/$defs/call"}, "description": "the AWS answers, in the order the calls must come"}
+      }
+    },
+    "call": {
+      "type": "object",
+      "required": ["service", "op"],
+      "additionalProperties": false,
+      "properties": {
+        "service": {"type": "string"},
+        "op": {"type": "string"},
+        "output": {"type": "object", "description": "a success answer (absent: empty)"},
+        "error": {
+          "type": "object", "required": ["code", "http_status"], "additionalProperties": false,
+          "properties": {"code": {"type": "string"}, "http_status": {"type": "integer"}, "message": {"type": "string"}}
+        },
+        "sdk_error": {"type": "string", "description": "a failure of the SDK itself (vectorkit _SDK_ERRORS)"}
+      },
+      "not": {"anyOf": [{"required": ["output", "error"]}, {"required": ["output", "sdk_error"]},
+                        {"required": ["error", "sdk_error"]}]}
+    }
+  }
+}
