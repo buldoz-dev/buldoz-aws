@@ -1,0 +1,64 @@
+# AWS::SSM::Parameter: vector scenarios skeleton, DRAFT (scripts/draft_type.py); runner: scripts/record_vectors.py
+# (docs/plan/aws-coverage.md § Conformance additions, scenarios as data)
+path: SSM/Parameter
+mapping: AWS/SSM/Parameter.yaml
+x-draft: 'skeleton: write the answers (the AWS shapes), the descriptions, and the special paths of spec § 17.5 the mapping uses (wait, settle, codecs, absent_if…)'
+scenarios:
+  - name: create
+    operation: create
+    description: 'TODO: what it pins'
+    input: {properties: {Type: String, Value: 'TODO: Value', Name: '{name}'}, tags: TAGS}
+    calls: [{service: ssm, op: PutParameter, response: {output: 'TODO: the PutParameter answer'}}]
+  - name: plan-identifier
+    operation: plan_identifier
+    description: the identity is known at plan
+    input: {properties: {Type: String, Value: 'TODO: Value', Name: '{name}'}}
+  - name: read
+    operation: read
+    description: 'TODO: what it pins'
+    input: {identifier: {Name: jobs}}
+    calls:
+      - {service: ssm, op: GetParameters, response: {output: 'TODO: the GetParameters answer'}}
+      - {service: ssm, op: ListTagsForResource, response: {output: 'TODO: the ListTagsForResource answer'}}
+  - name: read-not-found
+    operation: read
+    description: 'the object is gone: NotFound'
+    input: {identifier: {Name: jobs}}
+    calls:
+      - {service: ssm, op: GetParameters, response: {error: {code: ResourceNotFoundException}}}
+  - name: update
+    operation: update
+    description: 'TODO: what it pins'
+    input: {identifier: {Name: jobs}, patch: {Type: StringList}, current: {Type: String}}
+    calls: [{service: ssm, op: PutParameter, response: {output: 'TODO: the PutParameter answer'}}]
+  - name: update-create-only
+    operation: update
+    description: 'Name is create-only: Invalid NotUpdatable, nothing sent'
+    input: {identifier: {Name: jobs}, patch: {Name: '{name}-r'}, current: {}}
+  - name: delete
+    operation: delete
+    description: 'TODO: what it pins'
+    input: {identifier: {Name: jobs}}
+    calls: [{service: ssm, op: DeleteParameter, response: {output: 'TODO: the DeleteParameter answer'}}]
+  - name: tag
+    operation: tag
+    description: 'TODO: what it pins'
+    input: {identifier: {Name: jobs}, tags: {env: prod}}
+    calls: [{service: ssm, op: AddTagsToResource, response: {output: 'TODO: the AddTagsToResource answer'}}]
+  - name: untag
+    operation: untag
+    description: 'TODO: what it pins'
+    input: {identifier: {Name: jobs}, keys: [env]}
+    calls:
+      - service: ssm
+        op: RemoveTagsFromResource
+        response: {output: 'TODO: the RemoveTagsFromResource answer'}
+  - name: list
+    operation: list
+    description: 'TODO: what it pins (two items)'
+    calls:
+      - {service: ssm, op: DescribeParameters, response: {output: 'TODO: the DescribeParameters answer'}}
+      - {service: ssm, op: GetParameters, response: {output: 'TODO: the GetParameters answer'}}
+      - {service: ssm, op: ListTagsForResource, response: {output: 'TODO: the ListTagsForResource answer'}}
+      - {service: ssm, op: GetParameters, response: {output: 'TODO: the GetParameters answer'}}
+      - {service: ssm, op: ListTagsForResource, response: {output: 'TODO: the ListTagsForResource answer'}}
