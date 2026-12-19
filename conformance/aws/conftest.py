@@ -99,6 +99,8 @@ FLOCI_ONLY = {
                    "and groups cannot go before), and a test role may attach the tests' own policies only",
     "test_codebuild.py::test_source_location_removed_alone":
         "its end state, an S3 source without a location, is one AWS refuses (Floci takes it)",
+    "test_permissions": "creates raw IAM roles and policies (no ownership markers) the nightly sweep could not "
+                        "find, and simulates a principal the runner may not (iam:SimulatePrincipalPolicy)",
     "test_s3_bucket": "creates raw buckets (no ownership markers) in us-east-1 the nightly sweep could not find",
 }
 
