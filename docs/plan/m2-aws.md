@@ -190,10 +190,10 @@ How to name:
   name when it is already short and clear (`set_vpc_config`, `set_environment`).
 - An `add_` stem names one item: `add_lifecycle_rule`, `add_cors_rule`,
   `add_environment_variable`. Don't repeat the object's name in the item's
-  (`environment_environment_variable`, `source_source_detail`), keep acronyms
-  whole (`notification_arn`, `callback_url`, `vpc`; the derived stem splits a
-  plural acronym: `ar_n`, `ur_l`), and fix an irregular singular (`alias`,
-  `criterion`).
+  (`environment_environment_variable`, `source_source_detail`), nor a plural
+  inside the stem (`security_groups_id`). Acronyms and singulars are the
+  engine's (`notification_arn`, `vpc`, `oauth_flow`, `alias`, `criterion`:
+  buldoz#34); name one here only when the engine gets it wrong, and report it.
 - `null` removes a method that makes no sense. Tag lists never get one:
   the ownership tag property by the engine's rule, any other `Tags` list of
   `{Key, Value}` by the AWS build (`no_tag_methods` in
@@ -206,11 +206,22 @@ How to name:
 
 A generic-tier type gets an overlay holding only `type` and `methods` when its
 derived names read badly: `AWS/<Service>/<Type>.yaml` with a comment saying
-why (34 today: split acronyms, repeated names, `aliase`; CloudFront
-`Distribution` also drops `distribution_config_` from its list methods).
+why (23 today, mostly a stem repeating the object's name; CloudFront
+`Distribution` drops `distribution_config_` from its list methods). Before
+buldoz#34 eleven more named split acronyms and singulars the engine now derives
+right; an exception the engine catches up with is removed (a curated name equal
+to the derived one is noise).
 `packages/buldoz-aws/tests/test_aws_methods.py` pins the S3 names and a
 program whose methods give the constructor form's IR;
-`conformance/aws/test_compound.py` applies such a bucket on Floci.
+`conformance/aws/test_compound.py` applies such a bucket on Floci, and
+takes its lifecycle and CORS rules out of the program again.
+
+A removed property whose composite step declares a `reset` (S3:
+`ownership_controls`, `public_access_block`, `encryption`, `lifecycle`,
+`cors`) is reset by the engine (02 / 03, buldoz#34): it runs the step without
+the property, and the driver calls the mapping entry's `unset`. Every step with
+a `reset` needs an `unset` in its mapping entry; all five have one. A step with
+no `reset` (S3 `versioning`) stops being managed when its property goes.
 
 Deviations from the spec examples: S3 `tag_on_create: true` (the `lifecycle`
 step, with a `cors` step, served since 12-19: a reviewed subset of the rule, `Id`

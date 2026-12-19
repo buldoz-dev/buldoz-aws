@@ -1,12 +1,15 @@
 """Engine 12 § A9 on Floci: an S3 bucket configured through the front-end's
 compound property methods (conformance/fixtures/aws/compound.py) applies as
 one resource, reads back as sent (an empty plan), and a rule added or a CORS
-rule changed is an update of the bucket's lifecycle and cors steps. The IR equal to
+rule changed is an update of the bucket's lifecycle and cors steps; taking both
+out of the program resets them (the steps' reset calls, engine 02 / 03). The IR equal to
 the constructor form's: packages/buldoz-aws/tests/test_aws_methods.py."""
 
 from __future__ import annotations
 
 import json
+
+import pytest
 
 from .conftest import botocore_client, finished
 
@@ -45,3 +48,30 @@ def test_bucket_configured_through_methods(aws_engine):
         finished(aws_engine.run(PROGRAM, case="empty"))
     assert not any(r.get("status") == "live" for r in aws_engine.state().values())
 
+
+
+def test_removed_lifecycle_and_cors_are_reset(aws_engine):
+    """Both properties applied by Buldoz, then taken out of the program: the plan
+    updates the bucket's lifecycle and cors steps (their `reset`: the mapping's
+    unset, DeleteBucketLifecycle / DeleteBucketCors); the bucket has neither
+    after the apply, and versioning, still in the program, stays."""
+    run = aws_engine.run_id
+    s3 = botocore_client("s3")
+    name = f"site-{run}"
+    try:
+        finished(aws_engine.run(PROGRAM))
+        planned = aws_engine.run(PROGRAM, case="removed", plan_only=True)["actions"]
+        assert [(a["address"], a["kind"], sorted(a.get("steps") or [])) for a in planned] == [
+            ("site", "update", ["cors", "lifecycle"])], json.dumps(planned, default=str)[:3000]
+        finished(aws_engine.run(PROGRAM, case="removed"))
+        for read, code in ((s3.get_bucket_lifecycle_configuration, "NoSuchLifecycleConfiguration"),
+                           (s3.get_bucket_cors, "NoSuchCORSConfiguration")):
+            with pytest.raises(s3.exceptions.ClientError) as gone:
+                read(Bucket=name)
+            assert gone.value.response["Error"]["Code"] == code
+        assert s3.get_bucket_versioning(Bucket=name)["Status"] == "Enabled"
+        again = aws_engine.run(PROGRAM, case="removed")["actions"]
+        assert again == [], json.dumps(again, default=str)[:3000]
+    finally:
+        finished(aws_engine.run(PROGRAM, case="empty"))
+    assert not any(r.get("status") == "live" for r in aws_engine.state().values())
