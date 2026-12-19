@@ -1,0 +1,75 @@
+name: Floci weekly
+
+# The per-type Floci matrix, every type whole (docs/plan/aws-coverage.md § CI minutes): a
+# push runs it for the types it touches (and the sentinels on a shared-code change, ci.yml),
+# this run catches what that leaves out. Sharded over a job matrix (conformance/aws/matrix.py
+# § Selection, BULDOZ_MATRIX_SHARD: each type in one shard, balanced by its tests), so the
+# wall time stays under ~10 min as types grow; each shard also probes the Floci divergences
+# of its types (floci-divergences.yaml: a stale entry fails). The engine at the commit
+# pinned in BULDOZ_REV: what main ships (the nightly in ci.yml follows the engine's main).
+# By hand too, on any branch (an engine bump: BULDOZ_REV moves every type).
+on:
+  schedule:
+    - cron: "41 4 * * 0"  # Sunday 04:41 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: floci-weekly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  matrix:
+    name: matrix ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false  # every shard reports: one red type does not hide another
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      BULDOZ_TEST_FLOCI_ENDPOINT: http://127.0.0.1:19566
+      BULDOZ_MATRIX: full
+      BULDOZ_MATRIX_SHARD: ${{ matrix.shard }}/4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: buldoz-aws
+
+      # The engine at the commit pinned in BULDOZ_REV, and buldoz-python at the commit that
+      # engine commit pins (README § Development), as in ci.yml.
+      - name: Choose the engine commit
+        id: pin
+        run: echo "rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: buldoz-dev/buldoz
+          ref: ${{ steps.pin.outputs.rev }}
+          path: buldoz
+      - name: Choose the buldoz-python commit
+        id: python
+        run: echo "rev=$(tr -d '[:space:]' < buldoz/BULDOZ_PYTHON_REV)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: buldoz-dev/buldoz-python
+          ref: ${{ steps.python.outputs.rev }}
+          path: buldoz-python
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: buldoz-aws/uv.lock
+
+      # Floci (MIT AWS emulator), 2.6.0 multi-arch index digest, as in ci.yml.
+      - name: Start Floci (AWS)
+        run: |
+          docker run -d --name floci -p 19566:4566 \
+            docker.io/floci/floci@sha256:8e4febf54c41f18b68d7970e81143fea68ed5f50c54688fae0f23a122587a7b5
+          for i in $(seq 1 30); do curl -s -o /dev/null localhost:19566 && break; sleep 1; done
+
+      - working-directory: buldoz-aws
+        run: uv sync --locked
+      # The test session builds the registry bundle (conftest.py) and refuses a build that
+      # is not the one registry/aws/generated-report.json records.
+      - working-directory: buldoz-aws
+        run: uv run pytest conformance/aws/test_matrix.py -n 4 --dist loadgroup --durations=15
