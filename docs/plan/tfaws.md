@@ -8,7 +8,7 @@ hatch beside the native `aws` provider, not a tier of it. Proposals are marked
 ◆.
 
 Status: **built 2026-12-19**, on Floci; real AWS is step 7 (the nightly:
-`test-infra/**`, not touched here). The engine and kit changes it asked for
+buldoz-testinfra `aws/`, not touched here). The engine and kit changes it asked for
 landed the same day (engine 7f18a41, buldoz#29; buldoz-python 9fd2b60,
 buldoz-python#14): `BULDOZ_REV` 7f18a41, § Engine changes and § Kit changes
 record what is left.
@@ -278,7 +278,7 @@ unchanged but for the offline diagnostics tests (127 cases, 0.5 s) and the
    than a weaker driver or another sample.
 7. Its own CI workflow with a paths filter, push to main, no nightly.
 
-## For step 7 (real AWS, needs Antoine's go: `test-infra/**`)
+## For step 7 (real AWS, needs Antoine's go: buldoz-testinfra `aws/`)
 
 The runner policy needs the provider's extra calls (tf-aws.md § Test strategy:
 `iam:GetUser` at configure, the S3 `GetBucket*` set and S3 Control

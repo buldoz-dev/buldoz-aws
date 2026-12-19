@@ -181,7 +181,7 @@ The Lambda tests are written for both targets (names under `bdzt`, roles
 under `/buldoz-test/` with the ceiling as boundary, no reserved concurrency
 on real AWS: new accounts keep too little unreserved concurrency; samples in `conformance/aws/samples/AWS/Lambda/`) and run on
 real AWS since 12-18 (the fault-proxy pair stays Floci only). The nightly
-runner's policy (test-infra/policies.py, `runner_infra_policy`) grants:
+runner's policy (buldoz-testinfra aws/policies.py, `runner_infra_policy`) grants:
 `LambdaRead` (list/get every function and mapping of the region: a list
 reads them all), `FunctionsUnderTest` (create, update configuration and code,
 concurrency, tags, delete, `RemovePermission` on
