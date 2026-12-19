@@ -5,29 +5,39 @@ rule changed is an update of the bucket's lifecycle and cors steps; taking both
 out of the program resets them (the steps' reset calls, engine 02 / 03). The IR
 equal to the constructor form's: packages/buldoz-aws/tests/test_aws_methods.py.
 
-S3 bucket configuration propagates for a while on real AWS (the run of 12-19
-read the old lifecycle rules right after an update): the tests read S3 with
-``eventually``; the provider's step read-back settles on the lifecycle rules
-and the registry declares ``observe.lag``, so the next plans stay empty."""
+S3 bucket configuration propagates for a while on real AWS: lifecycle reads
+flap between the new rules, the old ones and NoSuchLifecycleConfiguration,
+even after agreeing reads (runs of 12-19). So every S3 read here goes through
+``eventually`` and the assertion is on the value it read, never on a second
+read; an empty plan is asked again within the same window (a plan reading a
+stale replica proposes the step again) before the run that must change
+nothing. The provider's step read-back settles on the lifecycle rules and the
+registry declares ``observe.lag``."""
 
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
-from .conftest import botocore_client, eventually, finished
+from .conftest import TARGET, botocore_client, eventually, finished
 
 PROGRAM = "compound.py"
+PATIENCE = 120.0 if TARGET == "aws" else 0.0  # how long real AWS may take to show a write
 
 
-def _rules(name: str) -> dict[str, Any]:
-    """The bucket's lifecycle rules by ID ({} when it has none)."""
+def _rules(name: str) -> dict[str, tuple[str, int | None, int | None]]:
+    """The bucket's lifecycle rules by ID, as (prefix, expiration days, multipart
+    upload abort days); {} when it has none (or a replica answers none yet)."""
     s3 = botocore_client("s3")
     try:
-        return {r["ID"]: r for r in s3.get_bucket_lifecycle_configuration(Bucket=name)["Rules"]}
+        rules = s3.get_bucket_lifecycle_configuration(Bucket=name)["Rules"]
     except s3.exceptions.ClientError as err:
         assert err.response["Error"]["Code"] == "NoSuchLifecycleConfiguration", err
         return {}
+    return {r["ID"]: ((r.get("Filter") or {}).get("Prefix") or r.get("Prefix") or "",
+                      (r.get("Expiration") or {}).get("Days"),
+                      (r.get("AbortIncompleteMultipartUpload") or {}).get("DaysAfterInitiation")) for r in rules}
 
 
 def _cors(name: str) -> list[tuple[list[str], int]]:
@@ -40,27 +50,54 @@ def _cors(name: str) -> list[tuple[list[str], int]]:
         return []
 
 
+def _versioning(name: str) -> str | None:
+    return botocore_client("s3").get_bucket_versioning(Bucket=name).get("Status")
+
+
+def _settled(read: Any, want: Any) -> None:
+    got = eventually(read, want)
+    assert got == want, f"read {got!r}, want {want!r}"
+
+
+def _steps(actions: list[dict[str, Any]]) -> list[tuple[str, str, list[str]]]:
+    return [(a["address"], a["kind"], sorted(a.get("steps") or [])) for a in actions]
+
+
+def _plans(engine: Any, want: list[tuple[str, str, list[str]]], **config: Any) -> None:
+    """The plan proposes ``want``, asked again while real AWS may still answer a
+    stale replica (the engine plans from what it reads)."""
+    deadline = time.monotonic() + PATIENCE
+    while True:
+        planned = engine.run(PROGRAM, plan_only=True, **config)["actions"]
+        if _steps(planned) == want or time.monotonic() > deadline:
+            break
+        time.sleep(3)
+    assert _steps(planned) == want, json.dumps(planned, default=str)[:3000]
+
+
+def _no_change(engine: Any, **config: Any) -> None:
+    """The plan is empty (``_plans``), then a run changes nothing."""
+    _plans(engine, [], **config)
+    again = engine.run(PROGRAM, **config)["actions"]
+    assert again == [], json.dumps(again, default=str)[:3000]
+
+
 def test_bucket_configured_through_methods(aws_engine):
     name = f"site-{aws_engine.run_id}"
     try:
         created = finished(aws_engine.run(PROGRAM))
         assert [(a["address"], a["kind"]) for a in created["actions"]] == [("site", "create")]
-        assert eventually(lambda: sorted(_rules(name)), ["logs", "uploads"]) == ["logs", "uploads"]
-        rules = _rules(name)
-        assert rules["logs"]["Filter"] == {"Prefix": "logs/"} and rules["logs"]["Expiration"] == {"Days": 30}
-        assert rules["uploads"]["AbortIncompleteMultipartUpload"] == {"DaysAfterInitiation": 2}
-        assert eventually(lambda: _cors(name), [(["GET", "HEAD"], 300)]) == [(["GET", "HEAD"], 300)]
-        assert botocore_client("s3").get_bucket_versioning(Bucket=name)["Status"] == "Enabled"
-        again = aws_engine.run(PROGRAM)["actions"]
-        assert again == [], json.dumps(again, default=str)[:3000]  # read back as sent
+        _settled(lambda: _rules(name), {"logs": ("logs/", 30, None), "uploads": ("", None, 2)})
+        _settled(lambda: _cors(name), [(["GET", "HEAD"], 300)])
+        _settled(lambda: _versioning(name), "Enabled")
+        _no_change(aws_engine)  # read back as sent
 
         updated = finished(aws_engine.run(PROGRAM, case="update"))
-        assert [(a["address"], a["kind"], sorted(a.get("steps") or [])) for a in updated["actions"]] == [
-            ("site", "update", ["cors", "lifecycle"])]
-        assert eventually(lambda: sorted(_rules(name)), ["logs", "tmp", "uploads"]) == ["logs", "tmp", "uploads"]
-        assert eventually(lambda: _cors(name), [(["GET", "HEAD"], 600)]) == [(["GET", "HEAD"], 600)]
-        again = aws_engine.run(PROGRAM, case="update")["actions"]
-        assert again == [], json.dumps(again, default=str)[:3000]
+        assert _steps(updated["actions"]) == [("site", "update", ["cors", "lifecycle"])]
+        _settled(lambda: _rules(name), {"logs": ("logs/", 30, None), "uploads": ("", None, 2),
+                                        "tmp": ("tmp/", 1, None)})
+        _settled(lambda: _cors(name), [(["GET", "HEAD"], 600)])
+        _no_change(aws_engine, case="update")
     finally:
         finished(aws_engine.run(PROGRAM, case="empty"))
     assert not any(r.get("status") == "live" for r in aws_engine.state().values())
@@ -74,15 +111,13 @@ def test_removed_lifecycle_and_cors_are_reset(aws_engine):
     name = f"site-{aws_engine.run_id}"
     try:
         finished(aws_engine.run(PROGRAM))
-        planned = aws_engine.run(PROGRAM, case="removed", plan_only=True)["actions"]
-        assert [(a["address"], a["kind"], sorted(a.get("steps") or [])) for a in planned] == [
-            ("site", "update", ["cors", "lifecycle"])], json.dumps(planned, default=str)[:3000]
+        _settled(lambda: sorted(_rules(name)), ["logs", "uploads"])  # applied before it is taken out
+        _plans(aws_engine, [("site", "update", ["cors", "lifecycle"])], case="removed")
         finished(aws_engine.run(PROGRAM, case="removed"))
-        assert eventually(lambda: _rules(name), {}) == {}
-        assert eventually(lambda: _cors(name), []) == []
-        assert botocore_client("s3").get_bucket_versioning(Bucket=name)["Status"] == "Enabled"
-        again = aws_engine.run(PROGRAM, case="removed")["actions"]
-        assert again == [], json.dumps(again, default=str)[:3000]
+        _settled(lambda: _rules(name), {})
+        _settled(lambda: _cors(name), [])
+        _settled(lambda: _versioning(name), "Enabled")
+        _no_change(aws_engine, case="removed")
     finally:
         finished(aws_engine.run(PROGRAM, case="empty"))
     assert not any(r.get("status") == "live" for r in aws_engine.state().values())

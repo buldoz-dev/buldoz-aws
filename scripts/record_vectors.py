@@ -777,11 +777,13 @@ vec(BUCKET, "update-step-cors", "update_step", "The CORS step puts the rules wit
     properties={"CorsConfiguration": CORS}, current={})
 # S3's answer once LIFECYCLE is in place
 LIFECYCLE_SET = {"TransitionDefaultMinimumObjectSize": "all_storage_classes_128K", "Rules": LIFECYCLE_API["Rules"][:2]}
-_step_reads = [bucket_read(lifecycle=lc) for lc in (None, LIFECYCLE_SET, LIFECYCLE_API, LIFECYCLE_SET,
-                                                     LIFECYCLE_SET, LIFECYCLE_SET)]
+# real S3 flaps between the new rules, the old ones and NoSuchLifecycleConfiguration (runs of 12-19)
+_step_reads = [bucket_read(lifecycle=lc) for lc in (None, LIFECYCLE_SET, LIFECYCLE_API, LIFECYCLE_SET, None,
+                                                     LIFECYCLE_SET, LIFECYCLE_SET, LIFECYCLE_SET)]
 vec(BUCKET, "apply-update-step-lifecycle-settle", "apply_update",
     "The lifecycle step's read-back (the shell, a composite step): its entry's settle {reads: 3, every: 1} wants 3 "
-    "reads in a row showing the rules sent; none yet, then the old ones in between, restart the count",
+    "reads in a row showing the rules sent; NoSuchLifecycleConfiguration (read as no rules) or the old rules in "
+    "between are \"not yet\" and restart the count, never an error",
     [*bucket_read(lifecycle=None), ok("s3", "PutBucketLifecycleConfiguration"), *[c for r in _step_reads for c in r]],
     covers=("settle", "shell.read_back", "update_step"), identifier={"BucketName": "app-bucket"}, step="lifecycle",
     properties={"LifecycleConfiguration": LIFECYCLE})

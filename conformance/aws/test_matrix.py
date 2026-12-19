@@ -800,14 +800,36 @@ def call(spec: dict[str, Any], values: dict[str, Any]) -> Any:
     return getattr(client, xform_name(spec["op"]))(**resolve(spec.get("params") or {}, values))
 
 
+def _not_found(err: Exception) -> str | None:
+    """The code of an AWS not-found answer (``NoSuch…``, ``…NotFound…``, HTTP 404), else None."""
+    response = getattr(err, "response", None) or {}
+    code = (response.get("Error") or {}).get("Code") or ""
+    status = (response.get("ResponseMetadata") or {}).get("HTTPStatusCode")
+    return code or "404" if code.startswith("NoSuch") or "NotFound" in code or status == 404 else None
+
+
 def verified(checks: list[dict[str, Any]], values: dict[str, Any]) -> list[str]:
-    """The ``verify`` expectations that do not hold (empty: all hold)."""
+    """The ``verify`` expectations that do not hold (empty: all hold). A call
+    answering not-found is one that does not hold yet, not an error: real S3
+    answers NoSuchLifecycleConfiguration for a while after the rules are put
+    (run of 12-19), and ``until`` asks again; only the answer at the end of its
+    window counts."""
+    from botocore.exceptions import ClientError
+
     from buldoz_aws.native.expr import search  # the mappings' JMESPath: json_decode, tag_map…
 
     wrong = []
     values = dict(values)
     for item in checks:
-        out = call(item["call"], values)
+        try:
+            out = call(item["call"], values)
+        except ClientError as err:
+            if not _not_found(err):
+                raise
+            wrong.append(f"{item['call']['op']}: {_not_found(err)}")
+            if "as" in item:
+                break  # the checks after it read its answer
+            continue
         if "as" in item:
             values[item["as"]] = out
         for expression, want in resolve(item["expect"], values).items():

@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "The lifecycle step's read-back (the shell, a composite step): its entry's settle {reads: 3, every: 1} wants 3 reads in a row showing the rules sent; none yet, then the old ones in between, restart the count",
+  "description": "The lifecycle step's read-back (the shell, a composite step): its entry's settle {reads: 3, every: 1} wants 3 reads in a row showing the rules sent; NoSuchLifecycleConfiguration (read as no rules) or the old rules in between are \"not yet\" and restart the count, never an error",
   "covers": [
     "settle",
     "shell.read_back",
@@ -1097,6 +1097,326 @@
         "Bucket": "app-bucket"
       },
       "response": {
+        "error": {
+          "code": "NoSuchLifecycleConfiguration",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketCors",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchCORSConfiguration",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "HeadBucket",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "BucketRegion": "eu-west-3",
+          "AccessPointAlias": false
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketTagging",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TagSet": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetPublicAccessBlock",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "PublicAccessBlockConfiguration": {
+            "BlockPublicAcls": true,
+            "IgnorePublicAcls": true,
+            "BlockPublicPolicy": true,
+            "RestrictPublicBuckets": true
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketEncryption",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "ServerSideEncryptionConfiguration": {
+            "Rules": [
+              {
+                "ApplyServerSideEncryptionByDefault": {
+                  "SSEAlgorithm": "aws:kms",
+                  "KMSMasterKeyID": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+                },
+                "BucketKeyEnabled": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketVersioning",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "Status": "Enabled",
+          "MFADelete": "Disabled"
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketOwnershipControls",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "OwnershipControlsNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetObjectLockConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "ObjectLockConfigurationNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketLifecycleConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K",
+          "Rules": [
+            {
+              "ID": "logs",
+              "Status": "Enabled",
+              "Filter": {
+                "Prefix": "logs/"
+              },
+              "Expiration": {
+                "Days": 90
+              },
+              "Transitions": [
+                {
+                  "Days": 30,
+                  "StorageClass": "STANDARD_IA"
+                }
+              ]
+            },
+            {
+              "ID": "uploads",
+              "Status": "Enabled",
+              "Filter": {},
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 2
+              },
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 7
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketCors",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchCORSConfiguration",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "HeadBucket",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "BucketRegion": "eu-west-3",
+          "AccessPointAlias": false
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketTagging",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TagSet": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetPublicAccessBlock",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "PublicAccessBlockConfiguration": {
+            "BlockPublicAcls": true,
+            "IgnorePublicAcls": true,
+            "BlockPublicPolicy": true,
+            "RestrictPublicBuckets": true
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketEncryption",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "ServerSideEncryptionConfiguration": {
+            "Rules": [
+              {
+                "ApplyServerSideEncryptionByDefault": {
+                  "SSEAlgorithm": "aws:kms",
+                  "KMSMasterKeyID": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+                },
+                "BucketKeyEnabled": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketVersioning",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "Status": "Enabled",
+          "MFADelete": "Disabled"
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketOwnershipControls",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "OwnershipControlsNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetObjectLockConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "ObjectLockConfigurationNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketLifecycleConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
         "output": {
           "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K",
           "Rules": [
@@ -1396,6 +1716,8 @@
       "created_at": null
     },
     "sleeps": [
+      1.0,
+      1.0,
       1.0,
       1.0,
       1.0,
