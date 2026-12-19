@@ -707,6 +707,11 @@
     "write"
    ]
   },
+  "s3:GetBucketCORS": {
+   "labels": [
+    "read"
+   ]
+  },
   "s3:GetBucketObjectLockConfiguration": {
    "labels": [
     "read"
@@ -737,6 +742,11 @@
     "read"
    ]
   },
+  "s3:GetLifecycleConfiguration": {
+   "labels": [
+    "read"
+   ]
+  },
   "s3:GetObject": {
    "labels": [
     "read"
@@ -760,6 +770,11 @@
   "s3:ListBucketVersions": {
    "labels": [
     "list"
+   ]
+  },
+  "s3:PutBucketCORS": {
+   "labels": [
+    "write"
    ]
   },
   "s3:PutBucketObjectLockConfiguration": {
@@ -791,6 +806,11 @@
    ]
   },
   "s3:PutEncryptionConfiguration": {
+   "labels": [
+    "write"
+   ]
+  },
+  "s3:PutLifecycleConfiguration": {
    "labels": [
     "write"
    ]
@@ -2810,6 +2830,34 @@
   "s3:UpdateJobStatus": "write",
   "s3:UpdateObjectEncryption": "write",
   "s3:UpdateStorageLensGroup": "write",
+  "s3express:CreateAccessPoint": "write",
+  "s3express:CreateBucket": "write",
+  "s3express:CreateSession": "write",
+  "s3express:DeleteAccessPoint": "write",
+  "s3express:DeleteAccessPointPolicy": "permission_management,write",
+  "s3express:DeleteAccessPointScope": "permission_management,write",
+  "s3express:DeleteBucket": "write",
+  "s3express:DeleteBucketPolicy": "permission_management,write",
+  "s3express:GetAccessPoint": "read",
+  "s3express:GetAccessPointPolicy": "read",
+  "s3express:GetAccessPointScope": "read",
+  "s3express:GetBucketPolicy": "read",
+  "s3express:GetEncryptionConfiguration": "read",
+  "s3express:GetInventoryConfiguration": "read",
+  "s3express:GetLifecycleConfiguration": "read",
+  "s3express:GetMetricsConfiguration": "read",
+  "s3express:ListAccessPointsForDirectoryBuckets": "list",
+  "s3express:ListAllMyDirectoryBuckets": "list",
+  "s3express:ListTagsForResource": "list",
+  "s3express:PutAccessPointPolicy": "permission_management,write",
+  "s3express:PutAccessPointScope": "permission_management,write",
+  "s3express:PutBucketPolicy": "permission_management,write",
+  "s3express:PutEncryptionConfiguration": "write",
+  "s3express:PutInventoryConfiguration": "write",
+  "s3express:PutLifecycleConfiguration": "write",
+  "s3express:PutMetricsConfiguration": "write",
+  "s3express:TagResource": "tagging,write",
+  "s3express:UntagResource": "tagging,write",
   "scheduler:CreateSchedule": "write",
   "scheduler:CreateScheduleGroup": "write",
   "scheduler:DeleteSchedule": "write",
@@ -3101,7 +3149,7 @@
   "aws:AWS::Lambda::Function": "f5ac3149295927e3f51fbf1bdeb4c5bd36b21eac4bbedd600a4e39895ffc75c8",
   "aws:AWS::Lambda::Permission": "292d1fcf91f4c5d46d8577aaa540e7130485dca0e4283dca1a7e05d0bb11d0a1",
   "aws:AWS::Logs::LogGroup": "2ad29b72d4d36845ba2043bff04ed1a376b6abe92900d742181ee7fa87d98d30",
-  "aws:AWS::S3::Bucket": "f79298e9a4614675447f9250780191c4dda1f2f87c6a2ccd9d24e2cb09a4419d",
+  "aws:AWS::S3::Bucket": "ab31a0c3a4db7b94586875669d6cfb42693d3ad48d186cc5368e4c853979e1eb",
   "aws:AWS::SNS::Topic": "c2ebe6e3f72a2f709cd94c65ab3fbc9c8dff086ad547a4b9d631fce11fb9c50f",
   "aws:AWS::SQS::Queue": "dcd3f21c74f5283946e9b2c796336c3a124955cbdcd06f92dfd0261a446f8c43",
   "aws:AWS::Scheduler::Schedule": "453236399b097df32712d2679913496db39ef3bfd82ebe51dd539d25b3c6ac00",
@@ -3118,6 +3166,7 @@
   "lambda": "2ed78312191dd86b7be5ad305134e86e5c83bd5e6bcbd84ed2d68c512ea77cae",
   "logs": "ed7fc383c98507ec0bc31f639662f52a264471c6c437e4435e054d486cf60e51",
   "s3": "60b19b1a04a330a87aa8e90a9f84f65859d21975bf3876fb04a4023c3708ae4b",
+  "s3express": "9a19bdc47d6a882a38b1a2cdc08f636442406a064054ef4c43726ac42949f231",
   "scheduler": "e76994420811a151e6fed96513a050bab62a6a35545395950c58ba79096f22cd",
   "secretsmanager": "020d434f4c07ecfc0ab7b8304b877323c5e3db06a01e872c7c192b18431f15e1",
   "sns": "36396847c543959df076d04811fa0fc7895a19ab31d946b3aacd0464c4433ed3",
@@ -6710,9 +6759,31 @@
       ]
      }
     ],
+    "s3:DeleteBucketCors": [
+     {
+      "action": "s3:PutBucketCORS",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
     "s3:DeleteBucketEncryption": [
      {
       "action": "s3:PutEncryptionConfiguration",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "s3:DeleteBucketLifecycle": [
+     {
+      "action": "s3:PutLifecycleConfiguration",
       "bind": [
        [
         0,
@@ -6776,6 +6847,17 @@
       ]
      }
     ],
+    "s3:GetBucketCors": [
+     {
+      "action": "s3:GetBucketCORS",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
     "s3:GetBucketEncryption": [
      {
       "action": "s3:GetEncryptionConfiguration",
@@ -6785,6 +6867,18 @@
         false
        ]
       ]
+     }
+    ],
+    "s3:GetBucketLifecycleConfiguration": [
+     {
+      "action": "s3:GetLifecycleConfiguration",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ],
+      "dependent": true
      }
     ],
     "s3:GetBucketOwnershipControls": [
@@ -6869,6 +6963,17 @@
       ]
      }
     ],
+    "s3:PutBucketCors": [
+     {
+      "action": "s3:PutBucketCORS",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
     "s3:PutBucketEncryption": [
      {
       "action": "s3:PutEncryptionConfiguration",
@@ -6878,6 +6983,18 @@
         false
        ]
       ]
+     }
+    ],
+    "s3:PutBucketLifecycleConfiguration": [
+     {
+      "action": "s3:PutLifecycleConfiguration",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ],
+      "dependent": true
      }
     ],
     "s3:PutBucketOwnershipControls": [
@@ -7053,9 +7170,9 @@
     "iam:PassRole": "ReplicationConfiguration (its role) is not served",
     "s3:CreateBucketMetadataTableConfiguration": "MetadataTableConfiguration is not served",
     "s3:DeleteBucketAnalyticsConfiguration": "AnalyticsConfigurations are not served",
-    "s3:DeleteBucketCors": "CorsConfiguration is not served",
+    "s3:DeleteBucketCors": "not an IAM action (the DeleteBucketCors API authorizes s3:PutBucketCORS)",
     "s3:DeleteBucketEncryption": "not an IAM action (the DeleteBucketEncryption API authorizes s3:PutEncryptionConfiguration)",
-    "s3:DeleteBucketLifecycle": "LifecycleConfiguration is not served",
+    "s3:DeleteBucketLifecycle": "not an IAM action (the DeleteBucketLifecycle API authorizes s3:PutLifecycleConfiguration)",
     "s3:DeleteBucketMetadataTableConfiguration": "MetadataTableConfiguration is not served",
     "s3:DeleteBucketMetricsConfiguration": "MetricsConfigurations are not served",
     "s3:DeleteBucketReplication": "ReplicationConfiguration is not served",
@@ -7064,7 +7181,6 @@
     "s3:GetAnalyticsConfiguration": "AnalyticsConfigurations are not served",
     "s3:GetBucketAbac": "ABAC is not served",
     "s3:GetBucketAcl": "AccessControl is not served",
-    "s3:GetBucketCORS": "CorsConfiguration is not served",
     "s3:GetBucketDefaultStorageClass": "not served",
     "s3:GetBucketLogging": "LoggingConfiguration is not served",
     "s3:GetBucketMetadataTableConfiguration": "MetadataTableConfiguration is not served",
@@ -7072,7 +7188,6 @@
     "s3:GetBucketWebsite": "WebsiteConfiguration is not served",
     "s3:GetIntelligentTieringConfiguration": "IntelligentTieringConfigurations are not served",
     "s3:GetInventoryConfiguration": "InventoryConfigurations are not served",
-    "s3:GetLifecycleConfiguration": "LifecycleConfiguration is not served",
     "s3:GetMetricsConfiguration": "MetricsConfigurations are not served",
     "s3:GetReplicationConfiguration": "ReplicationConfiguration is not served",
     "s3:ListTagsForResource": "the tags are read with GetBucketTagging",
@@ -7080,7 +7195,6 @@
     "s3:PutAnalyticsConfiguration": "AnalyticsConfigurations are not served",
     "s3:PutBucketAbac": "ABAC is not served",
     "s3:PutBucketAcl": "AccessControl is not served (test-infra denies it: NoBucketExposure)",
-    "s3:PutBucketCORS": "CorsConfiguration is not served",
     "s3:PutBucketDefaultStorageClass": "not served",
     "s3:PutBucketLogging": "LoggingConfiguration is not served",
     "s3:PutBucketNotification": "NotificationConfiguration is not served",
@@ -7088,7 +7202,6 @@
     "s3:PutBucketWebsite": "WebsiteConfiguration is not served",
     "s3:PutIntelligentTieringConfiguration": "IntelligentTieringConfigurations are not served",
     "s3:PutInventoryConfiguration": "InventoryConfigurations are not served",
-    "s3:PutLifecycleConfiguration": "LifecycleConfiguration is not served",
     "s3:PutMetricsConfiguration": "MetricsConfigurations are not served",
     "s3:PutObjectAcl": "AccessControl is not served",
     "s3:PutObjectLockConfiguration": "ObjectLockConfiguration (rules) is not served; ObjectLockEnabled is a create flag",
@@ -7167,6 +7280,12 @@
      },
      {
       "call": "s3:GetObjectLockConfiguration"
+     },
+     {
+      "call": "s3:GetBucketLifecycleConfiguration"
+     },
+     {
+      "call": "s3:GetBucketCors"
      }
     ],
     "rollback": false,
@@ -7256,6 +7375,36 @@
        {
         "call": "s3:PutBucketVersioning",
         "gated": true
+       }
+      ]
+     },
+     {
+      "call": [
+       {
+        "call": "s3:PutBucketLifecycleConfiguration"
+       }
+      ],
+      "covers": [
+       "LifecycleConfiguration"
+      ],
+      "unset": [
+       {
+        "call": "s3:DeleteBucketLifecycle"
+       }
+      ]
+     },
+     {
+      "call": [
+       {
+        "call": "s3:PutBucketCors"
+       }
+      ],
+      "covers": [
+       "CorsConfiguration"
+      ],
+      "unset": [
+       {
+        "call": "s3:DeleteBucketCors"
        }
       ]
      }
