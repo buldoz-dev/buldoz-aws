@@ -147,7 +147,13 @@ def pytest_report_header(config):
     from . import matrix
 
     real = TARGET == "aws"
-    return f"AWS matrix: BULDOZ_MATRIX={matrix.mode(real)} (base {os.environ.get(matrix.BASE_ENV) or 'origin/main'})"
+    chosen = matrix.mode(real)
+    base = f" (base {os.environ.get(matrix.BASE_ENV) or 'origin/main'})" if chosen == "changed" else ""
+    shard = f", shard {os.environ[matrix.SHARD_ENV]}" if os.environ.get(matrix.SHARD_ENV) else ""
+    every = set(matrix.load_all())
+    full = matrix.full_types(every, real)
+    names = ", ".join(sorted(t.split("::", 1)[1] for t in full)) if len(full) < len(every) else "every type"
+    return f"AWS matrix: BULDOZ_MATRIX={chosen}{base}{shard}: whole matrix for {len(full)}/{len(every)}: {names}"
 
 
 def pytest_collection_modifyitems(config, items):

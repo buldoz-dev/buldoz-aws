@@ -34,14 +34,28 @@ a need too), revert it and plan nothing more, with the ``refresh`` they name.
 default) are tested by one xdist worker on real AWS (conformance/aws/conftest.py):
 a test whose object or needs include one carries ``quota_types``.
 
-**Selection** (``BULDOZ_MATRIX``): ``full`` runs every type's whole matrix;
-``smoke`` only creates and destroys each type through the engine; ``changed``
-(the default, except on real AWS: ``full``) runs the whole matrix for the
-types whose samples, mapping, curated overlay, schema or hand-written driver
-differ from ``BULDOZ_MATRIX_BASE`` (default ``origin/main``; the merge base is
-taken), and smoke for the rest. A change to shared code (the interpreter, the
-cloud layer, the matrix itself…) makes every type full, as does a base git
-cannot resolve.
+**Selection** (``BULDOZ_MATRIX``; docs/plan/aws-coverage.md § CI minutes): the
+per-push cost stays flat as types grow.
+
+- ``changed`` (the default, except on real AWS: ``full``) runs the whole matrix
+  for the types whose samples, mapping, curated overlay, schema, hand-written
+  driver or Floci divergences differ from ``BULDOZ_MATRIX_BASE`` (default
+  ``origin/main``; the merge base is taken), nothing for the others. A change to
+  shared code (``CORE``: the interpreter, the cloud layer, the matrix itself…)
+  adds the ``SENTINELS``; a base git cannot resolve makes every type full.
+- ``sentinel``: the ``SENTINELS`` only (the nightly against the engine's main).
+- ``full``: every type (the weekly run, sharded; real AWS).
+- ``smoke``: every type created and destroyed through the engine, nothing more.
+
+``BULDOZ_MATRIX_SHARD=<k>/<n>`` keeps the selected types of shard ``k`` of ``n``
+(balanced by an estimate of each type's cost; the weekly workflow's job matrix).
+The unselected types and every vector of every type still run on each push
+(conformance/mapping-vectors, offline), and the weekly run takes them all whole.
+
+**Floci divergences** (``floci-divergences.yaml``): checks Floci cannot pass for a
+type, each with what differs and since when; on Floci the matrix skips them with
+that reason (never on real AWS), and runs each once more as a probe
+(``test_floci_divergence_still_needed``) that fails when Floci passes it now.
 """
 
 from __future__ import annotations
@@ -64,7 +78,9 @@ SCHEMA = SAMPLES / "samples.schema.json"
 
 MODE_ENV = "BULDOZ_MATRIX"
 BASE_ENV = "BULDOZ_MATRIX_BASE"
-MODES = ("full", "changed", "smoke")
+SHARD_ENV = "BULDOZ_MATRIX_SHARD"
+MODES = ("full", "changed", "sentinel", "smoke")
+DIVERGENCES = Path(__file__).resolve().parent / "floci-divergences.yaml"
 
 # Contract-kit checks a type's roles select (the role-free ones stay in test_contract_kit.py).
 KIT_CHECKS = {
@@ -94,6 +110,38 @@ CORE = (
     "conformance/aws/conftest.py", "conformance/fixtures/aws/matrix.py", "conformance/aws/samples/samples.schema.json",
     "BULDOZ_REV", "uv.lock",
 )
+# Types that run in full whenever shared code changes (``changed``) and every night
+# (``sentinel``): together they drive every construct of the interpreter and the
+# matrix end to end on Floci, so a shared regression shows on a pull request
+# without running every type (test_matrix.py::test_sentinels_cover_every_construct
+# checks it against the vectors' ``covers``). Each with what it brings.
+SENTINELS: dict[str, str] = {
+    "aws:AWS::SQS::Queue": "the kit's default sample; settle and observe lag; string codecs ($pack); "
+                           "returns_existing; page_size pagination; the CreateOnly shell",
+    "aws:AWS::S3::Bucket": "composite steps (update_step, delete_step, the composite role); for_each; optional "
+                           "and gone calls; HEAD 404; more_results pagination; a region-pinned client",
+    "aws:AWS::IAM::Role": "IAM retries and consistency pairs (the role others wait for); add/remove collections; "
+                          "iam_json normalizers; update key; tag_reads; a parse failure remapped",
+    "aws:AWS::IAM::ManagedPolicy": "a Python hook (iam_policy_version_room); version add/remove",
+    "aws:AWS::Lambda::Function": "waits with fail_if and create rollback; inline zip; the secret role "
+                                 "(write-only Code); the role → function pair",
+    "aws:AWS::EC2::VPC": "EC2 tag filters (by_owner, by_ids); waits; absent_if; a quota-bound type",
+    "aws:AWS::EC2::SecurityGroupIngress": "tagless; children_of listing; a need's need (group → VPC)",
+    "aws:AWS::Lambda::EventSourceMapping": "needs that share a need; create.calls; wait poll_again; a type "
+                                           "errors table; two drifts",
+    "aws:AWS::SNS::Topic": "natural key; per_property updates; plan_identifier; a need (KMS key)",
+    "aws:AWS::CodeBuild::Project": "for_each batches; list items; whole-set tags; pairs on update",
+    "aws:AWS::SecretsManager::Secret": "wait in_row and timeout; settle after delete",
+}
+# Constructs of the vectors' ``covers`` no Floci run can exercise, each with why
+# (the sentinel coverage check leaves them to the vectors).
+VECTORS_ONLY: dict[str, str] = {
+    "call.retry.message": "Floci never answers the role-not-yet-assumable error the retry matches",
+    "let": "a value binding, evaluated the same by every operation (pure: the vectors pin it)",
+}
+# Coverage labels of pure evaluation (values, functions, codecs): pinned offline only.
+PURE_COVERS = ("fn.", "codec.", "value.", "$pack", "yaml.")
+
 _PER_TYPE = (
     re.compile(r"^conformance/aws/samples/AWS/(\w+)/(\w+)\.yaml$"),
     re.compile(r"^packages/buldoz-aws/src/buldoz_aws/mappings/AWS/(\w+)/(\w+)\.yaml$"),
@@ -129,7 +177,9 @@ class Samples:
         return ((self.doc.get("skip") or {}).get("checks") or {}).get(check)
 
     def target_skip(self, target: str) -> str | None:
-        return (self.doc.get("skip") or {}).get({"aws": "real_aws"}.get(target, target))
+        """Why the type is not tested on ``target`` at all (real AWS only: what Floci
+        cannot do is a divergence, per check: floci-divergences.yaml)."""
+        return (self.doc.get("skip") or {}).get("real_aws") if target == "aws" else None
 
 
 @cache
@@ -364,18 +414,29 @@ def mode(real_aws: bool) -> str:
     return chosen
 
 
+def _git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True).stdout
+
+
+def merge_base(base: str | None = None) -> str | None:
+    """The merge base of ``HEAD`` with ``base`` (default ``BULDOZ_MATRIX_BASE``, else
+    ``origin/main``); ``None`` when git cannot say."""
+    base = base or os.environ.get(BASE_ENV) or "origin/main"
+    try:
+        return _git("merge-base", base, "HEAD").strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
 def changed_files(base: str | None = None) -> set[str] | None:
     """Paths (relative to the repository) that differ from the merge base with
     ``base``, working tree and untracked files included; ``None`` when git cannot say."""
-    base = base or os.environ.get(BASE_ENV) or "origin/main"
-
-    def git(*args: str) -> str:
-        return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True).stdout
-
+    commit = merge_base(base)
+    if commit is None:
+        return None
     try:
-        merge_base = git("merge-base", base, "HEAD").strip()
-        files = set(git("diff", "--name-only", merge_base).split())
-        files |= set(git("ls-files", "--others", "--exclude-standard").split())
+        files = set(_git("diff", "--name-only", commit).split())
+        files |= set(_git("ls-files", "--others", "--exclude-standard").split())
     except (OSError, subprocess.CalledProcessError):
         return None
     return files
@@ -392,11 +453,14 @@ def _hand_written_files() -> dict[str, set[str]]:
     return out
 
 
+def shared(files: set[str]) -> bool:
+    """Does a change to ``files`` reach every type (``CORE``)?"""
+    return any(f.startswith(CORE) for f in files)
+
+
 def touched_types(files: set[str], every: set[str]) -> set[str]:
-    """The types among ``every`` whose own files are in ``files`` (all of them on a
-    shared-code change)."""
-    if any(f.startswith(CORE) for f in files):
-        return set(every)
+    """The types among ``every`` whose own files are in ``files`` (the divergences
+    file is per type too: ``divergence_types``)."""
     lower = {t.lower(): t for t in every}
     hand = _hand_written_files()
     out: set[str] = set()
@@ -412,11 +476,158 @@ def touched_types(files: set[str], every: set[str]) -> set[str]:
     return out & set(every)
 
 
-def full_types(every: set[str], real_aws: bool) -> set[str]:
+def changed_selection(files: set[str], every: set[str], before: list[dict[str, Any]] | None = None) -> set[str]:
+    """``changed``: the touched types, the sentinels too on a shared-code change;
+    ``before``: the divergences at the merge base, when the file changed."""
+    out = touched_types(files, every)
+    if DIVERGENCES.relative_to(ROOT).as_posix() in files:
+        out |= divergence_types(before or [], divergences()) & set(every)
+    if shared(files):
+        out |= set(SENTINELS) & set(every)
+    return out
+
+
+def selected(every: set[str], real_aws: bool) -> set[str]:
+    """The types whose whole matrix runs (module docstring § Selection), before sharding."""
     chosen = mode(real_aws)
     if chosen == "full":
         return set(every)
     if chosen == "smoke":
         return set()
-    files = changed_files()
-    return set(every) if files is None else touched_types(files, every)
+    if chosen == "sentinel":
+        return set(SENTINELS) & set(every)
+    commit = merge_base()
+    files = changed_files(commit) if commit else None
+    if files is None:
+        return set(every)
+    before = None
+    if DIVERGENCES.relative_to(ROOT).as_posix() in files:
+        before = _divergences_at(commit)
+    return changed_selection(files, every, before)
+
+
+def full_types(every: set[str], real_aws: bool) -> set[str]:
+    """The types whose whole matrix runs here: ``selected``, then this shard's."""
+    return shard(selected(every, real_aws), every)
+
+
+# --------------------------------------------------------------------------- shards
+
+
+def _settle_seconds(type_name: str) -> int:
+    """The fixed wait after each write of a mapping (``settle``: reads × every, on Floci too)."""
+    service, name = type_name.split("::")[1:]
+    path = ROOT / "packages" / "buldoz-aws" / "src" / "buldoz_aws" / "mappings" / "AWS" / service / f"{name}.yaml"
+    settle = (yaml.safe_load(path.read_text("utf-8")) or {}).get("settle") if path.is_file() else None
+    return int((settle["reads"] - 1) * settle["every"]) if settle else 0
+
+
+def weight(samples: Samples, every: dict[str, Samples] | None = None) -> int:
+    """A type's cost estimate for sharding, ~worker-seconds on Floci: its tests (kit
+    checks, plain checks, the engine test), each a few writes, each write followed by
+    the mapping's settle wait; plus its needs (12-19: SQS ≈ 140 s with a 25 s settle,
+    KMS ≈ 55 s with 8 s, most types 12–20 s)."""
+    every = every if every is not None else load_all()
+    roles = set(samples.roles)
+    tests = 1 + sum(1 for wanted in (*KIT_CHECKS.values(), *PLAIN_CHECKS.values()) if roles & set(wanted.split("|")))
+    return tests * (2 + _settle_seconds(samples.type) // 2) + len(need_order(samples, every))
+
+
+def shards(types: set[str], count: int, every: dict[str, Samples] | None = None) -> list[set[str]]:
+    """``types`` in ``count`` shards: heaviest first, each to the lightest shard so far
+    (ties by name: the same split on every runner)."""
+    every = every if every is not None else load_all()
+    out: list[set[str]] = [set() for _ in range(count)]
+    load = [0] * count
+    for type_name in sorted(types, key=lambda t: (-weight(every[t], every), t)):
+        i = min(range(count), key=lambda k: (load[k], k))
+        out[i].add(type_name)
+        load[i] += weight(every[type_name], every)
+    return out
+
+
+def shard_env() -> tuple[int, int] | None:
+    """``BULDOZ_MATRIX_SHARD=<k>/<n>`` (1 ≤ k ≤ n), or ``None``."""
+    value = os.environ.get(SHARD_ENV)
+    if not value:
+        return None
+    match = re.fullmatch(r"(\d+)/(\d+)", value)
+    if not match or not 1 <= int(match.group(1)) <= int(match.group(2)):
+        raise SamplesError(f"{SHARD_ENV}={value!r}: <k>/<n> with 1 ≤ k ≤ n")
+    return int(match.group(1)), int(match.group(2))
+
+
+def shard(types: set[str], every: set[str]) -> set[str]:
+    """This run's share of ``types`` (all of them without ``BULDOZ_MATRIX_SHARD``). The
+    split is over every type, so a type keeps its shard whatever else is selected."""
+    chosen = shard_env()
+    if chosen is None:
+        return set(types)
+    k, n = chosen
+    return types & shards(every, n)[k - 1]
+
+
+# --------------------------------------------------------------------------- Floci divergences
+
+
+def check_divergences(doc: Any, known: dict[str, Samples], where: str = "floci-divergences.yaml") -> list[dict[str, Any]]:
+    """The entries of a divergences document, checked: known type and check, what
+    differs, a date; one entry per (type, check)."""
+    import datetime as dt
+
+    if not isinstance(doc, dict) or set(doc) != {"divergences"} or not isinstance(doc["divergences"], list):
+        raise SamplesError(f"{where}: a mapping with one key, divergences (a list)")
+    seen: set[tuple[str, str]] = set()
+    for i, entry in enumerate(doc["divergences"]):
+        if not isinstance(entry, dict) or set(entry) != {"type", "check", "differs", "since"}:
+            raise SamplesError(f"{where}: entry {i}: exactly type, check, differs, since")
+        if entry["type"] not in known:
+            raise SamplesError(f"{where}: entry {i}: {entry['type']} has no samples file")
+        if entry["check"] not in CHECK_NAMES:
+            raise SamplesError(f"{where}: entry {i}: unknown check {entry['check']!r} (known: {sorted(CHECK_NAMES)})")
+        if not isinstance(entry["differs"], str) or not entry["differs"].strip():
+            raise SamplesError(f"{where}: entry {i}: differs says what AWS does that Floci does not")
+        if not isinstance(entry["since"], dt.date):
+            raise SamplesError(f"{where}: entry {i}: since is a date (YYYY-MM-DD)")
+        key = (entry["type"], entry["check"])
+        if key in seen:
+            raise SamplesError(f"{where}: entry {i}: a second entry for {key}")
+        seen.add(key)
+    return doc["divergences"]
+
+
+@cache
+def _divergences() -> tuple[dict[str, Any], ...]:
+    doc = yaml.safe_load(DIVERGENCES.read_text("utf-8"))
+    return tuple(check_divergences(doc, load_all()))
+
+
+def divergences() -> list[dict[str, Any]]:
+    return list(_divergences())
+
+
+def _divergences_at(commit: str) -> list[dict[str, Any]]:
+    """The divergences file at ``commit`` (unchecked: types may have gone since); [] if absent."""
+    try:
+        text = _git("show", f"{commit}:{DIVERGENCES.relative_to(ROOT).as_posix()}")
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    doc = yaml.safe_load(text) or {}
+    return [e for e in doc.get("divergences") or [] if isinstance(e, dict) and "type" in e]
+
+
+def divergence_types(before: list[dict[str, Any]], after: list[dict[str, Any]]) -> set[str]:
+    """Types with an entry added, removed or changed between two versions of the file."""
+    def keyed(entries: list[dict[str, Any]]) -> set[str]:
+        return {json.dumps(e, sort_keys=True, default=str) for e in entries}
+
+    return {json.loads(e)["type"] for e in keyed(before) ^ keyed(after)}
+
+
+def divergent(samples: Samples, target: str) -> dict[str, str]:
+    """check → reason, for the checks Floci cannot pass for ``samples``' type (none
+    elsewhere: real AWS runs everything)."""
+    if target != "floci":
+        return {}
+    return {e["check"]: f"{e['differs']} (Floci divergence since {e['since']})"
+            for e in divergences() if e["type"] == samples.type}

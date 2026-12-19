@@ -1,0 +1,23 @@
+# Floci divergences (docs/plan/aws-coverage.md § Pipeline step 4, § Conformance additions):
+# the matrix checks Floci cannot pass for a type because AWS behaves in a way Floci
+# does not model (a default it leaves out, an error it never raises, a call it lacks).
+# On Floci the matrix skips each with its reason; real AWS runs it as usual. Each entry
+# is also probed (test_matrix.py::test_floci_divergence_still_needed, whenever its type
+# runs in full on Floci: the weekly run, a pull request touching the type): the probe
+# runs the check and fails when Floci passes it now (a stale entry: remove it).
+#
+# Entry: exactly
+#   type:    the type (it must have a samples file)
+#   check:   a contract-kit check (create_and_observe…), a plain check (plain_lifecycle…)
+#            or an engine stage (noop, update, back, replace, drift, rebuild, verify):
+#            conformance/aws/matrix.py CHECK_NAMES
+#   differs: what AWS does that Floci does not (and how it was found: the real-AWS run)
+#   since:   the date the divergence was recorded (YYYY-MM-DD)
+#
+# A check that fails on real AWS and Floci alike is not a divergence: fix the mapping, or
+# say why in the samples file (skip.checks). A Floci quirk the mapping tolerates (both
+# targets pass) needs no entry: a comment in the mapping says it (IAM UpdateRole's empty
+# answer, S3 ListBuckets' BucketRegion, CodeBuild's privilegedMode, Budgets' ThresholdType).
+#
+# Empty since 12-19: every native type's Floci matrix passes as written.
+divergences: []

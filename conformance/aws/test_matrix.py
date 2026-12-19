@@ -9,8 +9,10 @@
   → empty plan → each drift reverted → rebuild after losing the store →
   destroy, the object read as absent afterwards.
 
-``BULDOZ_MATRIX`` picks how much (matrix.py § Selection): types not selected
-for the whole matrix get a smoke run (create → empty plan → destroy).
+``BULDOZ_MATRIX`` picks which types run (matrix.py § Selection): on a push, the
+types it touches (and the sentinels when shared code changes); every type in
+the weekly run. ``smoke`` creates and destroys every type, nothing more. Checks
+Floci cannot pass (floci-divergences.yaml) are skipped on Floci, and probed.
 Everything a test creates is removed in ``finally``: the engine destroys,
 then the provider deletes what is left.
 
@@ -70,7 +72,10 @@ SAMPLES = matrix.load_all()
 # file, each with its reason. Cloud Control types need none (samples are opt-in).
 UNTESTED: dict[str, str] = {}
 
+MODE = matrix.mode(REAL_AWS)
 FULL = matrix.full_types(set(SAMPLES), REAL_AWS)
+# the engine test's types: the full ones, or (smoke) every type of this shard, smoke only
+ENGINE = matrix.shard(set(SAMPLES), set(SAMPLES)) if MODE == "smoke" else FULL
 SUBJECT = "subject"  # the address of the type under test in its program
 PATIENCE = 120.0 if TARGET == "aws" else 0.0  # how long real AWS may take to show a write
 
@@ -101,7 +106,7 @@ def _skip(samples: Samples, check: str | None = None) -> None:
     reason = samples.target_skip(TARGET)
     if reason:
         pytest.skip(f"{samples.short} on {TARGET}: {reason}")
-    reason = check and samples.skipped(check)
+    reason = check and (samples.skipped(check) or matrix.divergent(samples, TARGET).get(check))
     if reason:
         pytest.skip(f"{samples.short} {check}: {reason}")
 
@@ -151,14 +156,24 @@ def test_every_native_type_has_samples():
 
 @pytest.mark.offline
 def test_selection_maps_changed_files_to_types(monkeypatch):
+    monkeypatch.delenv(matrix.SHARD_ENV, raising=False)  # the weekly run's shards: the whole selection here
     every = set(SAMPLES)
+    sentinels = set(matrix.SENTINELS)
     assert matrix.touched_types({"conformance/aws/samples/AWS/SQS/Queue.yaml"}, every) == {"aws:AWS::SQS::Queue"}
     assert matrix.touched_types({"packages/buldoz-aws/src/buldoz_aws/mappings/AWS/KMS/Key.yaml",
                                  "registry/aws/curated/AWS/SNS/Topic.yaml",
                                  "registry/upstream/cloudformation/aws-logs-loggroup.json"}, every) == {
         "aws:AWS::KMS::Key", "aws:AWS::SNS::Topic", "aws:AWS::Logs::LogGroup"}
-    assert matrix.touched_types({"packages/buldoz-aws/src/buldoz_aws/native/driver.py"}, every) == every
     assert matrix.touched_types({"README.md", "test-infra/main.py"}, every) == set()
+    # shared code: the sentinels (plus the types the change touches itself), not every type
+    core = "packages/buldoz-aws/src/buldoz_aws/native/driver.py"
+    assert matrix.changed_selection({core}, every) == sentinels
+    assert matrix.changed_selection({core, "conformance/aws/samples/AWS/Logs/LogGroup.yaml"}, every) == {
+        *sentinels, "aws:AWS::Logs::LogGroup"}
+    assert matrix.changed_selection({"docs/plan/aws-coverage.md"}, every) == set()
+    # vectors and scenarios replay offline on every push: no Floci run for them
+    assert matrix.changed_selection({"conformance/mapping-vectors/SQS/Queue/create.json",
+                                     "conformance/mapping-vectors/scenarios/SQS/Queue.yaml"}, every) == set()
     from buldoz_aws.types import HAND_WRITTEN
 
     if HAND_WRITTEN:  # a hand-written driver's module selects its types
@@ -167,7 +182,7 @@ def test_selection_maps_changed_files_to_types(monkeypatch):
         type_name, driver = sorted(HAND_WRITTEN.items())[0]
         module = Path(inspect.getsourcefile(type(driver))).resolve().relative_to(matrix.ROOT).as_posix()
         assert type_name in matrix.touched_types({module}, every)
-    for value, want in (("full", every), ("smoke", set())):
+    for value, want in (("full", every), ("smoke", set()), ("sentinel", sentinels)):
         monkeypatch.setenv(matrix.MODE_ENV, value)
         assert matrix.full_types(every, False) == want
     monkeypatch.setenv(matrix.MODE_ENV, "changed")
@@ -175,6 +190,98 @@ def test_selection_maps_changed_files_to_types(monkeypatch):
     assert matrix.full_types(every, False) == every  # git cannot say: everything
     monkeypatch.delenv(matrix.MODE_ENV)
     assert matrix.mode(True) == "full" and matrix.mode(False) == "changed"
+
+
+@pytest.mark.offline
+def test_a_divergence_change_selects_its_types():
+    every = set(SAMPLES)
+    entry = {"type": "aws:AWS::KMS::Key", "check": "drift", "differs": "x", "since": "2026-12-19"}
+    assert matrix.divergence_types([], [entry]) == {"aws:AWS::KMS::Key"}
+    assert matrix.divergence_types([entry], []) == {"aws:AWS::KMS::Key"}
+    assert matrix.divergence_types([entry], [dict(entry)]) == set()
+    assert matrix.divergence_types([entry], [{**entry, "differs": "y"}]) == {"aws:AWS::KMS::Key"}
+    path = matrix.DIVERGENCES.relative_to(matrix.ROOT).as_posix()
+    assert matrix.changed_selection({path}, every, before=[entry]) == {"aws:AWS::KMS::Key"}
+
+
+@pytest.mark.offline
+def test_sentinels_cover_every_construct():
+    """Every construct a type's vectors exercise (their ``covers``, but pure evaluation:
+    values, functions, codecs) is exercised by a sentinel too, or is one no Floci run
+    can reach (``VECTORS_ONLY``); every role and kit check is played by a sentinel. A
+    new type bringing a new construct makes this fail: add it (or another type using
+    the construct) to ``matrix.SENTINELS``."""
+    covers: dict[str, set[str]] = {}
+    for path in sorted((matrix.ROOT / "conformance" / "mapping-vectors").glob("*/*/*.json")):
+        vector = json.loads(path.read_text("utf-8"))
+        for construct in vector.get("covers") or []:
+            if not construct.startswith(matrix.PURE_COVERS):
+                covers.setdefault(construct, set()).add(vector["mapping"]["type"])
+    sentinels = set(matrix.SENTINELS)
+    assert sentinels <= set(SAMPLES), f"sentinels without samples: {sorted(sentinels - set(SAMPLES))}"
+    missing = {c: sorted(types) for c, types in covers.items() if not types & sentinels}
+    missing = {c: t for c, t in missing.items() if c not in matrix.VECTORS_ONLY}
+    assert not missing, f"constructs no sentinel exercises (construct: types that do): {missing}"
+    stale = sorted(c for c in matrix.VECTORS_ONLY if c not in covers or covers[c] & sentinels)
+    assert not stale, f"VECTORS_ONLY entries no vector covers, or a sentinel does: {stale}"
+    roles = {r for t in sentinels for r in SAMPLES[t].roles}
+    assert roles >= {r for s in SAMPLES.values() for r in s.roles}
+    played = {c for t in sentinels for table in (matrix.KIT_CHECKS, matrix.PLAIN_CHECKS)
+              for c in _kit_checks(SAMPLES[t], table)}
+    assert played >= {c for s in SAMPLES.values() for table in (matrix.KIT_CHECKS, matrix.PLAIN_CHECKS)
+                      for c in _kit_checks(s, table)}
+    assert any(s.needs and any(n.get("share") for n in s.needs.values()) for s in map(SAMPLES.get, sentinels))
+    assert any(matrix.quota_types(SAMPLES[t], SAMPLES) for t in sentinels)
+
+
+@pytest.mark.offline
+def test_shards_split_every_type_once(monkeypatch):
+    every = set(SAMPLES)
+    for count in (1, 2, 4, len(every) + 3):
+        parts = matrix.shards(every, count)
+        assert len(parts) == count
+        assert set().union(*parts) == every and sum(map(len, parts)) == len(every)
+        assert parts == matrix.shards(set(every), count)  # the same on every runner
+    weights = [sum(matrix.weight(SAMPLES[t]) for t in part) for part in matrix.shards(every, 4)]
+    assert max(weights) - min(weights) <= max(matrix.weight(s) for s in SAMPLES.values())
+    monkeypatch.setenv(matrix.MODE_ENV, "full")
+    got = []
+    for k in range(1, 5):
+        monkeypatch.setenv(matrix.SHARD_ENV, f"{k}/4")
+        got.append(matrix.full_types(every, False))
+    assert set().union(*got) == every and sum(map(len, got)) == len(every)
+    monkeypatch.setenv(matrix.MODE_ENV, "sentinel")  # a shard of a selection: its own types only
+    assert matrix.full_types(every, False) == set(matrix.SENTINELS) & matrix.shards(every, 4)[3]
+    for bad in ("0/4", "5/4", "1-4", "x"):
+        monkeypatch.setenv(matrix.SHARD_ENV, bad)
+        with pytest.raises(matrix.SamplesError):
+            matrix.shard_env()
+
+
+@pytest.mark.offline
+def test_floci_divergences_are_valid():
+    """floci-divergences.yaml: known types and checks, each a check its type runs; the
+    matrix skips them on Floci only."""
+    import datetime as dt
+
+    for entry in matrix.divergences():
+        samples = SAMPLES[entry["type"]]
+        runs = {*_kit_checks(samples, matrix.KIT_CHECKS), *_kit_checks(samples, matrix.PLAIN_CHECKS), *matrix.STAGES}
+        assert entry["check"] in runs, f"{entry}: {samples.short} does not run {entry['check']}"
+        assert matrix.divergent(samples, "floci")[entry["check"]].startswith(entry["differs"])
+        assert matrix.divergent(samples, "aws") == {}
+    day = dt.date(2026, 12, 19)
+    good = {"type": "aws:AWS::SQS::Queue", "check": "drift", "differs": "AWS answers X", "since": day}
+    assert matrix.check_divergences({"divergences": [good]}, SAMPLES) == [good]
+    for bad in ({"divergences": [{**good, "type": "aws:AWS::No::Such"}]},
+                {"divergences": [{**good, "check": "nope"}]},
+                {"divergences": [{**good, "since": "soon"}]},
+                {"divergences": [{**good, "differs": " "}]},
+                {"divergences": [{**good, "extra": 1}]},
+                {"divergences": [good, dict(good)]},
+                {"entries": []}):
+        with pytest.raises(matrix.SamplesError):
+            matrix.check_divergences(bad, SAMPLES)
 
 
 @pytest.mark.offline
@@ -839,10 +946,22 @@ def verified(checks: list[dict[str, Any]], values: dict[str, Any]) -> list[str]:
     return wrong
 
 
-@pytest.mark.parametrize("samples", [pytest.param(s, id=s.short, marks=_marks(s)) for s in SAMPLES.values()])
+class ProbeFailed(AssertionError):
+    """The probed divergent check failed: the divergence is still needed."""
+
+
+@pytest.mark.parametrize("samples", [pytest.param(s, id=s.short, marks=_marks(s))
+                                     for s in SAMPLES.values() if s.type in ENGINE])
 def test_engine(samples, tmp_path, native_bundle):
     _skip(samples)
-    full = samples.type in FULL
+    _engine(samples, tmp_path, native_bundle, full=samples.type in FULL)
+
+
+def _engine(samples: Samples, tmp_path: Path, native_bundle: Path, full: bool, probe: str | None = None) -> None:
+    """The engine lifecycle of ``samples`` (module docstring); ``probe``: a divergent
+    stage run anyway, ``ProbeFailed`` when it is the one that fails."""
+    divergent = matrix.divergent(samples, TARGET)
+    current = {"stage": "create"}
     run_id = NAME_PREFIX + uuid.uuid4().hex[:8]
     spec = program_spec(samples, run_id)
     engine = MatrixEngine(tmp_path, run_id, native_bundle, spec)
@@ -868,10 +987,12 @@ def test_engine(samples, tmp_path, native_bundle):
     def stage(name: str) -> bool:
         if not full:
             return False
-        reason = samples.skipped(name)
+        reason = samples.skipped(name) or (divergent.get(name) if name != probe else None)
         if reason:
             print(f"{samples.short}: stage {name} skipped: {reason}")
-        return not reason
+            return False
+        current["stage"] = name
+        return True
 
     def drifted(i: int, drift: dict[str, Any]) -> None:
         """One drift entry: the out-of-band calls, then the plan, the strict run, the revert."""
@@ -944,6 +1065,10 @@ def test_engine(samples, tmp_path, native_bundle):
         assert engine.state() == {}
         left = until(lambda: [a for a, (t, i) in last.items() if not engine.absent(t, i)], lambda w: not w)
         assert not left, f"destroyed but still read: {left}"
+    except Exception as error:
+        if probe is not None and current["stage"] == probe:
+            raise ProbeFailed(f"{probe}: {error}") from error
+        raise
     finally:
         try:
             engine.case = "empty"
@@ -953,6 +1078,41 @@ def test_engine(samples, tmp_path, native_bundle):
             engine.close()
         assert not left, f"the engine left these behind (deleted through the provider): {left}"
 
+
+
+# =========================================================================== Floci divergences
+
+
+PROBES = [pytest.param(SAMPLES[e["type"]], e["check"], id=f"{SAMPLES[e['type']].short}-{e['check']}",
+                       marks=_marks(SAMPLES[e["type"]]))
+          for e in matrix.divergences() if TARGET == "floci" and e["type"] in FULL]
+
+
+@pytest.mark.parametrize(("samples", "check"), PROBES)
+def test_floci_divergence_still_needed(samples, check, request, tmp_path, native_bundle):
+    """Each floci-divergences.yaml entry of a type running in full on Floci: the check
+    runs anyway, and must still fail there (xfail); passing means Floci (or the
+    mapping) caught up, and the entry must go."""
+    try:
+        if check in matrix.STAGES:
+            _engine(samples, tmp_path, native_bundle, full=True, probe=check)
+        else:
+            plain = check in matrix.PLAIN_CHECKS
+            channel = (request.getfixturevalue("plain_provider")("msgpack") if plain
+                       else request.getfixturevalue("provider")).channel
+            objects = Objects(channel, samples)
+            try:
+                kit = (RecordingPlainKit if plain else RecordingKit)(channel, MatrixDriver(objects, check))
+                try:
+                    _check(check)(kit)
+                except Exception as error:
+                    raise ProbeFailed(f"{check}: {error}") from error
+            finally:
+                objects.close()
+    except ProbeFailed as failed:
+        pytest.xfail(f"still needed: {str(failed)[:300]}")
+    pytest.fail(f"{samples.short} {check} passes on Floci now: remove its entry from "
+                "conformance/aws/floci-divergences.yaml")
 
 
 @pytest.mark.offline
