@@ -71,6 +71,7 @@ def layers() -> list[Any]:
     docs = upstream_schemas()
     describe(generated, curated, docs)
     note_unserved(generated, curated, docs)
+    no_tag_methods(generated, curated)
     return [generated, curated]
 
 
@@ -123,6 +124,60 @@ def note_unserved(generated: Any, curated: Any, docs: Mapping[str, Mapping[str, 
         if target is None or not isinstance(target.get("description"), str):
             continue
         target["description"] = f"{target['description'].rstrip()} {unserved_note(props)}".lstrip()
+
+
+# --------------------------------------------------------------------------- front-end methods
+#
+# The registry build derives every type's front-end methods of compound properties
+# (engine 12 § A9: `set_<stem>` for an object property, `add_<stem>` for a list one),
+# and a type's curated overlay names the exceptions (`methods: {pointer: stem | null}`,
+# docs/plan/m2-aws.md § Method names). One exception holds for every type, so it is
+# made here rather than in a few dozen overlays: a tag list (`Tags`, items `{Key,
+# Value}`) gets no method. The spec already leaves out the ownership tag property;
+# this extends it to a `Tags` the ownership does not use (a type whose tagging could
+# not be confirmed, a sub-resource's tags inside an object): tags are given whole.
+
+
+def _tag_lists(schema: Mapping[str, Any]) -> list[str]:
+    """Pointers of the `Tags` lists of ``schema`` that could get a method: top level,
+    or one level down in an object property."""
+    from buldoz_registry.paths import schema_node
+
+    def is_tag_list(path: tuple[str, ...]) -> bool:
+        node = schema_node(schema, path)
+        item = schema_node(schema, (*path, "*")) if isinstance(node, Mapping) and "items" in node else None
+        return isinstance(item, Mapping) and {"Key", "Value"} <= set(item.get("properties") or {})
+
+    out = []
+    for top in schema.get("properties") or {}:
+        if top == "Tags" and is_tag_list((top,)):
+            out.append("/Tags")
+        node = schema_node(schema, (top,))
+        if isinstance(node, Mapping) and "Tags" in (node.get("properties") or {}) and is_tag_list((top, "Tags")):
+            out.append(f"/{top}/Tags")
+    return out
+
+
+def no_tag_methods(generated: Any, curated: Any) -> None:
+    """A ``null`` method exception for each tag list that would get a method
+    (above), in the curated overlay when it names methods of its own (a lower
+    layer's would need an override), else in the generated layer. A type whose
+    curated overlay names the pointer keeps that name."""
+    from buldoz_registry.methods import method_kind
+
+    upper = {o.doc["type"]: o.doc for o in curated.overlays if isinstance(o.doc, Mapping) and "type" in o.doc}
+    for overlay in generated.overlays:
+        doc = overlay.doc
+        top = upper.get(doc["type"]) or {}
+        # the merge replaces these fields whole: the curated value wins where it sets one
+        entry = {k: top[k] if k in top else doc.get(k) for k in ("schema", "read_only", "ownership")}
+        keys = [k for k in _tag_lists(entry["schema"] or {}) if method_kind(entry, k) == "add"]
+        if not keys:
+            continue
+        target = top if isinstance(top.get("methods"), dict) else doc
+        methods = target.setdefault("methods", {})
+        for key in keys:
+            methods.setdefault(key, None)
 
 
 # --------------------------------------------------------------------------- descriptions

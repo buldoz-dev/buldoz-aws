@@ -1,0 +1,5 @@
+# Curated overlay for aws:AWS::EMR::Step (generic Cloud Control tier): front-end method names only (engine 12
+# § A9; docs/plan/m2-aws.md § Method names): the derived stem repeats the object's name.
+type: aws:AWS::EMR::Step
+methods:
+  /HadoopJarStep/StepProperties: hadoop_jar_step_property

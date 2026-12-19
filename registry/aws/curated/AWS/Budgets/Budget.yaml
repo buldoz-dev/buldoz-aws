@@ -198,6 +198,9 @@ properties:
     - set@1
     set_key:
     - Key
+# Front-end methods (12 § A9): add_notification, not add_notifications_with_subscriber
+methods:
+  /NotificationsWithSubscribers: notification
 overrides:
   description:
     base: sha256:bb44b69d5d7ce41080190f67d1879a4703a0a2221e922fd6e9dbb932930b9c9e

@@ -1,0 +1,5 @@
+# Curated overlay for aws:AWS::SSM::ResourceDataSync (generic Cloud Control tier): front-end method names only
+# (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stem repeats the object's name.
+type: aws:AWS::SSM::ResourceDataSync
+methods:
+  /SyncSource/SourceRegions: sync_source_region
