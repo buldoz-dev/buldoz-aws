@@ -1,0 +1,3927 @@
+{
+ "aws_accessanalyzer_analyzer": {
+  "count": 750,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_acm_certificate": {
+  "count": 19744,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_acm_certificate_validation": {
+  "count": 13104,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_alb": {
+  "count": 3196,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_alb_listener": {
+  "count": 3504,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ami": {
+  "count": 203,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ami_copy": {
+  "count": 180,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ami_from_instance": {
+  "count": 763,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_amplify_app": {
+  "count": 3632,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_amplify_backend_environment": {
+  "count": 171,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_amplify_branch": {
+  "count": 3544,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_amplify_domain_association": {
+  "count": 279,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_amplify_webhook": {
+  "count": 100,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_account": {
+  "count": 1164,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_api_key": {
+  "count": 1040,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_authorizer": {
+  "count": 2892,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_base_path_mapping": {
+  "count": 908,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_client_certificate": {
+  "count": 125,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_deployment": {
+  "count": 9472,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_documentation_part": {
+  "count": 38,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_documentation_version": {
+  "count": 23,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_domain_name": {
+  "count": 1112,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_gateway_response": {
+  "count": 363,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_integration": {
+  "count": 8848,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_integration_response": {
+  "count": 3216,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_method": {
+  "count": 8912,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_method_response": {
+  "count": 3248,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_method_settings": {
+  "count": 1864,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_model": {
+  "count": 357,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_request_validator": {
+  "count": 367,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_resource": {
+  "count": 8112,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_rest_api": {
+  "count": 10704,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_rest_api_policy": {
+  "count": 348,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_stage": {
+  "count": 6112,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_usage_plan": {
+  "count": 2908,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_usage_plan_key": {
+  "count": 1034,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_api_gateway_vpc_link": {
+  "count": 373,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_api": {
+  "count": 8384,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_api_mapping": {
+  "count": 1038,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_authorizer": {
+  "count": 1828,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_deployment": {
+  "count": 490,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_domain_name": {
+  "count": 1142,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_integration": {
+  "count": 8768,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_integration_response": {
+  "count": 108,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_model": {
+  "count": 46,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_route": {
+  "count": 8688,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_route_response": {
+  "count": 134,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_stage": {
+  "count": 8352,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apigatewayv2_vpc_link": {
+  "count": 874,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appautoscaling_policy": {
+  "count": 6264,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appautoscaling_scheduled_action": {
+  "count": 329,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appautoscaling_target": {
+  "count": 6296,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appconfig_application": {
+  "count": 218,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appconfig_configuration_profile": {
+  "count": 151,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appconfig_deployment": {
+  "count": 119,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appconfig_deployment_strategy": {
+  "count": 144,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appconfig_environment": {
+  "count": 151,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appconfig_hosted_configuration_version": {
+  "count": 123,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apprunner_auto_scaling_configuration_version": {
+  "count": 251,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apprunner_connection": {
+  "count": 83,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apprunner_custom_domain_association": {
+  "count": 117,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apprunner_observability_configuration": {
+  "count": 117,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apprunner_service": {
+  "count": 836,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apprunner_vpc_connector": {
+  "count": 299,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_apprunner_vpc_ingress_connection": {
+  "count": 193,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appsync_api_cache": {
+  "count": 61,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appsync_api_key": {
+  "count": 130,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appsync_datasource": {
+  "count": 279,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appsync_domain_name": {
+  "count": 37,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appsync_domain_name_api_association": {
+  "count": 36,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appsync_function": {
+  "count": 97,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appsync_graphql_api": {
+  "count": 336,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_appsync_resolver": {
+  "count": 305,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_athena_data_catalog": {
+  "count": 48,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_athena_database": {
+  "count": 330,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_athena_named_query": {
+  "count": 370,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_athena_workgroup": {
+  "count": 1446,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_autoscaling_attachment": {
+  "count": 3248,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_autoscaling_group": {
+  "count": 21984,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_autoscaling_group_tag": {
+  "count": 227,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_autoscaling_lifecycle_hook": {
+  "count": 520,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_autoscaling_notification": {
+  "count": 711,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_autoscaling_policy": {
+  "count": 5512,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_autoscaling_schedule": {
+  "count": 1284,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_autoscaling_traffic_source_attachment": {
+  "count": 63,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_backup_plan": {
+  "count": 1470,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_backup_selection": {
+  "count": 1212,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_backup_vault": {
+  "count": 1538,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_backup_vault_lock_configuration": {
+  "count": 210,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_backup_vault_notifications": {
+  "count": 116,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_backup_vault_policy": {
+  "count": 144,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_batch_compute_environment": {
+  "count": 782,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_batch_job_definition": {
+  "count": 799,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_batch_job_queue": {
+  "count": 698,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_batch_scheduling_policy": {
+  "count": 108,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_bedrock_guardrail": {
+  "count": 409,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_bedrockagent_agent": {
+  "count": 280,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_bedrockagent_agent_alias": {
+  "count": 183,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_bedrockagent_data_source": {
+  "count": 393,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_bedrockagent_knowledge_base": {
+  "count": 396,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_budgets_budget": {
+  "count": 4184,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_budgets_budget_action": {
+  "count": 167,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ce_anomaly_monitor": {
+  "count": 391,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ce_anomaly_subscription": {
+  "count": 393,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ce_cost_category": {
+  "count": 71,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_chatbot_slack_channel_configuration": {
+  "count": 150,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudformation_stack": {
+  "count": 1300,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudformation_stack_set": {
+  "count": 206,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudformation_stack_set_instance": {
+  "count": 181,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudformation_type": {
+  "count": 9,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_cache_policy": {
+  "count": 1324,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_connection_function": {
+  "count": 41,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_continuous_deployment_policy": {
+  "count": 23,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_distribution": {
+  "count": 19392,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_field_level_encryption_config": {
+  "count": 18,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_field_level_encryption_profile": {
+  "count": 16,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_function": {
+  "count": 2468,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_key_group": {
+  "count": 261,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_key_value_store": {
+  "count": 123,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_monitoring_subscription": {
+  "count": 98,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_origin_access_control": {
+  "count": 8848,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_origin_access_identity": {
+  "count": 3160,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_origin_request_policy": {
+  "count": 644,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_public_key": {
+  "count": 269,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_realtime_log_config": {
+  "count": 85,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_response_headers_policy": {
+  "count": 1660,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_trust_store": {
+  "count": 48,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudfront_vpc_origin": {
+  "count": 361,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudtrail": {
+  "count": 4648,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudtrail_event_data_store": {
+  "count": 68,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_composite_alarm": {
+  "count": 295,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_dashboard": {
+  "count": 5856,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_event_api_destination": {
+  "count": 175,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_event_archive": {
+  "count": 129,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_event_bus": {
+  "count": 1112,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_event_bus_policy": {
+  "count": 156,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_event_connection": {
+  "count": 189,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_event_endpoint": {
+  "count": 32,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_event_permission": {
+  "count": 122,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_event_rule": {
+  "count": 14752,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_event_target": {
+  "count": 14144,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_account_policy": {
+  "count": 50,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_anomaly_detector": {
+  "count": 92,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_data_protection_policy": {
+  "count": 71,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_delivery": {
+  "count": 317,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_delivery_destination": {
+  "count": 331,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_delivery_source": {
+  "count": 320,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_destination": {
+  "count": 122,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_destination_policy": {
+  "count": 110,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_group": {
+  "count": 61440,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_metric_filter": {
+  "count": 3520,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_resource_policy": {
+  "count": 1216,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_stream": {
+  "count": 1940,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_log_subscription_filter": {
+  "count": 888,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_metric_alarm": {
+  "count": 27008,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_metric_stream": {
+  "count": 134,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cloudwatch_query_definition": {
+  "count": 432,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codeartifact_domain": {
+  "count": 154,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codeartifact_domain_permissions_policy": {
+  "count": 77,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codeartifact_repository": {
+  "count": 125,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codeartifact_repository_permissions_policy": {
+  "count": 82,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codebuild_project": {
+  "count": 4060,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codebuild_report_group": {
+  "count": 98,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codebuild_source_credential": {
+  "count": 177,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codebuild_webhook": {
+  "count": 319,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codecommit_repository": {
+  "count": 631,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codedeploy_app": {
+  "count": 1718,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codedeploy_deployment_config": {
+  "count": 174,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codedeploy_deployment_group": {
+  "count": 2064,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codepipeline": {
+  "count": 3012,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codepipeline_webhook": {
+  "count": 161,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_codestarconnections_connection": {
+  "count": 772,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_identity_pool": {
+  "count": 607,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_identity_pool_roles_attachment": {
+  "count": 474,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_identity_provider": {
+  "count": 532,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_resource_server": {
+  "count": 535,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_risk_configuration": {
+  "count": 22,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_user": {
+  "count": 640,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_user_group": {
+  "count": 1196,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_user_in_group": {
+  "count": 214,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_user_pool": {
+  "count": 8064,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_user_pool_client": {
+  "count": 7616,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_user_pool_domain": {
+  "count": 5672,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cognito_user_pool_ui_customization": {
+  "count": 107,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_config_aggregate_authorization": {
+  "count": 107,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_config_config_rule": {
+  "count": 858,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_config_configuration_aggregator": {
+  "count": 211,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_config_configuration_recorder": {
+  "count": 1182,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_config_configuration_recorder_status": {
+  "count": 854,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_config_conformance_pack": {
+  "count": 109,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_config_delivery_channel": {
+  "count": 1090,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_config_organization_managed_rule": {
+  "count": 66,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_cur_report_definition": {
+  "count": 125,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_customer_gateway": {
+  "count": 1376,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_event_subscription": {
+  "count": 271,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_instance": {
+  "count": 35840,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_instance_automated_backups_replication": {
+  "count": 168,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_instance_role_association": {
+  "count": 139,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_option_group": {
+  "count": 719,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_parameter_group": {
+  "count": 7168,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_proxy": {
+  "count": 580,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_proxy_default_target_group": {
+  "count": 438,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_proxy_endpoint": {
+  "count": 79,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_proxy_target": {
+  "count": 439,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_snapshot": {
+  "count": 208,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_db_subnet_group": {
+  "count": 32000,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_default_network_acl": {
+  "count": 1182,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_default_route_table": {
+  "count": 2628,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_default_security_group": {
+  "count": 5432,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_default_subnet": {
+  "count": 926,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_default_vpc": {
+  "count": 2764,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_default_vpc_dhcp_options": {
+  "count": 40,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_directory_service_directory": {
+  "count": 348,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dms_certificate": {
+  "count": 122,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dms_endpoint": {
+  "count": 355,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dms_event_subscription": {
+  "count": 85,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dms_replication_config": {
+  "count": 106,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dms_replication_instance": {
+  "count": 412,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dms_replication_subnet_group": {
+  "count": 334,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dms_replication_task": {
+  "count": 241,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dms_s3_endpoint": {
+  "count": 111,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_docdb_cluster": {
+  "count": 932,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_docdb_cluster_instance": {
+  "count": 657,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_docdb_cluster_parameter_group": {
+  "count": 323,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_docdb_subnet_group": {
+  "count": 622,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dsql_cluster": {
+  "count": 176,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dsql_cluster_peering": {
+  "count": 13,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dsql_cluster_policy": {
+  "count": 34,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dx_connection": {
+  "count": 48,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dx_gateway": {
+  "count": 138,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dynamodb_contributor_insights": {
+  "count": 68,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dynamodb_global_table": {
+  "count": 67,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dynamodb_kinesis_streaming_destination": {
+  "count": 59,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dynamodb_resource_policy": {
+  "count": 159,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dynamodb_table": {
+  "count": 34944,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dynamodb_table_export": {
+  "count": 42,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dynamodb_table_item": {
+  "count": 1230,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dynamodb_table_replica": {
+  "count": 117,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_dynamodb_tag": {
+  "count": 18,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ebs_default_kms_key": {
+  "count": 138,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ebs_encryption_by_default": {
+  "count": 493,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ebs_snapshot": {
+  "count": 524,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ebs_snapshot_copy": {
+  "count": 63,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ebs_volume": {
+  "count": 5984,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_availability_zone_group": {
+  "count": 18,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_capacity_reservation": {
+  "count": 91,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_client_vpn_authorization_rule": {
+  "count": 268,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_client_vpn_endpoint": {
+  "count": 308,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_client_vpn_network_association": {
+  "count": 308,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_client_vpn_route": {
+  "count": 125,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_fleet": {
+  "count": 89,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_host": {
+  "count": 74,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_instance_connect_endpoint": {
+  "count": 423,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_local_gateway_route": {
+  "count": 10,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_managed_prefix_list": {
+  "count": 286,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_managed_prefix_list_entry": {
+  "count": 51,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_serial_console_access": {
+  "count": 71,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_subnet_cidr_reservation": {
+  "count": 42,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_tag": {
+  "count": 1324,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_traffic_mirror_filter": {
+  "count": 75,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_traffic_mirror_filter_rule": {
+  "count": 67,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_traffic_mirror_session": {
+  "count": 73,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_traffic_mirror_target": {
+  "count": 74,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway": {
+  "count": 1454,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway_connect": {
+  "count": 61,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway_multicast_domain": {
+  "count": 19,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway_peering_attachment": {
+  "count": 950,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway_peering_attachment_accepter": {
+  "count": 926,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway_prefix_list_reference": {
+  "count": 18,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway_route": {
+  "count": 1424,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway_route_table": {
+  "count": 892,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway_route_table_association": {
+  "count": 1514,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway_route_table_propagation": {
+  "count": 480,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway_vpc_attachment": {
+  "count": 1700,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ec2_transit_gateway_vpc_attachment_accepter": {
+  "count": 127,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecr_lifecycle_policy": {
+  "count": 11280,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecr_pull_through_cache_rule": {
+  "count": 250,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecr_registry_policy": {
+  "count": 112,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecr_registry_scanning_configuration": {
+  "count": 248,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecr_replication_configuration": {
+  "count": 238,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecr_repository": {
+  "count": 29184,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecr_repository_creation_template": {
+  "count": 107,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecr_repository_policy": {
+  "count": 2396,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecrpublic_repository": {
+  "count": 299,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecrpublic_repository_policy": {
+  "count": 78,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecs_account_setting_default": {
+  "count": 71,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecs_capacity_provider": {
+  "count": 1296,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecs_cluster": {
+  "count": 24864,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecs_cluster_capacity_providers": {
+  "count": 3780,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecs_express_gateway_service": {
+  "count": 124,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecs_service": {
+  "count": 21248,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecs_tag": {
+  "count": 11,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecs_task_definition": {
+  "count": 23456,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ecs_task_set": {
+  "count": 94,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_efs_access_point": {
+  "count": 1514,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_efs_backup_policy": {
+  "count": 393,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_efs_file_system": {
+  "count": 4248,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_efs_file_system_policy": {
+  "count": 339,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_efs_mount_target": {
+  "count": 3776,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_efs_replication_configuration": {
+  "count": 75,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_egress_only_internet_gateway": {
+  "count": 1356,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_eip": {
+  "count": 49472,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_eip_association": {
+  "count": 4352,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_eks_access_entry": {
+  "count": 3008,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_eks_access_policy_association": {
+  "count": 2204,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_eks_addon": {
+  "count": 6296,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_eks_capability": {
+  "count": 108,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_eks_cluster": {
+  "count": 15040,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_eks_fargate_profile": {
+  "count": 864,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_eks_identity_provider_config": {
+  "count": 265,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_eks_node_group": {
+  "count": 13696,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_eks_pod_identity_association": {
+  "count": 2968,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elastic_beanstalk_application": {
+  "count": 1482,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elastic_beanstalk_environment": {
+  "count": 1666,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elasticache_cluster": {
+  "count": 3528,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elasticache_global_replication_group": {
+  "count": 73,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elasticache_parameter_group": {
+  "count": 1482,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elasticache_replication_group": {
+  "count": 4512,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elasticache_serverless_cache": {
+  "count": 317,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elasticache_subnet_group": {
+  "count": 7160,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elasticache_user": {
+  "count": 309,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elasticache_user_group": {
+  "count": 240,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elasticache_user_group_association": {
+  "count": 45,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elasticsearch_domain": {
+  "count": 1086,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elasticsearch_domain_policy": {
+  "count": 257,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elb": {
+  "count": 4968,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_elb_attachment": {
+  "count": 205,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_emr_cluster": {
+  "count": 389,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_emr_instance_fleet": {
+  "count": 28,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_emr_instance_group": {
+  "count": 51,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_emr_managed_scaling_policy": {
+  "count": 38,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_emr_security_configuration": {
+  "count": 119,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_emr_studio": {
+  "count": 42,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_emr_studio_session_mapping": {
+  "count": 13,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_emrcontainers_virtual_cluster": {
+  "count": 45,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_emrserverless_application": {
+  "count": 127,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_flow_log": {
+  "count": 6864,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fms_admin_account": {
+  "count": 120,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fms_policy": {
+  "count": 89,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fsx_backup": {
+  "count": 13,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fsx_data_repository_association": {
+  "count": 67,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fsx_file_cache": {
+  "count": 10,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fsx_lustre_file_system": {
+  "count": 155,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fsx_ontap_file_system": {
+  "count": 111,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fsx_ontap_storage_virtual_machine": {
+  "count": 115,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fsx_ontap_volume": {
+  "count": 71,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fsx_openzfs_file_system": {
+  "count": 77,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fsx_openzfs_snapshot": {
+  "count": 12,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fsx_openzfs_volume": {
+  "count": 20,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_fsx_windows_file_system": {
+  "count": 121,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_globalaccelerator_accelerator": {
+  "count": 234,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_globalaccelerator_custom_routing_accelerator": {
+  "count": 60,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_globalaccelerator_custom_routing_endpoint_group": {
+  "count": 27,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_globalaccelerator_custom_routing_listener": {
+  "count": 43,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_globalaccelerator_endpoint_group": {
+  "count": 197,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_globalaccelerator_listener": {
+  "count": 204,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_glue_catalog_database": {
+  "count": 2452,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_glue_catalog_table": {
+  "count": 1198,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_glue_classifier": {
+  "count": 60,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_glue_connection": {
+  "count": 374,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_glue_crawler": {
+  "count": 1078,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_glue_job": {
+  "count": 1860,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_glue_registry": {
+  "count": 124,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_glue_schema": {
+  "count": 123,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_glue_security_configuration": {
+  "count": 155,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_glue_trigger": {
+  "count": 348,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_glue_workflow": {
+  "count": 159,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_grafana_license_association": {
+  "count": 13,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_grafana_role_association": {
+  "count": 82,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_grafana_workspace": {
+  "count": 236,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_grafana_workspace_api_key": {
+  "count": 52,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_grafana_workspace_saml_configuration": {
+  "count": 21,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_grafana_workspace_service_account": {
+  "count": 37,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_grafana_workspace_service_account_token": {
+  "count": 30,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_guardduty_detector": {
+  "count": 1466,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_guardduty_detector_feature": {
+  "count": 339,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_guardduty_filter": {
+  "count": 93,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_guardduty_ipset": {
+  "count": 99,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_guardduty_member": {
+  "count": 96,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_guardduty_organization_admin_account": {
+  "count": 204,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_guardduty_organization_configuration": {
+  "count": 197,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_guardduty_publishing_destination": {
+  "count": 107,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_guardduty_threatintelset": {
+  "count": 106,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_access_key": {
+  "count": 6048,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_account_alias": {
+  "count": 240,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_account_password_policy": {
+  "count": 950,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_group": {
+  "count": 4480,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_group_membership": {
+  "count": 2972,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_group_policies_exclusive": {
+  "count": 12,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_group_policy": {
+  "count": 2324,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_group_policy_attachment": {
+  "count": 2028,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_group_policy_attachments_exclusive": {
+  "count": 16,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_instance_profile": {
+  "count": 38272,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_openid_connect_provider": {
+  "count": 15712,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_organizations_features": {
+  "count": 65,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_policy": {
+  "count": 68160,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_policy_attachment": {
+  "count": 5992,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_role": {
+  "count": 178688,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_role_policies_exclusive": {
+  "count": 178,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_role_policy": {
+  "count": 78464,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_role_policy_attachment": {
+  "count": 115968,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_role_policy_attachments_exclusive": {
+  "count": 332,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_saml_provider": {
+  "count": 232,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_security_token_service_preferences": {
+  "count": 13,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_server_certificate": {
+  "count": 366,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_service_linked_role": {
+  "count": 1224,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_service_specific_credential": {
+  "count": 48,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_signing_certificate": {
+  "count": 13,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_user": {
+  "count": 17360,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_user_group_membership": {
+  "count": 1056,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_user_login_profile": {
+  "count": 1102,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_user_policies_exclusive": {
+  "count": 18,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_user_policy": {
+  "count": 5656,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_user_policy_attachment": {
+  "count": 6368,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_user_policy_attachments_exclusive": {
+  "count": 24,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_user_ssh_key": {
+  "count": 192,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iam_virtual_mfa_device": {
+  "count": 94,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_imagebuilder_component": {
+  "count": 187,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_imagebuilder_distribution_configuration": {
+  "count": 136,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_imagebuilder_image_pipeline": {
+  "count": 135,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_imagebuilder_image_recipe": {
+  "count": 174,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_imagebuilder_infrastructure_configuration": {
+  "count": 179,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_inspector2_enabler": {
+  "count": 216,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_inspector_assessment_target": {
+  "count": 112,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_inspector_assessment_template": {
+  "count": 86,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_instance": {
+  "count": 124928,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_internet_gateway": {
+  "count": 81536,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_internet_gateway_attachment": {
+  "count": 286,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iot_certificate": {
+  "count": 221,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iot_policy": {
+  "count": 330,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iot_policy_attachment": {
+  "count": 227,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iot_thing": {
+  "count": 283,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iot_thing_principal_attachment": {
+  "count": 200,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_iot_topic_rule": {
+  "count": 325,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_key_pair": {
+  "count": 33216,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kinesis_firehose_delivery_stream": {
+  "count": 1962,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kinesis_resource_policy": {
+  "count": 51,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kinesis_stream": {
+  "count": 1540,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kinesis_stream_consumer": {
+  "count": 94,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kinesis_video_stream": {
+  "count": 87,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kinesisanalyticsv2_application": {
+  "count": 135,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kms_alias": {
+  "count": 13424,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kms_ciphertext": {
+  "count": 103,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kms_custom_key_store": {
+  "count": 18,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kms_external_key": {
+  "count": 184,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kms_grant": {
+  "count": 354,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kms_key": {
+  "count": 26400,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kms_key_policy": {
+  "count": 1004,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kms_replica_external_key": {
+  "count": 132,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_kms_replica_key": {
+  "count": 294,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lakeformation_data_lake_settings": {
+  "count": 132,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lakeformation_lf_tag": {
+  "count": 52,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lakeformation_permissions": {
+  "count": 281,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lakeformation_resource": {
+  "count": 132,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lakeformation_resource_lf_tags": {
+  "count": 34,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_alias": {
+  "count": 1602,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_code_signing_config": {
+  "count": 205,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_event_source_mapping": {
+  "count": 5864,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_function": {
+  "count": 44928,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_function_event_invoke_config": {
+  "count": 1478,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_function_recursion_config": {
+  "count": 73,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_function_url": {
+  "count": 3100,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_invocation": {
+  "count": 503,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_layer_version": {
+  "count": 2832,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_layer_version_permission": {
+  "count": 41,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_permission": {
+  "count": 34816,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_provisioned_concurrency_config": {
+  "count": 398,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lambda_runtime_management_config": {
+  "count": 17,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_launch_configuration": {
+  "count": 8000,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_launch_template": {
+  "count": 18800,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lb": {
+  "count": 40832,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lb_cookie_stickiness_policy": {
+  "count": 126,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lb_listener": {
+  "count": 40576,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lb_listener_certificate": {
+  "count": 702,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lb_listener_rule": {
+  "count": 8736,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lb_target_group": {
+  "count": 41984,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lb_target_group_attachment": {
+  "count": 10752,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lb_trust_store": {
+  "count": 152,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lb_trust_store_revocation": {
+  "count": 77,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lightsail_instance": {
+  "count": 783,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lightsail_key_pair": {
+  "count": 270,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lightsail_static_ip": {
+  "count": 313,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_lightsail_static_ip_attachment": {
+  "count": 316,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_load_balancer_listener_policy": {
+  "count": 40,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_load_balancer_policy": {
+  "count": 81,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_macie2_account": {
+  "count": 153,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_macie2_classification_job": {
+  "count": 89,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_macie2_custom_data_identifier": {
+  "count": 28,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_macie2_member": {
+  "count": 22,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_macie2_organization_admin_account": {
+  "count": 36,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_main_route_table_association": {
+  "count": 1034,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_memorydb_acl": {
+  "count": 38,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_memorydb_cluster": {
+  "count": 108,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_memorydb_parameter_group": {
+  "count": 24,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_memorydb_subnet_group": {
+  "count": 59,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_memorydb_user": {
+  "count": 37,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_mq_broker": {
+  "count": 621,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_mq_configuration": {
+  "count": 108,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_msk_cluster": {
+  "count": 1454,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_msk_cluster_policy": {
+  "count": 58,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_msk_configuration": {
+  "count": 606,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_msk_scram_secret_association": {
+  "count": 140,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_msk_serverless_cluster": {
+  "count": 204,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_msk_topic": {
+  "count": 94,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_msk_vpc_connection": {
+  "count": 28,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_mskconnect_custom_plugin": {
+  "count": 102,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_mskconnect_worker_configuration": {
+  "count": 52,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_mwaa_environment": {
+  "count": 207,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_nat_gateway": {
+  "count": 33984,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_neptune_cluster": {
+  "count": 408,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_neptune_cluster_instance": {
+  "count": 225,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_neptune_cluster_parameter_group": {
+  "count": 113,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_neptune_parameter_group": {
+  "count": 88,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_neptune_subnet_group": {
+  "count": 149,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_network_acl": {
+  "count": 6160,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_network_acl_association": {
+  "count": 922,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_network_acl_rule": {
+  "count": 2568,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_network_interface": {
+  "count": 3992,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_network_interface_attachment": {
+  "count": 327,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_networkfirewall_firewall": {
+  "count": 327,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_networkfirewall_firewall_policy": {
+  "count": 312,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_networkfirewall_logging_configuration": {
+  "count": 174,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_networkfirewall_resource_policy": {
+  "count": 16,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_networkfirewall_rule_group": {
+  "count": 323,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_networkmanager_site_to_site_vpn_attachment": {
+  "count": 52,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_oam_link": {
+  "count": 41,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_oam_sink": {
+  "count": 43,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearch_domain": {
+  "count": 1060,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearch_domain_policy": {
+  "count": 156,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearch_domain_saml_options": {
+  "count": 32,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearch_outbound_connection": {
+  "count": 17,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearch_package_association": {
+  "count": 17,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearch_vpc_endpoint": {
+  "count": 25,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearchserverless_access_policy": {
+  "count": 336,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearchserverless_collection": {
+  "count": 337,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearchserverless_collection_group": {
+  "count": 79,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearchserverless_lifecycle_policy": {
+  "count": 55,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearchserverless_security_policy": {
+  "count": 334,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_opensearchserverless_vpc_endpoint": {
+  "count": 112,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_organizations_account": {
+  "count": 795,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_organizations_delegated_administrator": {
+  "count": 208,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_organizations_organization": {
+  "count": 648,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_organizations_organizational_unit": {
+  "count": 705,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_organizations_policy": {
+  "count": 872,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_organizations_policy_attachment": {
+  "count": 793,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_pipes_pipe": {
+  "count": 165,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_placement_group": {
+  "count": 724,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_prometheus_alert_manager_definition": {
+  "count": 95,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_prometheus_resource_policy": {
+  "count": 5,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_prometheus_rule_group_namespace": {
+  "count": 122,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_prometheus_workspace": {
+  "count": 597,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_prometheus_workspace_configuration": {
+  "count": 11,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_proxy_protocol_policy": {
+  "count": 57,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ram_principal_association": {
+  "count": 452,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ram_resource_association": {
+  "count": 472,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ram_resource_share": {
+  "count": 511,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ram_resource_share_accepter": {
+  "count": 83,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rds_cluster": {
+  "count": 4240,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rds_cluster_activity_stream": {
+  "count": 36,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rds_cluster_endpoint": {
+  "count": 66,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rds_cluster_instance": {
+  "count": 3068,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rds_cluster_parameter_group": {
+  "count": 1288,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rds_cluster_role_association": {
+  "count": 57,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rds_global_cluster": {
+  "count": 327,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rds_reserved_instance": {
+  "count": 12,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rds_shard_group": {
+  "count": 9,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_authentication_profile": {
+  "count": 15,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_cluster": {
+  "count": 1142,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_cluster_iam_roles": {
+  "count": 53,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_endpoint_access": {
+  "count": 78,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_logging": {
+  "count": 56,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_parameter_group": {
+  "count": 177,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_scheduled_action": {
+  "count": 32,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_snapshot_copy": {
+  "count": 14,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_snapshot_copy_grant": {
+  "count": 73,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_snapshot_schedule": {
+  "count": 80,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_snapshot_schedule_association": {
+  "count": 36,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_subnet_group": {
+  "count": 680,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshift_usage_limit": {
+  "count": 74,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshiftserverless_namespace": {
+  "count": 258,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_redshiftserverless_workgroup": {
+  "count": 289,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_resourcegroups_group": {
+  "count": 536,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rolesanywhere_profile": {
+  "count": 157,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rolesanywhere_trust_anchor": {
+  "count": 152,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route": {
+  "count": 24704,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_delegation_set": {
+  "count": 143,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_health_check": {
+  "count": 1086,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_hosted_zone_dnssec": {
+  "count": 219,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_key_signing_key": {
+  "count": 216,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_query_log": {
+  "count": 233,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_record": {
+  "count": 40896,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_config": {
+  "count": 9,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_dnssec_config": {
+  "count": 21,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_endpoint": {
+  "count": 276,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_firewall_config": {
+  "count": 43,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_firewall_domain_list": {
+  "count": 119,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_firewall_rule": {
+  "count": 123,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_firewall_rule_group": {
+  "count": 121,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_firewall_rule_group_association": {
+  "count": 97,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_query_log_config": {
+  "count": 117,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_query_log_config_association": {
+  "count": 120,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_rule": {
+  "count": 281,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_resolver_rule_association": {
+  "count": 252,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_vpc_association_authorization": {
+  "count": 136,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_zone": {
+  "count": 12288,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53_zone_association": {
+  "count": 384,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route53recoverycontrolconfig_cluster": {
+  "count": 23,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route_table": {
+  "count": 78464,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_route_table_association": {
+  "count": 83200,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_rum_app_monitor": {
+  "count": 38,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_access_point": {
+  "count": 121,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_account_public_access_block": {
+  "count": 718,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket": {
+  "count": 123136,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_accelerate_configuration": {
+  "count": 309,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_acl": {
+  "count": 9504,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_analytics_configuration": {
+  "count": 156,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_cors_configuration": {
+  "count": 4752,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_intelligent_tiering_configuration": {
+  "count": 393,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_inventory": {
+  "count": 262,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_lifecycle_configuration": {
+  "count": 22688,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_logging": {
+  "count": 5408,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_metadata_configuration": {
+  "count": 75,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_metric": {
+  "count": 383,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_notification": {
+  "count": 5936,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_object": {
+  "count": 3752,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_object_lock_configuration": {
+  "count": 1844,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_ownership_controls": {
+  "count": 15232,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_policy": {
+  "count": 40704,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_public_access_block": {
+  "count": 59648,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_replication_configuration": {
+  "count": 1702,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_request_payment_configuration": {
+  "count": 229,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_server_side_encryption_configuration": {
+  "count": 41984,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_versioning": {
+  "count": 46336,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_bucket_website_configuration": {
+  "count": 7616,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_directory_bucket": {
+  "count": 126,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_object": {
+  "count": 17216,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3_object_copy": {
+  "count": 122,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3control_access_grants_instance": {
+  "count": 19,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3control_access_point_policy": {
+  "count": 34,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3control_bucket": {
+  "count": 31,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3control_bucket_lifecycle_configuration": {
+  "count": 8,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3control_bucket_policy": {
+  "count": 7,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3control_multi_region_access_point": {
+  "count": 81,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3control_object_lambda_access_point": {
+  "count": 24,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3control_storage_lens_configuration": {
+  "count": 20,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3files_access_point": {
+  "count": 122,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3files_file_system": {
+  "count": 227,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3files_file_system_policy": {
+  "count": 78,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3files_mount_target": {
+  "count": 103,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3files_synchronization_configuration": {
+  "count": 72,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3tables_namespace": {
+  "count": 135,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3tables_table": {
+  "count": 131,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3tables_table_bucket": {
+  "count": 146,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3tables_table_bucket_policy": {
+  "count": 92,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3tables_table_policy": {
+  "count": 45,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3vectors_index": {
+  "count": 257,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3vectors_vector_bucket": {
+  "count": 287,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_s3vectors_vector_bucket_policy": {
+  "count": 60,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sagemaker_domain": {
+  "count": 266,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sagemaker_endpoint": {
+  "count": 441,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sagemaker_endpoint_configuration": {
+  "count": 462,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sagemaker_model": {
+  "count": 457,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sagemaker_notebook_instance": {
+  "count": 403,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sagemaker_user_profile": {
+  "count": 189,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_scheduler_schedule": {
+  "count": 3276,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_scheduler_schedule_group": {
+  "count": 664,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_schemas_discoverer": {
+  "count": 32,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_secretsmanager_secret": {
+  "count": 17344,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_secretsmanager_secret_policy": {
+  "count": 503,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_secretsmanager_secret_rotation": {
+  "count": 988,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_secretsmanager_secret_version": {
+  "count": 13280,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_security_group": {
+  "count": 162816,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_security_group_rule": {
+  "count": 24224,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_securityhub_account": {
+  "count": 790,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_securityhub_finding_aggregator": {
+  "count": 109,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_securityhub_standards_subscription": {
+  "count": 545,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_serverlessapplicationrepository_cloudformation_stack": {
+  "count": 98,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_service_discovery_http_namespace": {
+  "count": 553,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_service_discovery_service": {
+  "count": 2632,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_servicequotas_service_quota": {
+  "count": 131,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ses_active_receipt_rule_set": {
+  "count": 281,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ses_configuration_set": {
+  "count": 250,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ses_domain_dkim": {
+  "count": 918,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ses_domain_identity": {
+  "count": 1086,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ses_domain_identity_verification": {
+  "count": 366,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ses_domain_mail_from": {
+  "count": 408,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ses_email_identity": {
+  "count": 870,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ses_event_destination": {
+  "count": 147,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ses_receipt_rule": {
+  "count": 339,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ses_receipt_rule_set": {
+  "count": 308,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ses_template": {
+  "count": 136,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sesv2_configuration_set": {
+  "count": 329,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sesv2_email_identity": {
+  "count": 677,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sfn_activity": {
+  "count": 87,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sfn_alias": {
+  "count": 40,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sfn_state_machine": {
+  "count": 2796,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_shield_protection": {
+  "count": 261,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_signer_signing_job": {
+  "count": 56,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_signer_signing_profile": {
+  "count": 174,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sns_platform_application": {
+  "count": 46,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sns_sms_preferences": {
+  "count": 63,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sns_topic": {
+  "count": 20416,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sns_topic_data_protection_policy": {
+  "count": 92,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sns_topic_policy": {
+  "count": 4136,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sns_topic_subscription": {
+  "count": 14240,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_spot_fleet_request": {
+  "count": 156,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_spot_instance_request": {
+  "count": 649,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sqs_queue": {
+  "count": 11744,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sqs_queue_policy": {
+  "count": 5000,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sqs_queue_redrive_allow_policy": {
+  "count": 922,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_sqs_queue_redrive_policy": {
+  "count": 370,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_activation": {
+  "count": 135,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_association": {
+  "count": 664,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_default_patch_baseline": {
+  "count": 22,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_document": {
+  "count": 1916,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_maintenance_window": {
+  "count": 345,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_maintenance_window_target": {
+  "count": 306,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_maintenance_window_task": {
+  "count": 294,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_parameter": {
+  "count": 16512,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_patch_baseline": {
+  "count": 153,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_patch_group": {
+  "count": 108,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_resource_data_sync": {
+  "count": 31,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssm_service_setting": {
+  "count": 96,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssoadmin_account_assignment": {
+  "count": 537,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssoadmin_customer_managed_policy_attachment": {
+  "count": 94,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssoadmin_managed_policy_attachment": {
+  "count": 465,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssoadmin_permission_set": {
+  "count": 581,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_ssoadmin_permission_set_inline_policy": {
+  "count": 323,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_subnet": {
+  "count": 105600,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_synthetics_canary": {
+  "count": 286,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_transfer_server": {
+  "count": 277,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_transfer_ssh_key": {
+  "count": 138,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_transfer_user": {
+  "count": 152,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_volume_attachment": {
+  "count": 4040,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc": {
+  "count": 115712,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_block_public_access_exclusion": {
+  "count": 127,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_block_public_access_options": {
+  "count": 92,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_dhcp_options": {
+  "count": 1570,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_dhcp_options_association": {
+  "count": 1498,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_endpoint": {
+  "count": 11376,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_endpoint_connection_notification": {
+  "count": 32,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_endpoint_policy": {
+  "count": 163,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_endpoint_route_table_association": {
+  "count": 832,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_endpoint_security_group_association": {
+  "count": 42,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_endpoint_service": {
+  "count": 544,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_endpoint_service_allowed_principal": {
+  "count": 109,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_endpoint_subnet_association": {
+  "count": 111,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_ipam": {
+  "count": 168,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_ipam_organization_admin_account": {
+  "count": 26,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_ipam_pool": {
+  "count": 172,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_ipam_pool_cidr": {
+  "count": 169,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_ipam_pool_cidr_allocation": {
+  "count": 29,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_ipam_resource_discovery": {
+  "count": 10,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_ipam_resource_discovery_association": {
+  "count": 10,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_ipam_scope": {
+  "count": 25,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_ipv4_cidr_block_association": {
+  "count": 726,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_ipv6_cidr_block_association": {
+  "count": 67,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_network_performance_metric_subscription": {
+  "count": 6,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_peering_connection": {
+  "count": 3184,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_peering_connection_accepter": {
+  "count": 1438,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_peering_connection_options": {
+  "count": 386,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_security_group_egress_rule": {
+  "count": 13008,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_security_group_ingress_rule": {
+  "count": 17120,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_security_group_rules_exclusive": {
+  "count": 37,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpc_security_group_vpc_association": {
+  "count": 68,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpclattice_listener": {
+  "count": 72,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpclattice_service": {
+  "count": 87,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpclattice_service_network": {
+  "count": 127,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpclattice_target_group": {
+  "count": 64,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpn_connection": {
+  "count": 900,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpn_connection_route": {
+  "count": 345,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpn_gateway": {
+  "count": 1300,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpn_gateway_attachment": {
+  "count": 364,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_vpn_gateway_route_propagation": {
+  "count": 568,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_wafv2_api_key": {
+  "count": 9,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_wafv2_ip_set": {
+  "count": 1138,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_wafv2_regex_pattern_set": {
+  "count": 160,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_wafv2_rule_group": {
+  "count": 153,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_wafv2_web_acl": {
+  "count": 5144,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_wafv2_web_acl_association": {
+  "count": 2892,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_wafv2_web_acl_logging_configuration": {
+  "count": 1602,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_wafv2_web_acl_rule": {
+  "count": 65,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_wafv2_web_acl_rule_group_association": {
+  "count": 6,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_xray_group": {
+  "count": 147,
+  "date": "2026-12-19",
+  "incomplete": false
+ },
+ "aws_xray_sampling_rule": {
+  "count": 218,
+  "date": "2026-12-19",
+  "incomplete": false
+ }
+}
