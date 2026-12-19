@@ -1,0 +1,172 @@
+name: refresh inputs
+
+# Weekly AWS input refresh (docs/plan/aws-coverage.md § Tracking AWS): fetch
+# upstream's current CloudFormation archive, Service Authorization Reference and
+# botocore, report what moved (scripts/input_diff.py), rebuild what derives from
+# them and open, or update, one pull request with the report as its body. Never
+# merged by this workflow: the owner (or an agent) reviews and merges.
+#
+# A pull request opened with GITHUB_TOKEN starts no `pull_request` workflow, so
+# this job runs the cheap checks itself (their outcome is in the PR body) and
+# then dispatches ci.yml on the branch (workflow_dispatch is the exception to
+# that rule): its run, the full matrix, shows on the PR's head commit. The
+# alternative, a token whose PR triggers CI by itself (the buldoz-dev GitHub
+# App's installation token from a secret), is ◆13 and not set up.
+on:
+  schedule:
+    - cron: "0 6 * * 1"  # Monday 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write  # the refresh branch, and the mirror release of the archive
+  pull-requests: write  # open / update the refresh PR
+  actions: write  # dispatch ci.yml on the refresh branch
+
+concurrency:
+  group: refresh-inputs
+  cancel-in-progress: false
+
+env:
+  BRANCH: refresh/inputs
+  MIRROR_RELEASE: upstream-inputs  # buldoz_aws/registry/inputs.py MIRROR_RELEASE
+  ARCHIVE: registry/upstream/cloudformation-archive/CloudformationSchema.zip
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: buldoz-aws
+
+      # The engine at the commit pinned in BULDOZ_REV, and buldoz-python at the commit that
+      # engine commit pins (README § Development), as in ci.yml.
+      - name: Choose the engine commit
+        id: pin
+        run: echo "rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: buldoz-dev/buldoz
+          ref: ${{ steps.pin.outputs.rev }}
+          path: buldoz
+      - name: Choose the buldoz-python commit
+        id: python
+        run: echo "rev=$(tr -d '[:space:]' < buldoz/BULDOZ_PYTHON_REV)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: buldoz-dev/buldoz-python
+          ref: ${{ steps.python.outputs.rev }}
+          path: buldoz-python
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: buldoz-aws/uv.lock
+      - working-directory: buldoz-aws
+        run: uv sync --locked
+
+      # The report compares the checkout's inputs (botocore: the locked one, installed above)
+      # with upstream's; --bundle builds the registry with the new archive in a temporary
+      # directory; --apply then pins the new archive (SOURCES.json; the file itself is fetched
+      # by digest, not tracked).
+      - name: Fetch upstream inputs and report
+        id: diff
+        working-directory: buldoz-aws
+        run: |
+          uv run python scripts/input_diff.py "$RUNNER_TEMP/stage" --fetch --bundle --apply \
+            --out "$RUNNER_TEMP/report.md" --json "$RUNNER_TEMP/diff.json" \
+            --max-chars 60000 --artifact input-refresh-report --github-output "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Refresh the service reference, botocore and what derives from them
+        working-directory: buldoz-aws
+        run: |
+          uv run python scripts/sync_service_reference.py --refresh
+          uv lock --upgrade-package botocore --upgrade-package boto3 --upgrade-package s3transfer
+          uv sync --locked
+          uv run python -m buldoz_aws.permissions.derive --write
+          uv run python -m buldoz_aws.registry.build --write-report
+
+      # The checks a refresh can break without Floci; ci.yml (dispatched below) runs the rest.
+      # Their failure does not stop the PR: it is what the review is for.
+      - name: Checks
+        id: checks
+        working-directory: buldoz-aws
+        run: |
+          status() { if "$@" > "$RUNNER_TEMP/check.log" 2>&1; then echo "pass"; else tail -n 20 "$RUNNER_TEMP/check.log" >> "$RUNNER_TEMP/failures.log"; echo "**fail**"; fi; }
+          {
+            echo "| Check (refresh run) | Result |"
+            echo "|---|---|"
+            echo "| ruff | $(status uvx ruff check .) |"
+            echo "| registry build reproduces the report | $(status uv run python -m buldoz_aws.registry.build --check) |"
+            echo "| service reference snapshot | $(status uv run python scripts/sync_service_reference.py) |"
+            echo "| derived permissions explained | $(status uv run python -m buldoz_aws.permissions.derive --check) |"
+            echo "| offline tests (no Floci) | $(status uv run pytest -n 4 --dist loadgroup -q -m 'not timing' --ignore=conformance/tfaws) |"
+          } > "$RUNNER_TEMP/checks.md"
+          if [ -s "$RUNNER_TEMP/failures.log" ]; then
+            { echo; echo '<details><summary>Failure output</summary>'; echo; echo '```'; tail -c 4000 "$RUNNER_TEMP/failures.log"; echo '```'; echo '</details>'; } >> "$RUNNER_TEMP/checks.md"
+          fi
+          cat "$RUNNER_TEMP/checks.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: input-refresh-report
+          path: |
+            ${{ runner.temp }}/report*.md
+            ${{ runner.temp }}/diff.json
+            ${{ runner.temp }}/checks.md
+
+      # The archive is fetched by digest (◆13): the build's copy is mirrored as a release asset
+      # named by its SHA-256 before any commit pins it, and the file leaves the index (commits
+      # from before the switch still track it).
+      - name: Mirror the pinned archive
+        if: steps.diff.outputs.changed == 'true'
+        working-directory: buldoz-aws
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digest=$(jq -r '.files["CloudformationSchema.zip"].sha256' registry/upstream/cloudformation-archive/SOURCES.json)
+          name="CloudformationSchema-eu-west-1-$digest.zip"
+          echo "$digest  $ARCHIVE" | sha256sum -c -
+          gh release view "$MIRROR_RELEASE" > /dev/null 2>&1 || gh release create "$MIRROR_RELEASE" --prerelease \
+            --latest=false --title "Upstream inputs (content-addressed)" \
+            --notes "Inputs the registry build fetches by digest (buldoz_aws/registry/inputs.py). Never delete an asset: older commits pin it."
+          if ! gh release view "$MIRROR_RELEASE" --json assets -q '.assets[].name' | grep -qx "$name"; then
+            cp "$ARCHIVE" "$RUNNER_TEMP/$name"
+            gh release upload "$MIRROR_RELEASE" "$RUNNER_TEMP/$name"
+          fi
+          curl -fsSL "https://github.com/${{ github.repository }}/releases/download/$MIRROR_RELEASE/$name" | sha256sum | grep -q "^$digest "
+          git rm --cached --quiet --ignore-unmatch "$ARCHIVE"
+
+      - name: Open or update the pull request
+        if: steps.diff.outputs.changed == 'true'
+        working-directory: buldoz-aws
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A registry uv.lock packages/buldoz-aws/src/buldoz_aws/permissions packages/buldoz-aws/src/buldoz_aws/tag_index.json
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -q -m "chore(inputs): weekly AWS input refresh ($(date -u +%F))" \
+            -m "Report: the pull request body (scripts/input_diff.py)."
+          # a branch only this workflow writes: replaced each week
+          git push --force origin "$BRANCH"
+          {
+            cat "$RUNNER_TEMP/report.md"
+            echo
+            cat "$RUNNER_TEMP/checks.md"
+            echo
+            echo "ci.yml is dispatched on this branch (a PR opened with GITHUB_TOKEN starts no pull_request run): its run shows on the head commit. Full report and diff: artifact \`input-refresh-report\` of [the refresh run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Not auto-merged: review, then merge by hand."
+          } > "$RUNNER_TEMP/body.md"
+          number=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "chore(inputs): weekly AWS input refresh" \
+              --body-file "$RUNNER_TEMP/body.md"
+          fi
+          gh workflow run ci.yml --ref "$BRANCH"

@@ -19,10 +19,13 @@ Control is only the fallback.
 ## Upstream schemas
 
 - Source: `https://schema.cloudformation.eu-west-1.amazonaws.com/CloudformationSchema.zip`,
-  vendored **verbatim** as `registry/upstream/cloudformation-archive/CloudformationSchema.zip`
+  used **verbatim** as `registry/upstream/cloudformation-archive/CloudformationSchema.zip`
   (sha256 and retrieval date in that directory's `SOURCES.json`). The zip is
   read in memory (`zipfile`, member names checked: flat `*.json`); nothing is
-  extracted.
+  extracted. Since the weekly refresh (aws-coverage.md § Tracking AWS, ◆13)
+  the file is no longer tracked: `SOURCES.json` pins its digest and the build
+  fetches those bytes (a content-addressed release asset, else upstream),
+  refusing any others (`buldoz_aws/registry/inputs.py`).
 - The per-file schemas of `registry/upstream/cloudformation/` stay pinned
   for the curated types: a type present there is taken from there, not from
   the archive, so refreshing the archive never moves a reviewed type

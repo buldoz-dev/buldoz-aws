@@ -1,0 +1,7 @@
+[
+ "AWS::CloudWatch::AnomalyDetector",
+ "AWS::CodeBuild::Project",
+ "AWS::Cognito::Terms",
+ "AWS::EC2::SecurityGroup",
+ "AWS::IAM::Role"
+]

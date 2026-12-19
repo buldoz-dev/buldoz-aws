@@ -1072,9 +1072,11 @@ def snake(s: str) -> str:
 
 
 def cfn_types() -> dict[str, dict]:
-    """CloudFormation types of the vendored archive with their handlers."""
+    """CloudFormation types of the pinned archive with their handlers."""
+    from buldoz_aws.registry.inputs import ensure_archive  # fetched by digest, not tracked
+
     out = {}
-    with zipfile.ZipFile(ARCHIVE) as z:
+    with zipfile.ZipFile(ensure_archive(ARCHIVE)) as z:
         for name in z.namelist():
             if name.endswith(".json"):
                 s = json.loads(z.read(name))

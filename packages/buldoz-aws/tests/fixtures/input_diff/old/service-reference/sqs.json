@@ -1,0 +1,159 @@
+{
+ "Actions": [
+  {
+   "ActionConditionKeys": [
+    "aws:RequestTag/${TagKey}",
+    "aws:TagKeys"
+   ],
+   "Annotations": {
+    "Properties": {
+     "IsList": false,
+     "IsPermissionManagement": false,
+     "IsTaggingOnly": false,
+     "IsWrite": true
+    }
+   },
+   "Name": "CreateQueue",
+   "Resources": [
+    {
+     "Name": "queue"
+    }
+   ],
+   "SupportedBy": {
+    "IAM Access Analyzer Policy Generation": true,
+    "IAM Action Last Accessed": true
+   }
+  },
+  {
+   "Annotations": {
+    "Properties": {
+     "IsList": false,
+     "IsPermissionManagement": false,
+     "IsTaggingOnly": false,
+     "IsWrite": false
+    }
+   },
+   "Name": "GetQueueAttributes",
+   "Resources": [
+    {
+     "Name": "queue"
+    }
+   ],
+   "SupportedBy": {
+    "IAM Access Analyzer Policy Generation": false,
+    "IAM Action Last Accessed": false
+   }
+  },
+  {
+   "ActionConditionKeys": [
+    "aws:RequestTag/${TagKey}",
+    "aws:TagKeys"
+   ],
+   "Annotations": {
+    "Properties": {
+     "IsList": false,
+     "IsPermissionManagement": false,
+     "IsTaggingOnly": true,
+     "IsWrite": true
+    }
+   },
+   "Name": "TagQueue",
+   "Resources": [
+    {
+     "Name": "queue"
+    }
+   ],
+   "SupportedBy": {
+    "IAM Access Analyzer Policy Generation": true,
+    "IAM Action Last Accessed": false
+   }
+  }
+ ],
+ "ConditionKeys": [
+  {
+   "Name": "aws:RequestTag/${TagKey}",
+   "Types": [
+    "String"
+   ]
+  },
+  {
+   "Name": "aws:ResourceTag/${TagKey}",
+   "Types": [
+    "String"
+   ]
+  },
+  {
+   "Name": "aws:TagKeys",
+   "Types": [
+    "ArrayOfString"
+   ]
+  }
+ ],
+ "Name": "sqs",
+ "Operations": [
+  {
+   "AuthorizedActions": [
+    {
+     "Name": "CreateQueue",
+     "Service": "sqs"
+    },
+    {
+     "Name": "TagQueue",
+     "Service": "sqs"
+    }
+   ],
+   "Name": "CreateQueue",
+   "SDK": [
+    {
+     "Method": "create_queue",
+     "Name": "sqs",
+     "Package": "Boto3"
+    }
+   ]
+  },
+  {
+   "AuthorizedActions": [
+    {
+     "Name": "GetQueueAttributes",
+     "Service": "sqs"
+    }
+   ],
+   "Name": "GetQueueAttributes",
+   "SDK": [
+    {
+     "Method": "get_queue_attributes",
+     "Name": "sqs",
+     "Package": "Boto3"
+    }
+   ]
+  },
+  {
+   "AuthorizedActions": [
+    {
+     "Name": "TagQueue",
+     "Service": "sqs"
+    }
+   ],
+   "Name": "TagQueue",
+   "SDK": [
+    {
+     "Method": "tag_queue",
+     "Name": "sqs",
+     "Package": "Boto3"
+    }
+   ]
+  }
+ ],
+ "Resources": [
+  {
+   "ARNFormats": [
+    "arn:${Partition}:sqs:${Region}:${Account}:${QueueName}"
+   ],
+   "ConditionKeys": [
+    "aws:ResourceTag/${TagKey}"
+   ],
+   "Name": "queue"
+  }
+ ],
+ "Version": "v1.5"
+}

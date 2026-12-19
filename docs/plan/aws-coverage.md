@@ -248,7 +248,7 @@ About 15 batches: ≈ 10 cheap (≈ $0.6 each), 2 slow (≈ $3), 3 costly (≈ $
 ## Draft generator
 
 `scripts/draft_type.py <CloudFormation type> [--batch name]`, deterministic,
-offline (reads the vendored archive and the locked botocore), writes drafts a
+offline (reads the pinned archive, `inputs.ensure_archive()`, and the locked botocore), writes drafts a
 human or agent then completes. It never overwrites a file that exists
 without `--force`.
 
@@ -624,50 +624,112 @@ catch shared regressions, the weekly full run catches the rest.
 
 ## Tracking AWS: weekly input refresh
 
-A scheduled workflow (`.github/workflows/refresh-inputs.yml`, weekly, Monday
-06:00 UTC) regenerates the bundle inputs and opens a pull request with a
-diff report, so new services, types and fields reach users within a week of
-their release:
+Built in step 3 (12-19): `.github/workflows/refresh.yml` (weekly, Monday
+06:00 UTC, and by hand) regenerates the inputs and opens one pull request
+with a diff report (`scripts/input_diff.py`), so new services, types and
+fields reach users within a week of their release. One run:
 
-1. Download the CloudFormation archive (eu-west-1 and ◆ the test region
-   eu-north-1: archives differ by region), replace
-   `registry/upstream/cloudformation-archive/` (verbatim, `SOURCES.json`
-   updated).
-2. `uv lock --upgrade-package botocore` (and boto3 if present).
-3. `python -m buldoz_aws.registry.build --write-report`.
-4. Diff report (`scripts/input_diff.py`, Markdown in the PR body, also
-   committed as `docs/plan/aws-coverage/refresh/<date>.md` ◆ or PR body only):
-   - CloudFormation: new types (provisionable or not), removed types, new
-     and removed properties, create-only/read-only/write-only changes,
-     handler changes (an update handler appearing moves `cc_update`),
-     tagging changes; for native types, every change to their upstream
-     schema (the pinned per-file schemas stay pinned: the report says what a
-     re-pin would bring, and `stale_override` fails where it matters);
-   - botocore: per service used by a mapping, new/removed operations and
-     members, new waiters and paginators, changed required members; new
-     members of the shapes our mappings send or read are the "API before
-     CloudFormation" candidates (next section);
-   - the bundle: root, counts, newly skipped types and their reasons;
-   - `api_ahead` properties CloudFormation now has (retire them, next
-     section).
-5. The PR runs the normal CI (vectors, changed types: none unless a pinned
-   schema moved). A green refresh PR is merged by hand ◆ (or auto-merged
-   when it touches no native type's schema and no mapping fails).
+1. `input_diff.py STAGE --fetch --bundle --apply` downloads upstream's
+   current inputs into a stage directory (public endpoints, no credentials):
+   the CloudFormation archive of eu-west-1 (the build's) and of eu-north-1
+   (the test region, report only), the service reference files of the
+   vendored services, the models of the services the provider calls from
+   PyPI's latest botocore wheel (digest checked against PyPI's), and
+   hashicorp/aws's latest version (OpenTofu registry). It compares them with
+   the checkout's inputs (botocore: the locked one, installed), builds the
+   registry with the new archive in a temporary directory (≈ 10 s), writes
+   the report, then pins the new archive (`SOURCES.json`).
+2. `sync_service_reference.py --refresh`, `uv lock --upgrade-package botocore`
+   (and boto3, s3transfer), `derive --write`, `registry.build --write-report`.
+3. Checks in the same run: ruff, `build --check`, the service reference
+   check, `derive --check` (a newly derived action must be explained), the
+   offline tests (no Floci). A failure does not stop the PR: the body shows
+   each check's result and the failure output.
+4. When an input moved: the archive is mirrored (below), the branch
+   `refresh/inputs` (written only by this workflow, replaced each week) is
+   pushed, the PR opened or its body replaced, and `ci.yml` dispatched on the
+   branch.
 
-The PR must be opened with a token that triggers workflows (a PR opened with
-`GITHUB_TOKEN` runs no CI): ◆ the buldoz-dev GitHub App (a second
-installation scope: `contents:write`, `pull_requests:write` on buldoz-aws)
-or a fine-grained token in the repository secrets.
+The report (Markdown, deterministic; tests on recorded fixtures,
+`packages/buldoz-aws/tests/test_input_diff.py`):
 
-Repository size: the archive is 3.3 MB, replaced whole; a weekly change adds
-≈ 170 MB a year to the history ◆ (keep it in git, as today, or fetch it by
-URL + sha256 at build time, which the "vendored verbatim" rule of
-m2-cloudcontrol-generic.md would have to give up).
+- **summary**: each input vendored → upstream and whether it moves; the
+  bundle's root, types and skipped types before → after, or the build error
+  (`stale_override`…); newly skipped and no longer skipped types;
+- **native types**: the week's changes to the type's CloudFormation schema
+  (properties at any depth, only the top of a new subtree; types, enums;
+  create-only, read-only, write-only, required, primary identifier; handlers
+  and their permissions; tagging; provisionable), and what a re-pin of the
+  pinned per-file schema would bring (older differences listed apart,
+  collapsed); the botocore changes met through the calls the type's mapping
+  makes, by shape (members added or removed, enum values, required members,
+  operations gone): an added input member whose name the CloudFormation
+  schema has nowhere is marked ★, an "API before CloudFormation" candidate
+  (next section); `api_ahead` markers CloudFormation now has;
+- **generic types**: new types (provisionable or not), removed types,
+  changed types one line each, and the count changed in text only;
+- **test region**: native types eu-north-1 lacks, types of the build's
+  archive it lacks and the reverse;
+- **botocore**, per service the provider calls: operations, waiters and
+  paginators added or removed;
+- **service reference**, per moved file: actions, resource types, condition
+  keys; the authorized actions of the operations the provider calls (the
+  derived permissions move); the resources, condition keys and labels of the
+  actions it uses;
+- **hashicorp/aws**: a new version is reported; re-recording stays by hand
+  (`registry/upstream/tfplugin/NOTICE.md`).
 
-CI-minute cost: the refresh job ≈ 3 min (download 3.3 MB, lock, build
-≈ 25 s, report), plus the PR's CI run ≈ 6 min: ≈ 40 min per month. The
-ranking's own refresh (`rank_aws_types.py`, an hour of rate-limited search)
-stays manual, once per phase.
+The body stays under 60,000 characters (GitHub's limit is 65,536): the
+region lists go first, then changed generic types are cut; the full report
+and the JSON diff are the run's artifact `input-refresh-report`.
+
+**◆13 defaults** (taken for step 3, each reversible; Antoine to confirm):
+
+- **eu-north-1**: fetched each week for the report, never stored; the build
+  stays on the eu-west-1 archive.
+- **Archive fetched by digest, no history in git.** `SOURCES.json` pins the
+  SHA-256 and the file is gitignored; `inputs.ensure_archive()` (the build,
+  the ranking script) fetches it from the release asset
+  `upstream-inputs/CloudformationSchema-eu-west-1-<sha256>.zip` of
+  buldoz-aws (a pre-release the workflow uploads to before the PR pins the
+  digest; never delete an asset: older commits pin it), else from
+  upstream's URL (right only until AWS publishes the next archive), and
+  refuses any other bytes. The first refresh PR untracks the file
+  (`git rm --cached`); commits before it still track it. "Verbatim" holds,
+  "vendored in git" goes (m2-cloudcontrol-generic.md amended). Cost: ≈ 3.4 MB
+  of release asset per week the archive moves, nothing in clones; a
+  first build needs the network once.
+- **Report**: PR body only (and the artifact); nothing committed: the tracked
+  outputs (`SOURCES.json`, `generated-report.json`, `derived.json`,
+  `uv.lock`) already show the move.
+- **Merge by hand, always**, by the owner or an agent after review; no
+  auto-merge, even when no native type moves.
+- **Token**: the workflow's `GITHUB_TOKEN` (`contents: write`,
+  `pull-requests: write`, `actions: write`). A PR it opens starts no
+  `pull_request` run, so the job runs the cheap checks itself and dispatches
+  `ci.yml` on the branch (`workflow_dispatch` is exempt from that rule): its
+  run, the full matrix, shows on the PR's head commit. The alternative, a
+  token whose PR triggers CI by itself (the buldoz-dev GitHub App's
+  installation token from a secret, `contents:write` + `pull_requests:write`
+  on buldoz-aws, through `actions/create-github-app-token`), needs a secret
+  and is not set up.
+
+CI-minute cost: the refresh job ≈ 3–4 min (sync, download ≈ 25 MB with the
+botocore wheel, bundle build twice, offline tests), plus the dispatched CI run
+≈ 6 min: ≈ 40 min per month. The ranking's own refresh (`rank_aws_types.py`,
+an hour of rate-limited search) stays manual, once per phase.
+
+First run, by hand on 12-19 (`input_diff.py --fetch --bundle`, not applied):
+the archive moved (1,808 → 1,811 schemas; bundle 1,698 → 1,704 types,
+skipped 110 → 107: `CloudWatch::AnomalyDetector`, `DocDB::DBCluster` and
+`MediaLive::Channel` became provisionable), botocore 1.44.23 → 1.45.5, the
+service reference and hashicorp/aws unchanged. Native: `IAM::Role` gained
+`MaxSigninSessionDuration` upstream (a re-pin brings it); EC2
+`CreateSecurityGroup` gained `MaxRules` (★, the first "API before
+CloudFormation" candidate); CodeBuild's `ComputeType`/`EnvironmentType` new
+values. Generic: 3 new types, 32 changed, 8 in text only; eu-north-1 lacks
+329 of the archive's types, among them the native `Budgets::Budget`
+(a global type: its API is us-east-1).
 
 ## API before CloudFormation
 
@@ -811,7 +873,7 @@ Columns of `ranking.csv`: `rank`, `tf_type`, `usage`, `module_usage`,
 | 0 | This plan + ranking | buldoz-aws | merged |
 | 1 | **Draft generator** `scripts/draft_type.py` (§ Draft generator) with its tests; back-test: draft SQS Queue, SNS Topic, Logs LogGroup, EC2 Subnet, KMS Key from scratch and diff against the hand mappings (share of lines right, wrong, missing) | buldoz-aws | back-test report in this plan; ◆ batch size confirmed |
 | 2 | **CI for scale** (§ CI minutes): sentinel set, `changed` on push to main, weekly full Floci sharded, vectors with xdist, `floci-divergences.yaml`, scenarios as data, coverage check | buldoz-aws | per-push time unchanged with 18 types; the weekly run green |
-| 3 | **Weekly input refresh** workflow + `input_diff.py` (§ Tracking AWS) | buldoz-aws | first refresh PR opened by the job |
+| 3 | **Weekly input refresh** workflow + `input_diff.py` (§ Tracking AWS) — built 12-19, ◆13 defaults taken | buldoz-aws | first refresh PR opened by the job |
 | 4 | **test-infra for Phase A**: runner statements and janitor types for every Phase A service (from the generator's snippets), ◆ ceiling changes decided | buldoz-aws `test-infra/**` (Antoine's go) | deployed, a night green |
 | 5 | **Batch A1** (§ Phase A) through the whole pipeline; measure the real-AWS run (time, $, iterations) and correct § Real AWS | buldoz-aws | merged, DoD for each type |
 | 6 | Batches A2 … A5 | buldoz-aws | 50 types native |
@@ -903,6 +965,9 @@ Grouped; each is marked where it is discussed.
 13. **Weekly refresh**: also the eu-north-1 archive; archive history in git
     (≈ 170 MB/year) or fetched by digest; report committed or PR body only; merged by hand or auto-merged when no native type moves; the
     token that opens the PR (App installation vs fine-grained token).
+    Defaults taken in step 3, to confirm (§ Tracking AWS): eu-north-1 for
+    the report only; fetched by digest (release asset), not in git; PR body
+    only; merged by hand; `GITHUB_TOKEN` plus a dispatched `ci.yml`.
 14. **API before CloudFormation**: the marker in the curated overlay
     (proposal) vs a separate overlay file; entry field name until 02/11 has
     one; botocore lower bound vs load-time check; renamed property with a
