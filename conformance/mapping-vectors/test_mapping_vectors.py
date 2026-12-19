@@ -27,7 +27,7 @@ from jsonschema import Draft202012Validator
 from buldoz_aws.errors import from_botocore
 from buldoz_aws.native.expr import Packer, decode, encode, evaluate
 
-pytestmark = [pytest.mark.offline, pytest.mark.xdist_group("mapping-vectors")]
+pytestmark = pytest.mark.offline
 
 FILES = vk.vector_files()
 VALUES = json.loads((vk.ROOT / "values.json").read_text("utf-8"))
