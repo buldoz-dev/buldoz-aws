@@ -36,6 +36,7 @@ from buldoz_provider.gen.buldoz.v1 import extension_pb2 as pb
 from buldoz_provider.gen.buldoz.v1 import extension_pb2_grpc as pb_grpc
 from buldoz_provider.gen.tfplugin6 import tfplugin6_pb2_grpc
 from buldoz_provider.goplugin import serve
+from buldoz_provider.permissions import CONDITION_KINDS_PB, Call, Query
 from buldoz_provider.plain import Provider as PlainProvider
 from buldoz_provider.plain import from_dv
 from buldoz_provider.registry import Registry, TypeSpec
@@ -144,7 +145,8 @@ class Extension(RegistryExtension):
             types={name: pb.TypeInfo(registry_entry_hash=h) for name, h in sorted(self._index.items())},
             # owned_types: the Tagging API index (tagindex.py), off on an emulator by default
             capabilities=pb.Capabilities(events=False, lro=True, unowned_since=True, put_secret=True,
-                                         sink_schemes=["ssm"], owned_types=self._aws.owned_types_mode is not None),
+                                         sink_schemes=["ssm"], owned_types=self._aws.owned_types_mode is not None,
+                                         permissions=self.permissions_capability()),
             ownership_codec=self._codec(None),
             pid_format="aws/<partition>/<account>/<region|->/<type>/<url-encoded primary values, keys sorted, joined by |>",
             concurrency=pb.Concurrency(max_inflight=MAX_INFLIGHT, rates_per_second=RATES, op_family=families),
@@ -171,6 +173,59 @@ class Extension(RegistryExtension):
                                                   client_token=request.client_token or None,
                                                   late_tags=wanted or None))
         return super()._apply(_inline_tags(spec), instance, request, cloud)
+
+    # -- permissions (engine 18, M7.4: permissions/, docs/plan/m7-aws-permissions.md) -----------
+
+    def permissions_capability(self, instance: dict[str, Any] | None = None) -> pb.PermissionsCapability:
+        from .permissions import render
+
+        return pb.PermissionsCapability(requirements=True, render_formats=[render.FORMAT], check=True,
+                                        condition_kinds=list(CONDITION_KINDS_PB.values()))
+
+    def call_requirements(self, spec: TypeSpec | None, call: Call, query: Query,
+                          instance: dict[str, Any]) -> list[dict[str, Any]] | None:
+        """Pure: derived.json and the query's values (permissions/runtime.py)."""
+        from .permissions.runtime import answers
+
+        tier = self._aws.tier(instance, spec) if spec is not None else None
+        return answers().requirements(spec, call, query, instance, tier)
+
+    def render_permission_documents(self, requirements: list[dict[str, Any]],
+                                    request: pb.RenderPermissionDocumentsRequest
+                                    ) -> pb.RenderPermissionDocumentsResponse:
+        from .permissions import render
+
+        out = render.render(requirements, name_prefix=request.name_prefix, scope_tags=request.scope_tags,
+                            guard_markers=request.guard_markers, compact=request.compact,
+                            max_size=request.max_document_size)
+        return pb.RenderPermissionDocumentsResponse(
+            documents=[pb.PermissionDocument(name=d["name"], media_type=d["media_type"],
+                                             content=d["content"].encode("utf-8"),
+                                             requirement_indexes=d["requirement_indexes"])
+                       for d in out["documents"]],
+            not_rendered=[pb.RenderPermissionDocumentsResponse.NotRendered(**n) for n in out["not_rendered"]],
+            warnings=[pb.RenderPermissionDocumentsResponse.Warning(**w) for w in out["warnings"]])
+
+    def check_permissions(self, principal: str, requirements: list[dict[str, Any]], cloud: CloudSession,
+                          request: pb.CheckPermissionsRequest) -> pb.CheckPermissionsResponse:
+        """``iam:SimulatePrincipalPolicy`` under the request phase's credentials
+        (permissions/check.py)."""
+        from .permissions import check
+
+        planned = check.batches(requirements)
+        out = cloud.cloud("check_permissions", instance=self._instance(request.backend), principal=principal,
+                          batches=planned)
+        result = pb.CheckPermissionsResponse.Result
+        decisions = {"allowed": result.ALLOWED, "denied": result.DENIED, "unknown": result.UNKNOWN}
+        denied_by = {"not_granted": result.NOT_GRANTED, "explicit_deny": result.EXPLICIT_DENY,
+                     "boundary": result.BOUNDARY, "organization": result.ORGANIZATION,
+                     "resource_policy": result.RESOURCE_POLICY}
+        return pb.CheckPermissionsResponse(evaluated_principal=out["principal"], results=[
+            result(requirement_index=r["index"], decision=decisions[r["decision"]],
+                   denied_by=denied_by.get(r.get("denied_by") or "", result.DENIED_BY_UNSPECIFIED),
+                   reason=r.get("reason", ""), matched=r.get("matched", ""),
+                   missing_context=r.get("missing_context") or [])
+            for r in check.results(requirements, planned, out["answers"])])
 
     def pid_for(self, spec, instance: dict[str, Any], identifier: dict[str, Any]) -> str:
         return pid_for(spec, instance, identifier)
