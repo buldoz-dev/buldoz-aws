@@ -1,0 +1,24 @@
+# Curated overlay for tfaws:aws_subnet on the generated tfplugin layer (hashicorp/aws 6.75.0, 11 § Overlay files).
+# The M2 type set: native counterpart aws:AWS::EC2::Subnet. Apache-2.0 (curated content, no provider schema text).
+type: tfaws:aws_subnet
+observe:
+  bulk: true
+  selectors:
+  - by_ids
+  - by_owner
+  tag_filter: client
+  list_complete: true
+read_only:
+- - arn
+- - ipv6_cidr_block_association_id
+- - network_firewall_connectivity_type
+- - owner_id
+- - region
+overrides:
+  observe:
+    base: sha256:7dd10d75501c09233ec43ae0928ba53274ad530aec2773549a77fe28d41c591f
+    reason: 'list objects carry every attribute and the tags (measured on Floci, docs/plan/tfaws.md): no read per listed object'
+  read_only:
+    base: sha256:6737bffd67966d873c1902c780da14a6509e2ccafce3dadf1b74f6d8c0b53150
+    reason: 'per-resource regions are refused (tf-aws.md ◆ 7): the backend''s region is the object''s, as its pid says; the
+      provider fills region from its configuration'

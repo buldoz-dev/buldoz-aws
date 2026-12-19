@@ -1,0 +1,14 @@
+# Curated overlay for tfaws:aws_iam_role on the generated tfplugin layer (hashicorp/aws 6.75.0, 11 § Overlay files).
+# The M2 type set: native counterpart aws:AWS::IAM::Role. Apache-2.0 (curated content, no provider schema text).
+type: tfaws:aws_iam_role
+identity:
+  primary:
+  - - name
+  location: global
+  assigned: provider
+overrides:
+  identity:
+    base: sha256:d41fa069c2a764c1703d9540b8fbc68f26a198b31e965760ff2b8fcc007a8b2f
+    reason: 'natural identity [''name''] (the pid names the object as the native aws:AWS::IAM::Role does; the engine fills
+      the provider''s read key id from it: overlay read_id); provider-assigned: name is optional+computed (name_prefix); IAM
+      is global: one pid per account, whatever the backend''s region'

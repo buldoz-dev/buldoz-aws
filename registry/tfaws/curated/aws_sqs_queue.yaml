@@ -1,0 +1,24 @@
+# Curated overlay for tfaws:aws_sqs_queue on the generated tfplugin layer (hashicorp/aws 6.75.0, 11 § Overlay files).
+# The M2 type set: native counterpart aws:AWS::SQS::Queue. Apache-2.0 (curated content, no provider schema text).
+type: tfaws:aws_sqs_queue
+observe:
+  bulk: true
+  selectors:
+  - by_ids
+  - by_owner
+  tag_filter: client
+  list_complete: true
+  lag: PT1M
+read_only:
+- - arn
+- - region
+- - url
+overrides:
+  observe:
+    base: sha256:7dd10d75501c09233ec43ae0928ba53274ad530aec2773549a77fe28d41c591f
+    reason: 'list objects carry every attribute and the tags (measured on Floci, docs/plan/tfaws.md): no read per listed object;
+      SQS lists lag a create by up to a minute on AWS (native aws:AWS::SQS::Queue observe.lag, M4 night of 12-16)'
+  read_only:
+    base: sha256:ae474339dfe6cc4b6e939c3bb5404adfafef875f0de9f5c478cc07087d5aadd7
+    reason: 'per-resource regions are refused (tf-aws.md ◆ 7): the backend''s region is the object''s, as its pid says; the
+      provider fills region from its configuration'

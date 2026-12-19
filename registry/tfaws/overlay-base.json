@@ -1,0 +1,30 @@
+{
+  "kind": "tfaws",
+  "provider": "registry.opentofu.org/hashicorp/aws",
+  "launch": {"auto_mtls": false},
+  "identity_config": ["account", "region"],
+  "global_config": ["region"],
+  "provider_config": {
+    "region": "config.region",
+    "access_key": "credentials.access_key_id",
+    "secret_key": "credentials.secret_access_key",
+    "token": "credentials.session_token"
+  },
+  "identity": {
+    "data_source": "aws_caller_identity",
+    "principal": "arn",
+    "fields": {"account": "account_id"}
+  },
+  "list_config": {"region": "config.region"},
+  "ownership_codec": {
+    "keys": {"managed_by": "buldoz:managed-by", "stack": "buldoz:stack", "address": "buldoz:address"},
+    "value_charset": "[\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]",
+    "value_max": 256,
+    "case_sensitive": true
+  },
+  "max_inflight": 8,
+  "types": {
+    "tfaws:aws_iam_role": {"read_id": "id"},
+    "tfaws:aws_s3_bucket": {"read_id": "id"}
+  }
+}
