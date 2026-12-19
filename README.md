@@ -34,10 +34,15 @@ types), by the generic Cloud Control tier otherwise (~1,700 types;
 | `conformance/aws` | the full AWS suite, on Floci (or real AWS: `BULDOZ_TEST_REAL_AWS=1`): contract kit, engine lifecycle, drift, rebuild, credentials, secrets, Cloud Control, faults |
 | `conformance/tfaws` | tfaws on Floci (`BULDOZ_TEST_TFAWS=1`; its own CI workflow, `.github/workflows/tfaws.yml`): contract kit (plain mode), backend operations, engine lifecycle, drift, rebuild |
 | `conformance/aws/samples` | per-type test data, one YAML per type (`AWS/<Service>/<Type>.yaml`, format in `conformance/aws/matrix.py`): the matrix (`test_matrix.py`) runs the contract kit and the engine lifecycle over each; a natively served type needs one. `BULDOZ_MATRIX=full\|changed\|smoke` picks how much (default `changed`: types touched vs `origin/main` whole, smoke for the rest) |
-| `test-infra` | the nightly run on real AWS (CodeBuild, reported on GitHub): a CloudFormation bootstrap + a Buldoz stack the bootstrap's deploy job applies: [test-infra/README.md](test-infra/README.md) |
 | `docs/plan` | M2 (native provider, native mappings, generic Cloud Control tier), M3 (Cloud Control, fault proxy), M4 (real AWS) plans |
 
 The engine repository never depends on this one: all AWS testing lives here.
+The infrastructure that runs these suites nightly on a real AWS account (the
+CloudFormation bootstrap, the `test-infra` Buldoz stack, the CodeBuild jobs,
+the janitor and the sweep) lives in
+[buldoz-dev/buldoz-testinfra](https://github.com/buldoz-dev/buldoz-testinfra)
+(`aws/`): the nightly checks this repository out at the tested commit and runs
+`conformance/aws` from here.
 CI runs the suite against the engine commit pinned in `BULDOZ_REV` on every
 push, and nightly against the engine's `main`.
 
