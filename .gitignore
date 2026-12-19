@@ -10,3 +10,8 @@ build/
 
 # the registry bundle is built (python -m buldoz_aws.registry.build), not checked in
 packages/buldoz-aws/src/buldoz_aws/bundle/
+
+# the tfaws bundle and overlay are built (python -m buldoz_tfaws.build), not checked in
+packages/buldoz-tfaws/src/buldoz_tfaws/bundle/
+packages/buldoz-tfaws/src/buldoz_tfaws/overlay/
+packages/buldoz-tfaws/src/buldoz_tfaws/.build.lock

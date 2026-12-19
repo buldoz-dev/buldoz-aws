@@ -24,11 +24,15 @@ types), by the generic Cloud Control tier otherwise (~1,700 types;
 | `packages/buldoz-aws` | the provider (native drivers, generic Cloud Control tier) |
 | `packages/buldoz-aws/src/buldoz_aws/mappings` | declarative native mappings, one YAML per type, run by one interpreter ([docs/plan/m2-native-mapping.md](docs/plan/m2-native-mapping.md)); a type that doesn't fit would get a hand-written driver in `types/` (none today) |
 | `packages/buldoz-faultproxy` | fault-injection HTTP proxy for AWS-compatible endpoints |
+| `packages/buldoz-tfaws` | **tfaws**: the unmodified hashicorp/aws Terraform provider through the engine's plain-provider layer, a user escape hatch beside the native provider — its registry bundle (types `tfaws:aws_*`, generated from the provider's schema: MPL-2.0) and plain-provider overlay, built by `python -m buldoz_tfaws.build` ([docs/plan/tfaws.md](docs/plan/tfaws.md)) |
 | `registry/upstream/cloudformation` | CloudFormation schemas pinned for the natively implemented types (`SOURCES.json`) |
 | `registry/upstream/cloudformation-archive` | the whole CloudFormation schema archive, verbatim (`SOURCES.json`) |
 | `registry/aws/generated-report.json` | root, counts and skipped types of the registry build (checked; the bundle is not) |
 | `registry/aws/curated` | curated overlays (ownership, composites, normalizers) |
+| `registry/upstream/tfplugin` | hashicorp/aws's recorded schema answers (MPL-2.0, `NOTICE.md`), the tfaws generated layer |
+| `registry/tfaws` | tfaws: curated layer (the M2 type set), overlay base, provider pin (`buldoz.lock`), build report |
 | `conformance/aws` | the full AWS suite, on Floci (or real AWS: `BULDOZ_TEST_REAL_AWS=1`): contract kit, engine lifecycle, drift, rebuild, credentials, secrets, Cloud Control, faults |
+| `conformance/tfaws` | tfaws on Floci (`BULDOZ_TEST_TFAWS=1`; its own CI workflow, `.github/workflows/tfaws.yml`): contract kit (plain mode), backend operations, engine lifecycle, drift, rebuild |
 | `conformance/aws/samples` | per-type test data, one YAML per type (`AWS/<Service>/<Type>.yaml`, format in `conformance/aws/matrix.py`): the matrix (`test_matrix.py`) runs the contract kit and the engine lifecycle over each; a natively served type needs one. `BULDOZ_MATRIX=full\|changed\|smoke` picks how much (default `changed`: types touched vs `origin/main` whole, smoke for the rest) |
 | `test-infra` | the nightly run on real AWS (CodeBuild, reported on GitHub): a CloudFormation bootstrap + a Buldoz stack the bootstrap's deploy job applies: [test-infra/README.md](test-infra/README.md) |
 | `docs/plan` | M2 (native provider, native mappings, generic Cloud Control tier), M3 (Cloud Control, fault proxy), M4 (real AWS) plans |
@@ -79,4 +83,5 @@ report records (rebuild it), and CI checks that the wheel carries that build
 importer or the build tool that moves the bundle's root fails the tests until
 `registry/aws/generated-report.json` is regenerated and its diff reviewed.
 
-License: Apache-2.0.
+License: Apache-2.0, except hashicorp/aws's schema content, MPL-2.0: the recording in
+`registry/upstream/tfplugin` (its `NOTICE.md`) and the tfaws bundle built from it.

@@ -1,0 +1,92 @@
+name: tfaws
+
+# hashicorp/aws through the engine's plain-provider layer on Floci (tf-aws step 6,
+# docs/plan/tfaws.md). A workflow of its own so that a pull request touching none
+# of these paths costs no runner minute (GitHub bills each job by the started
+# minute): it runs when the tfaws content, its provider pin, its tests or the
+# engine pin change, on every push to main, and by hand. Not nightly: the engine's
+# main reaches it through BULDOZ_REV bumps (◆ docs/plan/tfaws.md § CI).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - BULDOZ_REV
+      - registry/tfaws/**
+      - registry/upstream/tfplugin/**
+      - packages/buldoz-tfaws/**
+      - conformance/tfaws/**
+      - .github/workflows/tfaws.yml
+  workflow_dispatch:
+
+concurrency:
+  group: tfaws-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  tfaws:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BULDOZ_TEST_FLOCI_ENDPOINT: http://127.0.0.1:19566
+      BULDOZ_TEST_TFAWS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: buldoz-aws
+
+      # The engine at the commit pinned in BULDOZ_REV, and buldoz-python at the commit that
+      # engine commit pins (README § Development), as in ci.yml.
+      - name: Choose the engine commit
+        id: pin
+        run: echo "rev=$(tr -d '[:space:]' < buldoz-aws/BULDOZ_REV)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: buldoz-dev/buldoz
+          ref: ${{ steps.pin.outputs.rev }}
+          path: buldoz
+      - name: Choose the buldoz-python commit
+        id: python
+        run: echo "rev=$(tr -d '[:space:]' < buldoz/BULDOZ_PYTHON_REV)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: buldoz-dev/buldoz-python
+          ref: ${{ steps.python.outputs.rev }}
+          path: buldoz-python
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: buldoz-aws/uv.lock
+
+      # hashicorp/aws 6.75.0 as the installer leaves it (~/.cache/buldoz/providers/<zip sha256>/,
+      # 777 MB unpacked, ~132 MB in the cache): restored by the lock's hash, so the 174 MB zip
+      # is downloaded (and its SHA256SUMS signature checked) only when the pin changes. A
+      # restored copy is re-hashed once (its stamp's inode and ctime differ), no registry call.
+      - name: Provider cache (hashicorp/aws, by registry/tfaws/buldoz.lock)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/buldoz/providers
+          key: tfaws-provider-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('buldoz-aws/registry/tfaws/buldoz.lock') }}
+
+      # Floci (MIT AWS emulator), 2.6.0 multi-arch index digest, as in ci.yml.
+      - name: Start Floci (AWS)
+        run: |
+          docker run -d --name floci -p 19566:4566 \
+            docker.io/floci/floci@sha256:8e4febf54c41f18b68d7970e81143fea68ed5f50c54688fae0f23a122587a7b5
+          for i in $(seq 1 30); do curl -s -o /dev/null localhost:19566 && break; sleep 1; done
+
+      - working-directory: buldoz-aws
+        run: uv sync --locked
+      # The tfaws bundle and overlay from the checkout's sources; a build that is not the one
+      # registry/tfaws/generated-report.json records fails here.
+      - name: tfaws bundle and overlay
+        working-directory: buldoz-aws
+        run: |
+          uv run python -m buldoz_tfaws.build
+          uv run python -c "import sys; from buldoz_tfaws import stale; sys.exit(stale())"
+      # The queue's lifecycle (≈ 95 s of provider waits) bounds the run: the other tests
+      # go beside it on the other workers.
+      - working-directory: buldoz-aws
+        run: uv run pytest conformance/tfaws packages/buldoz-tfaws -n 4 --dist loadgroup --durations=15

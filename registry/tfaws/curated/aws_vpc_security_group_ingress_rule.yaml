@@ -1,0 +1,24 @@
+# Curated overlay for tfaws:aws_vpc_security_group_ingress_rule on the generated tfplugin layer (hashicorp/aws 6.75.0, 11 § Overlay files).
+# The M2 type set: native counterpart aws:AWS::EC2::SecurityGroupIngress. Apache-2.0 (curated content, no provider schema text).
+type: tfaws:aws_vpc_security_group_ingress_rule
+observe:
+  bulk: true
+  selectors:
+  - by_ids
+  - by_owner
+  tag_filter: client
+  list_complete: true
+read_only:
+- - arn
+- - id
+- - region
+- - security_group_rule_id
+- - tags_all
+overrides:
+  observe:
+    base: sha256:7dd10d75501c09233ec43ae0928ba53274ad530aec2773549a77fe28d41c591f
+    reason: 'list objects carry every attribute and the tags (measured on Floci, docs/plan/tfaws.md): no read per listed object'
+  read_only:
+    base: sha256:e8d19b00520c3907b354c7a114c6a22be84cec0a0a036567f5a3476044c7604a
+    reason: 'per-resource regions are refused (tf-aws.md ◆ 7): the backend''s region is the object''s, as its pid says; the
+      provider fills region from its configuration'

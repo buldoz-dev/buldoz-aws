@@ -1,0 +1,24 @@
+[project]
+name = "buldoz-tfaws"
+version = "0.1.0"
+description = "hashicorp/aws through Buldoz's plain-provider layer: registry bundle, curated layer and overlay (tf-aws step 6)"
+# The code is Apache-2.0; the generated bundle (src/buldoz_tfaws/bundle) is built from
+# hashicorp/aws's schema and keeps its licence, MPL-2.0 (bundle NOTICE.md,
+# registry/upstream/tfplugin/NOTICE.md).
+license = "Apache-2.0 AND MPL-2.0"
+requires-python = ">=3.13"
+dependencies = ["buldoz-core", "buldoz-provider"]
+
+[dependency-groups]
+# the bundle is built from registry/ (recorded tfplugin schema + curated layer) with the
+# engine's registry tool; the diagnostics table comes from the native provider's error table
+dev = ["buldoz-registry", "buldoz-aws", "pyyaml>=6.0"]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/buldoz_tfaws"]
+# Built (python -m buldoz_tfaws.build), gitignored, shipped.
+artifacts = ["src/buldoz_tfaws/bundle/**", "src/buldoz_tfaws/overlay/**"]

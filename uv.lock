@@ -12,6 +12,7 @@ members = [
     "buldoz-aws",
     "buldoz-aws-workspace",
     "buldoz-faultproxy",
+    "buldoz-tfaws",
 ]
 
 [[package]]
@@ -108,6 +109,7 @@ dev = [
     { name = "buldoz-provider" },
     { name = "buldoz-registry" },
     { name = "buldoz-store" },
+    { name = "buldoz-tfaws" },
     { name = "hypothesis" },
     { name = "pytest" },
     { name = "pytest-xdist" },
@@ -125,6 +127,7 @@ dev = [
     { name = "buldoz-provider", editable = "../buldoz-python/packages/buldoz-provider" },
     { name = "buldoz-registry", editable = "../buldoz/packages/buldoz-registry" },
     { name = "buldoz-store", editable = "../buldoz/packages/buldoz-store" },
+    { name = "buldoz-tfaws", editable = "packages/buldoz-tfaws" },
     { name = "hypothesis", specifier = ">=6.120" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-xdist", specifier = ">=3.6" },
@@ -226,6 +229,35 @@ dependencies = [
 requires-dist = [
     { name = "boto3", specifier = ">=1.35.36" },
     { name = "buldoz-core", editable = "../buldoz-python/packages/buldoz-core" },
+]
+
+[[package]]
+name = "buldoz-tfaws"
+version = "0.1.0"
+source = { editable = "packages/buldoz-tfaws" }
+dependencies = [
+    { name = "buldoz-core" },
+    { name = "buldoz-provider" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "buldoz-aws" },
+    { name = "buldoz-registry" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "buldoz-core", editable = "../buldoz-python/packages/buldoz-core" },
+    { name = "buldoz-provider", editable = "../buldoz-python/packages/buldoz-provider" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "buldoz-aws", editable = "packages/buldoz-aws" },
+    { name = "buldoz-registry", editable = "../buldoz/packages/buldoz-registry" },
+    { name = "pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]

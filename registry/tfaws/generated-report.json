@@ -1,0 +1,426 @@
+{
+ "curated": [
+  "tfaws:aws_iam_role",
+  "tfaws:aws_s3_bucket",
+  "tfaws:aws_security_group",
+  "tfaws:aws_sqs_queue",
+  "tfaws:aws_subnet",
+  "tfaws:aws_vpc",
+  "tfaws:aws_vpc_security_group_ingress_rule"
+ ],
+ "notes": [],
+ "overlay": "sha256:1a3633d767cedaa33e65eb6ee1e1485a414ccd6cb0b03ccf4422140a738142ff",
+ "provider": "registry.opentofu.org/hashicorp/aws",
+ "recording": "registry/upstream/tfplugin/hashicorp-aws-6.75.0.json.gz",
+ "recording_sha256": "sha256:d3372699b432ee4840b98e2a51727d88d5c39a20c06a276e82bec538b77fc66b",
+ "root": "sha256:00b85af38a851124ecaaca6aa3d5447e751dd8e6219a1c94201d0e82ffc7d468",
+ "skipped": {
+  "tfaws:aws_api_gateway_rest_api_put": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_apigatewayv2_routing_rule": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_appsync_api": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_appsync_channel_namespace": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_athena_capacity_reservation": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_backup_restore_testing_plan": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_backup_restore_testing_selection": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_bedrock_guardrail": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_bedrock_guardrail_version": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_bedrock_use_case_for_model_access": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_bedrockagentcore_agent_runtime": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_bedrockagentcore_agent_runtime_endpoint": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_bedrockagentcore_browser": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_bedrockagentcore_code_interpreter": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_bedrockagentcore_gateway": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_bedrockagentcore_token_vault_cmk": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_billing_view": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_chatbot_slack_channel_configuration": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_chatbot_teams_channel_configuration": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_cloudfrontkeyvaluestore_keys_exclusive": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_cognito_managed_login_branding": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_connect_phone_number_contact_flow_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_controltower_baseline": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_dsql_cluster_peering": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_ec2_allowed_images_settings": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_ec2_default_credit_specification": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_ec2_local_gateway_route_table": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_ec2_transit_gateway_metering_policy_entry": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_ecr_account_setting": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_ecr_pull_time_update_exclusion": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_ecs_express_gateway_service": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_fis_safety_lever_state": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_fis_target_account_configuration": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_fsx_s3_access_point_attachment": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_glue_catalog_table_optimizer": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_guardduty_member_detector_feature": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_iam_group_policies_exclusive": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_iam_group_policy_attachments_exclusive": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_iam_outbound_web_identity_federation": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_iam_role_policies_exclusive": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_iam_role_policy_attachments_exclusive": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_iam_user_policies_exclusive": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_iam_user_policy_attachments_exclusive": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_lakeformation_lf_tag_expression": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_lakeformation_opt_in": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_lambda_function_recursion_config": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_lambda_runtime_management_config": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_macie2_organization_configuration": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_media_packagev2_channel_group": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_memorydb_multi_region_cluster": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_nat_gateway_eip_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_network_interface_permission": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_networkfirewall_firewall_transit_gateway_attachment_accepter": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_networkfirewall_vpc_endpoint_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_networkflowmonitor_monitor": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_networkflowmonitor_scope": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_networkmanager_attachment_routing_policy_label": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_networksecuritymanager_admin_account": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_notifications_channel_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_notifications_event_rule": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_notifications_managed_notification_account_contact_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_notifications_managed_notification_additional_channel_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_notifications_notification_configuration": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_notifications_notification_hub": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_notifications_organizational_unit_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_notifications_organizations_access": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_notificationscontacts_email_contact": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_observabilityadmin_centralization_rule_for_organization": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_odb_iam_role_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_opensearch_authorize_vpc_endpoint_access": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_pinpoint_email_template": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_prometheus_query_logging_configuration": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_prometheus_resource_policy": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_prometheus_workspace_configuration": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_quicksight_account_settings": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_quicksight_custom_permissions": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_quicksight_ip_restriction": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_quicksight_key_registration": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_quicksight_role_custom_permission": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_quicksight_role_membership": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_quicksight_user_custom_permission": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_rds_instance_state": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_rds_shard_group": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_redshift_idc_application": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_resiliencehub_resiliency_policy": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_route53_records_exclusive": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_route53domains_domain": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_s3_bucket_abac": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_s3control_directory_bucket_access_point_scope": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_s3tables_namespace": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_s3tables_table": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_s3tables_table_policy": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_sagemaker_labeling_job": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_sagemaker_model_card": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_sagemaker_model_card_export_job": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_savingsplans_savings_plan": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_servicecatalogappregistry_attribute_group_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_sesv2_multi_region_endpoint": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_sesv2_tenant": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_sesv2_tenant_resource_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_ssmquicksetup_configuration_manager": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_timestreamquery_scheduled_query": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_transfer_host_key": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_transfer_web_app": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_transfer_web_app_customization": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_uxc_account_customizations": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_vpc_endpoint_private_dns": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_vpc_endpoint_service_private_dns_verification": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_vpc_route_server": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_vpc_route_server_endpoint": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_vpc_route_server_peer": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_vpc_route_server_propagation": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_vpc_route_server_vpc_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_vpc_security_group_rules_exclusive": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_vpn_concentrator": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_wafv2_api_key": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_wafv2_web_acl_rule_group_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_browser_settings": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_browser_settings_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_data_protection_settings": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_data_protection_settings_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_identity_provider": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_ip_access_settings": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_ip_access_settings_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_network_settings": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_network_settings_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_portal": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_session_logger": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_session_logger_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_trust_store": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_trust_store_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_user_access_logging_settings": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_user_access_logging_settings_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_user_settings": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ],
+  "tfaws:aws_workspacesweb_user_settings_association": [
+   "no id attribute and no identity schema attribute required for import among the resource's attributes"
+  ]
+ },
+ "types": 1640,
+ "version": "6.75.0"
+}

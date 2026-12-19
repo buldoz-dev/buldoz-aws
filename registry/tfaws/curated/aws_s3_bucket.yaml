@@ -1,0 +1,36 @@
+# Curated overlay for tfaws:aws_s3_bucket on the generated tfplugin layer (hashicorp/aws 6.75.0, 11 § Overlay files).
+# The M2 type set: native counterpart aws:AWS::S3::Bucket. Apache-2.0 (curated content, no provider schema text).
+type: tfaws:aws_s3_bucket
+identity:
+  primary:
+  - - bucket
+  location: regional
+  assigned: provider
+observe:
+  bulk: true
+  selectors:
+  - by_ids
+  - by_owner
+  tag_filter: client
+  list_complete: true
+read_only:
+- - arn
+- - bucket_domain_name
+- - bucket_region
+- - bucket_regional_domain_name
+- - hosted_zone_id
+- - region
+- - website_domain
+- - website_endpoint
+overrides:
+  identity:
+    base: sha256:d41fa069c2a764c1703d9540b8fbc68f26a198b31e965760ff2b8fcc007a8b2f
+    reason: 'natural identity [''bucket''] (the pid names the object as the native aws:AWS::S3::Bucket does; the engine fills
+      the provider''s read key id from it: overlay read_id); provider-assigned: bucket is optional+computed (bucket_prefix)'
+  observe:
+    base: sha256:7dd10d75501c09233ec43ae0928ba53274ad530aec2773549a77fe28d41c591f
+    reason: 'list objects carry every attribute and the tags (measured on Floci, docs/plan/tfaws.md): no read per listed object'
+  read_only:
+    base: sha256:1d6c5152c43551d30abb1f23c8531be6e4a84e67dcd1f25762a3fbac50b338cd
+    reason: 'per-resource regions are refused (tf-aws.md ◆ 7): the backend''s region is the object''s, as its pid says; the
+      provider fills region from its configuration'
