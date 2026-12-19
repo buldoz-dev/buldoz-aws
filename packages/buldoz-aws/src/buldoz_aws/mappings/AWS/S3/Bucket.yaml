@@ -29,6 +29,8 @@ read:
     - {op: GetBucketVersioning, params: *bucket, as: ver}
     - {op: GetBucketOwnershipControls, params: *bucket, as: own, optional: [OwnershipControlsNotFoundError]}
     - {op: GetObjectLockConfiguration, params: *bucket, as: lock, optional: [ObjectLockConfigurationNotFoundError]}
+    - {op: GetBucketLifecycleConfiguration, params: *bucket, as: lc, optional: [NoSuchLifecycleConfiguration]}
+    - {op: GetBucketCors, params: *bucket, as: cors, optional: [NoSuchCORSConfiguration]}
   identifier: {BucketName: $id.BucketName}
   properties:
     BucketName: $id.BucketName
@@ -41,6 +43,18 @@ read:
     VersioningConfiguration: "$ver.Status && {Status: ver.Status}"
     OwnershipControls: $own.OwnershipControls
     ObjectLockEnabled: $to_bool(lock.ObjectLockConfiguration.ObjectLockEnabled)
+    # a rule's filter is read from Filter.Prefix or the legacy top-level Prefix; an empty
+    # prefix (the whole bucket) is no prefix. TransitionDefaultMinimumObjectSize, which S3
+    # always answers, is not served.
+    LifecycleConfiguration: >-
+      $lc && compact({Rules: lc.Rules[].{Id: ID, Status: Status, Prefix: nonempty(Filter.Prefix || Prefix),
+      ExpirationInDays: Expiration.Days, NoncurrentVersionExpiration: NoncurrentVersionExpiration,
+      AbortIncompleteMultipartUpload: AbortIncompleteMultipartUpload,
+      Transitions: Transitions[].{StorageClass: StorageClass, TransitionInDays: Days}}})
+    CorsConfiguration: >-
+      $cors && compact({CorsRules: cors.CORSRules[].{Id: ID, AllowedMethods: AllowedMethods,
+      AllowedOrigins: AllowedOrigins, AllowedHeaders: AllowedHeaders, ExposedHeaders: ExposeHeaders,
+      MaxAge: MaxAgeSeconds}})
     Arn: "arn:${instance.partition}:s3:::${id.BucketName}"
 update:
   - covers: [Tags]
@@ -67,6 +81,33 @@ update:
                                              VersioningConfiguration: {Status: $props.VersioningConfiguration.Status}}}
     unset: {op: PutBucketVersioning, params: {Bucket: $id.BucketName, VersioningConfiguration: {Status: Suspended}},
             when: "$current.VersioningConfiguration.Status == 'Enabled'"}
+  - covers: [LifecycleConfiguration]
+    call:
+      op: PutBucketLifecycleConfiguration
+      params:
+        Bucket: $id.BucketName
+        # every rule gets a Filter (an empty one: the whole bucket), never the legacy Prefix
+        LifecycleConfiguration: >-
+          $compact({Rules: props.LifecycleConfiguration.Rules[].{ID: Id, Status: Status, Filter: {Prefix: Prefix},
+          Expiration: ExpirationInDays && {Days: ExpirationInDays},
+          NoncurrentVersionExpiration: NoncurrentVersionExpiration,
+          AbortIncompleteMultipartUpload: AbortIncompleteMultipartUpload,
+          Transitions: Transitions[].{Days: TransitionInDays, StorageClass: StorageClass}}})
+    unset: {op: DeleteBucketLifecycle, params: *bucket}
+    # lifecycle rules propagate for a while: real AWS read the old rules back right after the put
+    # (run of 12-19); the step's read-back wants 3 reads in a row showing them, 1 s apart
+    # (about 2 s; 5 s apart cost 10 s per change even where reads are consistent at once)
+    settle: {reads: 3, every: 1}
+  - covers: [CorsConfiguration]
+    call:
+      op: PutBucketCors
+      params:
+        Bucket: $id.BucketName
+        CORSConfiguration: >-
+          $compact({CORSRules: props.CorsConfiguration.CorsRules[].{ID: Id, AllowedMethods: AllowedMethods,
+          AllowedOrigins: AllowedOrigins, AllowedHeaders: AllowedHeaders, ExposeHeaders: ExposedHeaders,
+          MaxAgeSeconds: MaxAge}})
+    unset: {op: DeleteBucketCors, params: *bucket}
 delete: {op: DeleteBucket, params: *bucket}
 delete_steps:
   empty:  # opt-in (force_destroy-like): every object version and delete marker, one batch per page
@@ -114,6 +155,12 @@ x-permissions:
       s3:PutBucketOwnershipControls: never  # no x-amz-object-ownership: OwnershipControls is its own step
       s3:PutBucketObjectLockConfiguration: {when: $props.ObjectLockEnabled}
       s3:PutBucketVersioning: {when: $props.ObjectLockEnabled}  # object lock turns versioning on
+    GetBucketLifecycleConfiguration:  # the reference lists the S3 Express action too: a general purpose bucket
+      s3:GetLifecycleConfiguration: always
+      s3express:GetLifecycleConfiguration: never
+    PutBucketLifecycleConfiguration:
+      s3:PutLifecycleConfiguration: always
+      s3express:PutLifecycleConfiguration: never
     DeleteObjects:  # the empty step: every version and delete marker
       s3:DeleteObject: always
       s3:DeleteObjectVersion: always
@@ -124,6 +171,8 @@ x-permissions:
     - {op: CreateBucket, action: s3:TagResource, note: tags at creation (CreateBucketConfiguration.Tags)}
   dismissed:
     s3:DeleteBucketEncryption: not an IAM action (the DeleteBucketEncryption API authorizes s3:PutEncryptionConfiguration)
+    s3:DeleteBucketLifecycle: not an IAM action (the DeleteBucketLifecycle API authorizes s3:PutLifecycleConfiguration)
+    s3:DeleteBucketCors: not an IAM action (the DeleteBucketCors API authorizes s3:PutBucketCORS)
     s3:PutBucketAbac: ABAC is not served
     s3:GetBucketAbac: ABAC is not served
     s3:PutBucketDefaultStorageClass: not served
@@ -131,14 +180,8 @@ x-permissions:
     s3:PutAnalyticsConfiguration: AnalyticsConfigurations are not served
     s3:GetAnalyticsConfiguration: AnalyticsConfigurations are not served
     s3:DeleteBucketAnalyticsConfiguration: AnalyticsConfigurations are not served
-    s3:PutBucketCORS: CorsConfiguration is not served
-    s3:GetBucketCORS: CorsConfiguration is not served
-    s3:DeleteBucketCors: CorsConfiguration is not served
     s3:PutInventoryConfiguration: InventoryConfigurations are not served
     s3:GetInventoryConfiguration: InventoryConfigurations are not served
-    s3:PutLifecycleConfiguration: LifecycleConfiguration is not served
-    s3:GetLifecycleConfiguration: LifecycleConfiguration is not served
-    s3:DeleteBucketLifecycle: LifecycleConfiguration is not served
     s3:PutMetricsConfiguration: MetricsConfigurations are not served
     s3:GetMetricsConfiguration: MetricsConfigurations are not served
     s3:DeleteBucketMetricsConfiguration: MetricsConfigurations are not served

@@ -162,8 +162,77 @@ Test vectors (rule 7): one set per normalizer the bundle uses (`set@1`,
 `arn_or_name@1`, the ingress `IpProtocol` CEL); inputs are the spellings
 Floci returns for values the drivers send. M4 adds vectors from real AWS.
 
-Deviations from the spec examples: S3 `tag_on_create: true` and no
-`lifecycle` step yet; IAM Role without inline `Policies` /
+### Method names
+
+A program configures a compound property with nested constructor arguments or
+with generated methods (engine 12 § A9): `set_<stem>` for a top-level object
+property, `add_<stem>` for a list (top level, or one level down in such an
+object), both folded into the resource's one node. The registry build derives
+every entry's `methods` (JSON Pointer → stem: the property's name for `set_`,
+the singular of the path's names joined by `_` for `add_`), the bundle carries
+them, and every front-end reads that list: names are decided here, once.
+
+The curated overlay names the exceptions, in a top-level `methods` map keyed
+like `names` (no `override` needed: the generated layer sets none):
+
+```yaml
+methods:
+  /VersioningConfiguration: versioning          # set_versioning, not set_versioning_configuration
+  /LifecycleConfiguration/Rules: lifecycle_rule # add_lifecycle_rule, not add_lifecycle_configuration_rule
+  /SomeProperty: null                           # no method
+```
+
+How to name:
+
+- Say what a program says: the noun without `Configuration`, `Config`,
+  `Specification` or the type's name when it adds nothing (`set_versioning`,
+  `set_encryption`, `set_public_access_block`, `set_cors`); keep the property
+  name when it is already short and clear (`set_vpc_config`, `set_environment`).
+- An `add_` stem names one item: `add_lifecycle_rule`, `add_cors_rule`,
+  `add_environment_variable`. Don't repeat the object's name in the item's
+  (`environment_environment_variable`, `source_source_detail`), nor a plural
+  inside the stem (`security_groups_id`). Acronyms and singulars are the
+  engine's (`notification_arn`, `vpc`, `oauth_flow`, `alias`, `criterion`:
+  buldoz#34); name one here only when the engine gets it wrong, and report it.
+- `null` removes a method that makes no sense. Tag lists never get one:
+  the ownership tag property by the engine's rule, any other `Tags` list of
+  `{Key, Value}` by the AWS build (`no_tag_methods` in
+  `buldoz_aws.registry.build`; 27 such lists today).
+- The build refuses a key where no method can be
+  (`registry.build.unknown_method`: a read-only path, a map, a deeper path)
+  and two methods with one name, or a method named like a top-level property
+  (`registry.build.method_collision`). It fails the build for a curated type,
+  so a name is checked the moment it is written.
+
+A generic-tier type gets an overlay holding only `type` and `methods` when its
+derived names read badly: `AWS/<Service>/<Type>.yaml` with a comment saying
+why (23 today, mostly a stem repeating the object's name; CloudFront
+`Distribution` drops `distribution_config_` from its list methods). Before
+buldoz#34 eleven more named split acronyms and singulars the engine now derives
+right; an exception the engine catches up with is removed (a curated name equal
+to the derived one is noise).
+`packages/buldoz-aws/tests/test_aws_methods.py` pins the S3 names and a
+program whose methods give the constructor form's IR;
+`conformance/aws/test_compound.py` applies such a bucket on Floci, and
+takes its lifecycle and CORS rules out of the program again.
+
+A removed property whose composite step declares a `reset` (S3:
+`ownership_controls`, `public_access_block`, `encryption`, `lifecycle`,
+`cors`) is reset by the engine (02 / 03, buldoz#34): it runs the step without
+the property, and the driver calls the mapping entry's `unset`. Every step with
+a `reset` needs an `unset` in its mapping entry; all five have one. A step with
+no `reset` (S3 `versioning`) stops being managed when its property goes.
+
+Deviations from the spec examples: S3 `tag_on_create: true` (the `lifecycle`
+step, with a `cors` step, served since 12-19: a reviewed subset of the rule, `Id`
+required since S3 names a rule sent without one at random; the step's read-back
+settles, 3 reads in a row 1 s apart, and the bucket declares `observe.lag: PT2M`:
+real AWS read the old rules back right after the put, run of 12-19. Real S3
+lifecycle reads flap for minutes (new, old, none): since engine d336d29 (buldoz#35,
+EN-57) a later run's refresh reads a lagging row again while it looks stale within
+`observe.lag` of its last apply, rather than planning drift;
+`test_faults.py::test_a_stale_lifecycle_read_after_an_apply_is_not_drift` checks it on
+Floci); IAM Role without inline `Policies` /
 `ManagedPolicyArns` until the DX audit's A4 (12-18: served, both `provider_computed`, read
 back `[]` when none, a role deleted with its policies detached and deleted first).
 
@@ -221,7 +290,9 @@ Left in M2 and after:
 - AWS credential sources needing STS (`profile:<name>`, `web_identity`,
   `assume_role`) and refresh before expiry; permission tests with Floci IAM
   enforcement (`FLOCI_SERVICES_IAM_ENFORCEMENT_ENABLED=true`, real IAM keys);
-- S3 `lifecycle` step (IAM inline policies and managed-policy attachments: served since 12-18);
+- S3 lifecycle rules beyond the served subset (tag and size filters, dates, noncurrent
+  transitions), website and logging configurations (S3 `lifecycle` and `cors` steps:
+  served since 12-19; IAM inline policies and managed-policy attachments: since 12-18);
 - VPC/Subnet: IPv6, IPAM, `DefaultSecurityGroup`/`CidrBlockAssociations` outputs;
 - widening drivers to the full CloudFormation schemas (then dropping the
   curated `schema` overrides);

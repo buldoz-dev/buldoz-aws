@@ -219,6 +219,9 @@ properties:
     - set@1
     set_key:
     - Key
+# Front-end methods (12 § A9): the derived add_environment_environment_variable says "environment" twice
+methods:
+  /Environment/EnvironmentVariables: environment_variable
 overrides:
   description:
     base: sha256:39cf1c07701776c2be9ca6b908a0a0754f582e3c9fbf8098f4bdb604eebf8c96

@@ -5,8 +5,20 @@ roles:
   derived: {}
   composite: {VersioningConfiguration: {Status: Enabled}}
 sample: {BucketName: "{name}", Tags: [{Key: team, Value: matrix}]}
-update: {VersioningConfiguration: {Status: Enabled}, PublicAccessBlockConfiguration: {BlockPublicAcls: true,
-         BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: false}}
+update:
+  VersioningConfiguration: {Status: Enabled}
+  PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true,
+                                   RestrictPublicBuckets: false}
+  LifecycleConfiguration:
+    Rules:
+      # valid on real S3 (Floci checks none of it): STANDARD_IA/ONEZONE_IA transitions at 30 days or
+      # more, an expiration later than every transition
+      - {Id: logs, Status: Enabled, Prefix: logs/, ExpirationInDays: 90,
+         Transitions: [{StorageClass: STANDARD_IA, TransitionInDays: 30}]}
+      - {Id: uploads, Status: Enabled, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 2},
+         NoncurrentVersionExpiration: {NoncurrentDays: 7}}
+  CorsConfiguration:
+    CorsRules: [{AllowedMethods: [GET, HEAD], AllowedOrigins: ["https://example.com"], MaxAge: 300}]
 replace: {BucketName: "{name}-r"}
 skip:
   checks:
@@ -23,3 +35,8 @@ verify:
   update:
     - call: {service: s3, op: GetBucketVersioning, params: {Bucket: "{id.BucketName}"}}
       expect: {Status: Enabled}
+    - call: {service: s3, op: GetBucketLifecycleConfiguration, params: {Bucket: "{id.BucketName}"}}
+      expect: {"Rules[?ID=='logs'].Filter.Prefix | [0]": logs/, "Rules[?ID=='logs'].Expiration.Days | [0]": 90,
+               "Rules[?ID=='uploads'].AbortIncompleteMultipartUpload.DaysAfterInitiation | [0]": 2}
+    - call: {service: s3, op: GetBucketCors, params: {Bucket: "{id.BucketName}"}}
+      expect: {"CORSRules[0].MaxAgeSeconds": 300}

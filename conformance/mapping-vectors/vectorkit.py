@@ -389,7 +389,7 @@ def _operation(vector: dict[str, Any], clients: VectorClients) -> Any:
         # create-only refusal, the driver's update, then the read-back (settle)
         cloud = AwsCloud(registry())
         cloud.clients = lambda instance, credentials=None: clients  # type: ignore[method-assign]
-        view = cloud.op_update(instance, type_name, identifier, dict(inp["properties"]))["done"]
+        view = cloud.op_update(instance, type_name, identifier, dict(inp["properties"]), step=inp.get("step"))["done"]
         return to_json({"identifier": view["identifier"], "properties": view["properties"],
                         "created_at": view["created_at"]})
     raise ValueError(f"unknown operation {op!r}")

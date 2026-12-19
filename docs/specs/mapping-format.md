@@ -689,7 +689,8 @@ and equal pairwise. Without it, every top-level key property equals the object's
 Not interpreted by the driver, but declared in the mapping and pinned by the
 `apply_update` vectors. `apply_update(identifier, properties, applied?)`:
 
-1. Read the object (`current`). Composite types go through `update_step` instead.
+1. Read the object (`current`). Composite types go through `update_step` instead,
+   with the read-back of step 4 below (see the end of this section).
 2. Changes: the properties (tag property excluded) whose value differs from the
    current one under the registry's normalizers; `null` means the registry default.
    A changed create-only property fails `Invalid`/`CreateOnly` before any write.
@@ -723,6 +724,17 @@ Not interpreted by the driver, but declared in the mapping and pinned by the
      read in a row or comes `observe.lag` or more after the read-back started; a read not
      showing them resets the count. At the latest, the read after which another would
      pass `start + lag + reads × every` or the engine's deadline (§ 9.7) is answered.
+
+**Composite steps.** `apply_update(identifier, properties, step)` reads the object,
+runs `update_step` (§ 10.4) and reads it back as in step 4, waiting for the step's
+covered properties (the tag property aside) as `properties` gives them: a value as
+sent, a property left out at its registry default or, without one, read **gone**
+(the step's reset ran its entry's `unset`). An update entry covering the step may
+declare its own `settle: {reads, every}` (same rules as the top-level one, which
+applies otherwise): one sub-resource that propagates for a while on a type whose
+other writes do not (S3 lifecycle rules: `{3, 5}`, with the registry's
+`observe.lag` for the give-up time; AWS read the old rules back right after the
+put, run of 12-19). Before 12-19 a step's read-back was a single read.
 
 ## 12. Codecs
 
@@ -899,7 +911,7 @@ MUST reproduce them (each is pinned by at least one vector or by `classification
 ```
 conformance/mapping-vectors/
   vector.schema.json        JSON Schema of a vector
-  <Service>/<Type>/<name>.json   one vector (239 today, 18 types)
+  <Service>/<Type>/<name>.json   one vector (252 today, 18 types)
   values.json               § 5, § 6, § 12: values, expressions, functions, $pack, codecs
   classification.json       § 14.1, § 14.3: AWS error → class; SDK failures
   vectorkit.py              the Python replay harness (reference for other runners)

@@ -1,0 +1,5 @@
+# Curated overlay for aws:AWS::IoTAnalytics::Datastore (generic Cloud Control tier): front-end method names
+# only (engine 12 § A9; docs/plan/m2-aws.md § Method names): the derived stem repeats the object's name.
+type: aws:AWS::IoTAnalytics::Datastore
+methods:
+  /DatastorePartitions/Partitions: datastore_partition

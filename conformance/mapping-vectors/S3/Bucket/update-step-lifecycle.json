@@ -1,0 +1,158 @@
+{
+  "format": 1,
+  "description": "The lifecycle step: every rule gets a Filter (empty without a prefix), Expiration only with days, transitions reshaped",
+  "covers": [
+    "update_step",
+    "fn.compact"
+  ],
+  "mapping": {
+    "path": "AWS/S3/Bucket.yaml",
+    "type": "aws:AWS::S3::Bucket",
+    "sha256": "41010e00e47d6eaba2cc9a032970895f54c98169012e227b3956982eb9649450"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {
+      "create": [
+        "BucketName",
+        "ObjectLockEnabled"
+      ],
+      "tags": [
+        "Tags"
+      ],
+      "ownership_controls": [
+        "OwnershipControls"
+      ],
+      "public_access_block": [
+        "PublicAccessBlockConfiguration"
+      ],
+      "encryption": [
+        "BucketEncryption"
+      ],
+      "versioning": [
+        "VersioningConfiguration"
+      ],
+      "lifecycle": [
+        "LifecycleConfiguration"
+      ],
+      "cors": [
+        "CorsConfiguration"
+      ]
+    },
+    "defaults": {
+      "BucketEncryption": {
+        "ServerSideEncryptionConfiguration": [
+          {
+            "BucketKeyEnabled": false,
+            "ServerSideEncryptionByDefault": {
+              "SSEAlgorithm": "AES256"
+            }
+          }
+        ]
+      },
+      "ObjectLockEnabled": false,
+      "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "BlockPublicPolicy": true,
+        "IgnorePublicAcls": true,
+        "RestrictPublicBuckets": true
+      }
+    },
+    "create_only": [
+      "BucketName",
+      "ObjectLockEnabled"
+    ],
+    "write_only": [],
+    "observe_lag": "PT2M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update_step",
+  "input": {
+    "identifier": {
+      "BucketName": "app-bucket"
+    },
+    "step": "lifecycle",
+    "properties": {
+      "LifecycleConfiguration": {
+        "Rules": [
+          {
+            "Id": "logs",
+            "Status": "Enabled",
+            "Prefix": "logs/",
+            "ExpirationInDays": 90,
+            "Transitions": [
+              {
+                "StorageClass": "STANDARD_IA",
+                "TransitionInDays": 30
+              }
+            ]
+          },
+          {
+            "Id": "uploads",
+            "Status": "Enabled",
+            "AbortIncompleteMultipartUpload": {
+              "DaysAfterInitiation": 2
+            },
+            "NoncurrentVersionExpiration": {
+              "NoncurrentDays": 7
+            }
+          }
+        ]
+      }
+    },
+    "current": {}
+  },
+  "calls": [
+    {
+      "service": "s3",
+      "op": "PutBucketLifecycleConfiguration",
+      "params": {
+        "Bucket": "app-bucket",
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "ID": "logs",
+              "Status": "Enabled",
+              "Filter": {
+                "Prefix": "logs/"
+              },
+              "Expiration": {
+                "Days": 90
+              },
+              "Transitions": [
+                {
+                  "Days": 30,
+                  "StorageClass": "STANDARD_IA"
+                }
+              ]
+            },
+            {
+              "ID": "uploads",
+              "Status": "Enabled",
+              "Filter": {},
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 7
+              },
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 2
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "output": {
+          "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

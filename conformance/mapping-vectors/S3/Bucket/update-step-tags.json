@@ -8,7 +8,7 @@
   "mapping": {
     "path": "AWS/S3/Bucket.yaml",
     "type": "aws:AWS::S3::Bucket",
-    "sha256": "f79298e9a4614675447f9250780191c4dda1f2f87c6a2ccd9d24e2cb09a4419d"
+    "sha256": "41010e00e47d6eaba2cc9a032970895f54c98169012e227b3956982eb9649450"
   },
   "registry": {
     "tag_property": "Tags",
@@ -31,6 +31,12 @@
       ],
       "versioning": [
         "VersioningConfiguration"
+      ],
+      "lifecycle": [
+        "LifecycleConfiguration"
+      ],
+      "cors": [
+        "CorsConfiguration"
       ]
     },
     "defaults": {
@@ -57,7 +63,7 @@
       "ObjectLockEnabled"
     ],
     "write_only": [],
-    "observe_lag": null
+    "observe_lag": "PT2M"
   },
   "instance": {
     "partition": "aws",

@@ -1,0 +1,951 @@
+{
+  "format": 1,
+  "description": "A step without its property (the engine's reset): the unset call, then the read-back waits, with the entry's settle, for the property to read gone 3 times in a row (the old rules read once in between)",
+  "covers": [
+    "shell.read_back",
+    "update.unset"
+  ],
+  "mapping": {
+    "path": "AWS/S3/Bucket.yaml",
+    "type": "aws:AWS::S3::Bucket",
+    "sha256": "41010e00e47d6eaba2cc9a032970895f54c98169012e227b3956982eb9649450"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {
+      "create": [
+        "BucketName",
+        "ObjectLockEnabled"
+      ],
+      "tags": [
+        "Tags"
+      ],
+      "ownership_controls": [
+        "OwnershipControls"
+      ],
+      "public_access_block": [
+        "PublicAccessBlockConfiguration"
+      ],
+      "encryption": [
+        "BucketEncryption"
+      ],
+      "versioning": [
+        "VersioningConfiguration"
+      ],
+      "lifecycle": [
+        "LifecycleConfiguration"
+      ],
+      "cors": [
+        "CorsConfiguration"
+      ]
+    },
+    "defaults": {
+      "BucketEncryption": {
+        "ServerSideEncryptionConfiguration": [
+          {
+            "BucketKeyEnabled": false,
+            "ServerSideEncryptionByDefault": {
+              "SSEAlgorithm": "AES256"
+            }
+          }
+        ]
+      },
+      "ObjectLockEnabled": false,
+      "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "BlockPublicPolicy": true,
+        "IgnorePublicAcls": true,
+        "RestrictPublicBuckets": true
+      }
+    },
+    "create_only": [
+      "BucketName",
+      "ObjectLockEnabled"
+    ],
+    "write_only": [],
+    "observe_lag": "PT2M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "apply_update",
+  "input": {
+    "identifier": {
+      "BucketName": "app-bucket"
+    },
+    "step": "lifecycle",
+    "properties": {}
+  },
+  "calls": [
+    {
+      "service": "s3",
+      "op": "HeadBucket",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "BucketRegion": "eu-west-3",
+          "AccessPointAlias": false
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketTagging",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TagSet": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetPublicAccessBlock",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "PublicAccessBlockConfiguration": {
+            "BlockPublicAcls": true,
+            "IgnorePublicAcls": true,
+            "BlockPublicPolicy": true,
+            "RestrictPublicBuckets": true
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketEncryption",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "ServerSideEncryptionConfiguration": {
+            "Rules": [
+              {
+                "ApplyServerSideEncryptionByDefault": {
+                  "SSEAlgorithm": "aws:kms",
+                  "KMSMasterKeyID": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+                },
+                "BucketKeyEnabled": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketVersioning",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "Status": "Enabled",
+          "MFADelete": "Disabled"
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketOwnershipControls",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "OwnershipControlsNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetObjectLockConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "ObjectLockConfigurationNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketLifecycleConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K",
+          "Rules": [
+            {
+              "ID": "logs",
+              "Status": "Enabled",
+              "Filter": {
+                "Prefix": "logs/"
+              },
+              "Expiration": {
+                "Days": 90
+              },
+              "Transitions": [
+                {
+                  "Days": 30,
+                  "StorageClass": "STANDARD_IA"
+                }
+              ]
+            },
+            {
+              "ID": "uploads",
+              "Status": "Enabled",
+              "Filter": {},
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 2
+              },
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 7
+              }
+            },
+            {
+              "ID": "old",
+              "Status": "Disabled",
+              "Prefix": "tmp/",
+              "Expiration": {
+                "Days": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketCors",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchCORSConfiguration",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "DeleteBucketLifecycle",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "s3",
+      "op": "HeadBucket",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "BucketRegion": "eu-west-3",
+          "AccessPointAlias": false
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketTagging",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TagSet": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetPublicAccessBlock",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "PublicAccessBlockConfiguration": {
+            "BlockPublicAcls": true,
+            "IgnorePublicAcls": true,
+            "BlockPublicPolicy": true,
+            "RestrictPublicBuckets": true
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketEncryption",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "ServerSideEncryptionConfiguration": {
+            "Rules": [
+              {
+                "ApplyServerSideEncryptionByDefault": {
+                  "SSEAlgorithm": "aws:kms",
+                  "KMSMasterKeyID": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+                },
+                "BucketKeyEnabled": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketVersioning",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "Status": "Enabled",
+          "MFADelete": "Disabled"
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketOwnershipControls",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "OwnershipControlsNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetObjectLockConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "ObjectLockConfigurationNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketLifecycleConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K",
+          "Rules": [
+            {
+              "ID": "logs",
+              "Status": "Enabled",
+              "Filter": {
+                "Prefix": "logs/"
+              },
+              "Expiration": {
+                "Days": 90
+              },
+              "Transitions": [
+                {
+                  "Days": 30,
+                  "StorageClass": "STANDARD_IA"
+                }
+              ]
+            },
+            {
+              "ID": "uploads",
+              "Status": "Enabled",
+              "Filter": {},
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 2
+              },
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 7
+              }
+            },
+            {
+              "ID": "old",
+              "Status": "Disabled",
+              "Prefix": "tmp/",
+              "Expiration": {
+                "Days": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketCors",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchCORSConfiguration",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "HeadBucket",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "BucketRegion": "eu-west-3",
+          "AccessPointAlias": false
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketTagging",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TagSet": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetPublicAccessBlock",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "PublicAccessBlockConfiguration": {
+            "BlockPublicAcls": true,
+            "IgnorePublicAcls": true,
+            "BlockPublicPolicy": true,
+            "RestrictPublicBuckets": true
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketEncryption",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "ServerSideEncryptionConfiguration": {
+            "Rules": [
+              {
+                "ApplyServerSideEncryptionByDefault": {
+                  "SSEAlgorithm": "aws:kms",
+                  "KMSMasterKeyID": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+                },
+                "BucketKeyEnabled": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketVersioning",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "Status": "Enabled",
+          "MFADelete": "Disabled"
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketOwnershipControls",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "OwnershipControlsNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetObjectLockConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "ObjectLockConfigurationNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketLifecycleConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchLifecycleConfiguration",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketCors",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchCORSConfiguration",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "HeadBucket",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "BucketRegion": "eu-west-3",
+          "AccessPointAlias": false
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketTagging",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TagSet": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetPublicAccessBlock",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "PublicAccessBlockConfiguration": {
+            "BlockPublicAcls": true,
+            "IgnorePublicAcls": true,
+            "BlockPublicPolicy": true,
+            "RestrictPublicBuckets": true
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketEncryption",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "ServerSideEncryptionConfiguration": {
+            "Rules": [
+              {
+                "ApplyServerSideEncryptionByDefault": {
+                  "SSEAlgorithm": "aws:kms",
+                  "KMSMasterKeyID": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+                },
+                "BucketKeyEnabled": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketVersioning",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "Status": "Enabled",
+          "MFADelete": "Disabled"
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketOwnershipControls",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "OwnershipControlsNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetObjectLockConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "ObjectLockConfigurationNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketLifecycleConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchLifecycleConfiguration",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketCors",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchCORSConfiguration",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "HeadBucket",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "BucketRegion": "eu-west-3",
+          "AccessPointAlias": false
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketTagging",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TagSet": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetPublicAccessBlock",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "PublicAccessBlockConfiguration": {
+            "BlockPublicAcls": true,
+            "IgnorePublicAcls": true,
+            "BlockPublicPolicy": true,
+            "RestrictPublicBuckets": true
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketEncryption",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "ServerSideEncryptionConfiguration": {
+            "Rules": [
+              {
+                "ApplyServerSideEncryptionByDefault": {
+                  "SSEAlgorithm": "aws:kms",
+                  "KMSMasterKeyID": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+                },
+                "BucketKeyEnabled": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketVersioning",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "Status": "Enabled",
+          "MFADelete": "Disabled"
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketOwnershipControls",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "OwnershipControlsNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetObjectLockConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "ObjectLockConfigurationNotFoundError",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketLifecycleConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchLifecycleConfiguration",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketCors",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchCORSConfiguration",
+          "http_status": 404
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "BucketName": "app-bucket"
+      },
+      "properties": {
+        "BucketName": "app-bucket",
+        "Tags": [
+          {
+            "Key": "buldoz:address",
+            "Value": "jobs"
+          },
+          {
+            "Key": "buldoz:managed-by",
+            "Value": "store"
+          },
+          {
+            "Key": "buldoz:stack",
+            "Value": "app"
+          },
+          {
+            "Key": "team",
+            "Value": "platform"
+          }
+        ],
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "IgnorePublicAcls": true,
+          "BlockPublicPolicy": true,
+          "RestrictPublicBuckets": true
+        },
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "aws:kms",
+                "KMSMasterKeyID": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+              },
+              "BucketKeyEnabled": true
+            }
+          ]
+        },
+        "VersioningConfiguration": {
+          "Status": "Enabled"
+        },
+        "ObjectLockEnabled": false,
+        "Arn": "arn:aws:s3:::app-bucket"
+      },
+      "created_at": null
+    },
+    "sleeps": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  }
+}

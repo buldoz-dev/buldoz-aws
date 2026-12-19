@@ -8,7 +8,7 @@
   "mapping": {
     "path": "AWS/S3/Bucket.yaml",
     "type": "aws:AWS::S3::Bucket",
-    "sha256": "f79298e9a4614675447f9250780191c4dda1f2f87c6a2ccd9d24e2cb09a4419d"
+    "sha256": "41010e00e47d6eaba2cc9a032970895f54c98169012e227b3956982eb9649450"
   },
   "registry": {
     "tag_property": "Tags",
@@ -31,6 +31,12 @@
       ],
       "versioning": [
         "VersioningConfiguration"
+      ],
+      "lifecycle": [
+        "LifecycleConfiguration"
+      ],
+      "cors": [
+        "CorsConfiguration"
       ]
     },
     "defaults": {
@@ -57,7 +63,7 @@
       "ObjectLockEnabled"
     ],
     "write_only": [],
-    "observe_lag": null
+    "observe_lag": "PT2M"
   },
   "instance": {
     "partition": "aws",
@@ -200,6 +206,68 @@
           "http_status": 404
         }
       }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketLifecycleConfiguration",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "output": {
+          "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K",
+          "Rules": [
+            {
+              "ID": "logs",
+              "Status": "Enabled",
+              "Filter": {
+                "Prefix": "logs/"
+              },
+              "Expiration": {
+                "Days": 90
+              },
+              "Transitions": [
+                {
+                  "Days": 30,
+                  "StorageClass": "STANDARD_IA"
+                }
+              ]
+            },
+            {
+              "ID": "uploads",
+              "Status": "Enabled",
+              "Filter": {},
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 2
+              },
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 7
+              }
+            },
+            {
+              "ID": "old",
+              "Status": "Disabled",
+              "Prefix": "tmp/",
+              "Expiration": {
+                "Days": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "s3",
+      "op": "GetBucketCors",
+      "params": {
+        "Bucket": "app-bucket"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchCORSConfiguration",
+          "http_status": 404
+        }
+      }
     }
   ],
   "expect": {
@@ -232,6 +300,38 @@
             "Status": "Enabled"
           },
           "ObjectLockEnabled": false,
+          "LifecycleConfiguration": {
+            "Rules": [
+              {
+                "Id": "logs",
+                "Status": "Enabled",
+                "Prefix": "logs/",
+                "ExpirationInDays": 90,
+                "Transitions": [
+                  {
+                    "StorageClass": "STANDARD_IA",
+                    "TransitionInDays": 30
+                  }
+                ]
+              },
+              {
+                "Id": "uploads",
+                "Status": "Enabled",
+                "NoncurrentVersionExpiration": {
+                  "NoncurrentDays": 7
+                },
+                "AbortIncompleteMultipartUpload": {
+                  "DaysAfterInitiation": 2
+                }
+              },
+              {
+                "Id": "old",
+                "Status": "Disabled",
+                "Prefix": "tmp/",
+                "ExpirationInDays": 1
+              }
+            ]
+          },
           "Arn": "arn:aws:s3:::app-bucket"
         },
         "created_at": 1767323045.0

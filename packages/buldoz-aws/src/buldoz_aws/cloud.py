@@ -629,6 +629,7 @@ class AwsCloud:
             if not step:
                 raise cloud_error("Invalid", "StepRequired", f"{type} is composite: an update names its step")
             driver.update_step(ctx, identifier, step, properties, current)
+            return {"done": self.view(ctx, self._read_step(ctx, driver, identifier, step, properties))}
         else:
             patch = {k: v for k, v in properties.items() if k != ctx.spec.tag_property}
             changes = self._changes(ctx, patch, current, applied)
@@ -637,8 +638,29 @@ class AwsCloud:
                 return {"done": self.view(ctx, self._read_updated(ctx, driver, identifier, changes, applied))}
         return {"done": self.view(ctx, self._read_back(ctx, driver, identifier))}
 
+    def _read_step(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any], step: str,
+                   properties: dict[str, Any]) -> Found:
+        """The read-back of a composite step (``_read_updated``): it waits for the
+        step's covered properties as sent (the tag property aside: tags have their
+        own reads), a property left out of the step for its registry default, or,
+        without one, for it to read gone (the step's reset: S3 DeleteBucketLifecycle).
+        A mapping entry covering the step may declare its own ``settle``, longer
+        than the type's (S3 lifecycle rules propagate for a while: real AWS read
+        the old rules back right after PutBucketLifecycleConfiguration, run of
+        12-19); else the type's applies."""
+        covered = [p[0] for s in ctx.spec.steps if s["name"] == step for p in s.get("covers") or [] if p]
+        covered = [k for k in covered if k != ctx.spec.tag_property]
+        waited = self._waited(ctx, {k: properties.get(k) for k in covered})
+        waited.update({k: None for k in covered if k not in waited and properties.get(k) is None
+                       and ctx.spec.meta(k).get("default") is None})
+        settles = [e["settle"] for e in getattr(driver, "entries", []) or []
+                   if e.get("settle") and set(e.get("covers") or []) & set(covered)]
+        return self._read_updated(ctx, driver, identifier, {}, waited=waited,
+                                  settle=settles[0] if settles else None)
+
     def _read_updated(self, ctx: Ctx, driver: Driver, identifier: dict[str, Any], changes: dict[str, Any],
-                      applied: dict[str, Any] | None = None) -> Found:
+                      applied: dict[str, Any] | None = None, *, waited: dict[str, Any] | None = None,
+                      settle: Mapping[str, Any] | None = None) -> Found:
         """The read-back of an update, read again (≈10 s at most) while it still
         answers another value for a property just set: reads are eventually
         consistent after an update too (Secrets Manager's DescribeSecret answered
@@ -649,9 +671,11 @@ class AwsCloud:
         are waited for, never a write-only one; still different at
         the end, the last read is answered (the engine's next read sees the object).
         A type whose mapping declares ``settle`` waits longer (``_read_settled``).
-        A nested member removed (in ``applied``, not sent) is waited for gone."""
-        waited = self._waited(ctx, changes)
-        settle = getattr(driver, "settle", None)
+        A nested member removed (in ``applied``, not sent) is waited for gone.
+        ``waited`` and ``settle``: given by a composite step (``_read_step``)."""
+        if waited is None:
+            waited = self._waited(ctx, changes)
+        settle = settle or getattr(driver, "settle", None)
         if settle and waited:
             return self._read_settled(ctx, driver, identifier, waited, settle, applied)
         delay = 0.25
