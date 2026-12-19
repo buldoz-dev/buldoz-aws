@@ -14,6 +14,15 @@ CloudFormation bootstrap deployed by hand by root and a Buldoz stack applied
 every night by a deploy job, every role it creates bounded by a **ceiling**
 (§ Design). Proposals are marked ◆ (proposal).
 
+Then (12-19): the infrastructure moved out of this repository into
+[buldoz-dev/buldoz-testinfra](https://github.com/buldoz-dev/buldoz-testinfra),
+one folder per provider (`aws/` holds everything below, `shared/` the code no
+cloud decides: GitHub reporting, results, schedule, deploy runner, nuke and
+sweep frames); `aws/MIGRATION.md` there is the bootstrap update that points
+the CodeBuild jobs at it. The conformance suites stay here: the nightly checks
+this repository out at the tested commit and runs `conformance/aws` from it.
+Paths below such as `nightly/sweep.py` are in buldoz-testinfra's `aws/`.
+
 ## Design
 
 Two layers (decision 12-14: `test-infra` changes with every family of types
@@ -27,23 +36,26 @@ console, by hand: budget buldoz-bootstrap-cost (AWS::Budgets::Budget is refused 
   CodeBuild buldoz-bootstrap-deploy ◀──StartBuild── schedule buldoz-nightly-deploy (test-infra, 02:30
                                      Europe/Paris; the first deploy by hand)
     role buldoz-bootstrap-deploy
-    1. GitHub App key → installation token (contents:read); clone buldoz-aws main + buldoz at BULDOZ_REV
+    1. GitHub App key → installation token (contents:read); clone buldoz-testinfra main + buldoz-aws main
+       + buldoz at BULDOZ_REV
     2. deploy.py: bdz state init (first run) → bdz plan --out → guard → bdz apply <plan file>
        of the Buldoz stack test-infra (store s3://<bucket>/test-infra)
-    3. status deploy-test-infra on the commit (+ the streak issue on failure)
-    4. StartBuild buldoz-nightly-aws with PROVIDER_REF = that commit, unless its latest
-       nightly-aws status is green and < 7 days old (BULDOZ_NIGHTLY_FORCE=1 overrides)
+    3. status deploy-test-infra on the buldoz-testinfra commit (+ the streak issue in buldoz-aws on failure)
+    4. StartBuild buldoz-nightly-aws with PROVIDER_REF = the buldoz-aws commit and TESTINFRA_REF = the
+       buldoz-testinfra one, unless the latest nightly-aws status of both is green and < 7 days old
+       (BULDOZ_NIGHTLY_FORCE=1 overrides)
 
-test-infra/ — Buldoz stack test-infra, applied by step 2
+buldoz-testinfra aws/ — Buldoz stack test-infra, applied by step 2
   runner role /buldoz-test/buldoz-nightly-runner (boundary: the ceiling) + policy (policies.py)
   CodeBuild buldoz-nightly-aws (nightly/buildspec.yml) + log group
   schedule buldoz-nightly-deploy + role /buldoz-test/buldoz-nightly-scheduler (boundary: the ceiling,
     which denies StartBuild of the deploy project to every other principal)
-    1. token → clone buldoz-aws at PROVIDER_REF + buldoz at BULDOZ_REV; uv sync --locked
+    1. token → clone buldoz-testinfra at TESTINFRA_REF + buldoz-aws at PROVIDER_REF + buldoz at BULDOZ_REV;
+       uv sync --locked (in buldoz-aws)
     2. pytest conformance/aws with BULDOZ_TEST_REAL_AWS=1   → results.xml
     3. sweep.py: rebuild + destroy every test stack still tagged → sweep.json
     4. janitor.py: aws-nuke removes what is left but the allowlist → janitor.json
-    5. report.py: status nightly-aws + streak issue
+    5. report.py: status nightly-aws on both commits + streak issue (buldoz-aws)
 ```
 
 ### Trust chain
@@ -54,9 +66,10 @@ test-infra/ — Buldoz stack test-infra, applied by step 2
 2. **The deploy role** is assumable only by the CodeBuild project
    `buldoz-bootstrap-deploy` of this account (`aws:SourceArn`), which runs the
    template's own buildspec.
-3. It runs **`main` of buldoz-aws** (the program and `deploy.py`): write access
-   to `main` is the root of trust for everything below; the template bounds
-   what `main` can reach.
+3. It runs **`main` of buldoz-testinfra** (the program and `deploy.py`) with
+   the provider bundle and workspace of **`main` of buldoz-aws**: write access
+   to either `main` is the root of trust for everything below; the template
+   bounds what they can reach.
 4. It may create or change roles **only under `/buldoz-test/buldoz-nightly-*`
    and only with the ceiling as boundary**; it cannot remove a boundary, touch
    users or keys, or change any bootstrap resource.
@@ -126,7 +139,7 @@ project `ConcurrentBuildLimit` of 1 would also stop a start by hand, but the
 CodeBuild type's served subset lacks that property ◆). A build started by hand
 may still overlap; the rules above keep the two apart. The sweep is Buldoz's own
 ownership-and-rebuild model used for cleanup: a leftover means a delete or a
-rebuild bug. Tested on Floci (`test-infra/nightly/tests/test_sweep.py`).
+rebuild bug. Tested on Floci (`nightly/tests/test_sweep.py`).
 
 Two cases a rebuild + destroy cannot remove (night of 12-17): two objects
 claiming one address are a conflict rebuild never resolves (engine RB-03) —
@@ -160,7 +173,7 @@ leftover goes even when Buldoz itself is broken:
 1. **teardown**: each test destroys its stack;
 2. **sweep** (above): Buldoz's rebuild from the tags + destroy; kept because
    it tests `state rebuild` every night;
-3. **janitor** (`test-infra/nightly/janitor.py`): [aws-nuke](https://github.com/ekristen/aws-nuke)
+3. **janitor** (`nightly/janitor.py`): [aws-nuke](https://github.com/ekristen/aws-nuke)
    (MIT) deletes every object of the types under test in the account, but an
    allowlist. No tag, no Buldoz: what a crashed create never tagged goes too
    (12-17: three days of contract-kit queues, topics, buckets and nine keys
@@ -242,7 +255,7 @@ parsing, budget, download and checksum, report); on Floci, the real aws-nuke
 in dry run against an account of its own (Floci maps a 12-digit access key to
 an account): every protected object kept, exactly the test objects listed
 (`BULDOZ_TEST_AWS_NUKE=<binary> BULDOZ_TEST_FLOCI_ENDPOINT=… pytest
-test-infra/nightly/tests/test_janitor.py`). Never run against the real
+aws/nightly/tests/test_janitor.py` in buldoz-testinfra). Never run against the real
 account by hand: the first night is its first real run, read the dry-run list
 in the log.
 
@@ -250,9 +263,9 @@ in the log.
 
 `report.py` (unit-tested against a fake GitHub API):
 
-- a commit status `nightly-aws` on the tested buldoz-aws commit, linking to
-  the CodeBuild build;
-- one issue per failure streak (label `nightly-aws`, found by title if GitHub
+- a commit status `nightly-aws` on the tested buldoz-aws commit and on the
+  buldoz-testinfra commit the night ran, linking to the CodeBuild build;
+- one issue per failure streak in buldoz-aws (label `nightly-aws`, found by title if GitHub
   dropped the label): opened on the first red night with the failed tests and
   the engine/provider commits, a comment per red night, a comment and closed
   on the next green one.
@@ -306,7 +319,7 @@ deploy project, the bucket or its policy, the secret or its policy, the
 budget). It is not bounded by the ceiling ◆: it needs the state bucket, which
 the ceiling closes; its own document is root-reviewed in the template.
 
-**The runner's policies** (`test-infra/policies.py`, unit-tested; two
+**The runner's policies** (`policies.py`, unit-tested; two
 managed policies, `buldoz-nightly-runner` and `buldoz-nightly-runner-infra`:
 one holds 6144 characters at most), inside the ceiling:
 
@@ -351,9 +364,9 @@ need what. The account is dedicated to these tests.
 Trust policies are bound to the account (`aws:SourceAccount`) and, for the
 deploy and runner roles, to their CodeBuild project (`aws:SourceArn`). The
 GitHub tokens are narrowed per use (`contents:read` for the checkout;
-`statuses`+`issues` on buldoz-aws only for the reports), never on a command
+`statuses`+`issues` on buldoz-aws and buldoz-testinfra only for the reports), never on a command
 line or in a log. The checkout token leaves git's configuration and is revoked
-(`DELETE /installation/token`) as soon as the three repositories are fetched,
+(`DELETE /installation/token`) as soon as the four repositories are fetched,
 before any of their code runs; the report token is minted in `post_build`
 only. The account id is a pseudo parameter and the budget address
 lives only in the console budget: neither is committed.
@@ -377,8 +390,8 @@ Proposed:
   The function checks that the build is IN_PROGRESS in project
   `buldoz-nightly-aws` (`codebuild:BatchGetBuilds`) and hands out a token
   narrowed by purpose, never by the caller's choice:
-  - `checkout`: `contents:read` on the three repositories;
-  - `report`: `statuses:write` and `issues:write` on buldoz-aws.
+  - `checkout`: `contents:read` on the four repositories;
+  - `report`: `statuses:write` and `issues:write` on buldoz-aws and buldoz-testinfra.
 
   One token per purpose and build: a conditional write in a small DynamoDB
   table, or the build's tags. Each call is logged (purpose, build, token
@@ -389,12 +402,12 @@ Proposed:
   root-reviewed).
 
 What remains: during its build, a test can still obtain one report token,
-which can write statuses and issues on buldoz-aws for at most an hour. It can
+which can write statuses and issues on buldoz-aws and buldoz-testinfra for at most an hour. It can
 no longer obtain the key, nor any other repository or permission.
 
 ## Bootstrap and deploy
 
-`test-infra/README.md`, for the owner (root, console only): root hygiene;
+buldoz-testinfra's `aws/README.md`, for the owner (root, console only): root hygiene;
 CloudFormation *Create stack* → *Upload a template file* with
 `bootstrap.cfn.yaml` (region-pinned links; a `Rules` assertion refuses any
 region rule: the account's region; termination protection); the GitHub App; its key put in
@@ -407,8 +420,10 @@ writes or overwrites the value. The state bucket is `Retain` on delete and
 replace.
 
 `deploy/buildspec.yml` is embedded verbatim in the template ◆ (a test
-compares them): token and checkout only, so it changes rarely; the steps
-after the checkout are `deploy/deploy.py` from `main`. `deploy.py`:
+compares them): token and checkout only (buldoz-testinfra and buldoz-aws
+`main` side by side), so it changes rarely; the steps after the checkout are
+`deploy/deploy.py` from buldoz-testinfra's `main`, run in buldoz-aws's
+workspace. `deploy.py`:
 
 - **store**: an empty `s3://<bucket>/test-infra` is initialised with the
   stack's fixed store id `m2gza2chktjdn7z6vmuvdztsad` (so a lost store is
@@ -420,14 +435,16 @@ after the checkout are `deploy/deploy.py` from `main`. `deploy.py`:
   so the engine refuses to plan its deletion or replacement at all; then
   `bdz apply <plan file>`: exactly the plan in the log. Drift is reverted,
   not a failure (no `--strict`);
-- **report**: status `deploy-test-infra` on the deployed commit ("test-infra
-  applied: 1 update"); a failure (stage, message, planned actions) opens or
-  comments the same failure-streak issue as the nightly ◆, and the nightly is
+- **report**: status `deploy-test-infra` on the deployed buldoz-testinfra
+  commit ("test-infra applied: 1 update"); a failure (stage, message, planned
+  actions) opens or comments the same failure-streak issue as the nightly ◆
+  (in buldoz-aws), and the nightly is
   not started ◆; a green deploy does not close the streak, the next green
   night does;
 - **nightly**: `StartBuild` of `buldoz-nightly-aws` with `PROVIDER_REF` = the
-  deployed commit ◆, so the night tests the commit whose permissions were
-  just applied.
+  buldoz-aws commit and `TESTINFRA_REF` = the buldoz-testinfra commit just
+  deployed ◆, so the night tests the code whose permissions were just
+  applied.
 
 Moving from the earlier single-stack layout: it was never applied on real
 AWS; a rehearsal of it must be removed first (its role and policy names
@@ -436,12 +453,14 @@ reduced to its state bucket, which deletes the rest.
 
 ## Checks
 
-- `uvx cfn-lint test-infra/bootstrap.cfn.yaml`: clean.
-- `test-infra/deploy/tests/test_bootstrap.py` reads the template (a YAML
+All in buldoz-testinfra (its CI runs ruff, these tests and cfn-lint):
+
+- `uvx cfn-lint aws/bootstrap.cfn.yaml`: clean.
+- `aws/deploy/tests/test_bootstrap.py` reads the template (a YAML
   loader with CloudFormation's tags) and asserts the ceiling's denies and
   conditions, the deploy role's boundary condition and denies, the names, the
   empty secret, the embedded buildspec, no account id or address.
-- `test-infra/deploy/tests/test_deploy.py`: deploy.py against a fake bdz, S3
+- `aws/deploy/tests/test_deploy.py`: deploy.py against a fake bdz, S3
   and GitHub; the buildspecs' PEM rebuild run in bash with openssl.
 - Floci 2.6.0 rehearsal (12-14): `CreateStack` of the template (named IAM
   capability, termination protection) completes; every resource is created

@@ -21,7 +21,7 @@ skipped there, each with its reason (``FLOCI_ONLY``). Names carry the ``bdzt`` p
 ``/buldoz-test/`` path, which is all the test role may create. Every role a
 test creates there carries ``BULDOZ_TEST_ROLE_BOUNDARY`` (required: the
 bootstrap's ceiling, set by the nightly project) as permissions boundary: the
-ceiling refuses to create a role without it (test-infra/bootstrap.cfn.yaml).
+ceiling refuses to create a role without it (buldoz-testinfra aws/bootstrap.cfn.yaml).
 """
 
 from __future__ import annotations
@@ -71,13 +71,13 @@ else:
 INSTANCE = {"partition": "aws", "account": ACCOUNT, "region": REGION}
 
 # The test role may only create names with this prefix and roles under this path
-# (test-infra/main.py, permissions boundary); Floci runs use them too, so both
+# (buldoz-testinfra aws/main.py, permissions boundary); Floci runs use them too, so both
 # targets exercise the same programs.
 NAME_PREFIX = "bdzt"
 ROLE_PATH = "/buldoz-test/"
 # One store id for every real-AWS test store of a run (the nightly derives it from
 # its build id, so overlapping runs never share one): the nightly sweep finds
-# leftovers by their `buldoz:managed-by` marker (test-infra/nightly/sweep.py).
+# leftovers by their `buldoz:managed-by` marker (buldoz-testinfra aws/nightly/sweep.py).
 REAL_STORE_ID = os.environ.get("BULDOZ_TEST_STORE_ID", "buldoznightlytests22222222")
 
 # Tests that only make sense on Floci, by node id prefix (module or module::test).
@@ -89,7 +89,7 @@ FLOCI_ONLY = {
     "test_errors": "creates raw objects (no ownership markers) the nightly sweep could not find",
     "test_secrets_inventory": "creates raw SSM/Secrets Manager objects the nightly sweep could not find",
     "test_role_boundary": "sets, changes and removes role boundaries other than the ceiling, which the nightly "
-                          "runner may never do (test-infra/policies.py: TestRolesBounded, NoEscalation)",
+                          "runner may never do (buldoz-testinfra aws/policies.py: TestRolesBounded, NoEscalation)",
     "test_generic.py::test_queue_lifecycle_through_cloud_control":
         "records the calls through the fault proxy, which only fronts Floci (M3)",
     "test_generic.py::test_vpc_lifecycle_and_rebuild_through_list_resources":
@@ -389,7 +389,7 @@ def driver() -> AwsDriver:
 class AwsEngine:
     """Runs conformance/fixtures/aws programs against one SQLite store and the target.
     Real AWS: the store carries the nightly's fixed store id and the stack the run
-    id, so the sweep finds whatever a failed test left (test-infra/nightly/sweep.py)."""
+    id, so the sweep finds whatever a failed test left (buldoz-testinfra aws/nightly/sweep.py)."""
 
     def __init__(self, tmp: Path, run_id: str, stack: str = "net"):
         self.program_dir = tmp / "prog"

@@ -1,6 +1,6 @@
 # M4 — AWS types for the test infrastructure
 
-The nightly real-AWS run (`test-infra/`, the test account's region, standalone account) is a
+The nightly real-AWS run (buldoz-testinfra `aws/`, the test account's region, standalone account) is a
 Buldoz program: a CodeBuild project started by an EventBridge Scheduler
 schedule, its IAM role and managed policy, a log group, a Secrets Manager
 secret holding the GitHub App key, and a cost budget. This slice adds the six

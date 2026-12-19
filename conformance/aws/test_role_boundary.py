@@ -1,4 +1,4 @@
-"""aws.iam.Role ``PermissionsBoundary`` (test-infra/bootstrap.cfn.yaml: the
+"""aws.iam.Role ``PermissionsBoundary`` (buldoz-testinfra aws/bootstrap.cfn.yaml: the
 nightly runner is bounded by the bootstrap's ceiling): set at create, changed,
 drift reverted, left alone once removed from the program. Through conformance/fixtures/aws/boundary.py."""
 

@@ -1,4 +1,4 @@
-# As test-infra uses it: no source, no artifacts, logs to a group (test-infra/main.py).
+# As test-infra uses it: no source, no artifacts, logs to a group (buldoz-testinfra aws/main.py).
 type: aws:AWS::CodeBuild::Project
 roles: [tagged, derived]
 needs:

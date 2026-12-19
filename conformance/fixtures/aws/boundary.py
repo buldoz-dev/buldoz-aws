@@ -1,4 +1,4 @@
-"""M4 (test-infra/bootstrap.cfn.yaml): an IAM role carrying a permissions
+"""M4 (buldoz-testinfra aws/bootstrap.cfn.yaml): an IAM role carrying a permissions
 boundary, as the nightly runner carries the bootstrap's ceiling. `case` =
 base (boundary `b1`) | update (`b2`) | none (no boundary) | empty."""
 from buldoz import Config
