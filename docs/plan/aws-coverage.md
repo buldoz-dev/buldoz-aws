@@ -698,6 +698,22 @@ Columns of `ranking.csv`: `rank`, `tf_type`, `usage`, `module_usage`,
 | 7 | `api_ahead` support in the build (marker, `api_ahead_landed`, refusal on the generic tier) — when the first refresh report shows a member worth it | buldoz-aws | one property served ahead |
 | 8 | Phase B: refresh the ranking, batches B1 … B15, ◆ budget review | buldoz-aws | ~200 types native |
 
+## Decided (Antoine, 12-19)
+
+- **◆2 Ceiling: allow under conditions.** A bootstrap change Antoine applies
+  as root: `s3:PutBucketPolicy` only on `bdzt*` test buckets, IAM users only
+  under path `/buldoz-test/`. Secret values stay blocked (`SecretString`
+  remains Floci + vectors only).
+- **◆3 Real-AWS runs start from a PR label.** A label on a buldoz-aws PR
+  starts the batch build on the PR's commit (test-infra change, reviewed by
+  Antoine); no laptop session needed.
+- **◆5 Quotas and assets:** VPC quota to 20 before A1; a delegated test
+  subdomain (e.g. `aws-test.buldoz.dev`) for ACM DNS validation in A4.
+- **◆6 RDS/EKS:** their `replace` stage is skipped on real AWS (45-min build
+  cap) and tested on Floci only.
+- **◆1** pending: Antoine asked why Cloud Control serves more properties than
+  a native mapping (answered in the PR thread).
+
 ## Open decisions (◆)
 
 Grouped; each is marked where it is discussed.
