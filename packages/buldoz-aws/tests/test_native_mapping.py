@@ -89,6 +89,23 @@ def test_mapping_file_is_valid(path: Path):
     assert path.relative_to(MAPPINGS).as_posix() == doc["type"].split(":", 1)[1].replace("::", "/") + ".yaml"
 
 
+def _todos(node, at: str = "") -> list[str]:
+    if isinstance(node, dict):
+        return [t for k, v in node.items() for t in _todos(v, f"{at}.{k}" if at else str(k))]
+    if isinstance(node, list):
+        return [t for i, v in enumerate(node) for t in _todos(v, f"{at}[{i}]")]
+    return [at] if isinstance(node, str) and node.startswith("TODO") else []
+
+
+@pytest.mark.parametrize("path", FILES, ids=[p.relative_to(MAPPINGS).as_posix() for p in FILES])
+def test_no_draft_left(path: Path):
+    """A mapping drafted by scripts/draft_type.py is merged only once every x-draft note and
+    TODO placeholder is resolved (docs/plan/aws-coverage.md § Draft generator)."""
+    doc = yaml.safe_load(path.read_text("utf-8"))
+    assert "x-draft" not in doc, [n.get("at") for n in doc["x-draft"]]
+    assert not _todos(doc), _todos(doc)
+
+
 def _props_named(doc) -> set[str]:
     named = set(doc.get("codecs") or {}) | set(doc["read"].get("properties") or {})
     named |= set((doc["read"].get("unpack") or {}).get("props") or [])

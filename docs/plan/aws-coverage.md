@@ -336,7 +336,127 @@ block: check unset"}]`) that the agreement test refuses on merge.
 ◆ Expected share: the generator writes ~60–70 % of a simple type's mapping
 lines (SSM Parameter, ECR Repository, CloudWatch Alarm) and less for EC2
 composites. Measured on the first step's back-test (§ Build order) before
-batch A1 commits to the batch size.
+batch A1 commits to the batch size. Measured: § Back-test (12-19).
+
+### As built (12-19)
+
+`scripts/draft_type.py AWS::<Service>::<Type> [--out root] [--force]
+[--served P,Q] [--print]`, offline, deterministic, well under a second per
+type (two seconds for the first ELBv2 type: the service is found by scanning
+botocore's models). Every input of the table above but the registry build and
+the handler sources: the CloudFormation schema (pinned file, else archive),
+botocore's model, paginators and waiters, the Service Authorization Reference
+snapshot when the service is vendored (operation ↔ action table, ARN formats,
+dependent actions; otherwise the ARN parts are TODO and the report says to
+run `sync_service_reference.py`), and the other mappings of the same service
+(EC2's settling retry). The type's own mapping is never read: drafting a
+mapped type is drafting it from scratch. Writes four files: the mapping (with
+its `x-permissions` stub), the samples skeleton, the vector scenarios skeleton
+(`conformance/mapping-vectors/scenarios/<Service>/<Type>.yaml`, the format
+step 2 makes the runner's) and a report
+(`docs/plan/aws-coverage/drafts/<Service>-<Type>.md`: each inference and how
+it was made, the notes, the unmapped properties, the curated overlay facts
+and the runner policy snippet). The curated overlay and the pinned schema are
+not written yet: the overlay needs the `overrides` bases of the build, so its
+facts go to the report for the agent to place.
+
+A draft carries `x-draft: [{at, why}]` (always at least the `review` entry:
+never run) and `TODO…` placeholder strings; it loads in the interpreter
+(schema, expressions) so the Floci loop can start at once, and
+`test_native_mapping.py::test_no_draft_left` refuses it on merge until every
+note is resolved. Tests: `packages/buldoz-aws/tests/test_draft_type.py` (the
+inference pieces, the parts on SQS/SNS/Logs/EC2/KMS/SSM, validity of drafts
+of eight types, golden drafts of `SSM::Parameter` and `EC2::RouteTable`, and a
+floor on the back-test below).
+
+What it infers, beyond the list above: attribute-map APIs (SQS/SNS
+`Attributes`: keys from the key enum or the member's documentation, codecs from
+the type mismatch, `per_property` for `AttributeName`/`AttributeValue`), one
+entry per property where the documentation says "one attribute at a time"
+(EC2 `Modify*Attribute`), one read call per attribute for selector reads
+(`DescribeVpcAttribute` `Attribute: enableDnsSupport`, `{Value}` boxes
+unwrapped), `Enable*`/`Disable*` pairs on a boolean, `Put*`/`Delete*` as
+call/unset, a `Put` create the update handler also calls (SSM `PutParameter`
++ `Overwrite`), `after_create` when the create handler calls the update
+operation, derived ARN identifiers from the reference's format,
+`returns_existing` from the create's documentation, `absent_if` from default
+flags (`DefaultForAz`, `IsDefault`), deletion timestamps and deleting states,
+a natural-key `lookup` (SQS `GetQueueUrl`), `x-permissions` `arn`/`related`
+bindings, dependent-action classes and "X is not served" reasons for the
+handler permissions of unserved properties.
+
+### Back-test (12-19)
+
+`scripts/backtest_draft.py [types] [--details]`. Each type is drafted from
+scratch over the properties its hand-written mapping serves (the curated
+overlay's schema) and both mappings are reduced to **facts**: one per leaf of
+the loaded YAML (a parameter, a property expression, a flag, a covered
+property, a permission class or reason), calls keyed by operation, `as` names
+canonicalized, so layout, anchors, order and naming do not count; a fact is
+the "line" of this plan's estimate. Each hand fact is **right** (same value),
+**wrong** (another value: a guess the agent must catch) or **missing** (absent
+or `TODO`: flagged work); **extra** counts the draft's facts the hand mapping
+lacks.
+
+The five types of step 1:
+
+| Type | Hand facts | Right | Wrong | Missing | Extra | x-draft notes |
+|---|---|---|---|---|---|---|
+| `SQS::Queue` | 77 | 63 (82 %) | 3 (4 %) | 11 (14 %) | 0 | 6 |
+| `SNS::Topic` | 66 | 49 (74 %) | 7 (11 %) | 10 (15 %) | 1 | 9 |
+| `Logs::LogGroup` | 60 | 53 (88 %) | 1 (2 %) | 6 (10 %) | 1 | 3 |
+| `EC2::Subnet` | 54 | 51 (94 %) | 2 (4 %) | 1 (2 %) | 0 | 5 |
+| `KMS::Key` | 88 | 61 (69 %) | 6 (7 %) | 21 (24 %) | 8 | 11 |
+| **all** | 345 | **277 (80 %)** | **19 (6 %)** | 49 (14 %) | 10 | |
+
+By part: tags, codecs, identifiers, lookup 100 %; create 85 %, read 82 %, list
+81 %, x-permissions 76 %, update 71 %, delete 65 %, settle 0 %.
+
+- **Wrong** (19): read normalizations the API's answers call for and the
+  schema does not show — `nonempty()` of strings answered `""` when unset (SNS
+  attributes, KMS description), `|| 'false'` for flags the API leaves out
+  (SQS/SNS FIFO flags), `to_bool()` (Subnet, KMS rotation); KMS's coupled
+  enable/rotation conditions (rotation cannot change on a disabled key);
+  where a value is taken from (`$patch` vs `$props`, the tag ARN from the
+  describe vs the built one, `TopicName` from the identifier vs the read);
+  `KeyManager == 'AWS'`; SQS's update covering the create-only FIFO flag.
+  Most are equivalent or close; the normalizations show as a plan that is
+  not empty right after an apply.
+- **Missing** (49): what the plan already gives to the agent: `cleared`
+  values and `omit` (FIFO flags on standard queues/topics), `settle` (real
+  AWS only), KMS's describe-before-delete and 7-day window, `page_size`, the
+  Tagging API `owned` block, reasons for permissions the handlers list for
+  unserved features (log deliveries, delivery-status roles).
+
+**The five are the generator's design set** (its rules were written looking at
+them), so 80 % is optimistic. Two held-out groups:
+
+| Group | Hand facts | Right | Wrong | Missing |
+|---|---|---|---|---|
+| Looked at while fixing generic bugs (`EC2::SecurityGroup` 71 %, `EC2::VPC` 76 %, `SecretsManager::Secret` 56 %, `IAM::Role` 40 %, `IAM::ManagedPolicy` 25 %) | 391 | 189 (48 %) | 29 (7 %) | 173 (44 %) |
+| Never looked at (`Budgets::Budget` 11 %, `CodeBuild::Project` 13 %, `EC2::SecurityGroupIngress` 9 %, `Lambda::EventSourceMapping` 26 %, `Lambda::Function` 32 %, `Lambda::Permission` 48 %, `S3::Bucket` 43 %, `Scheduler::Schedule` 31 %) | 847 | 232 (27 %) | 52 (6 %) | 563 (66 %) |
+
+The held-out types are the hard ones on purpose (the first mapped were the
+composites and the multi-API types); there the draft gives the skeleton
+(operations, identifiers, tags, list, the simple properties) and the agent
+writes the read assembly, the collections (`add`/`remove`, `for_each`
+deletes), the hooks and the whole-block updates, which are most of the facts.
+The **wrong share holds at 6–7 %** in every group: the reviewer reads every
+line, not only the notes, and the Floci loop and the vectors catch the rest.
+
+**◆11 settled: batch size confirmed at ~10 for simple types, halved for
+composites.** Single-API types (one create, one describe, attribute calls:
+the five, VPC, SecurityGroup, most of A1 and A2 — RouteTable and
+InternetGateway draft with no note but `review`, SSM Parameter with two) get
+70–95 % of their facts from the generator, above the 60–70 % expected:
+batches A1 and A2 stay at ten. Multi-API types (several sub-resource calls,
+collections, nested blocks: DynamoDB Table, ECS Service, Auto Scaling group,
+RDS DBInstance, EKS, CloudFront Distribution, Cognito user pool, the A4/A5
+majority) get 25–45 %: count each as two in a batch (A4 and A5 become two
+batches of ~5 each), and the full-parity rule (§ Decided) makes them larger
+still (RDS DBInstance: 83 writable properties, 28 left unmapped by the draft).
+Drafting stays cheap either way; real-AWS time (§ Real AWS) remains the
+bottleneck.
 
 ## Definition of done (per type)
 
@@ -775,8 +895,9 @@ Grouped; each is marked where it is discussed.
 10. **Sources for drafting**: Terraform AWS provider (MPL-2.0) as
     documentation or not at all; CloudFormation handlers (Apache-2.0) as
     today.
-11. **Generator share and batch size**: confirmed by the back-test before
-    A1 (60–70 % expected on simple types).
+11. ~~**Generator share and batch size**~~: settled 12-19 by the back-test
+    (§ Back-test (12-19)): ten per batch for single-API types, a multi-API
+    type counts as two.
 12. **Types unserved today count double** in the order (QueuePolicy and
     TopicPolicy into A2).
 13. **Weekly refresh**: also the eu-north-1 archive; archive history in git

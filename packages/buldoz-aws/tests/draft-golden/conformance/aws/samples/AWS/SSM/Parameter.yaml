@@ -1,0 +1,26 @@
+# AWS::SSM::Parameter: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+type: aws:AWS::SSM::Parameter
+roles: [tagged, derived]
+sample: {Type: String, Value: 'TODO: Value', Name: '{name}'}
+update: {Type: StringList}
+replace: {Name: '{name}-r'}
+drift:
+  - calls:
+      - service: ssm
+        op: PutParameter
+        params: {Name: '{id.Name}', Value: 'TODO: Value', Type: StringList, Overwrite: true}
+verify:
+  update:
+    - call: {service: ssm, op: GetParameters, params: {Names: ['{id.Name}']}}
+      expect: {'Parameters[0].Type': StringList}
+  create:
+    - call:
+        service: ssm
+        op: ListTagsForResource
+        params: {ResourceId: '{id.Name}', ResourceType: Parameter}
+      expect:
+        "TagList[?Key=='buldoz:stack'].Value | [0]": '{stack}'
+        "TagList[?Key=='buldoz:address'].Value | [0]": subject
+x-draft:
+  - 'values are placeholders: make them valid for AWS (and Floci)'
+  - 'drift: an out-of-band change through the update call, then the expected plan'

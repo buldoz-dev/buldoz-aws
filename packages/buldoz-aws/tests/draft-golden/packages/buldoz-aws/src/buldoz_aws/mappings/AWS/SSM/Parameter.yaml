@@ -1,0 +1,65 @@
+# AWS::SSM::Parameter: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ssm-parameter.json and botocore 1.44.23 `ssm`.
+# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+format: 1
+type: aws:AWS::SSM::Parameter
+service: ssm
+create:
+  call:
+    op: PutParameter
+    params:
+      Name: $props.Name
+      Description: $props.Description
+      Value: $props.Value
+      Type: $props.Type
+      AllowedPattern: $props.AllowedPattern
+      Tags: $tags_kv
+      Tier: $props.Tier
+      Policies: $props.Policies
+      DataType: $props.DataType
+  identifier: {Name: $props.Name}
+read:
+  calls:
+    - op: GetParameters
+      params: {Names: [$id.Name]}
+      items: Parameters
+      match: {Name: $id.Name}
+      not_found: ResourceNotFoundException
+      as: parameter
+    - {op: ListTagsForResource, params: {ResourceId: $id.Name, ResourceType: Parameter}, as: tagset}
+  identifier: {Name: $parameter.Name}
+  properties:
+    Type: $parameter.Type
+    Value: $parameter.Value
+    Tags: $tag_list(tagset.TagList)
+    DataType: $parameter.DataType
+    Name: $parameter.Name
+    Arn: $parameter.ARN
+update:
+  - covers: [Type, Value, Description, Policies, AllowedPattern, Tier, DataType]
+    call:
+      op: PutParameter
+      params:
+        Name: $props.Name
+        Description: $props.Description
+        Value: $props.Value
+        Type: $props.Type
+        AllowedPattern: $props.AllowedPattern
+        Tier: $props.Tier
+        Policies: $props.Policies
+        DataType: $props.DataType
+        Overwrite: true
+delete: {op: DeleteParameter, params: {Name: $id.Name}}
+tags:
+  tag: {op: AddTagsToResource, params: {ResourceId: $id.Name, ResourceType: Parameter, Tags: $tags_kv}}
+  untag: {op: RemoveTagsFromResource, params: {ResourceId: $id.Name, ResourceType: Parameter, TagKeys: $keys}}
+list: {call: {op: DescribeParameters, items: Parameters}, identifier: {Name: $item.Name}, tag_reads: [tagset]}
+x-permissions:
+  arn: {'ssm:parameter': {ParameterNameWithoutLeadingSlash: 'TODO: ParameterNameWithoutLeadingSlash'}}  # x-draft: ARN variable `ParameterNameWithoutLeadingSlash` of ssm:parameter: from which pro…
+  calls: {PutParameter: {'ssm:AddTagsToResource': always}}
+x-draft:
+  - at: update[0]
+    why: '`PutParameter` as the update: it sends every covered property (unset ones reset?) and may refuse members on overwrite (tags); check'
+  - at: x-permissions.arn
+    why: 'ARN variable `ParameterNameWithoutLeadingSlash` of ssm:parameter: from which property?'
+  - at: review
+    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'
