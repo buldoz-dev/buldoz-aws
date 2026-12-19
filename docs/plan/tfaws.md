@@ -8,7 +8,10 @@ hatch beside the native `aws` provider, not a tier of it. Proposals are marked
 ◆.
 
 Status: **built 2026-12-19**, on Floci; real AWS is step 7 (the nightly:
-`test-infra/**`, not touched here).
+`test-infra/**`, not touched here). The engine and kit changes it asked for
+landed the same day (engine 7f18a41, buldoz#29; buldoz-python 9fd2b60,
+buldoz-python#14): `BULDOZ_REV` 7f18a41, § Engine changes and § Kit changes
+record what is left.
 
 ## What step 6 built
 
@@ -116,16 +119,17 @@ The machine is shared (other sessions' suites ran in the same hour).
    `aws_s3_bucket`, `force_detach_policies` on `aws_iam_role`,
    `revoke_rules_on_delete` on `aws_security_group`): the API holds no such
    value; Terraform keeps it because `ReadResource` gets the prior state. The
-   engine sends a state built from the identity alone, so a program setting one
-   gets a **perpetual `revert`** (measured: `force_destroy = true`, every run,
-   `refresh` auto or full). Engine change 2. The M2 program avoids them;
-   `test_config_only_attribute_settles` is a strict xfail until the engine sends
-   the prior.
+   engine sent a state built from the identity alone, so a program setting one
+   got a **perpetual `revert`** (measured: `force_destroy = true`, every run,
+   `refresh` auto or full). **Fixed** by engine change 2 (the refresh sends the
+   row's last provider state): `test_config_only_attribute_settles` passes on
+   Floci. The M2 program still avoids them.
 3. **IAM trust policy spelling**: IAM answers `assume_role_policy` minified and
    reordered; with the identity-only read the observation always has IAM's
    spelling, so every refresh sees drift the provider then plans as no change
    (one `PlanResourceChange` per plan of the role; step 5's owner question). After
-   a **rebuild** this becomes a `record` **on every run** (engine change 1).
+   a **rebuild** this became a `record` **on every run**; **fixed** by engine
+   change 1 (`test_record_after_rebuild_settles` passes on Floci).
 4. **Inline `ingress` of `aws_security_group`** shows the rules of the separate
    `aws_vpc_security_group_ingress_rule` resources (optional+computed: no diff,
    no drift). The usual Terraform rule holds: never mix the inline blocks with the
@@ -136,13 +140,19 @@ The machine is shared (other sessions' suites ran in the same hour).
    `FLOCI_BASE_URL`, not tried: it would change the queue URLs the native suite
    sees too), IAM list objects without tags.
 
-Perpetual-diff suspects, in short: (2) config-only attributes (perpetual
-`revert`, a write action every run), (3) the trust policy after a rebuild
-(perpetual `record`), and (3) one provider plan call per plan of a role whose
-observation keeps IAM's spelling (no action, a cost). The post-apply check
+Perpetual-diff suspects as found, in short: (2) config-only attributes
+(perpetual `revert`, a write action every run), (3) the trust policy after a
+rebuild (perpetual `record`), and (3) one provider plan call per plan of a role
+whose observation keeps IAM's spelling (no action, a cost). The first two are
+fixed in the engine (§ Engine changes); the third should now apply only to
+rows without a last provider state (rebuild, import; not measured). The post-apply check
 (`suspects`) reported none for the M2 program (create, update).
 
-## Engine changes needed (not made here)
+## Engine changes (made in buldoz#29, engine 7f18a41)
+
+Asked for here, built in the engine as WP-14 (1) and WP-15 (2); the two strict
+xfails that stood for them are plain tests since `BULDOZ_REV` 7f18a41. As
+found:
 
 1. **`Executor._do_record` keeps `applied_unknown`** (`execute.py`, `_do_record`,
    ~l. 2245 at 0bea91d). A rebuilt row carries `applied_unknown: true` (03 §
@@ -154,7 +164,7 @@ observation keeps IAM's spelling (no action, a cost). The post-apply check
    "applied_unknown", None)` (with the other transients) in `_do_record`. Engine
    test on the fake: rebuild a row of a `state_func:<Attr>` type (step 5 quirk)
    whose observation keeps the other spelling, run twice: the second plan is
-   empty. Here: `test_record_after_rebuild_settles` (strict xfail).
+   empty. Here: `test_record_after_rebuild_settles` (**passes**).
 2. **`ReadResource` without the prior state** (`plain.py`, `PlainBackend._read`:
    `current = self._with_read_id(type_name, self._full(tf_type, identifier),
    identifier)`, `private=b""`). Terraform sends the prior state and private;
@@ -170,14 +180,15 @@ observation keeps IAM's spelling (no action, a cost). The post-apply check
    side map the planner hands `BackendClient.observe`), nothing on the
    buldoz.v1 wire. It would also remove suspect (3)'s per-plan provider call.
    Fake quirk to add: `config_only:<Attr>` (read returns the attribute from the
-   current state only). Here: `test_config_only_attribute_settles` (strict
-   xfail).
+   current state only). Here: `test_config_only_attribute_settles`
+   (**passes**).
 3. **tf-aws.md § Stray calls / step 8 spec sync**: S3 runs on Floci through
    `localhost` endpoints; the test strategy's "keep S3 cases out" no longer holds.
 
-## Kit changes (buldoz-python `contract_kit`, not made here)
+## Kit changes (made in buldoz-python#14, 9fd2b60)
 
-`PlainKit` assumes what a buldoz.v1 provider's tfplugin6 surface promises:
+`PlainKit` assumed what a buldoz.v1 provider's tfplugin6 surface promises (as
+found; each now a driver hook or kit behaviour, used by `TfawsDriver`):
 
 1. `plain_check_schema`: an identity schema for **every** resource type
    (hashicorp/aws: 594 of 1,775; optional in tfplugin 5.10). Check only the
@@ -194,18 +205,30 @@ observation keeps IAM's spelling (no action, a cost). The post-apply check
    alone); (c) the list step sends `{"tags": {...}}`, which no hashicorp/aws list
    schema has: take the list config from a driver hook, or skip when the list
    schema has no `tags`.
-4. Protocol 5: the kit speaks tfplugin6 only; `conformance/tfaws/v5.py` adapts a
-   v5 channel (messages converted by field name: `Schema.Attribute` numbers
-   differ, bytes cannot be relayed). Could move into the kit.
+4. Protocol 5: the kit spoke tfplugin6 only; a test-side `conformance/tfaws/v5.py`
+   adapted a v5 channel (messages converted by field name: `Schema.Attribute`
+   numbers differ, bytes cannot be relayed). Moved into the kit
+   (`buldoz_provider.tfplugin5`): `PlainKit(..., protocol=5)`, the test-side
+   adapter deleted.
 
-These three checks run as strict xfails (`KIT_GAPS`): a fixed kit shows as an
-XPASS. Passing as they are: `unknowns` (computed-only attributes unknown in a
-create plan), `composite` (`aws_s3_bucket`, bucket + tags + its sub-resource
-reads in one apply), `fault_diagnostics` (no injection: vacuous),
-`identity_data_source` (`aws_caller_identity`). Skipped: `tag_after_create`,
-`lro`, `secrets` (no such type in the slice). The `tagged` sample is
-`aws_cloudwatch_event_bus` (no list resource, so lifecycle step (c) is not what
-fails first); msgpack only (Terraform sends msgpack, SDKv2 reads nothing else).
+The driver now sets `identity_schemas = "samples"` (1), `invalid_provider_config()`
+(2: `allowed_account_ids` with `forbidden_account_ids`, which conflict; every
+provider attribute is optional and `retry_mode`, `endpoints`… accept any value
+at validation) and `list_config()` → `{"region"}` (3c). `schema` and `configure`
+pass. **`lifecycle` stays a strict xfail** (`KIT_BUGS`, `raises=KeyError`): a kit
+bug left at 9fd2b60 — the import comparison reads `attributes[name].sensitive`
+for every key of the state, and `PlainKit.attributes` lists the block's
+attributes only, so the event bus's nested block `dead_letter_config` raises
+`KeyError`. With the comparison taught nested blocks (tried locally, not
+committed) the whole lifecycle passes on Floci. Kit fix: compare blocks too
+(never sensitive), e.g. `attributes.get(name)`. Passing: `unknowns`
+(computed-only attributes unknown in a create plan), `composite`
+(`aws_s3_bucket`, bucket + tags + its sub-resource reads in one apply),
+`fault_diagnostics` (no injection: vacuous), `identity_data_source`
+(`aws_caller_identity`). Skipped: `tag_after_create`, `lro`, `secrets` (no such
+type in the slice). The `tagged` sample is `aws_cloudwatch_event_bus` (no list
+resource: the list step is skipped); msgpack only (Terraform sends msgpack,
+SDKv2 reads nothing else).
 The engine-side contract — the 05 semantic operations over the plain path — is
 `test_backend.py`, all green.
 
@@ -250,8 +273,9 @@ unchanged but for the offline diagnostics tests (127 cases, 0.5 s) and the
    table: one table in this repository); expired tokens refresh credentials.
 5. Floci routing by environment, not overlay; the overlay sets credentials from
    the phase (`credentials.*`) so step 12's per-phase identities apply.
-6. Contract kit through a test-side v5 adapter; the kit's buldoz.v1
-   assumptions as strict xfails rather than a weaker driver.
+6. Contract kit with the kit's own protocol-5 conversion (a test-side adapter
+   until buldoz-python#14); kit assumptions and bugs as strict xfails rather
+   than a weaker driver or another sample.
 7. Its own CI workflow with a paths filter, push to main, no nightly.
 
 ## For step 7 (real AWS, needs Antoine's go: `test-infra/**`)
