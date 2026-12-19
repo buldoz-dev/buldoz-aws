@@ -673,13 +673,13 @@ PAB = {"BlockPublicAcls": True, "IgnorePublicAcls": True, "BlockPublicPolicy": T
 # S3's answer: a Filter prefix, an empty Filter (the whole bucket), the legacy top-level Prefix, and
 # TransitionDefaultMinimumObjectSize (always answered, not served)
 LIFECYCLE_API = {"TransitionDefaultMinimumObjectSize": "all_storage_classes_128K", "Rules": [
-    {"ID": "logs", "Status": "Enabled", "Filter": {"Prefix": "logs/"}, "Expiration": {"Days": 30},
+    {"ID": "logs", "Status": "Enabled", "Filter": {"Prefix": "logs/"}, "Expiration": {"Days": 90},
      "Transitions": [{"Days": 30, "StorageClass": "STANDARD_IA"}]},
     {"ID": "uploads", "Status": "Enabled", "Filter": {}, "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 2},
      "NoncurrentVersionExpiration": {"NoncurrentDays": 7}},
     {"ID": "old", "Status": "Disabled", "Prefix": "tmp/", "Expiration": {"Days": 1}}]}
 LIFECYCLE = {"Rules": [
-    {"Id": "logs", "Status": "Enabled", "Prefix": "logs/", "ExpirationInDays": 30,
+    {"Id": "logs", "Status": "Enabled", "Prefix": "logs/", "ExpirationInDays": 90,
      "Transitions": [{"StorageClass": "STANDARD_IA", "TransitionInDays": 30}]},
     {"Id": "uploads", "Status": "Enabled", "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 2},
      "NoncurrentVersionExpiration": {"NoncurrentDays": 7}}]}
@@ -687,7 +687,8 @@ CORS = {"CorsRules": [{"Id": "site", "AllowedMethods": ["GET", "HEAD"], "Allowed
                        "ExposedHeaders": ["ETag"], "MaxAge": 300}]}
 
 
-def bucket_read(tags: dict[str, str] | None = None, *, gone_at: str | None = None) -> list[dict[str, Any]]:
+def bucket_read(tags: dict[str, str] | None = None, *, gone_at: str | None = None,
+                lifecycle: dict[str, Any] | None = LIFECYCLE_API) -> list[dict[str, Any]]:
     calls = [ok("s3", "HeadBucket", {"BucketRegion": "eu-west-3", "AccessPointAlias": False}),
              ok("s3", "GetBucketTagging", {"TagSet": kv(TAGS if tags is None else tags)}) if tags != {} else
              err("s3", "GetBucketTagging", "NoSuchTagSet", 404),
@@ -698,7 +699,8 @@ def bucket_read(tags: dict[str, str] | None = None, *, gone_at: str | None = Non
              ok("s3", "GetBucketVersioning", {"Status": "Enabled", "MFADelete": "Disabled"}),
              err("s3", "GetBucketOwnershipControls", "OwnershipControlsNotFoundError", 404),
              err("s3", "GetObjectLockConfiguration", "ObjectLockConfigurationNotFoundError", 404),
-             ok("s3", "GetBucketLifecycleConfiguration", LIFECYCLE_API),
+             ok("s3", "GetBucketLifecycleConfiguration", lifecycle) if lifecycle else
+             err("s3", "GetBucketLifecycleConfiguration", "NoSuchLifecycleConfiguration", 404),
              err("s3", "GetBucketCors", "NoSuchCORSConfiguration", 404)]
     if gone_at:
         index = next(i for i, c in enumerate(calls) if c["op"] == gone_at)
@@ -773,6 +775,23 @@ vec(BUCKET, "update-step-lifecycle-unset", "update_step",
 vec(BUCKET, "update-step-cors", "update_step", "The CORS step puts the rules with S3's member names",
     [ok("s3", "PutBucketCors")], covers=("update_step",), identifier={"BucketName": "app-bucket"}, step="cors",
     properties={"CorsConfiguration": CORS}, current={})
+# S3's answer once LIFECYCLE is in place
+LIFECYCLE_SET = {"TransitionDefaultMinimumObjectSize": "all_storage_classes_128K", "Rules": LIFECYCLE_API["Rules"][:2]}
+_step_reads = [bucket_read(lifecycle=lc) for lc in (None, LIFECYCLE_SET, LIFECYCLE_API, LIFECYCLE_SET,
+                                                     LIFECYCLE_SET, LIFECYCLE_SET)]
+vec(BUCKET, "apply-update-step-lifecycle-settle", "apply_update",
+    "The lifecycle step's read-back (the shell, a composite step): its entry's settle {reads: 3, every: 5} wants 3 "
+    "reads in a row showing the rules sent; none yet, then the old ones in between, restart the count",
+    [*bucket_read(lifecycle=None), ok("s3", "PutBucketLifecycleConfiguration"), *[c for r in _step_reads for c in r]],
+    covers=("settle", "shell.read_back", "update_step"), identifier={"BucketName": "app-bucket"}, step="lifecycle",
+    properties={"LifecycleConfiguration": LIFECYCLE})
+vec(BUCKET, "apply-update-step-lifecycle-reset", "apply_update",
+    "A step without its property (the engine's reset): the unset call, then the read-back waits, with the "
+    "entry's settle, for the property to read gone 3 times in a row (the old rules read once in between)",
+    [*bucket_read(), ok("s3", "DeleteBucketLifecycle"),
+     *[c for lc in (LIFECYCLE_API, None, None, None) for c in bucket_read(lifecycle=lc)]],
+    covers=("shell.read_back", "update.unset"), identifier={"BucketName": "app-bucket"}, step="lifecycle",
+    properties={})
 vec(BUCKET, "read-cors", "read", "A CORS configuration read back with the registry's member names",
     [*bucket_read()[:-1], ok("s3", "GetBucketCors", {"CORSRules": [
         {"ID": "site", "AllowedMethods": ["GET", "HEAD"], "AllowedOrigins": ["https://example.com"],

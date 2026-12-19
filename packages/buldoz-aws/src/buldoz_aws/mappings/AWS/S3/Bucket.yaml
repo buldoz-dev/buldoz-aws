@@ -94,6 +94,9 @@ update:
           AbortIncompleteMultipartUpload: AbortIncompleteMultipartUpload,
           Transitions: Transitions[].{Days: TransitionInDays, StorageClass: StorageClass}}})
     unset: {op: DeleteBucketLifecycle, params: *bucket}
+    # lifecycle rules propagate for a while: real AWS read the old rules back right after the put
+    # (run of 12-19); the step's read-back wants 3 reads in a row showing them (Terraform's waiter)
+    settle: {reads: 3, every: 5}
   - covers: [CorsConfiguration]
     call:
       op: PutBucketCors

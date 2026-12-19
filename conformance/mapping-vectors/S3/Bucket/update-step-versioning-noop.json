@@ -7,7 +7,7 @@
   "mapping": {
     "path": "AWS/S3/Bucket.yaml",
     "type": "aws:AWS::S3::Bucket",
-    "sha256": "ab31a0c3a4db7b94586875669d6cfb42693d3ad48d186cc5368e4c853979e1eb"
+    "sha256": "220258d1e94392024502680475a08f9b98c519d20244c6b10e72ddf0479536ec"
   },
   "registry": {
     "tag_property": "Tags",
@@ -62,7 +62,7 @@
       "ObjectLockEnabled"
     ],
     "write_only": [],
-    "observe_lag": null
+    "observe_lag": "PT2M"
   },
   "instance": {
     "partition": "aws",

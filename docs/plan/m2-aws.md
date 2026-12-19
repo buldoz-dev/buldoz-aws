@@ -225,7 +225,9 @@ no `reset` (S3 `versioning`) stops being managed when its property goes.
 
 Deviations from the spec examples: S3 `tag_on_create: true` (the `lifecycle`
 step, with a `cors` step, served since 12-19: a reviewed subset of the rule, `Id`
-required since S3 names a rule sent without one at random); IAM Role without inline `Policies` /
+required since S3 names a rule sent without one at random; the step's read-back
+settles, 3 reads in a row 5 s apart, and the bucket declares `observe.lag: PT2M`:
+real AWS read the old rules back right after the put, run of 12-19); IAM Role without inline `Policies` /
 `ManagedPolicyArns` until the DX audit's A4 (12-18: served, both `provider_computed`, read
 back `[]` when none, a role deleted with its policies detached and deleted first).
 

@@ -285,6 +285,9 @@ observe:
   - unowned_since
   tag_filter: client
   page_size: 1000
+  # S3 bucket configuration reads trail writes (lifecycle rules: minutes at most, run of 12-19):
+  # the post-apply check reads a stale read-back again instead of calling it a suspect
+  lag: PT2M
 api_calls:
   observe:
   - s3:ListAllMyBuckets
