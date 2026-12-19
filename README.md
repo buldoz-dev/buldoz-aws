@@ -31,7 +31,7 @@ types), by the generic Cloud Control tier otherwise (~1,700 types;
 | `registry/aws/permissions-crosscheck.json` | derived permissions vs the CloudFormation handler permissions, per type, each difference explained (checked) |
 | `registry/upstream/cloudformation-archive` | the whole CloudFormation schema archive, verbatim (`SOURCES.json`) |
 | `registry/aws/generated-report.json` | root, counts and skipped types of the registry build (checked; the bundle is not) |
-| `registry/aws/curated` | curated overlays (ownership, composites, normalizers) |
+| `registry/aws/curated` | curated overlays (ownership, composites, normalizers, front-end method names: [docs/plan/m2-aws.md § Method names](docs/plan/m2-aws.md#method-names)) |
 | `registry/upstream/tfplugin` | hashicorp/aws's recorded schema answers (MPL-2.0, `NOTICE.md`), the tfaws generated layer |
 | `registry/tfaws` | tfaws: curated layer (the M2 type set), overlay base, provider pin (`buldoz.lock`), build report |
 | `conformance/aws` | the full AWS suite, on Floci (or real AWS: `BULDOZ_TEST_REAL_AWS=1`): contract kit, engine lifecycle, drift, rebuild, credentials, secrets, Cloud Control, faults |
