@@ -1,11 +1,11 @@
 """CF-02 (engine 07 § G) on a real Terraform provider: the contract kit's plain
 mode (``PLAIN_CHECKS``, ``PlainKit``) against hashicorp/aws 6.75.0 on Floci,
-through ``V5Channel`` (the kit speaks tfplugin6, the provider protocol 5).
+protocol 5 (``PlainKit(..., protocol=5)``: the kit converts its tfplugin6
+calls itself).
 
 Samples: ``tagged`` is ``aws_cloudwatch_event_bus`` (tags, an identity
 schema, an in-place ``description`` and a create-only ``name``, fast on
-Floci, and no list resource: the kit's list step sends a ``tags`` list
-filter that no hashicorp/aws list schema has, see ``KIT_GAPS``);
+Floci, and no list resource: the lifecycle's list step is skipped);
 ``composite`` is ``aws_s3_bucket`` (an M2 type: bucket, tagging and the
 read of its fourteen sub-resources in one ``ApplyResourceChange``). SQS
 stays out (25 s create, 42 s delete: the engine lifecycle covers it)."""
@@ -23,25 +23,20 @@ from buldoz_provider.contract_kit import PLAIN_CHECKS, PlainKit, Sample
 from buldoz_provider.goplugin import launch
 
 from .conftest import ACCOUNT, NAME_PREFIX, REGION, tfaws_env
-from .v5 import V5Channel
 
 NO_SAMPLE = {
     "tag_after_create": "hashicorp/aws tags inside the create call of every M2 type (no late-tag sample)",
     "lro": "the provider waits inside ApplyResourceChange; no type of the slice is asynchronous on Floci",
     "secrets": "no M2 type has a sensitive or write-only attribute (tf-aws.md § Per-type schemas)",
 }
-# Checks that assume what a buldoz.v1 provider promises, not what a Terraform
-# provider does: buldoz-python contract-kit changes (docs/plan/tfaws.md § Kit
-# changes). Run, and expected to fail (strict): a fixed kit shows as XPASS.
-KIT_GAPS = {
-    "schema": "the kit requires an identity schema for every resource type; hashicorp/aws has 594 of 1,775 "
-              "(identity schemas are optional in tfplugin 5.10)",
-    "configure": "the kit's invalid msgpack config is every attribute null, which hashicorp/aws accepts "
-                 "(all its provider attributes are optional: region and keys may come from the environment)",
-    "lifecycle": "the kit reads the identity schema's attributes from the state (account_id and region are "
-                 "not resource attributes: take the answer's new_identity), compares the ImportResourceState "
-                 "answer without the ReadResource Terraform and the engine send after it (SDKv2 passthrough "
-                 "importers answer the id alone), and lists with a tags filter no hashicorp/aws list schema has",
+# A kit bug (buldoz-python contract_kit at the pinned commit), run and expected to
+# fail (strict, that exception only): a fixed kit shows as XPASS. Checked with the
+# comparison taught nested blocks: the lifecycle then passes on Floci.
+KIT_BUGS = {
+    "lifecycle": (KeyError, "plain_check_lifecycle compares the imported state key by key through "
+                            "attributes[name].sensitive, but PlainKit.attributes lists the block's attributes "
+                            "only: a nested block in the state (aws_cloudwatch_event_bus.dead_letter_config) "
+                            "raises KeyError (docs/plan/tfaws.md § Kit changes)"),
 }
 
 
@@ -52,6 +47,7 @@ class TfawsDriver:
     config = {"account": ACCOUNT, "region": REGION}
     store_id = "kitstore01"
     lag_s = 0.0  # Floci lists at once
+    identity_schemas = "samples"  # hashicorp/aws has 594 identity schemas for 1,775 resource types
 
     def __init__(self) -> None:
         self.suffix = uuid.uuid4().hex[:6]
@@ -77,6 +73,17 @@ class TfawsDriver:
         # endpoints and keys come from the environment (tfaws_env), as in the engine runs
         return {"region": REGION}
 
+    def invalid_provider_config(self) -> dict[str, Any]:
+        # every hashicorp/aws provider attribute is optional and few have a validator
+        # (retry_mode, endpoints… pass validation with any value): the two account
+        # lists conflict (ConflictsWith), refused by ValidateProviderConfig
+        return {"region": REGION, "allowed_account_ids": [ACCOUNT], "forbidden_account_ids": [ACCOUNT]}
+
+    def list_config(self, type_name: str, tags: dict[str, str]) -> dict[str, Any]:
+        # hashicorp/aws list resources take the region, no tag filter: the kit
+        # looks for its object among every object of the type
+        return {"region": REGION}
+
     def tf_type(self, type_name: str) -> str:
         return type_name.split(":", 1)[1]
 
@@ -95,7 +102,7 @@ def channel(tfaws):
                     timeout=60)
     try:
         assert client.protocol_version == 5
-        yield V5Channel(client.channel)
+        yield client.channel
     finally:
         client.shutdown()
         shutil.rmtree(socket_dir, ignore_errors=True)
@@ -107,7 +114,10 @@ def _name(check) -> str:
 
 def _param(check) -> object:
     name = _name(check)
-    marks = [pytest.mark.xfail(strict=True, reason=KIT_GAPS[name])] if name in KIT_GAPS else []
+    marks = []
+    if name in KIT_BUGS:
+        raises, reason = KIT_BUGS[name]
+        marks = [pytest.mark.xfail(strict=True, raises=raises, reason=reason)]
     return pytest.param(check, id=name, marks=marks)
 
 
@@ -116,4 +126,4 @@ def test_cf02_plain_mode(check, channel):
     """msgpack only: Terraform core sends msgpack, and SDKv2 resources read nothing else."""
     if _name(check) in NO_SAMPLE:
         pytest.skip(NO_SAMPLE[_name(check)])
-    check(PlainKit(channel, TfawsDriver(), encoding="msgpack"))
+    check(PlainKit(channel, TfawsDriver(), encoding="msgpack", protocol=5))
