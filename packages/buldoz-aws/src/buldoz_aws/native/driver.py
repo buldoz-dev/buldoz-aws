@@ -202,7 +202,10 @@ class MappedDriver(Driver):
     def _wait(self, ctx: Ctx, spec: Mapping[str, Any], env: Mapping[str, Any]) -> None:
         """``wait``: poll ``call`` (bound as ``poll``; a NotFound binds ``null``) until
         ``until`` holds — the first poll at once, then backing off from ``delay`` to
-        ``max_delay``. ``fail_if`` holding fails with ``fail_class`` (default Invalid),
+        ``max_delay``. With ``in_row``, ``until`` must hold on that many polls in a row,
+        ``delay`` apart (an API whose replicas answer the old and the new state in turn:
+        one poll showing the change proves nothing); a poll where it does not starts
+        the count again. ``fail_if`` holding fails with ``fail_class`` (default Invalid),
         ``code`` and ``message``; no answer within ``timeout`` seconds, or before the
         engine's deadline (``call_deadline``), is ``OperationInProgress`` (05: the
         object may exist, not yet settled; the engine retries or looks for it)."""
@@ -213,6 +216,7 @@ class MappedDriver(Driver):
         if cut:
             deadline = engine
         delay, max_delay = float(spec.get("delay", 1)), float(spec.get("max_delay", 5))
+        every, in_row, held = delay, int(spec.get("in_row", 1)), 0
         while True:
             try:
                 poll = self._once(ctx, spec["call"], env)
@@ -227,13 +231,19 @@ class MappedDriver(Driver):
                 failed.wait_failed = True  # the object is unusable: a create rolls it back
                 raise failed
             if _truthy(evaluate(spec["until"], scope)):
-                return
-            if time.monotonic() + delay > deadline:
+                held += 1
+                if held >= in_row:
+                    return
+                pause = every  # the next poll of the row
+            else:
+                held = 0
+                pause, delay = delay, min(delay * 2, max_delay)
+            if time.monotonic() + pause > deadline:
                 when = "at the engine's deadline" if cut else f"after {timeout:g} s"
+                state = f"held {held} of {in_row} polls in a row" if held else "still false"
                 raise cloud_error("OperationInProgress", "WaitTimeout",
-                                  f"{self.type_name}: {spec['until']} still false {when}")
-            time.sleep(delay)
-            delay = min(delay * 2, max_delay)
+                                  f"{self.type_name}: {spec['until']} {state} {when}")
+            time.sleep(pause)
 
     def _once(self, ctx: Ctx, spec: Mapping[str, Any], env: Mapping[str, Any]) -> Any:
         params = evaluate(spec.get("params") or {}, env) or {}
@@ -248,7 +258,9 @@ class MappedDriver(Driver):
                     break
                 except CloudError as exc:
                     engine = _engine_deadline()
+                    words = retry.get("message")  # only the failures whose message says so
                     if exc.error_class not in retry["classes"] or attempt == attempts - 1 or (
+                            words is not None and words.lower() not in (exc.message or "").lower()) or (
                             engine is not None and time.monotonic() + delay > engine):
                         raise
                 time.sleep(delay)

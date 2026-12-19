@@ -104,7 +104,8 @@ added after the first release are additive and keep `format: 1`: `call.wait`,
 `call.fail`, `call.retry` deadline cut, top-level `settle`, `create.returns_existing.before`,
 `list.unreadable`, `lookup`, `natural_key`, `inline_zip`/`sha256_base64`/`truncate`/`number`
 functions; then `list.tag_reads`, `list.owned`, update entries' `key`, a call list as
-`create.call`'s value in the schema (the text always allowed one) and the `iam_json` function. (The task that produced this document called them "1.1"; no such version
+`create.call`'s value in the schema (the text always allowed one) and the `iam_json` function;
+then `call.retry.message` and `wait.in_row`. (The task that produced this document called them "1.1"; no such version
 string exists, see ◆ O-1.) Because the schema is closed, an older interpreter refuses
 a file using a key it does not know rather than ignoring it. A change of meaning of an
 existing construct would bump to `format: 2`.
@@ -334,12 +335,16 @@ called with the parameters, for the instance's region.
 
 ### 9.3 `retry`
 
-`retry: {classes, attempts = 5, delay = 0.5, max_delay = 8}`. When the invocation
+`retry: {classes, attempts = 5, delay = 0.5, max_delay = 8, message}`. When the invocation
 fails with a class (after remapping) in `classes`, it is made again after sleeping
-`delay` seconds; the delay then doubles, capped at `max_delay`. The error is raised
+`delay` seconds; the delay then doubles, capped at `max_delay`. With `message`, only
+a failure whose message contains that text (case-insensitive) is: one code meaning
+several things (Scheduler's `ValidationException` for a role IAM has not propagated
+yet, among other invalid inputs). The error is raised
 instead when it was the last of `attempts`, or when the engine's deadline is set
 and `now + delay` would pass it (§ 9.7). `retry_after` hints in errors are not used.
-Example (`IAM/ManagedPolicy/create-attach-retry`): sleeps `0.5, 1.0`.
+Example (`IAM/ManagedPolicy/create-attach-retry`): sleeps `0.5, 1.0`;
+(`Scheduler/Schedule/create-role-propagating`): sleeps `1, 2, 4`, then the create goes through.
 
 ### 9.4 Checks
 
@@ -370,26 +375,37 @@ errors are remapped with the mapping's `errors` only (the source has no `errors`
 ### 9.6 `wait`
 
 `wait: {call, until, fail_if, fail_class = Invalid, code = "WaitFailed", message,
-delay = 1, max_delay = 5, timeout = 300}` follows a successful API call (never a hook
+delay = 1, max_delay = 5, in_row = 1, timeout = 300}` follows a successful API call (never a hook
 or a `for_each`: the schema refuses both). The scope is the call's context plus
 `out` and, if the call has `as`, that name, both bound to the call's result.
 
 ```
 deadline = now + timeout; if the engine deadline (§ 9.7) is earlier, deadline = it
+every = delay; held = 0
 loop:
     poll = once(wait.call)          # § 9.1 step 4: params, retry, fail/match/absent_if;
                                      # its when, as, hook, for_each, wait are ignored
            NotFound → poll = null; other errors are raised
     if fail_if is truthy: fail with fail_class, code (evaluated, or "WaitFailed"), message
-    if until is truthy: done
-    if now + delay > deadline: fail OperationInProgress, code "WaitTimeout"
-    sleep(delay); delay = min(delay × 2, max_delay)
+    if until is truthy:
+        held += 1; if held >= in_row: done
+        pause = every
+    else:
+        held = 0; pause = delay; delay = min(delay × 2, max_delay)
+    if now + pause > deadline: fail OperationInProgress, code "WaitTimeout"
+    sleep(pause)
 ```
+
+`in_row` is for an API whose replicas answer the old and the new state in turn for a
+while: one poll showing the change proves nothing (Secrets Manager's `DescribeSecret`
+right after a forced `DeleteSecret`, real AWS 12-19). Example
+(`SecretsManager/Secret/delete-wait-in-row`): gone, there again, then gone 5 times:
+sleeps `2, 2, 2, 2, 2, 2`.
 
 The first poll is immediate; `fail_if` is checked before `until`. "Until gone" is
 written `until: $!poll`. A `fail_if` failure during `create` makes the create roll
 back (§ 10.1). Example (`SecretsManager/Secret/delete-wait-timeout`, timeout 60):
-sleeps `1, 2, 4, 5 × 10`, then WaitTimeout.
+sleeps `2, 4, 5 × 10`, then WaitTimeout.
 
 ### 9.7 The engine's deadline
 

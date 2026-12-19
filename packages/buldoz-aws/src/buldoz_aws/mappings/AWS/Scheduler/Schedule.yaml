@@ -8,6 +8,15 @@ service: scheduler
 # ConflictException (409): a concurrent change of the schedule, busy (the create's own
 # call says what it means there: the name is taken)
 errors: {ConflictException: OperationInProgress}
+# A role IAM has not propagated to Scheduler yet: ValidationException "The execution role you
+# provide must allow AWS EventBridge Scheduler to assume the role" (Invalid). The registry's
+# consistency pair (/Target after IAM::Role) has the engine retry it only when the role was
+# created in the same run; it also comes later: real AWS, 12-19, a replace's CreateSchedule
+# 37 s after the role's CreateRole, in the next run, refused though the base create had been
+# accepted 25 s before (and earlier nights accepted the replace). Sent again (same client
+# token) for about a minute when the message says so, still Invalid after: a role that does
+# not trust Scheduler fails, only later.
+x-role-propagating: &role_propagating {classes: [Invalid], message: "to assume the role", attempts: 10, delay: 1}
 x-schedule: &schedule
   GroupName: default
   Name: $props.Name
@@ -25,6 +34,7 @@ create:
       ClientToken: "$truncate(client_token, `64`)"
     # "already exists": the engine then identifies the object by its natural key
     errors: {ConflictException: AlreadyExists}
+    retry: *role_propagating
   identifier: {Name: $props.Name}
 read:
   calls:
@@ -60,6 +70,7 @@ update:
           EndDate: $raw.EndDate
           KmsKeyArn: $raw.KmsKeyArn
           ActionAfterCompletion: $raw.ActionAfterCompletion
+        retry: *role_propagating  # a new role too
 delete: {op: DeleteSchedule, params: {Name: $id.Name, GroupName: default}}
 list:
   call: {op: ListSchedules, params: {GroupName: default}, items: Schedules}

@@ -282,6 +282,14 @@ class AwsDriver:
             return False
         return normalize_property(a, meta) == normalize_property(b, meta)
 
+    @staticmethod
+    def registry_entry(type_name: str) -> dict[str, Any]:
+        """The type's registry entry (contract kit hook): its ``ownership`` and
+        ``identity`` tell the kit whether a create answered Transient may be sent
+        again, as the engine decides it (night of 12-18 (b): an IAM CreateRole whose
+        connection timed out)."""
+        return _bundle_registry().bundle.entry(type_name)
+
     def samples(self) -> dict[str, Sample]:
         # Floci keeps its state across tests and runs (like a real account): every name
         # carries a suffix unique to this driver (one per test), or a fixed sample name
