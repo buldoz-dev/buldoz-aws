@@ -738,6 +738,15 @@ def incomplete(result: dict[str, Any]) -> bool:
     return result["status"] == "refused" and "incomplete observation" in (result.get("message") or "")
 
 
+def unseen(result: dict[str, Any]) -> bool:
+    """A run that finished without any action after a plan had already seen the
+    drift: the read answered the value from before the out-of-band write, as SQS's
+    replicas do for attributes (real AWS, 12-19, SQS.Queue drift 0: the plan saw
+    VisibilityTimeout changed, the ``--strict`` run seconds later read it unchanged
+    and finished). It changed nothing, so it is asked again like a plan."""
+    return result["status"] == "finished" and not result["actions"]
+
+
 def until(ask: Any, good: Any, timeout: float = PATIENCE) -> Any:
     """``ask()`` until ``good(answer)``: real AWS shows writes late (SQS attributes
     up to 60 s, KMS "seconds to minutes"); Floci at once (asked once)."""
@@ -818,9 +827,9 @@ def test_engine(samples, tmp_path, native_bundle):
         refresh = drift.get("refresh", "auto")
         seen = until(lambda: run(plan_only=True, refresh=refresh), lambda r: kinds(r) == want)
         assert kinds(seen) == want, f"drift {i}: {seen['actions']}"
-        strict = until(lambda: run(strict=True, refresh=refresh), lambda r: not incomplete(r))
+        strict = until(lambda: run(strict=True, refresh=refresh), lambda r: not incomplete(r) and not unseen(r))
         assert strict["status"] == "strict", f"drift {i}: {strict['status']}: {strict.get('message')}"
-        reverted = finished(run(refresh=refresh))
+        reverted = finished(until(lambda: run(refresh=refresh), lambda r: not unseen(r)))
         assert kinds(reverted) == want, f"drift {i}: {reverted['actions']}"
         if drift.get("verify"):
             wrong = until(lambda: verified(drift["verify"], {**values(), "before": before}), lambda w: not w)
