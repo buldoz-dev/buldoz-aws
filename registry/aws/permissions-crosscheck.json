@@ -46,7 +46,8 @@
  },
  "aws:AWS::EC2::Route": {
   "cfn_only": {
-   "ec2:DescribeNetworkInterfaces": "CloudFormation validates a NetworkInterfaceId target; the mapping sends the id as given and the API answers for it"
+   "ec2:DescribeNetworkInterfaces": "CloudFormation validates a NetworkInterfaceId target; the mapping sends the id as given and the API answers for it",
+   "ec2:ReplaceRoute": "a target change re-creates the route (delete before create); the in-place ReplaceRoute entry returns with A4, when a second native target type exists to test it"
   },
   "derived_only": {},
   "stale": []

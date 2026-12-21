@@ -16,6 +16,8 @@ ownership:
     ref_property:
     - RouteTableId
   idempotency: natural_key
+# a subnet holds one explicit association: the old one must go before the new one comes
+cbd_default: false
 observe:
   bulk: true
   list_operation: ec2:DescribeRouteTables

@@ -3,8 +3,8 @@
 # immediate, interface endpoints take minutes) and fails on 'failed'/'rejected'. The
 # route table / subnet / security group attachments change with ModifyVpcEndpoint's
 # Add*/Remove* lists (one call per item: add/remove entries); the policy and the DNS
-# options with ModifyVpcEndpoint in place, an unset policy with ResetPolicy (AWS then
-# answers the full-access default: the registry default matches it). An endpoint being
+# options with ModifyVpcEndpoint in place (an unset policy becomes the registry default,
+# the full-access document AWS answers when none is set). An endpoint being
 # deleted ('deleting'/'deleted') reads as gone; DeleteVpcEndpoints is a batch call that
 # answers failures in Unsuccessful instead of raising: the fail block re-raises them.
 # Drafted by scripts/draft_type.py from aws-ec2-vpcendpoint.json + botocore 1.44.23;
@@ -71,9 +71,10 @@ read:
     Tags: $tag_list(endpoint.Tags)
   created_at: $epoch(endpoint.CreationTimestamp)
 update:
+  # a removed policy comes back as the registry default (the full-access document AWS
+  # answers when none is set): sending it explicitly is the reset, no ResetPolicy needed
   - covers: [PolicyDocument]
     call: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, PolicyDocument: $wire.PolicyDocument}}
-    unset: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, ResetPolicy: true}}
   - covers: [IpAddressType, DnsOptions, PrivateDnsEnabled]
     call:
       op: ModifyVpcEndpoint

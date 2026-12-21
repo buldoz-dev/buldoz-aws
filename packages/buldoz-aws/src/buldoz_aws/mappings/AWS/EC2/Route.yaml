@@ -2,13 +2,17 @@
 # {RouteTableId, CidrBlock}, derived at plan: CidrBlock is whichever destination the
 # program set (DestinationCidrBlock, DestinationIpv6CidrBlock or DestinationPrefixListId,
 # create-only), told apart on read by its shape ('pl-' prefix: a prefix list, ':': IPv6).
-# The target (gateway, NAT, instance, interface, peering…) changes in place with
-# ReplaceRoute, as CloudFormation does. Routes of a gateway load balancer endpoint come
-# back in GatewayId as 'vpce-…': read into VpcEndpointId, the property that set them.
+# The target (gateway, NAT, instance, interface, peering…) is create-only for now: a
+# change re-creates the route, old gone before new comes (two routes cannot share a
+# destination: cbd_default false). CloudFormation swaps targets in place with
+# ReplaceRoute; that entry returns with the A4 batch, when a second native target type
+# (an instance, a NAT) exists to test it — the matrix may not carry an update stage it
+# cannot run. Routes of a gateway load balancer endpoint come back in GatewayId as
+# 'vpce-…': read into VpcEndpointId, the property that set them.
 # Listing is children_of the route table (a flat describe of routes does not exist), and
 # only routes with Origin CreateRoute: 'local' and propagated routes are not objects.
 # Drafted by scripts/draft_type.py from aws-ec2-route.json + botocore 1.44.23; identity,
-# read matching, update, delete and list written by hand (12-21).
+# read matching, delete and list written by hand (12-21).
 format: 1
 type: aws:AWS::EC2::Route
 service: ec2
@@ -70,27 +74,6 @@ read:
     EgressOnlyInternetGatewayId: $nonempty(route.EgressOnlyInternetGatewayId)
     CoreNetworkArn: $nonempty(route.CoreNetworkArn)
     OdbNetworkArn: $nonempty(route.OdbNetworkArn)
-update:
-  - covers: [GatewayId, NatGatewayId, InstanceId, NetworkInterfaceId, VpcPeeringConnectionId,
-             TransitGatewayId, LocalGatewayId, CarrierGatewayId, EgressOnlyInternetGatewayId,
-             VpcEndpointId, CoreNetworkArn, OdbNetworkArn]
-    call:
-      op: ReplaceRoute
-      params:
-        RouteTableId: $id.RouteTableId
-        <<: *destination
-        GatewayId: $nonempty(props.GatewayId)
-        NatGatewayId: $nonempty(props.NatGatewayId)
-        InstanceId: $nonempty(props.InstanceId)
-        NetworkInterfaceId: $nonempty(props.NetworkInterfaceId)
-        VpcPeeringConnectionId: $nonempty(props.VpcPeeringConnectionId)
-        TransitGatewayId: $nonempty(props.TransitGatewayId)
-        LocalGatewayId: $nonempty(props.LocalGatewayId)
-        CarrierGatewayId: $nonempty(props.CarrierGatewayId)
-        EgressOnlyInternetGatewayId: $nonempty(props.EgressOnlyInternetGatewayId)
-        VpcEndpointId: $nonempty(props.VpcEndpointId)
-        CoreNetworkArn: $nonempty(props.CoreNetworkArn)
-        OdbNetworkArn: $nonempty(props.OdbNetworkArn)
 delete:
   op: DeleteRoute
   params:
@@ -115,3 +98,4 @@ x-permissions:
     ec2:route-table: {RouteTableId: $id.RouteTableId}
   dismissed:
     ec2:DescribeNetworkInterfaces: CloudFormation validates a NetworkInterfaceId target; the mapping sends the id as given and the API answers for it
+    ec2:ReplaceRoute: a target change re-creates the route (delete before create); the in-place ReplaceRoute entry returns with A4, when a second native target type exists to test it

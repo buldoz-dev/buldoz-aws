@@ -1,6 +1,25 @@
 # Curated overlay for aws:AWS::EC2::Route on the generated CloudFormation layer (11 § Overlay files).
 # Full Cloud Control parity: the generated schema is served whole (no schema override).
 type: aws:AWS::EC2::Route
+create_only:
+- - RouteTableId
+- - DestinationCidrBlock
+- - DestinationIpv6CidrBlock
+- - DestinationPrefixListId
+- - GatewayId
+- - NatGatewayId
+- - InstanceId
+- - NetworkInterfaceId
+- - VpcPeeringConnectionId
+- - TransitGatewayId
+- - LocalGatewayId
+- - CarrierGatewayId
+- - EgressOnlyInternetGatewayId
+- - VpcEndpointId
+- - CoreNetworkArn
+- - OdbNetworkArn
+# two routes cannot share a destination: the old route must go before the new one comes
+cbd_default: false
 identity:
   primary:
   - - RouteTableId
@@ -35,13 +54,10 @@ api_calls:
   - ec2:DescribeRouteTables
   create:
   - ec2:CreateRoute
-  update:target:
-  - ec2:ReplaceRoute
   delete:
   - ec2:DeleteRoute
 timeouts:
   create: PT2M
-  update: PT2M
   delete: PT2M
 properties:
   /DestinationCidrBlock:
@@ -65,6 +81,9 @@ properties:
       - Invalid
       for: PT30S
 overrides:
+  create_only:
+    base: sha256:86d7bdf9c108788355496d6a7060455a7b8eba0784dd16cb4b7ad9499faf4264
+    reason: "a target change re-creates the route for now (in-place ReplaceRoute returns with A4, when a second native target type exists to test it)"
   identity:
     base: sha256:81496a99966b271618d48669191fc7908210fd5a7ad1417f57433b88d0be6536
     reason: "derived at plan: CidrBlock is whichever destination the program set; natural key for idempotent recovery"

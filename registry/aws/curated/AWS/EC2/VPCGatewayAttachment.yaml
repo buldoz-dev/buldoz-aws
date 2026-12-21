@@ -24,6 +24,9 @@ ownership:
     ref_property:
     - VpcId
   idempotency: natural_key
+# a VPC holds one gateway of a kind, and a gateway attaches to one VPC: the old
+# attachment must go before the new one comes
+cbd_default: false
 observe:
   bulk: true
   list_operation: ec2:DescribeInternetGateways

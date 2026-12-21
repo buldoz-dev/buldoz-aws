@@ -391,11 +391,6 @@
     "write"
    ]
   },
-  "ec2:ReplaceRoute": {
-   "labels": [
-    "write"
-   ]
-  },
   "ec2:RevokeSecurityGroupEgress": {
    "labels": [
     "write"
@@ -3350,7 +3345,7 @@
   "aws:AWS::EC2::InternetGateway": "3d3374df9e7930b04ea7162a1604571c9f5dcc72cbdfa29754d3daabbf5c1213",
   "aws:AWS::EC2::KeyPair": "bc15f345d737ccef30464e83beb898204be19f77024660ea286d9ff64917b222",
   "aws:AWS::EC2::LaunchTemplate": "84f88b5be2e6f6fe70ddd2c9faf81f786b4074edcf2c91a482103cf61e8a77ae",
-  "aws:AWS::EC2::Route": "fb75bcf6cf2e8286207384ca57bb64bce3813fe25c06ad8b97647d5125cf8717",
+  "aws:AWS::EC2::Route": "d75b276e598c71ecde760ab0e84af65aeeed62d05c36a15fc05b0ebd9e121d75",
   "aws:AWS::EC2::RouteTable": "cf7b0f99c9ad07fdb469427d9a1c3600cc1bee7655f42a28504edc2c12104e34",
   "aws:AWS::EC2::SecurityGroup": "892feb90ee3a62c993ee030497388839247003e5a8baa1a9cadd6cd14445a180",
   "aws:AWS::EC2::SecurityGroupEgress": "33f051c0a3f0e0e6ac640f5eacdfd8fc5bb1d5ea8307619200250cb391608c3a",
@@ -3358,7 +3353,7 @@
   "aws:AWS::EC2::Subnet": "1a3ab0f75d0b3dbbf916e71657870f3dcd3f5c6819efc4037c52cdc079c8b465",
   "aws:AWS::EC2::SubnetRouteTableAssociation": "b243f5d928673d4d634347f8325993dc058d77154c81b0bc3ff6d82a526a3077",
   "aws:AWS::EC2::VPC": "c1353cf9e4682666b74b9ec4fcc20b3d288e91b5b87d07dde37ebe4e2e7fe1f7",
-  "aws:AWS::EC2::VPCEndpoint": "868be06ac744f8ddf2bda74abc35299792fe50dd0aae8c5ec1f435e2f47c6120",
+  "aws:AWS::EC2::VPCEndpoint": "881d087d758bc70922a9679addc233f0b454571095f3bc48e822916edc9d3934",
   "aws:AWS::EC2::VPCGatewayAttachment": "b458efb5e5b9686d1f040fa0ff38a8fb9c6320beccbea98987da4dea26294e4a",
   "aws:AWS::IAM::ManagedPolicy": "6855bbbdb55aca69adbd459176f134b60863f173486ab14c16c4112b6d1a7aa1",
   "aws:AWS::IAM::Role": "d1413f90b33a527ddb802b51ddcf0cbeb1085c4cba9817792512dd9904778f33",
@@ -4717,17 +4712,6 @@
      {
       "action": "ec2:DescribeRouteTables"
      }
-    ],
-    "ec2:ReplaceRoute": [
-     {
-      "action": "ec2:ReplaceRoute",
-      "bind": [
-       [
-        0,
-        true
-       ]
-      ]
-     }
     ]
    },
    "cfn": {
@@ -4753,7 +4737,8 @@
     ]
    },
    "dismissed": {
-    "ec2:DescribeNetworkInterfaces": "CloudFormation validates a NetworkInterfaceId target; the mapping sends the id as given and the API answers for it"
+    "ec2:DescribeNetworkInterfaces": "CloudFormation validates a NetworkInterfaceId target; the mapping sends the id as given and the API answers for it",
+    "ec2:ReplaceRoute": "a target change re-creates the route (delete before create); the in-place ReplaceRoute entry returns with A4, when a second native target type exists to test it"
    },
    "parts": {
     "create": [
@@ -4785,29 +4770,7 @@
     ],
     "rollback": false,
     "tags": {},
-    "update": [
-     {
-      "call": [
-       {
-        "call": "ec2:ReplaceRoute"
-       }
-      ],
-      "covers": [
-       "GatewayId",
-       "NatGatewayId",
-       "InstanceId",
-       "NetworkInterfaceId",
-       "VpcPeeringConnectionId",
-       "TransitGatewayId",
-       "LocalGatewayId",
-       "CarrierGatewayId",
-       "EgressOnlyInternetGatewayId",
-       "VpcEndpointId",
-       "CoreNetworkArn",
-       "OdbNetworkArn"
-      ]
-     }
-    ]
+    "update": []
    },
    "service": "ec2"
   },
@@ -6171,11 +6134,6 @@
       ],
       "covers": [
        "PolicyDocument"
-      ],
-      "unset": [
-       {
-        "call": "ec2:ModifyVpcEndpoint"
-       }
       ]
      },
      {
