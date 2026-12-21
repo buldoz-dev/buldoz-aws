@@ -111,6 +111,11 @@ ARN_RESOURCE_TYPES: dict[tuple[str, str], str] = {
     ("ec2", "vpc"): "aws:AWS::EC2::VPC",
     ("ec2", "subnet"): "aws:AWS::EC2::Subnet",
     ("ec2", "security-group"): "aws:AWS::EC2::SecurityGroup",
+    ("ec2", "internet-gateway"): "aws:AWS::EC2::InternetGateway",
+    ("ec2", "route-table"): "aws:AWS::EC2::RouteTable",
+    ("ec2", "elastic-ip"): "aws:AWS::EC2::EIP",
+    ("ec2", "vpc-endpoint"): "aws:AWS::EC2::VPCEndpoint",
+    ("ec2", "key-pair"): "aws:AWS::EC2::KeyPair",
 }
 
 

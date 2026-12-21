@@ -1,0 +1,58 @@
+# Curated overlay for aws:AWS::EC2::KeyPair on the generated CloudFormation layer (11 § Overlay files).
+# Full Cloud Control parity: the generated schema is served whole (no schema override).
+# Tags leave the create-only set (the EC2 tag API changes them in place; ownership
+# markers need that); PublicKeyMaterial joins write_only (the API answers the
+# fingerprint, never the key material).
+type: aws:AWS::EC2::KeyPair
+create_only:
+- - KeyName
+- - KeyType
+- - KeyFormat
+- - PublicKeyMaterial
+write_only:
+- - KeyFormat
+- - PublicKeyMaterial
+observe:
+  bulk: true
+  list_operation: ec2:DescribeKeyPairs
+  read_operation: ec2:DescribeKeyPairs
+  selectors:
+  - by_ids
+  - by_owner
+  - unowned_since
+  tag_filter: server
+  # DescribeKeyPairs is not paginated: no page_size
+  # EC2 is eventually consistent: an object just created may be missing from the
+  # tag-filtered lists for a while (as VPC.yaml)
+  lag: PT30S
+api_calls:
+  observe:
+  - ec2:DescribeKeyPairs
+  read:
+  - ec2:DescribeKeyPairs
+  create:
+  - ec2:CreateKeyPair
+  - ec2:ImportKeyPair
+  - ec2:CreateTags
+  update:tags:
+  - ec2:DescribeKeyPairs
+  - ec2:CreateTags
+  - ec2:DeleteTags
+  delete:
+  - ec2:DeleteKeyPair
+timeouts:
+  create: PT2M
+  delete: PT2M
+overrides:
+  create_only:
+    base: sha256:54dd656aa6b1b8ad069a4ec708351c4fd732892e0924a2cb19b148aeba10f831
+    reason: "tags change in place through the EC2 tag API (CloudFormation marks them create-only); the rest as upstream"
+  write_only:
+    base: sha256:5b0fb2b8d887742a778d7c9a57212cf3af98c9b542d9e14109c069e9570f11a8
+    reason: "the EC2 API answers the fingerprint, never the public key material: not read back"
+  observe:
+    base: sha256:e95b8a0d320ef408b08e5bc626068381aa860003bd3d32d93b27b37934465183
+    reason: selectors and operations the native driver serves (server-side tag filters)
+  api_calls:
+    base: sha256:1582a8262869284e5d1dc08bd6bcf4cc25350f6e360835d020c4f18125a513c0
+    reason: the calls the native driver makes

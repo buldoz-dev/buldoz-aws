@@ -1,0 +1,57 @@
+# Curated overlay for aws:AWS::EC2::LaunchTemplate on the generated CloudFormation layer (11 § Overlay files).
+# Full Cloud Control parity: the generated schema is served whole (no schema override).
+# Tagless for ownership (CloudFormation gives the template no Tags property; its
+# top-level TagSpecifications are write-only create data): found by its unique name.
+type: aws:AWS::EC2::LaunchTemplate
+identity:
+  primary:
+  - - LaunchTemplateId
+  location: regional
+  assigned: provider
+  natural_key:
+  - - LaunchTemplateName
+ownership:
+  strategy: natural_key
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: ec2:DescribeLaunchTemplates
+  read_operation: ec2:DescribeLaunchTemplates
+  selectors:
+  - by_ids
+  - by_natural_key
+  tag_filter: none
+  page_size: 200  # DescribeLaunchTemplates caps MaxResults at 200
+api_calls:
+  observe:
+  - ec2:DescribeLaunchTemplates
+  read:
+  - ec2:DescribeLaunchTemplates
+  create:
+  - ec2:CreateLaunchTemplate
+  update:version:
+  - ec2:CreateLaunchTemplateVersion
+  - ec2:ModifyLaunchTemplate
+  update:tags:
+  - ec2:DescribeTags
+  - ec2:CreateTags
+  - ec2:DeleteTags
+  delete:
+  - ec2:DeleteLaunchTemplate
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+overrides:
+  identity:
+    base: sha256:5454d96bcf13141540af9a8d7f96158c17b90fd342ccd27e648f8f647aa7ded7
+    reason: the unique LaunchTemplateName is the natural key (idempotent recovery, by_natural_key)
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: "found by its unique name: no Tags property to carry markers (TagSpecifications are write-only create data)"
+  observe:
+    base: sha256:8fff53ebed3cd92e24b782e28126a6d26d152ea9a555856d9ad6f41b1e7e2b2b
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:394f7530c90a5e0ba031c76c850a544dc2349acd3dc059cfb09b1f60ba558fb0
+    reason: the calls the native driver makes

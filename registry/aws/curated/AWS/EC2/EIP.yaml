@@ -1,0 +1,65 @@
+# Curated overlay for aws:AWS::EC2::EIP on the generated CloudFormation layer (11 § Overlay files).
+# Full Cloud Control parity: the generated schema is served whole (no schema override).
+# Domain and PublicIpv4Pool join the create-only set: no EC2 API changes them
+# (CloudFormation claims them mutable and its handler ignores the change).
+type: aws:AWS::EC2::EIP
+create_only:
+- - NetworkBorderGroup
+- - TransferAddress
+- - IpamPoolId
+- - Address
+- - Domain
+- - PublicIpv4Pool
+observe:
+  bulk: true
+  list_operation: ec2:DescribeAddresses
+  read_operation: ec2:DescribeAddresses
+  selectors:
+  - by_ids
+  - by_owner
+  - unowned_since
+  tag_filter: server
+  # DescribeAddresses is not paginated (an account holds few addresses): no page_size
+  # EC2 is eventually consistent: an object just created may be missing from the
+  # tag-filtered lists for a while (as VPC.yaml)
+  lag: PT30S
+api_calls:
+  observe:
+  - ec2:DescribeAddresses
+  read:
+  - ec2:DescribeAddresses
+  create:
+  - ec2:AllocateAddress
+  - ec2:AcceptAddressTransfer
+  - ec2:CreateTags
+  - ec2:AssociateAddress
+  update:association:
+  - ec2:AssociateAddress
+  - ec2:DisassociateAddress
+  - ec2:DescribeAddresses
+  update:tags:
+  - ec2:CreateTags
+  - ec2:DeleteTags
+  delete:
+  - ec2:DescribeAddresses
+  - ec2:DisassociateAddress
+  - ec2:ReleaseAddress
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT5M
+properties:
+  /Domain:
+    default: vpc
+  /PublicIpv4Pool:
+    default: amazon
+overrides:
+  create_only:
+    base: sha256:b9e83487d628870f7db7c1c112a9b630e0057db367915a04180eae99c94c3634
+    reason: "Domain and PublicIpv4Pool have no modify API: a change re-allocates the address (CloudFormation's handler ignores it)"
+  observe:
+    base: sha256:fb7f11535de545f14acb61c401d3be4800a54a7e9fcf43a6a5c8a0fa4b852f5f
+    reason: selectors and operations the native driver serves (server-side tag filters)
+  api_calls:
+    base: sha256:7dc7c0b3911ac15efc30f3a41625eea8b81e815b1aedda90e17ac40374354de7
+    reason: the calls the native driver makes

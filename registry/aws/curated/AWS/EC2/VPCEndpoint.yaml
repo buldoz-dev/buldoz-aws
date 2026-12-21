@@ -1,0 +1,64 @@
+# Curated overlay for aws:AWS::EC2::VPCEndpoint on the generated CloudFormation layer (11 § Overlay files).
+# Full Cloud Control parity: the generated schema is served whole (no schema override).
+type: aws:AWS::EC2::VPCEndpoint
+observe:
+  bulk: true
+  list_operation: ec2:DescribeVpcEndpoints
+  read_operation: ec2:DescribeVpcEndpoints
+  selectors:
+  - by_ids
+  - by_owner
+  - unowned_since
+  tag_filter: server
+  page_size: 1000
+  # EC2 is eventually consistent: an object just created may be missing from the
+  # tag-filtered lists for a while (as VPC.yaml)
+  lag: PT30S
+api_calls:
+  observe:
+  - ec2:DescribeVpcEndpoints
+  read:
+  - ec2:DescribeVpcEndpoints
+  create:
+  - ec2:CreateVpcEndpoint
+  - ec2:CreateTags
+  - ec2:DescribeVpcEndpoints
+  update:endpoint:
+  - ec2:ModifyVpcEndpoint
+  update:tags:
+  - ec2:CreateTags
+  - ec2:DeleteTags
+  delete:
+  - ec2:DeleteVpcEndpoints
+timeouts:
+  create: PT15M  # interface endpoints deploy for minutes; gateway endpoints are immediate
+  update: PT10M
+  delete: PT20M
+properties:
+  /VpcEndpointType:
+    default: Gateway
+  /PrivateDnsEnabled:
+    default: false
+  /PolicyDocument:
+    # AWS answers the full-access policy when none was set (and after ResetPolicy)
+    default: {Statement: [{Action: '*', Effect: Allow, Principal: '*', Resource: '*'}]}
+    normalize:
+    - iam_policy@1
+  /RouteTableIds:
+    normalize:
+    - set@1
+  /SubnetIds:
+    normalize:
+    - set@1
+  /SecurityGroupIds:
+    # an interface endpoint without groups gets the VPC's default group
+    provider_computed: true
+    normalize:
+    - set@1
+overrides:
+  observe:
+    base: sha256:8475b45df57b619b68c54410280aace06cbea9bac3b6a153de513c830b3a11de
+    reason: selectors and operations the native driver serves (server-side tag filters)
+  api_calls:
+    base: sha256:837a910a5ca41d6709d0d407e887314f8d6fdd5572e187e474b4825f3e69e07e
+    reason: the calls the native driver makes

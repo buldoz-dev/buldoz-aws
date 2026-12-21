@@ -1,0 +1,50 @@
+# Curated overlay for aws:AWS::EC2::RouteTable on the generated CloudFormation layer (11 § Overlay files).
+# Full Cloud Control parity: the generated schema is served whole (no schema override).
+type: aws:AWS::EC2::RouteTable
+collections:
+  routes:
+    child: aws:AWS::EC2::Route
+    parent_property:
+    - RouteTableId
+    mode: exclusive
+  associations:
+    child: aws:AWS::EC2::SubnetRouteTableAssociation
+    parent_property:
+    - RouteTableId
+    mode: exclusive
+observe:
+  bulk: true
+  list_operation: ec2:DescribeRouteTables
+  read_operation: ec2:DescribeRouteTables
+  selectors:
+  - by_ids
+  - by_owner
+  - unowned_since
+  tag_filter: server
+  page_size: 100  # DescribeRouteTables caps MaxResults at 100
+  # EC2 is eventually consistent: an object just created may be missing from the
+  # tag-filtered lists for a while (as VPC.yaml)
+  lag: PT30S
+api_calls:
+  observe:
+  - ec2:DescribeRouteTables
+  read:
+  - ec2:DescribeRouteTables
+  create:
+  - ec2:CreateRouteTable
+  - ec2:CreateTags
+  update:tags:
+  - ec2:CreateTags
+  - ec2:DeleteTags
+  delete:
+  - ec2:DeleteRouteTable
+timeouts:
+  create: PT2M
+  delete: PT10M
+overrides:
+  observe:
+    base: sha256:a828e9307b2fbb69fff0e42390755f25ff289de66c8bc3193c4f3aa993a48344
+    reason: selectors and operations the native driver serves (server-side tag filters)
+  api_calls:
+    base: sha256:479242d17dba9e272963f16005c0804e247c2375c4be0d1e97097b8b2d2d8f80
+    reason: the calls the native driver makes

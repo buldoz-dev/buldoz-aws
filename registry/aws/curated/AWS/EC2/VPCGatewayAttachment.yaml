@@ -1,0 +1,77 @@
+# Curated overlay for aws:AWS::EC2::VPCGatewayAttachment on the generated CloudFormation layer (11 § Overlay files).
+# Full Cloud Control parity for the properties; both gateway ids join the create-only
+# set: the identifier carries the attachment kind, so changing the gateway re-creates
+# the attachment (detach + attach, the same calls CloudFormation's in-place swap makes).
+type: aws:AWS::EC2::VPCGatewayAttachment
+create_only:
+- - VpcId
+- - InternetGatewayId
+- - VpnGatewayId
+identity:
+  primary:
+  - - AttachmentType
+  - - VpcId
+  location: regional
+  assigned: derived
+  natural_key:
+  - - VpcId
+  - - InternetGatewayId
+  - - VpnGatewayId
+ownership:
+  strategy: parent_exclusive
+  parent:
+    type: aws:AWS::EC2::VPC
+    ref_property:
+    - VpcId
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: ec2:DescribeInternetGateways
+  read_operation: ec2:DescribeInternetGateways
+  selectors:
+  - children_of
+  - by_natural_key
+  tag_filter: none
+  page_size: 1000
+api_calls:
+  observe:
+  - ec2:DescribeInternetGateways
+  read:
+  - ec2:DescribeInternetGateways
+  - ec2:DescribeVpnGateways
+  create:
+  - ec2:AttachInternetGateway
+  - ec2:AttachVpnGateway
+  - ec2:DescribeVpnGateways
+  delete:
+  - ec2:DescribeInternetGateways
+  - ec2:DescribeVpnGateways
+  - ec2:DetachInternetGateway
+  - ec2:DetachVpnGateway
+timeouts:
+  create: PT20M  # a VPN gateway attaches for minutes; an internet gateway is immediate
+  delete: PT20M
+properties:
+  /InternetGatewayId:
+    consistency:
+      after: aws:AWS::EC2::InternetGateway
+      retry:
+      - NotFound
+      - Invalid
+      for: PT30S
+overrides:
+  create_only:
+    base: sha256:627a51578cc1fc00190802031295932a92aca4efb5cb416295128732c69d00ca
+    reason: "changing the gateway re-creates the attachment: an in-place swap across kinds would change the identifier under the state"
+  identity:
+    base: sha256:3f578abcb768bc7fe51a46e3958fe470e55950ff7e4b998add347ea6b9e48baa
+    reason: "derived at plan: AttachmentType follows which gateway id is set; natural key for idempotent recovery"
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: "a pure relationship (tagless): the VPC's attachment, found through its parent"
+  observe:
+    base: sha256:2b88be7b8380ad7e8f80755048965df875ef2f178ef83dd4b2926d3ce1928d49
+    reason: selectors and operations the native driver serves (children_of the VPC)
+  api_calls:
+    base: sha256:ac6964a8ceef8d074723647c22c48d27917811ca8e93eee37a4690b1053bce10
+    reason: the calls the native driver makes

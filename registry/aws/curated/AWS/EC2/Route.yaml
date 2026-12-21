@@ -1,0 +1,79 @@
+# Curated overlay for aws:AWS::EC2::Route on the generated CloudFormation layer (11 § Overlay files).
+# Full Cloud Control parity: the generated schema is served whole (no schema override).
+type: aws:AWS::EC2::Route
+identity:
+  primary:
+  - - RouteTableId
+  - - CidrBlock
+  location: regional
+  assigned: derived
+  natural_key:
+  - - RouteTableId
+  - - DestinationCidrBlock
+  - - DestinationIpv6CidrBlock
+  - - DestinationPrefixListId
+ownership:
+  strategy: parent_exclusive
+  parent:
+    type: aws:AWS::EC2::RouteTable
+    ref_property:
+    - RouteTableId
+  idempotency: natural_key
+observe:
+  bulk: false
+  list_operation: ec2:DescribeRouteTables
+  read_operation: ec2:DescribeRouteTables
+  selectors:
+  - children_of
+  - by_natural_key
+  tag_filter: none
+  page_size: 100  # DescribeRouteTables caps MaxResults at 100
+api_calls:
+  observe:
+  - ec2:DescribeRouteTables
+  read:
+  - ec2:DescribeRouteTables
+  create:
+  - ec2:CreateRoute
+  update:target:
+  - ec2:ReplaceRoute
+  delete:
+  - ec2:DeleteRoute
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /DestinationCidrBlock:
+    normalize:
+    - cidr@1
+  /DestinationIpv6CidrBlock:
+    normalize:
+    - cidr@1
+  /GatewayId:
+    consistency:
+      after: aws:AWS::EC2::InternetGateway
+      retry:
+      - NotFound
+      - Invalid
+      for: PT30S
+  /RouteTableId:
+    consistency:
+      after: aws:AWS::EC2::RouteTable
+      retry:
+      - NotFound
+      - Invalid
+      for: PT30S
+overrides:
+  identity:
+    base: sha256:81496a99966b271618d48669191fc7908210fd5a7ad1417f57433b88d0be6536
+    reason: "derived at plan: CidrBlock is whichever destination the program set; natural key for idempotent recovery"
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: "a pure relationship (tagless): one entry of its route table, found through its parent"
+  observe:
+    base: sha256:f92aa2d6cb3fc8e24b6e5d576a94fd0cb92cec7cdfbacfbea712d054d85c6245
+    reason: "children_of its route table: no flat describe of routes exists, so no by_ids"
+  api_calls:
+    base: sha256:64d5b345eb00609b9c9b0fa9b8ede030081043d2072858a7fe899f6ddc05ae7c
+    reason: the calls the native driver makes

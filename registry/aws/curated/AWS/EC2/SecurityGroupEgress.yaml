@@ -1,0 +1,93 @@
+# Curated overlay for aws:AWS::EC2::SecurityGroupEgress on the generated CloudFormation layer (11 § Overlay files).
+# Full Cloud Control parity: the generated schema is served whole (no schema override).
+# The mirror of SecurityGroupIngress.yaml with Destination* in place of Source*.
+type: aws:AWS::EC2::SecurityGroupEgress
+identity:
+  primary:
+  - - Id
+  location: regional
+  assigned: provider
+  natural_key:
+  - - GroupId
+  - - IpProtocol
+  - - FromPort
+  - - ToPort
+  - - CidrIp
+  - - CidrIpv6
+  - - DestinationSecurityGroupId
+  - - DestinationPrefixListId
+# Not parent_exclusive like SecurityGroupIngress: every group is born with a default
+# allow-all egress rule, and an exclusive collection would plan its deletion for every
+# owned group that does not declare it (a behaviour change for the native SecurityGroup).
+# Found by its natural key instead; a program declaring the default rule adopts it.
+ownership:
+  strategy: natural_key
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: ec2:DescribeSecurityGroupRules
+  read_operation: ec2:DescribeSecurityGroupRules
+  selectors:
+  - by_ids
+  - children_of
+  - by_natural_key
+  tag_filter: none
+  page_size: 1000
+api_calls:
+  observe:
+  - ec2:DescribeSecurityGroupRules
+  read:
+  - ec2:DescribeSecurityGroupRules
+  create:
+  - ec2:AuthorizeSecurityGroupEgress
+  update:description:
+  - ec2:ModifySecurityGroupRules
+  delete:
+  - ec2:RevokeSecurityGroupEgress
+timeouts:
+  create: PT2M
+  delete: PT2M
+properties:
+  /IpProtocol:
+    classic_aliases: [protocol]
+    normalize:
+    - cel: 'v == ''all'' ? ''-1'' : (v == ''6'' ? ''tcp'' : (v == ''17'' ? ''udp'' : (v == ''1'' ? ''icmp'' : v.lowerAscii())))'
+  /FromPort:
+    normalize:
+    - number_string@1
+  /ToPort:
+    normalize:
+    - number_string@1
+  /CidrIp:
+    classic_aliases: [cidr_ipv4, cidr_blocks]
+    normalize:
+    - cidr@1
+  /CidrIpv6:
+    classic_aliases: [cidr_ipv6, ipv6_cidr_blocks]
+    normalize:
+    - cidr@1
+  /DestinationSecurityGroupId:
+    classic_aliases: [referenced_security_group_id]
+    consistency:
+      after: aws:AWS::EC2::SecurityGroup
+      retry:
+      - NotFound
+      - Invalid
+      for: PT30S
+  /GroupId:
+    classic_aliases: [security_group_id]
+  /DestinationPrefixListId:
+    classic_aliases: [prefix_list_id, prefix_list_ids]
+overrides:
+  identity:
+    base: sha256:626759397eb47c80362cae5c16476cc9da105d1b285aa99ab77df503bbc32e05
+    reason: reviewed identity (natural key / location / assignment) for the native driver
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: reviewed ownership strategy (the group's exclusive egress collection)
+  observe:
+    base: sha256:27fbd0bd98e3477d9078c074ef28d8dd77c0ddfdcd3ed64d6ac1970162307a79
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:a29acb54dba19d4bb7827c9aa680f901a404ab103c4dde8edb36ab1cb470f4ee
+    reason: the calls the native driver makes

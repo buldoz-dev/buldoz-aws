@@ -1,0 +1,39 @@
+# Curated overlay for aws:AWS::EC2::InternetGateway on the generated CloudFormation layer (11 § Overlay files).
+# Full Cloud Control parity: the generated schema is served whole (no schema override).
+type: aws:AWS::EC2::InternetGateway
+observe:
+  bulk: true
+  list_operation: ec2:DescribeInternetGateways
+  read_operation: ec2:DescribeInternetGateways
+  selectors:
+  - by_ids
+  - by_owner
+  - unowned_since
+  tag_filter: server
+  page_size: 1000
+  # EC2 is eventually consistent: an object just created may be missing from the
+  # tag-filtered lists for a while (as VPC.yaml)
+  lag: PT30S
+api_calls:
+  observe:
+  - ec2:DescribeInternetGateways
+  read:
+  - ec2:DescribeInternetGateways
+  create:
+  - ec2:CreateInternetGateway
+  - ec2:CreateTags
+  update:tags:
+  - ec2:CreateTags
+  - ec2:DeleteTags
+  delete:
+  - ec2:DeleteInternetGateway
+timeouts:
+  create: PT2M
+  delete: PT10M
+overrides:
+  observe:
+    base: sha256:ef37b50d4b3fec54ac10c01c57cd0c6145726ab8343c030aa4b7e1b4f5778530
+    reason: selectors and operations the native driver serves (server-side tag filters)
+  api_calls:
+    base: sha256:9fb545dc971b5836f87420724e2fb283fa2669398e5215938b1f595e1668cb6b
+    reason: the calls the native driver makes

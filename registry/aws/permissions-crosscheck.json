@@ -16,6 +16,46 @@
   "derived_only": {},
   "stale": []
  },
+ "aws:AWS::EC2::EIP": {
+  "cfn_only": {},
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::EC2::InternetGateway": {
+  "cfn_only": {},
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::EC2::KeyPair": {
+  "cfn_only": {
+   "ssm:DeleteParameter": "no SSM parameter was written",
+   "ssm:PutParameter": "CloudFormation parks the generated private key in an SSM parameter; the native driver drops KeyMaterial (never kept)"
+  },
+  "derived_only": {
+   "ec2:DeleteTags": "tags change in place through the EC2 tag API (CloudFormation marks a key pair's tags create-only)"
+  },
+  "stale": []
+ },
+ "aws:AWS::EC2::LaunchTemplate": {
+  "cfn_only": {},
+  "derived_only": {
+   "ec2:DescribeTags": "the whole-set tag replacement reads the current tags first (CloudFormation diffs its stored previous TagSpecifications instead)",
+   "ec2:ModifyLaunchTemplate": "a data change points the default version at the new one (CloudFormation leaves the default and launches $Latest)"
+  },
+  "stale": []
+ },
+ "aws:AWS::EC2::Route": {
+  "cfn_only": {
+   "ec2:DescribeNetworkInterfaces": "CloudFormation validates a NetworkInterfaceId target; the mapping sends the id as given and the API answers for it"
+  },
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::EC2::RouteTable": {
+  "cfn_only": {},
+  "derived_only": {},
+  "stale": []
+ },
  "aws:AWS::EC2::SecurityGroup": {
   "cfn_only": {
    "ec2:AuthorizeSecurityGroupEgress": "SecurityGroupEgress is not served (the default egress rule stays)",
@@ -29,6 +69,15 @@
    "ec2:UpdateSecurityGroupRuleDescriptionsIngress": "inline rules are not served"
   },
   "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::EC2::SecurityGroupEgress": {
+  "cfn_only": {
+   "ec2:UpdateSecurityGroupRuleDescriptionsEgress": "Description changes through ModifySecurityGroupRules"
+  },
+  "derived_only": {
+   "ec2:ModifySecurityGroupRules": "Description changes through ModifySecurityGroupRules (CloudFormation uses UpdateSecurityGroupRuleDescriptionsEgress)"
+  },
   "stale": []
  },
  "aws:AWS::EC2::SecurityGroupIngress": {
@@ -50,6 +99,14 @@
   "derived_only": {},
   "stale": []
  },
+ "aws:AWS::EC2::SubnetRouteTableAssociation": {
+  "cfn_only": {
+   "ec2:DescribeSubnets": "CloudFormation validates the subnet; the mapping sends the id as given and the API answers for it",
+   "ec2:ReplaceRouteTableAssociation": "both ends are create-only; a change re-creates the association (CloudFormation has no update handler)"
+  },
+  "derived_only": {},
+  "stale": []
+ },
  "aws:AWS::EC2::VPC": {
   "cfn_only": {
    "ec2:CreateVpcEncryptionControl": "VpcEncryptionControl is not served",
@@ -58,6 +115,23 @@
    "ec2:DescribeVpcEncryptionControls": "VpcEncryptionControl is not served",
    "ec2:ModifyVpcTenancy": "InstanceTenancy is create-only in the mapping"
   },
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::EC2::VPCEndpoint": {
+  "cfn_only": {
+   "ec2:DescribeSecurityGroups": "CloudFormation validates the groups; the mapping sends the ids as given",
+   "ec2:DescribeSubnets": "CloudFormation validates the subnets; the mapping sends the ids as given and the API answers for them",
+   "ec2:DescribeVpcs": "CloudFormation validates the VPC; the mapping sends the id as given",
+   "vpc-lattice:CreateServiceNetworkVpcEndpointAssociation": "ServiceNetworkArn travels in CreateVpcEndpoint; the association is the service's side, made by AWS",
+   "vpc-lattice:DescribeServiceNetworkVpcEndpointAssociation": "the endpoint's describe answers the service network",
+   "vpce:AllowMultiRegion": "a condition-only action CloudFormation asks for cross-region endpoints (ServiceRegion); granted by policy, never called"
+  },
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::EC2::VPCGatewayAttachment": {
+  "cfn_only": {},
   "derived_only": {},
   "stale": []
  },

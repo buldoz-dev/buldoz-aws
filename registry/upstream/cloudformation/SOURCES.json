@@ -14,9 +14,51 @@
       "retrieved": "2026-12-14",
       "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
     },
+    "aws-ec2-eip.json": {
+      "sha256": "ed8b6fc99a72ba2231ed2296c4e072ec9524d6036e12e457b6c481db7740a015",
+      "typeName": "AWS::EC2::EIP",
+      "retrieved": "2026-12-21",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-ec2-internetgateway.json": {
+      "sha256": "ce27f44a162586dddeb02a65d3bd97632042abb67bf2bd692d6d4a7b0a1efdde",
+      "typeName": "AWS::EC2::InternetGateway",
+      "retrieved": "2026-12-21",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-ec2-keypair.json": {
+      "sha256": "910db8a13072fab8ff0c969a820ad08cd3b38e400e8a0b7e9a6ef98fdb0fe9b1",
+      "typeName": "AWS::EC2::KeyPair",
+      "retrieved": "2026-12-21",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-ec2-launchtemplate.json": {
+      "sha256": "4ae12e1c047ff8fe8313691ca75f7fb4b413e522b07a554d4954a2d2c4d4dbb2",
+      "typeName": "AWS::EC2::LaunchTemplate",
+      "retrieved": "2026-12-21",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-ec2-route.json": {
+      "sha256": "d20ad0ace3f56bd216511de685c9b67d52bd989094e7eb19ff5eb6ff6ffe3d89",
+      "typeName": "AWS::EC2::Route",
+      "retrieved": "2026-12-21",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-ec2-routetable.json": {
+      "sha256": "7d832ee1aff1c2b791459a1e1064c846c8c013f0ebe31c20f8bef225b760786c",
+      "typeName": "AWS::EC2::RouteTable",
+      "retrieved": "2026-12-21",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
     "aws-ec2-securitygroup.json": {
       "sha256": "ebe4642f1fb6eb6bdcff708d8a9de1e9ffa35e1a3d651da891970ff41976ca63",
       "typeName": "AWS::EC2::SecurityGroup"
+    },
+    "aws-ec2-securitygroupegress.json": {
+      "sha256": "335719a8d236594c0ebafc367ca6644171cbddff85b73ffc28d59d0091281e9f",
+      "typeName": "AWS::EC2::SecurityGroupEgress",
+      "retrieved": "2026-12-21",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
     },
     "aws-ec2-securitygroupingress.json": {
       "sha256": "94c6cab39f8b5ffcbb8f9cf4ebb91ba42bf3d5065c830348f3ab9c41d81d7ce0",
@@ -26,9 +68,27 @@
       "sha256": "0a098354c0e16766e1639575a6f574ffe7b706c13e2b759db2aca10a6fc5d7d7",
       "typeName": "AWS::EC2::Subnet"
     },
+    "aws-ec2-subnetroutetableassociation.json": {
+      "sha256": "5915cad081236bafdc5ad8181b7d2b8630e96b36c0a48b23bb777e7f363a35d1",
+      "typeName": "AWS::EC2::SubnetRouteTableAssociation",
+      "retrieved": "2026-12-21",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
     "aws-ec2-vpc.json": {
       "sha256": "b2c6e7a064cf4c3dd3327e5a7841ec054009db127ec1e0f04bda28e8d3de4ce3",
       "typeName": "AWS::EC2::VPC"
+    },
+    "aws-ec2-vpcendpoint.json": {
+      "sha256": "cdc446ea70d0d9631175a4c839c9d54de8280515217e47f633d492bcf988f927",
+      "typeName": "AWS::EC2::VPCEndpoint",
+      "retrieved": "2026-12-21",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-ec2-vpcgatewayattachment.json": {
+      "sha256": "760c9efa46f250671981f523f70cb85b9f40e883c2d2fb3569ae336b4556e8e5",
+      "typeName": "AWS::EC2::VPCGatewayAttachment",
+      "retrieved": "2026-12-21",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
     },
     "aws-iam-managedpolicy.json": {
       "sha256": "dca5255cf325cab22457f5bdae12e1f507c46650f3a281e5a65852625e0a8e05",

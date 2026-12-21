@@ -45,6 +45,12 @@ create_only:
 - - InstanceTenancy
 read_only:
 - - VpcId
+collections:
+  gateway_attachments:
+    child: aws:AWS::EC2::VPCGatewayAttachment
+    parent_property:
+    - VpcId
+    mode: exclusive
 observe:
   bulk: true
   list_operation: ec2:DescribeVpcs
