@@ -1,31 +1,22 @@
-# AWS::EC2::EIP: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+# Tags change in place; the inline association (InstanceId) needs an EC2 instance, not
+# native yet, and no create-only property has a second valid value without external
+# resources (BYOIP pool, address transfer): no update/replace sample, both paths pinned
+# by vectors (coverage KNOWN_GAPS) — the A4 instance batch unlocks them.
 type: aws:AWS::EC2::EIP
 roles: [tagged]
-sample: {InstanceId: 'TODO: InstanceId'}
-update: {InstanceId: 'TODO: another InstanceId'}
+sample: {Domain: vpc, Tags: [{Key: team, Value: net}]}
+update: {Tags: [{Key: team, Value: web}]}
 drift:
-  - calls:
-      - service: ec2
-        op: AssociateAddress
-        params:
-          PublicIp: '{id.PublicIp}'
-          AllocationId: '{id.AllocationId}'
-          InstanceId: 'TODO: another InstanceId'
+  - calls:  # the ownership marker removed: it comes back
+      - {service: ec2, op: DeleteTags, params: {Resources: ["{id.AllocationId}"], Tags: [{Key: "buldoz:address"}]}}
 verify:
-  update:
-    - call:
-        service: ec2
-        op: DescribeAddresses
-        params: {PublicIps: ['{id.PublicIp}'], AllocationIds: ['{id.AllocationId}']}
-      expect: {'Addresses[0].InstanceId': 'TODO: another InstanceId'}
   create:
-    - call:
-        service: ec2
-        op: DescribeAddresses
-        params: {PublicIps: ['{id.PublicIp}'], AllocationIds: ['{id.AllocationId}']}
-      expect:
-        "Addresses[0].Tags[?Key=='buldoz:stack'].Value | [0]": '{stack}'
-        "Addresses[0].Tags[?Key=='buldoz:address'].Value | [0]": subject
-x-draft:
-  - 'values are placeholders: make them valid for AWS (and Floci)'
-  - 'drift: an out-of-band change through the update call, then the expected plan'
+    - call: {service: ec2, op: DescribeAddresses, params: {AllocationIds: ["{id.AllocationId}"]}}
+      expect: {"Addresses[0].Domain": vpc, "Addresses[0].Tags[?Key=='buldoz:address'].Value | [0]": subject}
+  update:
+    - call: {service: ec2, op: DescribeAddresses, params: {AllocationIds: ["{id.AllocationId}"]}}
+      expect: {"Addresses[0].Tags[?Key=='team'].Value | [0]": web}
+skip:
+  checks:
+    update_and_delete: "only Tags change in place here (the instance association needs an EC2 instance, A4); the kit compares an update's values with the read, whose Tags carry the ownership markers too"
+    plain_lifecycle: "only Tags change in place here; the kit compares an update's values with the read, whose Tags carry the ownership markers too"

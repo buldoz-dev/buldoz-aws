@@ -1,53 +1,120 @@
-# AWS::EC2::Route: vector scenarios skeleton, DRAFT (scripts/draft_type.py); runner: scripts/record_vectors.py
-# (docs/plan/aws-coverage.md § Conformance additions, scenarios as data)
-path: EC2/Route
-mapping: AWS/EC2/Route.yaml
-x-draft: 'skeleton: write the answers (the AWS shapes), the descriptions, and the special paths of spec § 17.5 the mapping uses (wait, settle, codecs, absent_if…)'
+# Vector scenarios of AWS::EC2::Route: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::Route
 scenarios:
-  - name: create
-    operation: create
-    description: 'TODO: what it pins'
-    input:
-      properties:
-        DestinationCidrBlock: 10.42.1.0/24
-        DestinationIpv6CidrBlock: 10.42.1.0/24
-        RouteTableId: '{table.RouteTableId}'
-      tags: TAGS
-    calls: [{service: ec2, op: CreateRoute, response: {output: 'TODO: the CreateRoute answer'}}]
-  - name: plan-identifier
-    operation: plan_identifier
-    description: the identity is known at plan
-    input:
-      properties:
-        DestinationCidrBlock: 10.42.1.0/24
-        DestinationIpv6CidrBlock: 10.42.1.0/24
-        RouteTableId: '{table.RouteTableId}'
-  - name: read
-    operation: read
-    description: 'TODO: what it pins'
-    input: {identifier: {RouteTableId: jobs, CidrBlock: 'TODO: a CidrBlock'}}
-    calls:
-      - {service: ec2, op: DescribeRouteTables, response: {output: 'TODO: the DescribeRouteTables answer'}}
-  - name: read-not-found
-    operation: read
-    description: 'the object is gone: NotFound'
-    input: {identifier: {RouteTableId: jobs, CidrBlock: 'TODO: a CidrBlock'}}
-    calls:
-      - {service: ec2, op: DescribeRouteTables, response: {error: {code: InvalidRouteTableID.NotFound}}}
-  - name: update-create-only
-    operation: update
-    description: 'DestinationCidrBlock is create-only: Invalid NotUpdatable, nothing sent'
-    input:
-      identifier: {RouteTableId: jobs, CidrBlock: 'TODO: a CidrBlock'}
-      patch: {DestinationCidrBlock: 10.42.2.0/24}
-      current: {}
-  - name: delete
-    operation: delete
-    description: 'TODO: what it pins'
-    input: {identifier: {RouteTableId: jobs, CidrBlock: 'TODO: a CidrBlock'}}
-    calls: [{service: ec2, op: DeleteRoute, response: {output: 'TODO: the DeleteRoute answer'}}]
-  - name: list
-    operation: list
-    description: 'TODO: what it pins (two items)'
-    calls:
-      - {service: ec2, op: DescribeRouteTables, response: {output: 'TODO: the DescribeRouteTables answer'}}
+- name: create
+  operation: create
+  description: 'CreateRoute to an internet gateway; the identifier {table, destination} is derived, known at plan'
+  input:
+    properties: {RouteTableId: rtb-0a1, DestinationCidrBlock: 0.0.0.0/0, GatewayId: igw-0a1}
+  calls:
+  - {service: ec2, op: CreateRoute, output: {Return: true}}
+- name: plan-identifier
+  operation: plan_identifier
+  description: 'the identity (table + whichever destination) is derived from the properties: known at plan'
+  input:
+    properties: {RouteTableId: rtb-0a1, DestinationIpv6CidrBlock: '::/0', EgressOnlyInternetGatewayId: eigw-0a1}
+- name: read
+  operation: read
+  description: 'DescribeRouteTables, the route matched on the destination the identifier''s shape names (IPv4)'
+  covers: [call.match]
+  input:
+    identifier: {RouteTableId: rtb-0a1, CidrBlock: 0.0.0.0/0}
+  calls:
+  - service: ec2
+    op: DescribeRouteTables
+    output:
+      RouteTables:
+      - RouteTableId: rtb-0a1
+        VpcId: vpc-0a1
+        Routes:
+        - {DestinationCidrBlock: 10.0.0.0/16, GatewayId: local, Origin: CreateRouteTable, State: active}
+        - {DestinationCidrBlock: 0.0.0.0/0, GatewayId: igw-0a1, Origin: CreateRoute, State: active}
+        Associations: []
+        Tags: []
+- name: read-prefix-list
+  operation: read
+  description: 'a pl- identifier matches DestinationPrefixListId; a vpce- GatewayId reads back as VpcEndpointId'
+  covers: [call.match, fn.starts_with]
+  input:
+    identifier: {RouteTableId: rtb-0a1, CidrBlock: pl-0a1}
+  calls:
+  - service: ec2
+    op: DescribeRouteTables
+    output:
+      RouteTables:
+      - RouteTableId: rtb-0a1
+        VpcId: vpc-0a1
+        Routes:
+        - {DestinationPrefixListId: pl-0a1, GatewayId: vpce-0a1, Origin: CreateRoute, State: active}
+        Associations: []
+        Tags: []
+- name: read-gone
+  operation: read
+  description: 'the table is there, the route is not: NotFound (match)'
+  input:
+    identifier: {RouteTableId: rtb-0a1, CidrBlock: 0.0.0.0/0}
+  calls:
+  - service: ec2
+    op: DescribeRouteTables
+    output:
+      RouteTables:
+      - RouteTableId: rtb-0a1
+        VpcId: vpc-0a1
+        Routes:
+        - {DestinationCidrBlock: 10.0.0.0/16, GatewayId: local, Origin: CreateRouteTable, State: active}
+        Associations: []
+        Tags: []
+- name: read-not-found
+  operation: read
+  description: 'the table is gone: InvalidRouteTableID.NotFound'
+  input:
+    identifier: {RouteTableId: rtb-0a1, CidrBlock: 0.0.0.0/0}
+  calls:
+  - {service: ec2, op: DescribeRouteTables, error: {code: InvalidRouteTableID.NotFound, http_status: 400}}
+- name: update-create-only
+  operation: update
+  description: 'destination and target are create-only (ReplaceRoute returns with A4): NotUpdatable'
+  input:
+    identifier: {RouteTableId: rtb-0a1, CidrBlock: 0.0.0.0/0}
+    patch: {GatewayId: null, NatGatewayId: nat-0a1}
+    current: {RouteTableId: rtb-0a1, DestinationCidrBlock: 0.0.0.0/0, GatewayId: igw-0a1}
+- name: delete
+  operation: delete
+  description: DeleteRoute with the identifier's destination (IPv6 here)
+  input:
+    identifier: {RouteTableId: rtb-0a1, CidrBlock: '::/0'}
+  calls:
+  - {service: ec2, op: DeleteRoute}
+- name: children
+  operation: children
+  description: 'list.params.children_of the table; local and gateway-endpoint prefix-list routes are not objects;
+    each kept route read back in full'
+  covers: [list.params.children_of, list.where]
+  input: {parent_id: rtb-0a1}
+  calls:
+  - service: ec2
+    op: DescribeRouteTables
+    output:
+      RouteTables:
+      - RouteTableId: rtb-0a1
+        VpcId: vpc-0a1
+        Routes:
+        - {DestinationCidrBlock: 10.0.0.0/16, GatewayId: local, Origin: CreateRouteTable, State: active}
+        - {DestinationPrefixListId: pl-s3, GatewayId: vpce-0s3, Origin: CreateRoute, State: active}
+        - {DestinationCidrBlock: 0.0.0.0/0, GatewayId: igw-0a1, Origin: CreateRoute, State: active}
+        Associations: []
+        Tags: []
+  - service: ec2
+    op: DescribeRouteTables
+    output:
+      RouteTables:
+      - RouteTableId: rtb-0a1
+        VpcId: vpc-0a1
+        Routes:
+        - {DestinationCidrBlock: 10.0.0.0/16, GatewayId: local, Origin: CreateRouteTable, State: active}
+        - {DestinationPrefixListId: pl-s3, GatewayId: vpce-0s3, Origin: CreateRoute, State: active}
+        - {DestinationCidrBlock: 0.0.0.0/0, GatewayId: igw-0a1, Origin: CreateRoute, State: active}
+        Associations: []
+        Tags: []

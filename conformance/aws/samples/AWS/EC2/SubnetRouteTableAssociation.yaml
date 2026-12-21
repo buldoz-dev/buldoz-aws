@@ -1,8 +1,21 @@
-# AWS::EC2::SubnetRouteTableAssociation: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+# Tagless relationship (ownership parent_exclusive on its route table); both ends are
+# create-only, moving the subnet to another table replaces (delete before create: a
+# subnet holds one explicit association).
 type: aws:AWS::EC2::SubnetRouteTableAssociation
-needs: {table: {sample: 'aws:AWS::EC2::RouteTable'}, subnet: {sample: 'aws:AWS::EC2::Subnet'}}
-sample: {RouteTableId: '{table.RouteTableId}', SubnetId: '{subnet.SubnetId}'}
-replace: {RouteTableId: '{table.RouteTableId}-r'}
-x-draft:
-  - 'values are placeholders: make them valid for AWS (and Floci)'
-  - 'drift: an out-of-band change through the update call, then the expected plan'
+needs:
+  vpc: {sample: aws:AWS::EC2::VPC}
+  # vpc2 is the tables' replace target, never exercised here: shared, not re-made
+  subnet: {sample: aws:AWS::EC2::Subnet, share: {vpc: vpc}}
+  table: {sample: aws:AWS::EC2::RouteTable, share: {vpc: vpc, vpc2: vpc}}
+  table2: {sample: aws:AWS::EC2::RouteTable, share: {vpc: vpc, vpc2: vpc}}
+sample: {RouteTableId: "{table.RouteTableId}", SubnetId: "{subnet.SubnetId}"}
+replace: {RouteTableId: "{table2.RouteTableId}"}
+drift:
+  - calls:  # disassociated behind our back: associated again
+      - {service: ec2, op: DisassociateRouteTable, params: {AssociationId: "{id.Id}"}}
+    expect: create
+    refresh: full  # tagless (a child of its table): `auto` serves the fresh cached row (09 § Freshness)
+verify:
+  create:
+    - call: {service: ec2, op: DescribeRouteTables, params: {RouteTableIds: ["{props.RouteTableId}"]}}
+      expect: {"RouteTables[0].Associations[?RouteTableAssociationId=='{id.Id}'].SubnetId | [0]": "{subnet.SubnetId}"}

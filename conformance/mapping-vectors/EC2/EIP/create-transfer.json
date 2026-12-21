@@ -1,0 +1,95 @@
+{
+  "format": 1,
+  "description": "TransferAddress set: AcceptAddressTransfer instead of AllocateAddress (identifier from its answer)",
+  "covers": [
+    "create.call.when"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/EIP.yaml",
+    "type": "aws:AWS::EC2::EIP",
+    "sha256": "caaf48bb342dcafad5cb65ebc41bbfbfb29fc78b44987ed9c75ba0d360e1e5cd"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Domain": "vpc",
+      "PublicIpv4Pool": "amazon"
+    },
+    "create_only": [
+      "Address",
+      "Domain",
+      "IpamPoolId",
+      "NetworkBorderGroup",
+      "PublicIpv4Pool",
+      "TransferAddress"
+    ],
+    "write_only": [
+      "Address",
+      "IpamPoolId",
+      "TransferAddress"
+    ],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "TransferAddress": "192.0.2.77"
+    },
+    "tags": {
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "ip"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "AcceptAddressTransfer",
+      "params": {
+        "Address": "192.0.2.77",
+        "TagSpecifications": [
+          {
+            "ResourceType": "elastic-ip",
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "ip"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "AddressTransfer": {
+            "PublicIp": "192.0.2.77",
+            "AllocationId": "eipalloc-0x7",
+            "TransferAccountId": "210987654321",
+            "AddressTransferStatus": "accepted"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "PublicIp": "192.0.2.77",
+      "AllocationId": "eipalloc-0x7"
+    },
+    "sleeps": []
+  }
+}

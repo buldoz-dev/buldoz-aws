@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "description": "the batch answers the failure in Unsuccessful: re-raised and classified (NotFound)",
+  "covers": [
+    "call.fail",
+    "call.fail.classify"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/VPCEndpoint.yaml",
+    "type": "aws:AWS::EC2::VPCEndpoint",
+    "sha256": "881d087d758bc70922a9679addc233f0b454571095f3bc48e822916edc9d3934"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "PolicyDocument": {
+        "Statement": [
+          {
+            "Action": "*",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "PrivateDnsEnabled": false,
+      "VpcEndpointType": "Gateway"
+    },
+    "create_only": [
+      "ResourceConfigurationArn",
+      "ServiceName",
+      "ServiceNetworkArn",
+      "ServiceRegion",
+      "VpcEndpointType",
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "Id": "vpce-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DeleteVpcEndpoints",
+      "params": {
+        "VpcEndpointIds": [
+          "vpce-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "Unsuccessful": [
+            {
+              "ResourceId": "vpce-0a1",
+              "Error": {
+                "Code": "InvalidVpcEndpoint.NotFound",
+                "Message": "The VpcEndpoint ID 'vpce-0a1' does not exist"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "InvalidVpcEndpoint.NotFound"
+    },
+    "sleeps": []
+  }
+}

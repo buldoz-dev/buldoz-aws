@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "description": "InvalidKeyPair.NotFound: NotFound",
+  "mapping": {
+    "path": "AWS/EC2/KeyPair.yaml",
+    "type": "aws:AWS::EC2::KeyPair",
+    "sha256": "bc15f345d737ccef30464e83beb898204be19f77024660ea286d9ff64917b222"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "KeyFormat": "pem",
+      "KeyType": "rsa"
+    },
+    "create_only": [
+      "KeyFormat",
+      "KeyName",
+      "KeyType",
+      "PublicKeyMaterial"
+    ],
+    "write_only": [
+      "KeyFormat",
+      "PublicKeyMaterial"
+    ],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "KeyName": "app-key"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeKeyPairs",
+      "params": {
+        "KeyNames": [
+          "app-key"
+        ]
+      },
+      "response": {
+        "error": {
+          "code": "InvalidKeyPair.NotFound",
+          "http_status": 400
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "InvalidKeyPair.NotFound"
+    },
+    "sleeps": []
+  }
+}

@@ -1,4 +1,4 @@
-# AWS::EC2::RouteTable: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-routetable.json and botocore 1.44.23 `ec2`.
+# AWS::EC2::RouteTable: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation/aws-ec2-routetable.json and botocore 1.44.23 `ec2`.
 # Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
 format: 1
 type: aws:AWS::EC2::RouteTable

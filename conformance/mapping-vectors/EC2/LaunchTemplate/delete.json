@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "description": "DeleteLaunchTemplate by id",
+  "mapping": {
+    "path": "AWS/EC2/LaunchTemplate.yaml",
+    "type": "aws:AWS::EC2::LaunchTemplate",
+    "sha256": "84f88b5be2e6f6fe70ddd2c9faf81f786b4074edcf2c91a482103cf61e8a77ae"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "LaunchTemplateName"
+    ],
+    "write_only": [
+      "LaunchTemplateData",
+      "TagSpecifications",
+      "VersionDescription"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "LaunchTemplateId": "lt-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DeleteLaunchTemplate",
+      "params": {
+        "LaunchTemplateId": "lt-0a1"
+      },
+      "response": {
+        "output": {
+          "LaunchTemplate": {
+            "LaunchTemplateId": "lt-0a1",
+            "LaunchTemplateName": "bdzt-app",
+            "CreateTime": {
+              "$timestamp": "2026-12-21T10:00:00Z"
+            },
+            "DefaultVersionNumber": 2,
+            "LatestVersionNumber": 2
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

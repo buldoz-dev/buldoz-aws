@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "description": "list.params.children_of the table: its explicit associations (the main one is AWS's)",
+  "covers": [
+    "list.params.children_of",
+    "list.where"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/SubnetRouteTableAssociation.yaml",
+    "type": "aws:AWS::EC2::SubnetRouteTableAssociation",
+    "sha256": "b243f5d928673d4d634347f8325993dc058d77154c81b0bc3ff6d82a526a3077"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "RouteTableId",
+      "SubnetId"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "children",
+  "input": {
+    "parent_id": "rtb-0a1"
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeRouteTables",
+      "params": {
+        "RouteTableIds": [
+          "rtb-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "RouteTables": [
+            {
+              "RouteTableId": "rtb-0a1",
+              "VpcId": "vpc-0a1",
+              "Routes": [],
+              "Associations": [
+                {
+                  "RouteTableAssociationId": "rtbassoc-main",
+                  "RouteTableId": "rtb-0a1",
+                  "Main": true,
+                  "AssociationState": {
+                    "State": "associated"
+                  }
+                },
+                {
+                  "RouteTableAssociationId": "rtbassoc-0a1",
+                  "RouteTableId": "rtb-0a1",
+                  "SubnetId": "subnet-0a1",
+                  "Main": false,
+                  "AssociationState": {
+                    "State": "associated"
+                  }
+                }
+              ],
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "Id": "rtbassoc-0a1"
+        },
+        "properties": {
+          "Id": "rtbassoc-0a1",
+          "RouteTableId": "rtb-0a1",
+          "SubnetId": "subnet-0a1"
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}

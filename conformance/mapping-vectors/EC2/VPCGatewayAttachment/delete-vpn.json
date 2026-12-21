@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "description": "a vpn-gateway identifier reads its gateway and detaches it",
+  "covers": [
+    "call.when"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/VPCGatewayAttachment.yaml",
+    "type": "aws:AWS::EC2::VPCGatewayAttachment",
+    "sha256": "b458efb5e5b9686d1f040fa0ff38a8fb9c6320beccbea98987da4dea26294e4a"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "InternetGatewayId",
+      "VpcId",
+      "VpnGatewayId"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "AttachmentType": "vpn-gateway",
+      "VpcId": "vpc-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeVpnGateways",
+      "params": {
+        "Filters": [
+          {
+            "Name": "attachment.vpc-id",
+            "Values": [
+              "vpc-0a1"
+            ]
+          },
+          {
+            "Name": "state",
+            "Values": [
+              "pending",
+              "available"
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "VpnGateways": [
+            {
+              "VpnGatewayId": "vgw-0a1",
+              "State": "available",
+              "Type": "ipsec.1",
+              "VpcAttachments": [
+                {
+                  "VpcId": "vpc-0a1",
+                  "State": "attached"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "DetachVpnGateway",
+      "params": {
+        "VpnGatewayId": "vgw-0a1",
+        "VpcId": "vpc-0a1"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

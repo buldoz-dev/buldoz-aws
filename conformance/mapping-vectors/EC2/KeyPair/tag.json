@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "description": "the EC2 tag API addresses the KeyPairId, not the name: read it first",
+  "mapping": {
+    "path": "AWS/EC2/KeyPair.yaml",
+    "type": "aws:AWS::EC2::KeyPair",
+    "sha256": "bc15f345d737ccef30464e83beb898204be19f77024660ea286d9ff64917b222"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "KeyFormat": "pem",
+      "KeyType": "rsa"
+    },
+    "create_only": [
+      "KeyFormat",
+      "KeyName",
+      "KeyType",
+      "PublicKeyMaterial"
+    ],
+    "write_only": [
+      "KeyFormat",
+      "PublicKeyMaterial"
+    ],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "tag",
+  "input": {
+    "identifier": {
+      "KeyName": "app-key"
+    },
+    "tags": {
+      "env": "prod"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeKeyPairs",
+      "params": {
+        "KeyNames": [
+          "app-key"
+        ]
+      },
+      "response": {
+        "output": {
+          "KeyPairs": [
+            {
+              "KeyName": "app-key",
+              "KeyPairId": "key-0a1",
+              "KeyType": "ed25519",
+              "KeyFingerprint": "SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+              "CreateTime": {
+                "$timestamp": "2026-12-21T10:00:00Z"
+              },
+              "Tags": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "CreateTags",
+      "params": {
+        "Resources": [
+          "key-0a1"
+        ],
+        "Tags": [
+          {
+            "Key": "env",
+            "Value": "prod"
+          }
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

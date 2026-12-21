@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "description": "DescribeKeyPairs (not paginated)",
+  "mapping": {
+    "path": "AWS/EC2/KeyPair.yaml",
+    "type": "aws:AWS::EC2::KeyPair",
+    "sha256": "bc15f345d737ccef30464e83beb898204be19f77024660ea286d9ff64917b222"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "KeyFormat": "pem",
+      "KeyType": "rsa"
+    },
+    "create_only": [
+      "KeyFormat",
+      "KeyName",
+      "KeyType",
+      "PublicKeyMaterial"
+    ],
+    "write_only": [
+      "KeyFormat",
+      "PublicKeyMaterial"
+    ],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeKeyPairs",
+      "params": {},
+      "response": {
+        "output": {
+          "KeyPairs": [
+            {
+              "KeyName": "app-key",
+              "KeyPairId": "key-0a1",
+              "KeyType": "ed25519",
+              "KeyFingerprint": "SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+              "CreateTime": {
+                "$timestamp": "2026-12-21T10:00:00Z"
+              },
+              "Tags": [
+                {
+                  "Key": "team",
+                  "Value": "net"
+                }
+              ]
+            },
+            {
+              "KeyName": "other-key",
+              "KeyPairId": "key-0b2",
+              "KeyType": "rsa",
+              "KeyFingerprint": "MD5:aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99",
+              "CreateTime": {
+                "$timestamp": "2026-11-01T00:00:00Z"
+              },
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "KeyName": "app-key"
+        },
+        "properties": {
+          "KeyName": "app-key",
+          "KeyType": "ed25519",
+          "KeyFingerprint": "SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+          "KeyPairId": "key-0a1",
+          "Tags": [
+            {
+              "Key": "team",
+              "Value": "net"
+            }
+          ]
+        },
+        "created_at": 1797847200.0
+      },
+      {
+        "identifier": {
+          "KeyName": "other-key"
+        },
+        "properties": {
+          "KeyName": "other-key",
+          "KeyType": "rsa",
+          "KeyFingerprint": "MD5:aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99",
+          "KeyPairId": "key-0b2",
+          "Tags": []
+        },
+        "created_at": 1793491200.0
+      }
+    ],
+    "sleeps": []
+  }
+}

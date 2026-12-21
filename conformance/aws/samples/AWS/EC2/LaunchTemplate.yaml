@@ -1,7 +1,30 @@
-# AWS::EC2::LaunchTemplate: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+# Tagless for ownership (natural key: the unique name); the data, the description and the
+# template's own tags are write-only, so drift on them is invisible to a read — the one
+# observable drift is the template going away. An update makes version 2 and points the
+# default at it.
 type: aws:AWS::EC2::LaunchTemplate
-sample: {LaunchTemplateName: '{name}', LaunchTemplateData: 'TODO: LaunchTemplateData (object)'}
-replace: {LaunchTemplateName: '{name}-r'}
-x-draft:
-  - 'values are placeholders: make them valid for AWS (and Floci)'
-  - 'drift: an out-of-band change through the update call, then the expected plan'
+sample:
+  LaunchTemplateName: "{name}"
+  LaunchTemplateData: {InstanceType: t4g.nano}
+  VersionDescription: v1
+  TagSpecifications: [{ResourceType: launch-template, Tags: [{Key: team, Value: net}]}]
+update:
+  LaunchTemplateData: {InstanceType: t4g.micro}
+  VersionDescription: v2
+  TagSpecifications: [{ResourceType: launch-template, Tags: [{Key: team, Value: web}]}]
+replace: {LaunchTemplateName: "{name}-r"}
+drift:
+  - calls:  # the template deleted behind our back: created again
+      - {service: ec2, op: DeleteLaunchTemplate, params: {LaunchTemplateId: "{id.LaunchTemplateId}"}}
+    expect: create
+verify:
+  create:
+    - call: {service: ec2, op: DescribeLaunchTemplateVersions, params: {LaunchTemplateId: "{id.LaunchTemplateId}", Versions: ["$Default"]}}
+      expect: {"LaunchTemplateVersions[0].LaunchTemplateData.InstanceType": t4g.nano}
+    - call: {service: ec2, op: DescribeTags, params: {Filters: [{Name: resource-id, Values: ["{id.LaunchTemplateId}"]}]}}
+      expect: {"Tags[?Key=='team'].Value | [0]": net}
+  update:
+    - call: {service: ec2, op: DescribeLaunchTemplateVersions, params: {LaunchTemplateId: "{id.LaunchTemplateId}", Versions: ["$Default"]}}
+      expect: {"LaunchTemplateVersions[0].LaunchTemplateData.InstanceType": t4g.micro, "LaunchTemplateVersions[0].VersionNumber": 2}
+    - call: {service: ec2, op: DescribeTags, params: {Filters: [{Name: resource-id, Values: ["{id.LaunchTemplateId}"]}]}}
+      expect: {"Tags[?Key=='team'].Value | [0]": web}

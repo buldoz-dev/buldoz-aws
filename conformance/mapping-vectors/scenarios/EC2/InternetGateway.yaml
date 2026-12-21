@@ -1,58 +1,87 @@
-# AWS::EC2::InternetGateway: vector scenarios skeleton, DRAFT (scripts/draft_type.py); runner: scripts/record_vectors.py
-# (docs/plan/aws-coverage.md § Conformance additions, scenarios as data)
-path: EC2/InternetGateway
-mapping: AWS/EC2/InternetGateway.yaml
-x-draft: 'skeleton: write the answers (the AWS shapes), the descriptions, and the special paths of spec § 17.5 the mapping uses (wait, settle, codecs, absent_if…)'
+# Vector scenarios of AWS::EC2::InternetGateway: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::InternetGateway
 scenarios:
-  - name: create
-    operation: create
-    description: 'TODO: what it pins'
-    input: {properties: {}, tags: TAGS}
-    calls:
-      - service: ec2
-        op: CreateInternetGateway
-        response: {output: 'TODO: the CreateInternetGateway answer'}
-      - service: ec2
-        op: DescribeInternetGateways
-        response: {output: 'TODO: the DescribeInternetGateways answer'}
-  - name: read
-    operation: read
-    description: 'TODO: what it pins'
-    input: {identifier: {InternetGatewayId: 'TODO: a InternetGatewayId'}}
-    calls:
-      - service: ec2
-        op: DescribeInternetGateways
-        response: {output: 'TODO: the DescribeInternetGateways answer'}
-  - name: read-not-found
-    operation: read
-    description: 'the object is gone: NotFound'
-    input: {identifier: {InternetGatewayId: 'TODO: a InternetGatewayId'}}
-    calls:
-      - service: ec2
-        op: DescribeInternetGateways
-        response: {error: {code: InvalidInternetGatewayID.NotFound}}
-  - name: delete
-    operation: delete
-    description: 'TODO: what it pins'
-    input: {identifier: {InternetGatewayId: 'TODO: a InternetGatewayId'}}
-    calls:
-      - service: ec2
-        op: DeleteInternetGateway
-        response: {output: 'TODO: the DeleteInternetGateway answer'}
-  - name: tag
-    operation: tag
-    description: 'TODO: what it pins'
-    input: {identifier: {InternetGatewayId: 'TODO: a InternetGatewayId'}, tags: {env: prod}}
-    calls: [{service: ec2, op: CreateTags, response: {output: 'TODO: the CreateTags answer'}}]
-  - name: untag
-    operation: untag
-    description: 'TODO: what it pins'
-    input: {identifier: {InternetGatewayId: 'TODO: a InternetGatewayId'}, keys: [env]}
-    calls: [{service: ec2, op: DeleteTags, response: {output: 'TODO: the DeleteTags answer'}}]
-  - name: list
-    operation: list
-    description: 'TODO: what it pins (two items)'
-    calls:
-      - service: ec2
-        op: DescribeInternetGateways
-        response: {output: 'TODO: the DescribeInternetGateways answer'}
+- name: create
+  operation: create
+  description: CreateInternetGateway, tags on create (TagSpecifications); no wait (the answer is final)
+  input:
+    properties: {}
+    tags: {team: net, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': edge}
+  calls:
+  - service: ec2
+    op: CreateInternetGateway
+    output:
+      InternetGateway:
+        InternetGatewayId: igw-0a1
+        OwnerId: '123456789012'
+        Attachments: []
+        Tags:
+        - {Key: 'buldoz:address', Value: edge}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: net}
+- name: read
+  operation: read
+  description: DescribeInternetGateways (match by id)
+  input:
+    identifier: {InternetGatewayId: igw-0a1}
+  calls:
+  - service: ec2
+    op: DescribeInternetGateways
+    output:
+      InternetGateways:
+      - InternetGatewayId: igw-0a1
+        OwnerId: '123456789012'
+        Attachments: [{VpcId: vpc-0a1, State: available}]
+        Tags:
+        - {Key: 'buldoz:address', Value: edge}
+        - {Key: team, Value: net}
+- name: read-not-found
+  operation: read
+  description: 'InvalidInternetGatewayID.NotFound: NotFound'
+  input:
+    identifier: {InternetGatewayId: igw-0a1}
+  calls:
+  - {service: ec2, op: DescribeInternetGateways, error: {code: InvalidInternetGatewayID.NotFound, http_status: 400}}
+- name: delete
+  operation: delete
+  description: DeleteInternetGateway
+  input:
+    identifier: {InternetGatewayId: igw-0a1}
+  calls:
+  - {service: ec2, op: DeleteInternetGateway}
+- name: tag
+  operation: tag
+  description: CreateTags
+  input:
+    identifier: {InternetGatewayId: igw-0a1}
+    tags: {env: prod}
+  calls:
+  - {service: ec2, op: CreateTags}
+- name: untag
+  operation: untag
+  description: DeleteTags
+  input:
+    identifier: {InternetGatewayId: igw-0a1}
+    keys: [env]
+  calls:
+  - {service: ec2, op: DeleteTags}
+- name: list
+  operation: list
+  description: every internet gateway (none is AWS's, unlike VPCs and route tables)
+  input: {}
+  calls:
+  - service: ec2
+    op: DescribeInternetGateways
+    output:
+      InternetGateways:
+      - InternetGatewayId: igw-0a1
+        OwnerId: '123456789012'
+        Attachments: [{VpcId: vpc-0a1, State: available}]
+        Tags: [{Key: team, Value: net}]
+      - InternetGatewayId: igw-0b2
+        OwnerId: '123456789012'
+        Attachments: []
+        Tags: []

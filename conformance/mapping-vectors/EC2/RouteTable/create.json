@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "description": "CreateRouteTable, tags on create (TagSpecifications)",
+  "mapping": {
+    "path": "AWS/EC2/RouteTable.yaml",
+    "type": "aws:AWS::EC2::RouteTable",
+    "sha256": "cf7b0f99c9ad07fdb469427d9a1c3600cc1bee7655f42a28504edc2c12104e34"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "VpcId": "vpc-0a1"
+    },
+    "tags": {
+      "team": "net",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "rt"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "CreateRouteTable",
+      "params": {
+        "VpcId": "vpc-0a1",
+        "TagSpecifications": [
+          {
+            "ResourceType": "route-table",
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "rt"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              },
+              {
+                "Key": "team",
+                "Value": "net"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "RouteTable": {
+            "RouteTableId": "rtb-0a1",
+            "VpcId": "vpc-0a1",
+            "OwnerId": "123456789012",
+            "Routes": [
+              {
+                "DestinationCidrBlock": "10.0.0.0/16",
+                "GatewayId": "local",
+                "Origin": "CreateRouteTable",
+                "State": "active"
+              }
+            ],
+            "Associations": [],
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "rt"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              },
+              {
+                "Key": "team",
+                "Value": "net"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "RouteTableId": "rtb-0a1"
+    },
+    "sleeps": []
+  }
+}

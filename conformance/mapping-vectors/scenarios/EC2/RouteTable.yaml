@@ -1,47 +1,143 @@
-# AWS::EC2::RouteTable: vector scenarios skeleton, DRAFT (scripts/draft_type.py); runner: scripts/record_vectors.py
-# (docs/plan/aws-coverage.md § Conformance additions, scenarios as data)
-path: EC2/RouteTable
-mapping: AWS/EC2/RouteTable.yaml
-x-draft: 'skeleton: write the answers (the AWS shapes), the descriptions, and the special paths of spec § 17.5 the mapping uses (wait, settle, codecs, absent_if…)'
+# Vector scenarios of AWS::EC2::RouteTable: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::RouteTable
 scenarios:
-  - name: create
-    operation: create
-    description: 'TODO: what it pins'
-    input: {properties: {VpcId: '{vpc.VpcId}'}, tags: TAGS}
-    calls: [{service: ec2, op: CreateRouteTable, response: {output: 'TODO: the CreateRouteTable answer'}}]
-  - name: read
-    operation: read
-    description: 'TODO: what it pins'
-    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}}
-    calls:
-      - {service: ec2, op: DescribeRouteTables, response: {output: 'TODO: the DescribeRouteTables answer'}}
-  - name: read-not-found
-    operation: read
-    description: 'the object is gone: NotFound'
-    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}}
-    calls:
-      - {service: ec2, op: DescribeRouteTables, response: {error: {code: InvalidRouteTableID.NotFound}}}
-  - name: update-create-only
-    operation: update
-    description: 'VpcId is create-only: Invalid NotUpdatable, nothing sent'
-    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}, patch: {VpcId: '{vpc.VpcId}-r'}, current: {}}
-  - name: delete
-    operation: delete
-    description: 'TODO: what it pins'
-    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}}
-    calls: [{service: ec2, op: DeleteRouteTable, response: {output: 'TODO: the DeleteRouteTable answer'}}]
-  - name: tag
-    operation: tag
-    description: 'TODO: what it pins'
-    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}, tags: {env: prod}}
-    calls: [{service: ec2, op: CreateTags, response: {output: 'TODO: the CreateTags answer'}}]
-  - name: untag
-    operation: untag
-    description: 'TODO: what it pins'
-    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}, keys: [env]}
-    calls: [{service: ec2, op: DeleteTags, response: {output: 'TODO: the DeleteTags answer'}}]
-  - name: list
-    operation: list
-    description: 'TODO: what it pins (two items)'
-    calls:
-      - {service: ec2, op: DescribeRouteTables, response: {output: 'TODO: the DescribeRouteTables answer'}}
+- name: create
+  operation: create
+  description: CreateRouteTable, tags on create (TagSpecifications)
+  input:
+    properties: {VpcId: vpc-0a1}
+    tags: {team: net, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': rt}
+  calls:
+  - service: ec2
+    op: CreateRouteTable
+    output:
+      RouteTable:
+        RouteTableId: rtb-0a1
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        Routes: [{DestinationCidrBlock: 10.0.0.0/16, GatewayId: local, Origin: CreateRouteTable, State: active}]
+        Associations: []
+        Tags:
+        - {Key: 'buldoz:address', Value: rt}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: net}
+- name: read
+  operation: read
+  description: DescribeRouteTables (match by id); explicit associations do not make it the main table
+  input:
+    identifier: {RouteTableId: rtb-0a1}
+  calls:
+  - service: ec2
+    op: DescribeRouteTables
+    output:
+      RouteTables:
+      - RouteTableId: rtb-0a1
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        Routes: [{DestinationCidrBlock: 10.0.0.0/16, GatewayId: local, Origin: CreateRouteTable, State: active}]
+        Associations:
+        - {RouteTableAssociationId: rtbassoc-0a1, RouteTableId: rtb-0a1, SubnetId: subnet-0a1, Main: false,
+           AssociationState: {State: associated}}
+        Tags: [{Key: team, Value: net}]
+- name: read-main
+  operation: read
+  description: 'absent_if: the VPC''s main route table is AWS''s: gone'
+  covers: [call.absent_if]
+  input:
+    identifier: {RouteTableId: rtb-0a1}
+  calls:
+  - service: ec2
+    op: DescribeRouteTables
+    output:
+      RouteTables:
+      - RouteTableId: rtb-0a1
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        Routes: [{DestinationCidrBlock: 10.0.0.0/16, GatewayId: local, Origin: CreateRouteTable, State: active}]
+        Associations:
+        - {RouteTableAssociationId: rtbassoc-main, RouteTableId: rtb-0a1, Main: true,
+           AssociationState: {State: associated}}
+        Tags: []
+- name: read-not-found
+  operation: read
+  description: 'InvalidRouteTableID.NotFound: NotFound'
+  input:
+    identifier: {RouteTableId: rtb-0a1}
+  calls:
+  - {service: ec2, op: DescribeRouteTables, error: {code: InvalidRouteTableID.NotFound, http_status: 400}}
+- name: update-create-only
+  operation: update
+  description: 'VpcId is create-only: NotUpdatable'
+  input:
+    identifier: {RouteTableId: rtb-0a1}
+    patch: {VpcId: vpc-0b2}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteRouteTable
+  input:
+    identifier: {RouteTableId: rtb-0a1}
+  calls:
+  - {service: ec2, op: DeleteRouteTable}
+- name: tag
+  operation: tag
+  description: CreateTags
+  input:
+    identifier: {RouteTableId: rtb-0a1}
+    tags: {env: prod}
+  calls:
+  - {service: ec2, op: CreateTags}
+- name: untag
+  operation: untag
+  description: DeleteTags
+  input:
+    identifier: {RouteTableId: rtb-0a1}
+    keys: [env]
+  calls:
+  - {service: ec2, op: DeleteTags}
+- name: list-by-owner
+  operation: list_by_owner
+  description: 'server-side tag filters (observe.tag_filter: server)'
+  covers: [list.params.by_owner]
+  input:
+    tags: {'buldoz:managed-by': store, 'buldoz:stack': app}
+  calls:
+  - service: ec2
+    op: DescribeRouteTables
+    output:
+      RouteTables:
+      - RouteTableId: rtb-0a1
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        Routes: []
+        Associations: []
+        Tags:
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+- name: list
+  operation: list
+  description: where drops the main route tables (an association with Main)
+  covers: [list.where]
+  input: {}
+  calls:
+  - service: ec2
+    op: DescribeRouteTables
+    output:
+      RouteTables:
+      - RouteTableId: rtb-main
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        Routes: []
+        Associations:
+        - {RouteTableAssociationId: rtbassoc-main, RouteTableId: rtb-main, Main: true,
+           AssociationState: {State: associated}}
+        Tags: []
+      - RouteTableId: rtb-0a1
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        Routes: []
+        Associations: []
+        Tags: [{Key: team, Value: net}]

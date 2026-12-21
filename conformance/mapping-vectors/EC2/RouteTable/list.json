@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "description": "where drops the main route tables (an association with Main)",
+  "covers": [
+    "list.where"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/RouteTable.yaml",
+    "type": "aws:AWS::EC2::RouteTable",
+    "sha256": "cf7b0f99c9ad07fdb469427d9a1c3600cc1bee7655f42a28504edc2c12104e34"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeRouteTables",
+      "params": {},
+      "response": {
+        "output": {
+          "RouteTables": [
+            {
+              "RouteTableId": "rtb-main",
+              "VpcId": "vpc-0a1",
+              "OwnerId": "123456789012",
+              "Routes": [],
+              "Associations": [
+                {
+                  "RouteTableAssociationId": "rtbassoc-main",
+                  "RouteTableId": "rtb-main",
+                  "Main": true,
+                  "AssociationState": {
+                    "State": "associated"
+                  }
+                }
+              ],
+              "Tags": []
+            },
+            {
+              "RouteTableId": "rtb-0a1",
+              "VpcId": "vpc-0a1",
+              "OwnerId": "123456789012",
+              "Routes": [],
+              "Associations": [],
+              "Tags": [
+                {
+                  "Key": "team",
+                  "Value": "net"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "RouteTableId": "rtb-0a1"
+        },
+        "properties": {
+          "RouteTableId": "rtb-0a1",
+          "VpcId": "vpc-0a1",
+          "Tags": [
+            {
+              "Key": "team",
+              "Value": "net"
+            }
+          ]
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}

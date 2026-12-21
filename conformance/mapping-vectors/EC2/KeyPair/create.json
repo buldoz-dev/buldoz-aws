@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "description": "no PublicKeyMaterial: CreateKeyPair; the answered KeyMaterial (the private key) is dropped, the identifier is the name (known at plan)",
+  "covers": [
+    "create.call.when"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/KeyPair.yaml",
+    "type": "aws:AWS::EC2::KeyPair",
+    "sha256": "bc15f345d737ccef30464e83beb898204be19f77024660ea286d9ff64917b222"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "KeyFormat": "pem",
+      "KeyType": "rsa"
+    },
+    "create_only": [
+      "KeyFormat",
+      "KeyName",
+      "KeyType",
+      "PublicKeyMaterial"
+    ],
+    "write_only": [
+      "KeyFormat",
+      "PublicKeyMaterial"
+    ],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "KeyName": "app-key",
+      "KeyType": "ed25519"
+    },
+    "tags": {
+      "team": "net",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "key"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "CreateKeyPair",
+      "params": {
+        "KeyName": "app-key",
+        "KeyType": "ed25519",
+        "TagSpecifications": [
+          {
+            "ResourceType": "key-pair",
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "key"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              },
+              {
+                "Key": "team",
+                "Value": "net"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "KeyName": "app-key",
+          "KeyPairId": "key-0a1",
+          "KeyFingerprint": "SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+          "KeyMaterial": "-----BEGIN OPENSSH PRIVATE KEY-----\nbm90IGEgcmVhbCBrZXk6IGEgdmVjdG9yIHN0dWIgYW5zd2Vy\n-----END OPENSSH PRIVATE KEY-----\n",
+          "Tags": [
+            {
+              "Key": "buldoz:address",
+              "Value": "key"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "net"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "KeyName": "app-key"
+    },
+    "sleeps": []
+  }
+}

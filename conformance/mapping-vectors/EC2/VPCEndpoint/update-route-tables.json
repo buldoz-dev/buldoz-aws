@@ -1,0 +1,100 @@
+{
+  "format": 1,
+  "description": "the route-table set diffed: one ModifyVpcEndpoint per added and removed id (add/remove)",
+  "covers": [
+    "update.add",
+    "update.remove"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/VPCEndpoint.yaml",
+    "type": "aws:AWS::EC2::VPCEndpoint",
+    "sha256": "881d087d758bc70922a9679addc233f0b454571095f3bc48e822916edc9d3934"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "PolicyDocument": {
+        "Statement": [
+          {
+            "Action": "*",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "PrivateDnsEnabled": false,
+      "VpcEndpointType": "Gateway"
+    },
+    "create_only": [
+      "ResourceConfigurationArn",
+      "ServiceName",
+      "ServiceNetworkArn",
+      "ServiceRegion",
+      "VpcEndpointType",
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Id": "vpce-0a1"
+    },
+    "patch": {
+      "RouteTableIds": [
+        "rtb-0a1",
+        "rtb-0c3"
+      ]
+    },
+    "current": {
+      "RouteTableIds": [
+        "rtb-0a1",
+        "rtb-0b2"
+      ]
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "ModifyVpcEndpoint",
+      "params": {
+        "VpcEndpointId": "vpce-0a1",
+        "RemoveRouteTableIds": [
+          "rtb-0b2"
+        ]
+      },
+      "response": {
+        "output": {
+          "Return": true
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "ModifyVpcEndpoint",
+      "params": {
+        "VpcEndpointId": "vpce-0a1",
+        "AddRouteTableIds": [
+          "rtb-0c3"
+        ]
+      },
+      "response": {
+        "output": {
+          "Return": true
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

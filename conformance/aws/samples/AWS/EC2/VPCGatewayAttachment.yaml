@@ -1,8 +1,18 @@
-# AWS::EC2::VPCGatewayAttachment: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+# Tagless relationship (ownership parent_exclusive on the VPC): everything is create-only,
+# changing the gateway replaces (delete before create: a VPC holds one internet gateway).
 type: aws:AWS::EC2::VPCGatewayAttachment
-needs: {vpc: {sample: 'aws:AWS::EC2::VPC'}}
-sample: {VpcId: '{vpc.VpcId}'}
-replace: {VpcId: '{vpc.VpcId}-r'}
-x-draft:
-  - 'values are placeholders: make them valid for AWS (and Floci)'
-  - 'drift: an out-of-band change through the update call, then the expected plan'
+needs:
+  vpc: {sample: aws:AWS::EC2::VPC}
+  igw: {sample: aws:AWS::EC2::InternetGateway}
+  igw2: {sample: aws:AWS::EC2::InternetGateway}
+sample: {VpcId: "{vpc.VpcId}", InternetGatewayId: "{igw.InternetGatewayId}"}
+replace: {InternetGatewayId: "{igw2.InternetGatewayId}"}
+drift:
+  - calls:  # detached behind our back: attached again
+      - {service: ec2, op: DetachInternetGateway, params: {InternetGatewayId: "{props.InternetGatewayId}", VpcId: "{props.VpcId}"}}
+    expect: create
+    refresh: full  # tagless (a child of its VPC): `auto` serves the fresh cached row (09 § Freshness)
+verify:
+  create:
+    - call: {service: ec2, op: DescribeInternetGateways, params: {InternetGatewayIds: ["{props.InternetGatewayId}"]}}
+      expect: {"InternetGateways[0].Attachments[0].VpcId": "{vpc.VpcId}"}

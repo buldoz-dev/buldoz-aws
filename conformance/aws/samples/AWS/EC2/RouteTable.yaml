@@ -1,15 +1,23 @@
-# AWS::EC2::RouteTable: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+# Only the tags change in place; the one create-only property is the VPC (replace needs a second one).
 type: aws:AWS::EC2::RouteTable
 roles: [tagged]
-needs: {vpc: {sample: 'aws:AWS::EC2::VPC'}}
-sample: {VpcId: '{vpc.VpcId}'}
-replace: {VpcId: '{vpc.VpcId}-r'}
+needs:
+  vpc: {sample: aws:AWS::EC2::VPC}
+  vpc2: {sample: aws:AWS::EC2::VPC, with: {CidrBlock: 10.44.0.0/16}}
+sample: {VpcId: "{vpc.VpcId}", Tags: [{Key: team, Value: net}]}
+update: {Tags: [{Key: team, Value: web}]}
+replace: {VpcId: "{vpc2.VpcId}"}
+drift:
+  - calls:  # the ownership marker removed: it comes back
+      - {service: ec2, op: DeleteTags, params: {Resources: ["{id.RouteTableId}"], Tags: [{Key: "buldoz:address"}]}}
 verify:
   create:
-    - call: {service: ec2, op: DescribeRouteTables, params: {RouteTableIds: ['{id.RouteTableId}']}}
-      expect:
-        "RouteTables[0].Tags[?Key=='buldoz:stack'].Value | [0]": '{stack}'
-        "RouteTables[0].Tags[?Key=='buldoz:address'].Value | [0]": subject
-x-draft:
-  - 'values are placeholders: make them valid for AWS (and Floci)'
-  - 'drift: an out-of-band change through the update call, then the expected plan'
+    - call: {service: ec2, op: DescribeRouteTables, params: {RouteTableIds: ["{id.RouteTableId}"]}}
+      expect: {"RouteTables[0].VpcId": "{vpc.VpcId}", "RouteTables[0].Tags[?Key=='buldoz:address'].Value | [0]": subject}
+  update:
+    - call: {service: ec2, op: DescribeRouteTables, params: {RouteTableIds: ["{id.RouteTableId}"]}}
+      expect: {"RouteTables[0].Tags[?Key=='team'].Value | [0]": web}
+skip:
+  checks:
+    update_and_delete: "only Tags change in place; the kit compares an update's values with the read, whose Tags carry the ownership markers too"
+    plain_lifecycle: "only Tags change in place; the kit compares an update's values with the read, whose Tags carry the ownership markers too"

@@ -1,49 +1,146 @@
-# AWS::EC2::KeyPair: vector scenarios skeleton, DRAFT (scripts/draft_type.py); runner: scripts/record_vectors.py
-# (docs/plan/aws-coverage.md § Conformance additions, scenarios as data)
-path: EC2/KeyPair
-mapping: AWS/EC2/KeyPair.yaml
-x-draft: 'skeleton: write the answers (the AWS shapes), the descriptions, and the special paths of spec § 17.5 the mapping uses (wait, settle, codecs, absent_if…)'
+# Vector scenarios of AWS::EC2::KeyPair: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::KeyPair
 scenarios:
-  - name: create
-    operation: create
-    description: 'TODO: what it pins'
-    input: {properties: {KeyName: '{name}'}, tags: TAGS}
-    calls: [{service: ec2, op: CreateKeyPair, response: {output: 'TODO: the CreateKeyPair answer'}}]
-  - name: plan-identifier
-    operation: plan_identifier
-    description: the identity is known at plan
-    input: {properties: {KeyName: '{name}'}}
-  - name: read
-    operation: read
-    description: 'TODO: what it pins'
-    input: {identifier: {KeyName: jobs}}
-    calls: [{service: ec2, op: DescribeKeyPairs, response: {output: 'TODO: the DescribeKeyPairs answer'}}]
-  - name: read-not-found
-    operation: read
-    description: 'the object is gone: NotFound'
-    input: {identifier: {KeyName: jobs}}
-    calls:
-      - {service: ec2, op: DescribeKeyPairs, response: {error: {code: InvalidKeyNameID.NotFound}}}
-  - name: update-create-only
-    operation: update
-    description: 'KeyName is create-only: Invalid NotUpdatable, nothing sent'
-    input: {identifier: {KeyName: jobs}, patch: {KeyName: '{name}-r'}, current: {}}
-  - name: delete
-    operation: delete
-    description: 'TODO: what it pins'
-    input: {identifier: {KeyName: jobs}}
-    calls: [{service: ec2, op: DeleteKeyPair, response: {output: 'TODO: the DeleteKeyPair answer'}}]
-  - name: tag
-    operation: tag
-    description: 'TODO: what it pins'
-    input: {identifier: {KeyName: jobs}, tags: {env: prod}}
-    calls: [{service: ec2, op: CreateTags, response: {output: 'TODO: the CreateTags answer'}}]
-  - name: untag
-    operation: untag
-    description: 'TODO: what it pins'
-    input: {identifier: {KeyName: jobs}, keys: [env]}
-    calls: []
-  - name: list
-    operation: list
-    description: 'TODO: what it pins (two items)'
-    calls: [{service: ec2, op: DescribeKeyPairs, response: {output: 'TODO: the DescribeKeyPairs answer'}}]
+- name: create
+  operation: create
+  description: 'no PublicKeyMaterial: CreateKeyPair; the answered KeyMaterial (the private key) is dropped, the
+    identifier is the name (known at plan)'
+  covers: [create.call.when]
+  input:
+    properties: {KeyName: app-key, KeyType: ed25519}
+    tags: {team: net, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': key}
+  calls:
+  - service: ec2
+    op: CreateKeyPair
+    output:
+      KeyName: app-key
+      KeyPairId: key-0a1
+      KeyFingerprint: 'SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG'
+      KeyMaterial: |
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        bm90IGEgcmVhbCBrZXk6IGEgdmVjdG9yIHN0dWIgYW5zd2Vy
+        -----END OPENSSH PRIVATE KEY-----
+      Tags:
+      - {Key: 'buldoz:address', Value: key}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: net}
+- name: create-import
+  operation: create
+  description: 'PublicKeyMaterial set: ImportKeyPair, tags on create'
+  covers: [create.call.when]
+  input:
+    properties: {KeyName: app-key, PublicKeyMaterial: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILjt63+11CoN2bENB5pkphSOt0+xMRNV2sBJwTiBLINN buldoz-test'}
+    tags: {'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': key}
+  calls:
+  - service: ec2
+    op: ImportKeyPair
+    output:
+      KeyName: app-key
+      KeyPairId: key-0a1
+      KeyFingerprint: 'MD5:aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99'
+      Tags:
+      - {Key: 'buldoz:address', Value: key}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+- name: plan-identifier
+  operation: plan_identifier
+  description: 'the identity is the name: known at plan'
+  input:
+    properties: {KeyName: app-key}
+- name: read
+  operation: read
+  description: DescribeKeyPairs by name (match)
+  input:
+    identifier: {KeyName: app-key}
+  calls:
+  - service: ec2
+    op: DescribeKeyPairs
+    output:
+      KeyPairs:
+      - KeyName: app-key
+        KeyPairId: key-0a1
+        KeyType: ed25519
+        KeyFingerprint: 'SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG'
+        CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
+        Tags: [{Key: team, Value: net}]
+- name: read-not-found
+  operation: read
+  description: 'InvalidKeyPair.NotFound: NotFound'
+  input:
+    identifier: {KeyName: app-key}
+  calls:
+  - {service: ec2, op: DescribeKeyPairs, error: {code: InvalidKeyPair.NotFound, http_status: 400}}
+- name: update-create-only
+  operation: update
+  description: 'KeyType is create-only: NotUpdatable'
+  input:
+    identifier: {KeyName: app-key}
+    patch: {KeyType: rsa}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteKeyPair by name
+  input:
+    identifier: {KeyName: app-key}
+  calls:
+  - {service: ec2, op: DeleteKeyPair, output: {Return: true, KeyPairId: key-0a1}}
+- name: tag
+  operation: tag
+  description: 'the EC2 tag API addresses the KeyPairId, not the name: read it first'
+  input:
+    identifier: {KeyName: app-key}
+    tags: {env: prod}
+  calls:
+  - service: ec2
+    op: DescribeKeyPairs
+    output:
+      KeyPairs:
+      - KeyName: app-key
+        KeyPairId: key-0a1
+        KeyType: ed25519
+        KeyFingerprint: 'SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG'
+        CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
+        Tags: []
+  - {service: ec2, op: CreateTags}
+- name: untag
+  operation: untag
+  description: DeleteTags on the KeyPairId, read first
+  input:
+    identifier: {KeyName: app-key}
+    keys: [env]
+  calls:
+  - service: ec2
+    op: DescribeKeyPairs
+    output:
+      KeyPairs:
+      - KeyName: app-key
+        KeyPairId: key-0a1
+        KeyType: ed25519
+        KeyFingerprint: 'SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG'
+        CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
+        Tags: [{Key: env, Value: prod}]
+  - {service: ec2, op: DeleteTags}
+- name: list
+  operation: list
+  description: DescribeKeyPairs (not paginated)
+  input: {}
+  calls:
+  - service: ec2
+    op: DescribeKeyPairs
+    output:
+      KeyPairs:
+      - KeyName: app-key
+        KeyPairId: key-0a1
+        KeyType: ed25519
+        KeyFingerprint: 'SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG'
+        CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
+        Tags: [{Key: team, Value: net}]
+      - KeyName: other-key
+        KeyPairId: key-0b2
+        KeyType: rsa
+        KeyFingerprint: 'MD5:aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99'
+        CreateTime: {$timestamp: '2026-11-01T00:00:00Z'}
+        Tags: []

@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "description": "the identity (table + whichever destination) is derived from the properties: known at plan",
+  "mapping": {
+    "path": "AWS/EC2/Route.yaml",
+    "type": "aws:AWS::EC2::Route",
+    "sha256": "d75b276e598c71ecde760ab0e84af65aeeed62d05c36a15fc05b0ebd9e121d75"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "CarrierGatewayId",
+      "CoreNetworkArn",
+      "DestinationCidrBlock",
+      "DestinationIpv6CidrBlock",
+      "DestinationPrefixListId",
+      "EgressOnlyInternetGatewayId",
+      "GatewayId",
+      "InstanceId",
+      "LocalGatewayId",
+      "NatGatewayId",
+      "NetworkInterfaceId",
+      "OdbNetworkArn",
+      "RouteTableId",
+      "TransitGatewayId",
+      "VpcEndpointId",
+      "VpcPeeringConnectionId"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "plan_identifier",
+  "input": {
+    "properties": {
+      "RouteTableId": "rtb-0a1",
+      "DestinationIpv6CidrBlock": "::/0",
+      "EgressOnlyInternetGatewayId": "eigw-0a1"
+    }
+  },
+  "calls": [],
+  "expect": {
+    "result": {
+      "RouteTableId": "rtb-0a1",
+      "CidrBlock": "::/0"
+    },
+    "sleeps": []
+  }
+}

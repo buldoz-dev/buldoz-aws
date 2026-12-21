@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "description": "CreateTags on the allocation id",
+  "mapping": {
+    "path": "AWS/EC2/EIP.yaml",
+    "type": "aws:AWS::EC2::EIP",
+    "sha256": "caaf48bb342dcafad5cb65ebc41bbfbfb29fc78b44987ed9c75ba0d360e1e5cd"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Domain": "vpc",
+      "PublicIpv4Pool": "amazon"
+    },
+    "create_only": [
+      "Address",
+      "Domain",
+      "IpamPoolId",
+      "NetworkBorderGroup",
+      "PublicIpv4Pool",
+      "TransferAddress"
+    ],
+    "write_only": [
+      "Address",
+      "IpamPoolId",
+      "TransferAddress"
+    ],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "tag",
+  "input": {
+    "identifier": {
+      "PublicIp": "192.0.2.10",
+      "AllocationId": "eipalloc-0a1"
+    },
+    "tags": {
+      "env": "prod"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "CreateTags",
+      "params": {
+        "Resources": [
+          "eipalloc-0a1"
+        ],
+        "Tags": [
+          {
+            "Key": "env",
+            "Value": "prod"
+          }
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

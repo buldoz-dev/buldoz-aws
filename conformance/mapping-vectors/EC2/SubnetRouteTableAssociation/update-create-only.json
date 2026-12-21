@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "both ends are create-only: NotUpdatable",
+  "mapping": {
+    "path": "AWS/EC2/SubnetRouteTableAssociation.yaml",
+    "type": "aws:AWS::EC2::SubnetRouteTableAssociation",
+    "sha256": "b243f5d928673d4d634347f8325993dc058d77154c81b0bc3ff6d82a526a3077"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "RouteTableId",
+      "SubnetId"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Id": "rtbassoc-0a1"
+    },
+    "patch": {
+      "RouteTableId": "rtb-0b2"
+    },
+    "current": {}
+  },
+  "calls": [],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "NotUpdatable"
+    },
+    "sleeps": []
+  }
+}

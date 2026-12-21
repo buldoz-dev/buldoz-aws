@@ -1,11 +1,20 @@
-# AWS::EC2::SecurityGroupEgress: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+# Tagless: one rule of its group's egress collection (ownership natural_key: the default
+# allow-all egress rule rules out an exclusive collection, see the curated overlay).
 type: aws:AWS::EC2::SecurityGroupEgress
-sample:
-  CidrIp: 10.42.1.0/24
-  CidrIpv6: 10.42.1.0/24
-  IpProtocol: 'TODO: IpProtocol'
-  GroupId: 'TODO: GroupId'
-replace: {CidrIp: 10.42.2.0/24}
-x-draft:
-  - 'values are placeholders: make them valid for AWS (and Floci)'
-  - 'drift: an out-of-band change through the update call, then the expected plan'
+needs:
+  group: {sample: aws:AWS::EC2::SecurityGroup}
+sample: {GroupId: "{group.GroupId}", IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 10.0.0.0/8}
+update: {Description: https out}
+replace: {FromPort: 8443, ToPort: 8443}
+drift:
+  - calls:  # the rule revoked behind our back: created again
+      - {service: ec2, op: RevokeSecurityGroupEgress, params: {GroupId: "{props.GroupId}", SecurityGroupRuleIds: ["{id.Id}"]}}
+    expect: create
+    refresh: full  # tagless: `auto` serves the fresh cached row (09 § Freshness)
+verify:
+  create:
+    - call: {service: ec2, op: DescribeSecurityGroupRules, params: {SecurityGroupRuleIds: ["{id.Id}"]}}
+      expect: {"SecurityGroupRules[0].GroupId": "{group.GroupId}", "SecurityGroupRules[0].IsEgress": true}
+  update:
+    - call: {service: ec2, op: DescribeSecurityGroupRules, params: {SecurityGroupRuleIds: ["{id.Id}"]}}
+      expect: {"SecurityGroupRules[0].Description": https out, "SecurityGroupRules[0].FromPort": 443}

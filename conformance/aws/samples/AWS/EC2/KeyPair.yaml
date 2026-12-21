@@ -1,14 +1,28 @@
-# AWS::EC2::KeyPair: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+# Identity derived from the name (known at plan). The sample imports a public key (the
+# dominant use, Terraform's only one); the CreateKeyPair path (no PublicKeyMaterial, AWS
+# generates and answers the private key once, which the driver drops) is pinned by its
+# vector — the real-AWS run should watch the import's fingerprint. Only tags change in
+# place (through the EC2 tag API, addressed by KeyPairId).
 type: aws:AWS::EC2::KeyPair
 roles: [tagged, derived]
-sample: {KeyName: '{name}'}
-replace: {KeyName: '{name}-r'}
+sample:
+  KeyName: "{name}"
+  PublicKeyMaterial: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILjt63+11CoN2bENB5pkphSOt0+xMRNV2sBJwTiBLINN buldoz-test
+  Tags: [{Key: team, Value: net}]
+update: {Tags: [{Key: team, Value: web}]}
+replace: {KeyName: "{name}-r"}
+drift:
+  - calls:  # the key pair deleted behind our back: created again
+      - {service: ec2, op: DeleteKeyPair, params: {KeyName: "{id.KeyName}"}}
+    expect: create
 verify:
   create:
-    - call: {service: ec2, op: DescribeKeyPairs, params: {KeyNames: ['{id.KeyName}']}}
-      expect:
-        "KeyPairs[0].Tags[?Key=='buldoz:stack'].Value | [0]": '{stack}'
-        "KeyPairs[0].Tags[?Key=='buldoz:address'].Value | [0]": subject
-x-draft:
-  - 'values are placeholders: make them valid for AWS (and Floci)'
-  - 'drift: an out-of-band change through the update call, then the expected plan'
+    - call: {service: ec2, op: DescribeKeyPairs, params: {KeyNames: ["{id.KeyName}"]}}
+      expect: {"KeyPairs[0].KeyType": ed25519, "KeyPairs[0].Tags[?Key=='buldoz:address'].Value | [0]": subject}
+  update:
+    - call: {service: ec2, op: DescribeKeyPairs, params: {KeyNames: ["{id.KeyName}"]}}
+      expect: {"KeyPairs[0].Tags[?Key=='team'].Value | [0]": web}
+skip:
+  checks:
+    update_and_delete: "only Tags change in place; the kit compares an update's values with the read, whose Tags carry the ownership markers too"
+    plain_lifecycle: "only Tags change in place; the kit compares an update's values with the read, whose Tags carry the ownership markers too"

@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "description": "DescribeAddresses (not paginated)",
+  "mapping": {
+    "path": "AWS/EC2/EIP.yaml",
+    "type": "aws:AWS::EC2::EIP",
+    "sha256": "caaf48bb342dcafad5cb65ebc41bbfbfb29fc78b44987ed9c75ba0d360e1e5cd"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Domain": "vpc",
+      "PublicIpv4Pool": "amazon"
+    },
+    "create_only": [
+      "Address",
+      "Domain",
+      "IpamPoolId",
+      "NetworkBorderGroup",
+      "PublicIpv4Pool",
+      "TransferAddress"
+    ],
+    "write_only": [
+      "Address",
+      "IpamPoolId",
+      "TransferAddress"
+    ],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeAddresses",
+      "params": {},
+      "response": {
+        "output": {
+          "Addresses": [
+            {
+              "PublicIp": "192.0.2.10",
+              "AllocationId": "eipalloc-0a1",
+              "Domain": "vpc",
+              "Tags": [
+                {
+                  "Key": "team",
+                  "Value": "net"
+                }
+              ]
+            },
+            {
+              "PublicIp": "192.0.2.11",
+              "AllocationId": "eipalloc-0b2",
+              "Domain": "vpc",
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "PublicIp": "192.0.2.10",
+          "AllocationId": "eipalloc-0a1"
+        },
+        "properties": {
+          "PublicIp": "192.0.2.10",
+          "AllocationId": "eipalloc-0a1",
+          "Domain": "vpc",
+          "Tags": [
+            {
+              "Key": "team",
+              "Value": "net"
+            }
+          ]
+        },
+        "created_at": null
+      },
+      {
+        "identifier": {
+          "PublicIp": "192.0.2.11",
+          "AllocationId": "eipalloc-0b2"
+        },
+        "properties": {
+          "PublicIp": "192.0.2.11",
+          "AllocationId": "eipalloc-0b2",
+          "Domain": "vpc",
+          "Tags": []
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}
