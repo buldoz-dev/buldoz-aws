@@ -18,14 +18,17 @@ drift:
       - {service: ec2, op: DeleteLaunchTemplate, params: {LaunchTemplateId: "{id.LaunchTemplateId}"}}
     expect: create
     refresh: full  # tagless (found by name): `auto` serves the fresh cached row (09 § Freshness)
+# verify calls stick to APIs the provider's derived permissions hold (M7.5): the version
+# numbers through DescribeLaunchTemplates; the data written per version is pinned by the
+# update vector's CreateLaunchTemplateVersion parameters
 verify:
   create:
-    - call: {service: ec2, op: DescribeLaunchTemplateVersions, params: {LaunchTemplateId: "{id.LaunchTemplateId}", Versions: ["$Default"]}}
-      expect: {"LaunchTemplateVersions[0].LaunchTemplateData.InstanceType": t4g.nano}
+    - call: {service: ec2, op: DescribeLaunchTemplates, params: {LaunchTemplateIds: ["{id.LaunchTemplateId}"]}}
+      expect: {"LaunchTemplates[0].LatestVersionNumber": 1, "LaunchTemplates[0].DefaultVersionNumber": 1}
     - call: {service: ec2, op: DescribeTags, params: {Filters: [{Name: resource-id, Values: ["{id.LaunchTemplateId}"]}]}}
       expect: {"Tags[?Key=='team'].Value | [0]": net}
   update:
-    - call: {service: ec2, op: DescribeLaunchTemplateVersions, params: {LaunchTemplateId: "{id.LaunchTemplateId}", Versions: ["$Default"]}}
-      expect: {"LaunchTemplateVersions[0].LaunchTemplateData.InstanceType": t4g.micro, "LaunchTemplateVersions[0].VersionNumber": 2}
+    - call: {service: ec2, op: DescribeLaunchTemplates, params: {LaunchTemplateIds: ["{id.LaunchTemplateId}"]}}
+      expect: {"LaunchTemplates[0].LatestVersionNumber": 2, "LaunchTemplates[0].DefaultVersionNumber": 2}
     - call: {service: ec2, op: DescribeTags, params: {Filters: [{Name: resource-id, Values: ["{id.LaunchTemplateId}"]}]}}
       expect: {"Tags[?Key=='team'].Value | [0]": web}
