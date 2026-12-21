@@ -69,7 +69,7 @@ properties:
     normalize:
     - cidr@1
   /CidrIpv6:
-    classic_aliases: [cidr_ipv6, ipv6_cidr_blocks]
+    # no classic_aliases, as SecurityGroupIngress: cidr_ipv6 is the property's own name
     normalize:
     - cidr@1
   /DestinationSecurityGroupId:
