@@ -1,0 +1,11 @@
+# AWS::EC2::Route: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+type: aws:AWS::EC2::Route
+needs: {table: {sample: 'aws:AWS::EC2::RouteTable'}}
+sample:
+  DestinationCidrBlock: 10.42.1.0/24
+  DestinationIpv6CidrBlock: 10.42.1.0/24
+  RouteTableId: '{table.RouteTableId}'
+replace: {DestinationCidrBlock: 10.42.2.0/24}
+x-draft:
+  - 'values are placeholders: make them valid for AWS (and Floci)'
+  - 'drift: an out-of-band change through the update call, then the expected plan'

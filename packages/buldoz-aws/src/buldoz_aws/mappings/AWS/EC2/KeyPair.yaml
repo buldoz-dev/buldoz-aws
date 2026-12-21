@@ -1,0 +1,56 @@
+# AWS::EC2::KeyPair: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-keypair.json and botocore 1.44.23 `ec2`.
+# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+format: 1
+type: aws:AWS::EC2::KeyPair
+service: ec2
+create:
+  call:
+    op: CreateKeyPair
+    params:
+      KeyName: $props.KeyName
+      KeyType: $props.KeyType
+      TagSpecifications: "$when(tags, [{ResourceType: 'key-pair', Tags: tags_kv}])"
+      KeyFormat: $props.KeyFormat
+  identifier: {KeyName: $props.KeyName}
+read:
+  calls:
+    - op: DescribeKeyPairs
+      params: {KeyNames: [$id.KeyName]}
+      items: KeyPairs
+      match: {KeyName: $id.KeyName}
+      not_found: InvalidKeyNameID.NotFound
+      as: pair
+  identifier: {KeyName: $pair.KeyName}
+  properties:
+    KeyName: $pair.KeyName
+    KeyType: $pair.KeyType
+    KeyFingerprint: $pair.KeyFingerprint
+    KeyPairId: $pair.KeyPairId
+    Tags: $tag_list(pair.Tags)
+  created_at: $epoch(pair.CreateTime)
+delete: {op: DeleteKeyPair, params: {KeyName: $id.KeyName}}
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.KeyName], Tags: $tags_kv}}
+list:
+  call: {op: DescribeKeyPairs, items: KeyPairs}
+  as: pair
+  params:
+    by_ids: {Filters: [{Name: key-name, Values: '$ids[].KeyName'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+x-permissions:
+  arn: {'ec2:key-pair': {KeyPairName: 'TODO: KeyPairName'}}  # x-draft: ARN variable `KeyPairName` of ec2:key-pair: from which property?
+  calls: {CreateKeyPair: {'ec2:CreateTags': always}}
+  dismissed:  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
+    ec2:ImportKeyPair: 'TODO: why the mapping never needs it'
+    ssm:DeleteParameter: 'TODO: why the mapping never needs it'
+    ssm:PutParameter: 'TODO: why the mapping never needs it'
+x-draft:
+  - at: create.call.wait
+    why: "waiter KeyPairExists: the poll's parameters are not derivable from the answer"
+  - {at: tags.untag, why: no untag operation in tagging.permissions}
+  - {at: served, why: '1 properties not (fully) mapped: PublicKeyMaterial (report § Unmapped)'}
+  - {at: x-permissions.arn, why: 'ARN variable `KeyPairName` of ec2:key-pair: from which property?'}
+  - at: x-permissions.dismissed
+    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
+  - at: review
+    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'

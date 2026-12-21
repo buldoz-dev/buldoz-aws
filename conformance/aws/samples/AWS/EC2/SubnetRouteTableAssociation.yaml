@@ -1,0 +1,8 @@
+# AWS::EC2::SubnetRouteTableAssociation: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+type: aws:AWS::EC2::SubnetRouteTableAssociation
+needs: {table: {sample: 'aws:AWS::EC2::RouteTable'}, subnet: {sample: 'aws:AWS::EC2::Subnet'}}
+sample: {RouteTableId: '{table.RouteTableId}', SubnetId: '{subnet.SubnetId}'}
+replace: {RouteTableId: '{table.RouteTableId}-r'}
+x-draft:
+  - 'values are placeholders: make them valid for AWS (and Floci)'
+  - 'drift: an out-of-band change through the update call, then the expected plan'

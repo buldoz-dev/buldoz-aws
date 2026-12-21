@@ -1,0 +1,62 @@
+# AWS::EC2::SecurityGroupEgress: vector scenarios skeleton, DRAFT (scripts/draft_type.py); runner: scripts/record_vectors.py
+# (docs/plan/aws-coverage.md § Conformance additions, scenarios as data)
+path: EC2/SecurityGroupEgress
+mapping: AWS/EC2/SecurityGroupEgress.yaml
+x-draft: 'skeleton: write the answers (the AWS shapes), the descriptions, and the special paths of spec § 17.5 the mapping uses (wait, settle, codecs, absent_if…)'
+scenarios:
+  - name: create
+    operation: create
+    description: 'TODO: what it pins'
+    input:
+      properties:
+        CidrIp: 10.42.1.0/24
+        CidrIpv6: 10.42.1.0/24
+        IpProtocol: 'TODO: IpProtocol'
+        GroupId: 'TODO: GroupId'
+      tags: TAGS
+    calls:
+      - service: ec2
+        op: AuthorizeSecurityGroupEgress
+        response: {output: 'TODO: the AuthorizeSecurityGroupEgress answer'}
+  - name: plan-identifier
+    operation: plan_identifier
+    description: the identity is known at plan
+    input:
+      properties:
+        CidrIp: 10.42.1.0/24
+        CidrIpv6: 10.42.1.0/24
+        IpProtocol: 'TODO: IpProtocol'
+        GroupId: 'TODO: GroupId'
+  - name: read
+    operation: read
+    description: 'TODO: what it pins'
+    input: {identifier: {Id: 'TODO: a Id'}}
+    calls:
+      - service: ec2
+        op: DescribeSecurityGroupRules
+        response: {output: 'TODO: the DescribeSecurityGroupRules answer'}
+  - name: read-not-found
+    operation: read
+    description: 'the object is gone: NotFound'
+    input: {identifier: {Id: 'TODO: a Id'}}
+    calls:
+      - {service: ec2, op: DescribeSecurityGroupRules, response: {error: {code: InvalidID.NotFound}}}
+  - name: update-create-only
+    operation: update
+    description: 'CidrIp is create-only: Invalid NotUpdatable, nothing sent'
+    input: {identifier: {Id: 'TODO: a Id'}, patch: {CidrIp: 10.42.2.0/24}, current: {}}
+  - name: delete
+    operation: delete
+    description: 'TODO: what it pins'
+    input: {identifier: {Id: 'TODO: a Id'}}
+    calls:
+      - service: ec2
+        op: RevokeSecurityGroupEgress
+        response: {output: 'TODO: the RevokeSecurityGroupEgress answer'}
+  - name: list
+    operation: list
+    description: 'TODO: what it pins (two items)'
+    calls:
+      - service: ec2
+        op: DescribeSecurityGroupRules
+        response: {output: 'TODO: the DescribeSecurityGroupRules answer'}

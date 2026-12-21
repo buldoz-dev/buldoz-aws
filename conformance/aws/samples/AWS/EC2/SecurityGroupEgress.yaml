@@ -1,0 +1,11 @@
+# AWS::EC2::SecurityGroupEgress: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+type: aws:AWS::EC2::SecurityGroupEgress
+sample:
+  CidrIp: 10.42.1.0/24
+  CidrIpv6: 10.42.1.0/24
+  IpProtocol: 'TODO: IpProtocol'
+  GroupId: 'TODO: GroupId'
+replace: {CidrIp: 10.42.2.0/24}
+x-draft:
+  - 'values are placeholders: make them valid for AWS (and Floci)'
+  - 'drift: an out-of-band change through the update call, then the expected plan'

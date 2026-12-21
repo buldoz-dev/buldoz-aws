@@ -1,0 +1,8 @@
+# AWS::EC2::VPCGatewayAttachment: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+type: aws:AWS::EC2::VPCGatewayAttachment
+needs: {vpc: {sample: 'aws:AWS::EC2::VPC'}}
+sample: {VpcId: '{vpc.VpcId}'}
+replace: {VpcId: '{vpc.VpcId}-r'}
+x-draft:
+  - 'values are placeholders: make them valid for AWS (and Floci)'
+  - 'drift: an out-of-band change through the update call, then the expected plan'

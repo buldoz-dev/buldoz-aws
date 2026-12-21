@@ -1,0 +1,52 @@
+# AWS::EC2::VPCEndpoint: vector scenarios skeleton, DRAFT (scripts/draft_type.py); runner: scripts/record_vectors.py
+# (docs/plan/aws-coverage.md § Conformance additions, scenarios as data)
+path: EC2/VPCEndpoint
+mapping: AWS/EC2/VPCEndpoint.yaml
+x-draft: 'skeleton: write the answers (the AWS shapes), the descriptions, and the special paths of spec § 17.5 the mapping uses (wait, settle, codecs, absent_if…)'
+scenarios:
+  - name: create
+    operation: create
+    description: 'TODO: what it pins'
+    input: {properties: {ServiceName: '{name}', VpcId: '{vpc.VpcId}', IpAddressType: ipv4}, tags: TAGS}
+    calls: [{service: ec2, op: CreateVpcEndpoint, response: {output: 'TODO: the CreateVpcEndpoint answer'}}]
+  - name: read
+    operation: read
+    description: 'TODO: what it pins'
+    input: {identifier: {Id: 'TODO: a Id'}}
+    calls:
+      - {service: ec2, op: DescribeVpcEndpoints, response: {output: 'TODO: the DescribeVpcEndpoints answer'}}
+  - name: read-not-found
+    operation: read
+    description: 'the object is gone: NotFound'
+    input: {identifier: {Id: 'TODO: a Id'}}
+    calls:
+      - {service: ec2, op: DescribeVpcEndpoints, response: {error: {code: InvalidID.NotFound}}}
+  - name: update
+    operation: update
+    description: 'TODO: what it pins'
+    input: {identifier: {Id: 'TODO: a Id'}, patch: {IpAddressType: ipv6}, current: {IpAddressType: ipv4}}
+    calls: [{service: ec2, op: ModifyVpcEndpoint, response: {output: 'TODO: the ModifyVpcEndpoint answer'}}]
+  - name: update-create-only
+    operation: update
+    description: 'ServiceName is create-only: Invalid NotUpdatable, nothing sent'
+    input: {identifier: {Id: 'TODO: a Id'}, patch: {ServiceName: '{name}-r'}, current: {}}
+  - name: delete
+    operation: delete
+    description: 'TODO: what it pins'
+    input: {identifier: {Id: 'TODO: a Id'}}
+    calls: [{service: ec2, op: DeleteVpcEndpoints, response: {output: 'TODO: the DeleteVpcEndpoints answer'}}]
+  - name: tag
+    operation: tag
+    description: 'TODO: what it pins'
+    input: {identifier: {Id: 'TODO: a Id'}, tags: {env: prod}}
+    calls: [{service: ec2, op: CreateTags, response: {output: 'TODO: the CreateTags answer'}}]
+  - name: untag
+    operation: untag
+    description: 'TODO: what it pins'
+    input: {identifier: {Id: 'TODO: a Id'}, keys: [env]}
+    calls: [{service: ec2, op: DeleteTags, response: {output: 'TODO: the DeleteTags answer'}}]
+  - name: list
+    operation: list
+    description: 'TODO: what it pins (two items)'
+    calls:
+      - {service: ec2, op: DescribeVpcEndpoints, response: {output: 'TODO: the DescribeVpcEndpoints answer'}}

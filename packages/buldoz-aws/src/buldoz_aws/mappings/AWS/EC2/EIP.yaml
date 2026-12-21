@@ -1,0 +1,72 @@
+# AWS::EC2::EIP: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-eip.json and botocore 1.44.23 `ec2`.
+# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+format: 1
+type: aws:AWS::EC2::EIP
+service: ec2
+create:
+  call:
+    op: CreateApplicationStatusCheck
+    params:
+      Protocol: 'TODO: required Protocol'  # x-draft: required member `Protocol` matches no property
+      Port: 'TODO: required Port'  # x-draft: required member `Port` matches no property
+      TagSpecifications: "$when(tags, [{ResourceType: 'TODO: resource type', Tags: tags_kv}])"
+  identifier: {PublicIp: 'TODO: identifier PublicIp', AllocationId: 'TODO: identifier AllocationId'}  # x-draft: `PublicIp` is not in the CreateApplicationStatusCheck answer: build it (template…
+read:
+  calls:
+    - op: DescribeAddresses
+      params: {PublicIps: [$id.PublicIp], AllocationIds: [$id.AllocationId]}
+      items: Addresses
+      match: {PublicIp: $id.PublicIp}
+      not_found: InvalidPublicIpID.NotFound
+      as: eip
+  identifier: {PublicIp: $eip.PublicIp, AllocationId: $eip.AllocationId}
+  properties:
+    PublicIp: $eip.PublicIp
+    AllocationId: $eip.AllocationId
+    Domain: $eip.Domain
+    NetworkBorderGroup: $eip.NetworkBorderGroup
+    InstanceId: $eip.InstanceId
+    PublicIpv4Pool: $eip.PublicIpv4Pool
+    Tags: $tag_list(eip.Tags)
+update:
+  - covers: [InstanceId]
+    call:
+      op: AssociateAddress
+      params: {PublicIp: $id.PublicIp, AllocationId: $id.AllocationId, InstanceId: $props.InstanceId}
+    after_create: true
+delete: {op: ReleaseAddress, params: {PublicIp: $id.PublicIp, AllocationId: $id.AllocationId}}
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.AllocationId], Tags: $tags_kv}}
+  untag: {op: DeleteTags, params: {Resources: [$id.AllocationId], Tags: '$keys[].{Key: @}'}}
+list:
+  call: {op: DescribeAddresses, items: Addresses}
+  as: eip
+  params:
+    by_ids: {Filters: [{Name: public-ip, Values: '$ids[].PublicIp'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+x-permissions:
+  arn: {'ec2:TODO': {}}
+  calls: {CreateApplicationStatusCheck: {'ec2:CreateTags': always}}
+  dismissed:  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
+    ec2:AcceptAddressTransfer: 'TODO: why the mapping never needs it'
+    ec2:AllocateAddress: 'TODO: why the mapping never needs it'
+    ec2:DescribeTags: 'TODO: why the mapping never needs it'
+    ec2:DisassociateAddress: 'TODO: why the mapping never needs it'
+  beyond_cfn: {'ec2:CreateApplicationStatusCheck': "TODO: why CloudFormation's handlers do not need it"}  # x-draft: actions the mapping needs that the CloudFormation handlers do not list
+x-draft:
+  - {at: create.call.params.Protocol, why: required member `Protocol` matches no property}
+  - {at: create.call.params.Port, why: required member `Port` matches no property}
+  - at: create.identifier
+    why: '`PublicIp` is not in the CreateApplicationStatusCheck answer: build it (template) or read it'
+  - at: create.identifier
+    why: '`AllocationId` is not in the CreateApplicationStatusCheck answer: build it (template) or read it'
+  - at: update[0]
+    why: '`AssociateAddress`: what does removing InstanceId send? (registry default, `cleared`, or an `unset` call)'
+  - at: served
+    why: '6 properties not (fully) mapped: Address, Domain, IpamPoolId, NetworkBorderGroup, PublicIpv4Pool, TransferAddress (report § Unmapped)'
+  - at: x-permissions.dismissed
+    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
+  - at: x-permissions.beyond_cfn
+    why: actions the mapping needs that the CloudFormation handlers do not list
+  - at: review
+    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'

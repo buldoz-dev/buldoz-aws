@@ -1,0 +1,41 @@
+# AWS::EC2::SubnetRouteTableAssociation: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-subnetroutetableassociation.json and botocore 1.44.23 `ec2`.
+# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+format: 1
+type: aws:AWS::EC2::SubnetRouteTableAssociation
+service: ec2
+create:
+  call: {op: AssociateRouteTable, params: {SubnetId: $props.SubnetId, RouteTableId: $props.RouteTableId}}
+  identifier: {Id: $out.AssociationId}
+read:
+  calls:
+    - op: DescribeRouteTables
+      params: {RouteTableIds: [$id.Id]}
+      items: RouteTables
+      match: {RouteTableId: $id.Id}
+      not_found: InvalidID.NotFound
+      as: association
+  identifier: {Id: $association.RouteTableId}
+  properties: {RouteTableId: $association.RouteTableId, Id: $association.RouteTableId}
+delete: {op: DisassociateRouteTable, params: {AssociationId: $id.Id}}
+list:
+  call: {op: DescribeRouteTables, items: RouteTables}
+  as: association
+  params:
+    by_ids: {Filters: [{Name: route-table-id, Values: '$ids[].Id'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+x-permissions:
+  arn: {'ec2:TODO': {}}
+  related:
+    - type: ec2:route-table
+      arn: {RouteTableId: $props.RouteTableId}
+      actions: ['ec2:AssociateRouteTable']
+    - {type: 'ec2:subnet', arn: {SubnetId: $props.SubnetId}, actions: ['ec2:AssociateRouteTable']}
+  dismissed:  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
+    ec2:DescribeSubnets: 'TODO: why the mapping never needs it'
+    ec2:ReplaceRouteTableAssociation: 'TODO: why the mapping never needs it'
+x-draft:
+  - {at: served, why: '1 properties not (fully) mapped: SubnetId (report § Unmapped)'}
+  - at: x-permissions.dismissed
+    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
+  - at: review
+    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'

@@ -1,0 +1,50 @@
+# AWS::EC2::VPCGatewayAttachment: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-vpcgatewayattachment.json and botocore 1.44.23 `ec2`.
+# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+format: 1
+type: aws:AWS::EC2::VPCGatewayAttachment
+service: ec2
+create:
+  call:
+    op: AttachInternetGateway
+    params: {InternetGatewayId: $props.InternetGatewayId, VpcId: $props.VpcId}
+  identifier: {AttachmentType: 'TODO: identifier AttachmentType', VpcId: 'TODO: identifier VpcId'}  # x-draft: `AttachmentType` is not in the AttachInternetGateway answer: build it (template)…
+read:
+  calls: [{op: DescribeInternetGateways, params: {}, items: InternetGateways, as: attachment}]
+  identifier: {AttachmentType: $id.AttachmentType, VpcId: $id.VpcId}
+  properties:
+    AttachmentType: $id.AttachmentType
+    InternetGatewayId: $attachment.InternetGatewayId
+    VpcId: $id.VpcId
+delete:  # x-draft: `DetachInternetGateway` takes no member naming the object: write its parameters
+  op: DetachInternetGateway
+  params: {InternetGatewayId: 'TODO: required InternetGatewayId', VpcId: 'TODO: required VpcId'}
+list:
+  call: {op: DescribeInternetGateways, items: InternetGateways}
+  as: attachment
+  params: {by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}}
+x-permissions:
+  arn: {'ec2:TODO': {}}
+  related:
+    - type: ec2:internet-gateway
+      arn: {InternetGatewayId: $props.InternetGatewayId}
+      actions: ['ec2:AttachInternetGateway']
+    - {type: 'ec2:vpc', arn: {VpcId: $props.VpcId}, actions: ['ec2:AttachInternetGateway']}
+  dismissed:  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
+    ec2:AttachVpnGateway: 'TODO: why the mapping never needs it'
+    ec2:DescribeVpnGateways: 'TODO: why the mapping never needs it'
+    ec2:DetachVpnGateway: 'TODO: why the mapping never needs it'
+x-draft:
+  - at: create.identifier
+    why: '`AttachmentType` is not in the AttachInternetGateway answer: build it (template) or read it'
+  - at: create.identifier
+    why: '`VpcId` is not in the AttachInternetGateway answer: build it (template) or read it'
+  - at: read.calls[0]
+    why: '`DescribeInternetGateways` takes no member naming the object: write its parameters'
+  - {at: delete, why: '`DetachInternetGateway` takes no member naming the object: write its parameters'}
+  - {at: delete, why: '`DetachInternetGateway` requires `InternetGatewayId`'}
+  - {at: delete, why: '`DetachInternetGateway` requires `VpcId`'}
+  - {at: served, why: '2 properties not (fully) mapped: InternetGatewayId, VpnGatewayId (report § Unmapped)'}
+  - at: x-permissions.dismissed
+    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
+  - at: review
+    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'

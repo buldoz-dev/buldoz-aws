@@ -1,0 +1,21 @@
+# AWS::EC2::VPCEndpoint: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+type: aws:AWS::EC2::VPCEndpoint
+roles: [tagged]
+needs: {vpc: {sample: 'aws:AWS::EC2::VPC'}}
+sample: {ServiceName: '{name}', VpcId: '{vpc.VpcId}', IpAddressType: ipv4}
+update: {IpAddressType: ipv6}
+replace: {ServiceName: '{name}-r'}
+drift:
+  - calls: [{service: ec2, op: ModifyVpcEndpoint, params: {VpcEndpointId: '{id.Id}', IpAddressType: ipv6}}]
+verify:
+  update:
+    - call: {service: ec2, op: DescribeVpcEndpoints, params: {VpcEndpointIds: ['{id.Id}']}}
+      expect: {'VpcEndpoints[0].IpAddressType': ipv6}
+  create:
+    - call: {service: ec2, op: DescribeVpcEndpoints, params: {VpcEndpointIds: ['{id.Id}']}}
+      expect:
+        "VpcEndpoints[0].Tags[?Key=='buldoz:stack'].Value | [0]": '{stack}'
+        "VpcEndpoints[0].Tags[?Key=='buldoz:address'].Value | [0]": subject
+x-draft:
+  - 'values are placeholders: make them valid for AWS (and Floci)'
+  - 'drift: an out-of-band change through the update call, then the expected plan'

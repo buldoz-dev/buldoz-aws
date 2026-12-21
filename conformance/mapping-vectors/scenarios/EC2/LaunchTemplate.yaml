@@ -1,0 +1,50 @@
+# AWS::EC2::LaunchTemplate: vector scenarios skeleton, DRAFT (scripts/draft_type.py); runner: scripts/record_vectors.py
+# (docs/plan/aws-coverage.md § Conformance additions, scenarios as data)
+path: EC2/LaunchTemplate
+mapping: AWS/EC2/LaunchTemplate.yaml
+x-draft: 'skeleton: write the answers (the AWS shapes), the descriptions, and the special paths of spec § 17.5 the mapping uses (wait, settle, codecs, absent_if…)'
+scenarios:
+  - name: create
+    operation: create
+    description: 'TODO: what it pins'
+    input:
+      properties: {LaunchTemplateName: '{name}', LaunchTemplateData: 'TODO: LaunchTemplateData (object)'}
+      tags: TAGS
+    calls:
+      - {service: ec2, op: CreateLaunchTemplate, response: {output: 'TODO: the CreateLaunchTemplate answer'}}
+  - name: read
+    operation: read
+    description: 'TODO: what it pins'
+    input: {identifier: {LaunchTemplateId: 'TODO: a LaunchTemplateId'}}
+    calls:
+      - service: ec2
+        op: DescribeLaunchTemplates
+        response: {output: 'TODO: the DescribeLaunchTemplates answer'}
+  - name: read-not-found
+    operation: read
+    description: 'the object is gone: NotFound'
+    input: {identifier: {LaunchTemplateId: 'TODO: a LaunchTemplateId'}}
+    calls:
+      - service: ec2
+        op: DescribeLaunchTemplates
+        response: {error: {code: InvalidLaunchTemplateID.NotFound}}
+  - name: update-create-only
+    operation: update
+    description: 'LaunchTemplateName is create-only: Invalid NotUpdatable, nothing sent'
+    input:
+      identifier: {LaunchTemplateId: 'TODO: a LaunchTemplateId'}
+      patch: {LaunchTemplateName: '{name}-r'}
+      current: {}
+  - name: delete
+    operation: delete
+    description: 'TODO: what it pins'
+    input: {identifier: {LaunchTemplateId: 'TODO: a LaunchTemplateId'}}
+    calls:
+      - {service: ec2, op: DeleteLaunchTemplate, response: {output: 'TODO: the DeleteLaunchTemplate answer'}}
+  - name: list
+    operation: list
+    description: 'TODO: what it pins (two items)'
+    calls:
+      - service: ec2
+        op: DescribeLaunchTemplates
+        response: {output: 'TODO: the DescribeLaunchTemplates answer'}

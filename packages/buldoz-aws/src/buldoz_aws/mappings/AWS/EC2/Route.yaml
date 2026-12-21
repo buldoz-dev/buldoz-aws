@@ -1,0 +1,64 @@
+# AWS::EC2::Route: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-route.json and botocore 1.44.23 `ec2`.
+# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+format: 1
+type: aws:AWS::EC2::Route
+service: ec2
+create:
+  call:
+    op: CreateRoute
+    params:
+      DestinationPrefixListId: $props.DestinationPrefixListId
+      VpcEndpointId: $props.VpcEndpointId
+      TransitGatewayId: $props.TransitGatewayId
+      LocalGatewayId: $props.LocalGatewayId
+      CarrierGatewayId: $props.CarrierGatewayId
+      CoreNetworkArn: $props.CoreNetworkArn
+      OdbNetworkArn: $props.OdbNetworkArn
+      RouteTableId: $props.RouteTableId
+      DestinationCidrBlock: $props.DestinationCidrBlock
+      GatewayId: $props.GatewayId
+      DestinationIpv6CidrBlock: $props.DestinationIpv6CidrBlock
+      EgressOnlyInternetGatewayId: $props.EgressOnlyInternetGatewayId
+      InstanceId: $props.InstanceId
+      NetworkInterfaceId: $props.NetworkInterfaceId
+      VpcPeeringConnectionId: $props.VpcPeeringConnectionId
+      NatGatewayId: $props.NatGatewayId
+  identifier: {RouteTableId: 'TODO: identifier RouteTableId', CidrBlock: 'TODO: identifier CidrBlock'}  # x-draft: `RouteTableId` is not in the CreateRoute answer: build it (template) or read it
+read:
+  calls:
+    - op: DescribeRouteTables
+      params: {RouteTableIds: [$id.RouteTableId]}
+      items: RouteTables
+      match: {RouteTableId: $id.RouteTableId}
+      not_found: InvalidRouteTableID.NotFound
+      as: route
+  identifier: {RouteTableId: $route.RouteTableId, CidrBlock: $id.CidrBlock}
+  properties: {CidrBlock: $id.CidrBlock, RouteTableId: $route.RouteTableId}
+delete: {op: DeleteRoute, params: {RouteTableId: $id.RouteTableId}}  # x-draft: `DeleteRoute` takes no member naming the object: write its parameters
+list:  # x-draft: the list handler needs ['RouteTableId']: a `children_of` selector
+  call: {op: DescribeRouteTables, items: RouteTables}
+  as: route
+  params:
+    by_ids: {Filters: [{Name: route-table-id, Values: '$ids[].RouteTableId'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+x-permissions:
+  arn: {'ec2:TODO': {}}
+  related: [{type: 'ec2:route-table', arn: {RouteTableId: $props.RouteTableId}, actions: ['ec2:CreateRoute']}]
+  dismissed:  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
+    ec2:DescribeNetworkInterfaces: 'TODO: why the mapping never needs it'
+    ec2:ReplaceRoute: 'TODO: why the mapping never needs it'
+x-draft:
+  - at: create.identifier
+    why: '`RouteTableId` is not in the CreateRoute answer: build it (template) or read it'
+  - at: create.identifier
+    why: '`CidrBlock` is not in the CreateRoute answer: build it (template) or read it'
+  - at: read.calls[0]
+    why: '`DescribeRouteTables` takes no member naming the object: write its parameters'
+  - {at: delete, why: '`DeleteRoute` takes no member naming the object: write its parameters'}
+  - {at: list, why: "the list handler needs ['RouteTableId']: a `children_of` selector"}
+  - at: served
+    why: '15 properties not (fully) mapped: CarrierGatewayId, CoreNetworkArn, DestinationCidrBlock, DestinationIpv6CidrBlock, DestinationPrefixListId, EgressOnlyInternetGatewayId, GatewayId, InstanceId, LocalGatewayId, NatGatewayId, NetworkInterfaceId, OdbNetworkArn, TransitGatewayId, VpcEndpointId, VpcPeeringConnectionId (report § Unmapped)'
+  - at: x-permissions.dismissed
+    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
+  - at: review
+    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'

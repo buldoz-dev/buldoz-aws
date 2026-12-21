@@ -1,0 +1,41 @@
+# AWS::EC2::InternetGateway: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-internetgateway.json and botocore 1.44.23 `ec2`.
+# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+format: 1
+type: aws:AWS::EC2::InternetGateway
+service: ec2
+create:
+  call:
+    op: CreateInternetGateway
+    params: {TagSpecifications: "$when(tags, [{ResourceType: 'internet-gateway', Tags: tags_kv}])"}
+    wait:
+      call:
+        op: DescribeInternetGateways
+        params: {InternetGatewayIds: [$out.InternetGateway.InternetGatewayId]}
+      until: $poll.length(InternetGateways[0].InternetGatewayId) > `0` == `true`
+  identifier: {InternetGatewayId: $out.InternetGateway.InternetGatewayId}
+read:
+  calls:
+    - op: DescribeInternetGateways
+      params: {InternetGatewayIds: [$id.InternetGatewayId]}
+      items: InternetGateways
+      match: {InternetGatewayId: $id.InternetGatewayId}
+      not_found: InvalidInternetGatewayID.NotFound
+      as: gateway
+  identifier: {InternetGatewayId: $gateway.InternetGatewayId}
+  properties: {InternetGatewayId: $gateway.InternetGatewayId, Tags: $tag_list(gateway.Tags)}
+delete: {op: DeleteInternetGateway, params: {InternetGatewayId: $id.InternetGatewayId}}
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.InternetGatewayId], Tags: $tags_kv}}
+  untag: {op: DeleteTags, params: {Resources: [$id.InternetGatewayId], Tags: '$keys[].{Key: @}'}}
+list:
+  call: {op: DescribeInternetGateways, items: InternetGateways}
+  as: gateway
+  params:
+    by_ids: {Filters: [{Name: internet-gateway-id, Values: '$ids[].InternetGatewayId'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+x-permissions:
+  arn: {'ec2:internet-gateway': {InternetGatewayId: $id.InternetGatewayId}}
+  calls: {CreateInternetGateway: {'ec2:CreateTags': always}}
+x-draft:
+  - at: review
+    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'

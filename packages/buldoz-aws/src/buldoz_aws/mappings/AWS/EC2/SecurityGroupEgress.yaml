@@ -1,0 +1,57 @@
+# AWS::EC2::SecurityGroupEgress: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-securitygroupegress.json and botocore 1.44.23 `ec2`.
+# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+format: 1
+type: aws:AWS::EC2::SecurityGroupEgress
+service: ec2
+let: {arn: 'arn:${instance.partition}:ec2:${instance.region}:${instance.account}:security-group/${id.Id}'}
+create:
+  call:
+    op: AuthorizeSecurityGroupEgress
+    params:
+      GroupId: $props.GroupId
+      IpProtocol: $props.IpProtocol
+      FromPort: $props.FromPort
+      ToPort: $props.ToPort
+      CidrIp: $props.CidrIp
+  identifier: {Id: 'TODO: identifier Id'}  # x-draft: `Id` is not in the AuthorizeSecurityGroupEgress answer: build it (template) or r…
+read:
+  calls:
+    - op: DescribeSecurityGroupRules
+      params: {}
+      items: SecurityGroupRules
+      match: {GroupId: $id.Id}
+      not_found: InvalidID.NotFound
+      as: egress
+  identifier: {Id: $egress.GroupId}
+  properties:
+    CidrIpv6: $egress.CidrIpv6
+    Description: $egress.Description
+    FromPort: $egress.FromPort
+    ToPort: $egress.ToPort
+    IpProtocol: $egress.IpProtocol
+    Id: $egress.GroupId
+    GroupId: $egress.GroupId
+delete: {op: RevokeSecurityGroupEgress, params: {GroupId: $id.Id}}
+list:
+  call: {op: DescribeSecurityGroupRules, items: SecurityGroupRules}
+  as: egress
+  params:
+    by_ids: {Filters: [{Name: group-id, Values: '$ids[].Id'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+x-permissions:
+  arn: {'ec2:security-group': {SecurityGroupId: $id.Id}}
+  calls: {AuthorizeSecurityGroupEgress: {'ec2:CreateTags': 'TODO: always | never | {when: …}'}}
+  dismissed: {'ec2:UpdateSecurityGroupRuleDescriptionsEgress': 'TODO: why the mapping never needs it'}  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
+x-draft:
+  - at: create.identifier
+    why: '`Id` is not in the AuthorizeSecurityGroupEgress answer: build it (template) or read it'
+  - at: read.calls[0]
+    why: '`DescribeSecurityGroupRules` takes no member naming the object: write its parameters'
+  - at: served
+    why: '5 properties not (fully) mapped: CidrIp, CidrIpv6, Description, DestinationPrefixListId, DestinationSecurityGroupId (report § Unmapped)'
+  - at: x-permissions.calls.AuthorizeSecurityGroupEgress
+    why: 'AuthorizeSecurityGroupEgress also authorizes `ec2:CreateTags`: classify it'
+  - at: x-permissions.dismissed
+    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
+  - at: review
+    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'

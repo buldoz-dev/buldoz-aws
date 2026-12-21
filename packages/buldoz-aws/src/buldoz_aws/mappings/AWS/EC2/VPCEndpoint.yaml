@@ -1,0 +1,96 @@
+# AWS::EC2::VPCEndpoint: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-vpcendpoint.json and botocore 1.44.23 `ec2`.
+# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+format: 1
+type: aws:AWS::EC2::VPCEndpoint
+service: ec2
+codecs: {PolicyDocument: json}
+create:
+  call:
+    op: CreateVpcEndpoint
+    params:
+      VpcEndpointType: $props.VpcEndpointType
+      VpcId: $props.VpcId
+      ServiceName: $props.ServiceName
+      PolicyDocument: $wire.PolicyDocument
+      RouteTableIds: $props.RouteTableIds
+      SubnetIds: $props.SubnetIds
+      SecurityGroupIds: $props.SecurityGroupIds
+      IpAddressType: $props.IpAddressType
+      DnsOptions: $props.DnsOptions
+      PrivateDnsEnabled: $props.PrivateDnsEnabled
+      TagSpecifications: "$when(tags, [{ResourceType: 'vpc-endpoint', Tags: tags_kv}])"
+      ServiceNetworkArn: $props.ServiceNetworkArn
+      ResourceConfigurationArn: $props.ResourceConfigurationArn
+      ServiceRegion: $props.ServiceRegion
+  identifier: {Id: $out.VpcEndpoint.VpcEndpointId}
+read:
+  calls:
+    - op: DescribeVpcEndpoints
+      params: {VpcEndpointIds: [$id.Id]}
+      items: VpcEndpoints
+      match: {VpcEndpointId: $id.Id}
+      absent_if: "$contains(['Deleting', 'Deleted'], endpoint.State)"  # x-draft: `State` values ['Deleting', 'Deleted']: an object being deleted reads as gone; c…
+      not_found: InvalidID.NotFound
+      as: endpoint
+  identifier: {Id: $endpoint.VpcEndpointId}
+  properties:
+    Id: $endpoint.VpcEndpointId
+    CreationTimestamp: $endpoint.CreationTimestamp
+    DnsEntries: $endpoint.DnsEntries
+    NetworkInterfaceIds: $endpoint.NetworkInterfaceIds
+    PolicyDocument: $endpoint.PolicyDocument
+    PrivateDnsEnabled: $endpoint.PrivateDnsEnabled
+    RouteTableIds: $endpoint.RouteTableIds
+    ServiceName: $endpoint.ServiceName
+    SubnetIds: $endpoint.SubnetIds
+    VpcEndpointType: $endpoint.VpcEndpointType
+    VpcId: $endpoint.VpcId
+    ServiceNetworkArn: $endpoint.ServiceNetworkArn
+    ResourceConfigurationArn: $endpoint.ResourceConfigurationArn
+    IpAddressType: $endpoint.IpAddressType
+    DnsOptions: $endpoint.DnsOptions
+    Tags: $tag_list(endpoint.Tags)
+    ServiceRegion: $endpoint.ServiceRegion
+  created_at: $epoch(endpoint.CreationTimestamp)
+update:
+  - covers: [PolicyDocument, IpAddressType, DnsOptions, PrivateDnsEnabled]
+    call:
+      op: ModifyVpcEndpoint
+      params:
+        VpcEndpointId: $id.Id
+        PolicyDocument: $wire.PolicyDocument
+        IpAddressType: $props.IpAddressType
+        DnsOptions: $props.DnsOptions
+        PrivateDnsEnabled: $props.PrivateDnsEnabled
+delete: {op: DeleteVpcEndpoints, params: {VpcEndpointIds: [$id.Id]}}
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.Id], Tags: $tags_kv}}
+  untag: {op: DeleteTags, params: {Resources: [$id.Id], Tags: '$keys[].{Key: @}'}}
+list:
+  call: {op: DescribeVpcEndpoints, items: VpcEndpoints}
+  as: endpoint
+  params:
+    by_ids: {Filters: [{Name: vpc-endpoint-id, Values: '$ids[].Id'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+x-permissions:
+  arn: {'ec2:vpc-endpoint': {VpcEndpointId: $id.Id}}
+  related: [{type: 'ec2:vpc', arn: {VpcId: $props.VpcId}, actions: ['ec2:CreateVpcEndpoint']}]
+  calls: {CreateVpcEndpoint: {'ec2:CreateTags': always}}
+  dismissed:  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
+    ec2:DescribeSecurityGroups: 'TODO: why the mapping never needs it'
+    ec2:DescribeSubnets: 'TODO: why the mapping never needs it'
+    ec2:DescribeVpcs: 'TODO: why the mapping never needs it'
+    vpc-lattice:CreateServiceNetworkVpcEndpointAssociation: 'TODO: why the mapping never needs it'
+    vpc-lattice:DescribeServiceNetworkVpcEndpointAssociation: 'TODO: why the mapping never needs it'
+    vpce:AllowMultiRegion: 'TODO: why the mapping never needs it'
+x-draft:
+  - at: read.calls[0].absent_if
+    why: "`State` values ['Deleting', 'Deleted']: an object being deleted reads as gone; check (and whether delete must read first)"
+  - at: update[0]
+    why: '`ModifyVpcEndpoint`: what does removing PolicyDocument, IpAddressType, DnsOptions, PrivateDnsEnabled send? (registry default, `cleared`, or an `unset` call)'
+  - at: served
+    why: '3 properties not (fully) mapped: RouteTableIds, SecurityGroupIds, SubnetIds (report § Unmapped)'
+  - at: x-permissions.dismissed
+    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
+  - at: review
+    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'

@@ -1,0 +1,50 @@
+# AWS::EC2::LaunchTemplate: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-launchtemplate.json and botocore 1.44.23 `ec2`.
+# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+format: 1
+type: aws:AWS::EC2::LaunchTemplate
+service: ec2
+create:
+  call:
+    op: CreateLaunchTemplate
+    params:
+      LaunchTemplateName: $props.LaunchTemplateName
+      VersionDescription: $props.VersionDescription
+      LaunchTemplateData: $props.LaunchTemplateData
+      TagSpecifications: $props.TagSpecifications
+  identifier: {LaunchTemplateId: $out.LaunchTemplate.LaunchTemplateId}
+read:
+  calls:
+    - op: DescribeLaunchTemplates
+      params: {LaunchTemplateIds: [$id.LaunchTemplateId]}
+      items: LaunchTemplates
+      match: {LaunchTemplateId: $id.LaunchTemplateId}
+      not_found: InvalidLaunchTemplateID.NotFound
+      as: template
+  identifier: {LaunchTemplateId: $template.LaunchTemplateId}
+  properties:
+    LaunchTemplateName: $template.LaunchTemplateName
+    LatestVersionNumber: $template.LatestVersionNumber
+    LaunchTemplateId: $template.LaunchTemplateId
+    DefaultVersionNumber: $template.DefaultVersionNumber
+  created_at: $epoch(template.CreateTime)
+delete: {op: DeleteLaunchTemplate, params: {LaunchTemplateId: $id.LaunchTemplateId}}
+list:
+  call: {op: DescribeLaunchTemplates, items: LaunchTemplates}
+  as: template
+  params: {by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}}
+x-permissions:
+  arn: {'ec2:launch-template': {LaunchTemplateId: $id.LaunchTemplateId}}
+  calls: {CreateLaunchTemplate: {'ec2:CreateTags': 'TODO: always | never | {when: …}', 'iam:PassRole': never}}
+  dismissed:  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
+    ec2:CreateLaunchTemplateVersion: 'TODO: why the mapping never needs it'
+    ec2:CreateTags: 'TODO: why the mapping never needs it'
+    ec2:DeleteTags: 'TODO: why the mapping never needs it'
+x-draft:
+  - at: served
+    why: '3 properties not (fully) mapped: LaunchTemplateData, TagSpecifications, VersionDescription (report § Unmapped)'
+  - at: x-permissions.calls.CreateLaunchTemplate
+    why: 'CreateLaunchTemplate also authorizes `ec2:CreateTags`: classify it'
+  - at: x-permissions.dismissed
+    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
+  - at: review
+    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'

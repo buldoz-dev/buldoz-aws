@@ -1,0 +1,47 @@
+# AWS::EC2::RouteTable: vector scenarios skeleton, DRAFT (scripts/draft_type.py); runner: scripts/record_vectors.py
+# (docs/plan/aws-coverage.md § Conformance additions, scenarios as data)
+path: EC2/RouteTable
+mapping: AWS/EC2/RouteTable.yaml
+x-draft: 'skeleton: write the answers (the AWS shapes), the descriptions, and the special paths of spec § 17.5 the mapping uses (wait, settle, codecs, absent_if…)'
+scenarios:
+  - name: create
+    operation: create
+    description: 'TODO: what it pins'
+    input: {properties: {VpcId: '{vpc.VpcId}'}, tags: TAGS}
+    calls: [{service: ec2, op: CreateRouteTable, response: {output: 'TODO: the CreateRouteTable answer'}}]
+  - name: read
+    operation: read
+    description: 'TODO: what it pins'
+    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}}
+    calls:
+      - {service: ec2, op: DescribeRouteTables, response: {output: 'TODO: the DescribeRouteTables answer'}}
+  - name: read-not-found
+    operation: read
+    description: 'the object is gone: NotFound'
+    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}}
+    calls:
+      - {service: ec2, op: DescribeRouteTables, response: {error: {code: InvalidRouteTableID.NotFound}}}
+  - name: update-create-only
+    operation: update
+    description: 'VpcId is create-only: Invalid NotUpdatable, nothing sent'
+    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}, patch: {VpcId: '{vpc.VpcId}-r'}, current: {}}
+  - name: delete
+    operation: delete
+    description: 'TODO: what it pins'
+    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}}
+    calls: [{service: ec2, op: DeleteRouteTable, response: {output: 'TODO: the DeleteRouteTable answer'}}]
+  - name: tag
+    operation: tag
+    description: 'TODO: what it pins'
+    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}, tags: {env: prod}}
+    calls: [{service: ec2, op: CreateTags, response: {output: 'TODO: the CreateTags answer'}}]
+  - name: untag
+    operation: untag
+    description: 'TODO: what it pins'
+    input: {identifier: {RouteTableId: 'TODO: a RouteTableId'}, keys: [env]}
+    calls: [{service: ec2, op: DeleteTags, response: {output: 'TODO: the DeleteTags answer'}}]
+  - name: list
+    operation: list
+    description: 'TODO: what it pins (two items)'
+    calls:
+      - {service: ec2, op: DescribeRouteTables, response: {output: 'TODO: the DescribeRouteTables answer'}}

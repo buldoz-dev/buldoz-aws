@@ -1,0 +1,7 @@
+# AWS::EC2::LaunchTemplate: matrix samples, DRAFT (scripts/draft_type.py): placeholder values
+type: aws:AWS::EC2::LaunchTemplate
+sample: {LaunchTemplateName: '{name}', LaunchTemplateData: 'TODO: LaunchTemplateData (object)'}
+replace: {LaunchTemplateName: '{name}-r'}
+x-draft:
+  - 'values are placeholders: make them valid for AWS (and Floci)'
+  - 'drift: an out-of-band change through the update call, then the expected plan'
