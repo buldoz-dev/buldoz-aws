@@ -10,7 +10,10 @@ drift:
         expect: {"logGroups[0].retentionInDays": 14}
 verify:
   create:
-    - call: {service: logs, op: ListTagsLogGroup, params: {logGroupName: "{id.LogGroupName}"}}
+    # the modern tag API, the provider's (not the legacy ListTagsLogGroup): the runner's
+    # generated allows grant what the provider needs and no more (M7.5 trial, 12-21)
+    - call: {service: logs, op: ListTagsForResource,
+             params: {resourceArn: "arn:{partition}:logs:{region}:{account}:log-group:{id.LogGroupName}"}}
       expect: {"tags.\"buldoz:stack\"": "{stack}", "tags.\"buldoz:address\"": subject}
   update:
     - call: {service: logs, op: DescribeLogGroups, params: {logGroupNamePrefix: "{id.LogGroupName}"}}
