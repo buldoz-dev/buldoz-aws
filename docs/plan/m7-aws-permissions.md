@@ -301,7 +301,12 @@ Where the doc left a choice (◆):
   legacy action `CreateLogGroup` with tags still authorizes); an extra
   `s3:TagResource` on `CreateBucket` with tags; Lambda `kms:CreateGrant`
   (`kms:ViaService`), `s3:GetObject` for S3-sourced code and the EC2
-  describes of a VPC config as `extra`.
+  describes of a VPC config as `extra`; Lambda's event source mapping
+  actions (`Create`/`Get`/`Update`/`DeleteEventSourceMapping`) on resource
+  `any` with `ArnLike lambda:FunctionArn` on the function they feed: the
+  reference binds Get/Update/Delete to the mapping's ARN, but real AWS
+  authorizes them on `*` (M7.5 trial, 12-21: Get and Delete denied "on
+  resource: *" under a statement on `event-source-mapping:*`).
 - **Related resources take no marker condition**: a passed role, the VPC of
   a subnet, a security group of a rule do not carry this object's markers.
 - **The check's own requirements**: `iam:SimulatePrincipalPolicy` on
