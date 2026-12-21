@@ -1,50 +1,94 @@
-# AWS::EC2::VPCGatewayAttachment: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-vpcgatewayattachment.json and botocore 1.44.23 `ec2`.
-# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+# AWS::EC2::VPCGatewayAttachment: a pure relationship (tagless), one gateway attached to
+# one VPC. Identity {AttachmentType, VpcId}, derived at plan: 'internet-gateway' when
+# InternetGatewayId is set, 'vpn-gateway' for VpnGatewayId (exactly one of the two; the
+# value CloudFormation's read answers is checked by the real-AWS Cloud Control parity
+# run). Ownership parent_exclusive on the VPC, idempotency by natural key. The curated
+# overlay makes both gateway ids create-only: changing the gateway re-creates the
+# attachment (detach + attach, the same calls CloudFormation's in-place update makes;
+# an in-place swap across kinds would change the identifier under the state).
+# Listing (children_of the VPC) covers internet gateway attachments; a VPN gateway
+# attachment is read by its identifier (one DescribeVpnGateways cannot share the
+# internet gateways' list call).
+# Drafted by scripts/draft_type.py from aws-ec2-vpcgatewayattachment.json + botocore
+# 1.44.23; identity, read and delete written by hand (12-21).
 format: 1
 type: aws:AWS::EC2::VPCGatewayAttachment
 service: ec2
+natural_key: ["$VpcId", "$InternetGatewayId || 'none'", "$VpnGatewayId || 'none'"]
 create:
   call:
-    op: AttachInternetGateway
-    params: {InternetGatewayId: $props.InternetGatewayId, VpcId: $props.VpcId}
-  identifier: {AttachmentType: 'TODO: identifier AttachmentType', VpcId: 'TODO: identifier VpcId'}  # x-draft: `AttachmentType` is not in the AttachInternetGateway answer: build it (template)…
+    - op: AttachInternetGateway
+      when: $props.InternetGatewayId
+      params: {InternetGatewayId: $props.InternetGatewayId, VpcId: $props.VpcId}
+    - op: AttachVpnGateway
+      when: $props.VpnGatewayId
+      params: {VpnGatewayId: $props.VpnGatewayId, VpcId: $props.VpcId}
+      wait:  # a VPN gateway attaches for minutes; an internet gateway is immediate
+        call:
+          op: DescribeVpnGateways
+          params: {VpnGatewayIds: [$props.VpnGatewayId]}
+        # a virtual private gateway holds one VPC attachment at a time: any 'attached' is ours
+        until: "$length(poll.VpnGateways[0].VpcAttachments[?State == 'attached'] || `[]`) > `0`"
+        timeout: 900
+  identifier:
+    AttachmentType: "$(props.InternetGatewayId && 'internet-gateway') || 'vpn-gateway'"
+    VpcId: $props.VpcId
 read:
-  calls: [{op: DescribeInternetGateways, params: {}, items: InternetGateways, as: attachment}]
+  calls:
+    - op: DescribeInternetGateways
+      when: "$id.AttachmentType == 'internet-gateway'"
+      params: {Filters: [{Name: attachment.vpc-id, Values: [$id.VpcId]}]}
+      items: InternetGateways
+      match: {}  # the filter gives at most one: a VPC holds one internet gateway
+      not_found: InvalidVpcGatewayAttachment.NotFound
+      as: igw
+    - op: DescribeVpnGateways
+      when: "$id.AttachmentType == 'vpn-gateway'"
+      params: {Filters: [{Name: attachment.vpc-id, Values: [$id.VpcId]}, {Name: state, Values: [pending, available]}]}
+      items: VpnGateways
+      match: {}
+      not_found: InvalidVpcGatewayAttachment.NotFound
+      as: vgw
   identifier: {AttachmentType: $id.AttachmentType, VpcId: $id.VpcId}
   properties:
     AttachmentType: $id.AttachmentType
-    InternetGatewayId: $attachment.InternetGatewayId
     VpcId: $id.VpcId
-delete:  # x-draft: `DetachInternetGateway` takes no member naming the object: write its parameters
-  op: DetachInternetGateway
-  params: {InternetGatewayId: 'TODO: required InternetGatewayId', VpcId: 'TODO: required VpcId'}
-list:
+    InternetGatewayId: $igw.InternetGatewayId
+    VpnGatewayId: $vgw.VpnGatewayId
+delete:  # the gateway's id is not in the identifier: read it first
+  - op: DescribeInternetGateways
+    when: "$id.AttachmentType == 'internet-gateway'"
+    params: {Filters: [{Name: attachment.vpc-id, Values: [$id.VpcId]}]}
+    items: InternetGateways
+    match: {}
+    not_found: InvalidVpcGatewayAttachment.NotFound
+    as: igw
+  - op: DescribeVpnGateways
+    when: "$id.AttachmentType == 'vpn-gateway'"
+    params: {Filters: [{Name: attachment.vpc-id, Values: [$id.VpcId]}, {Name: state, Values: [pending, available]}]}
+    items: VpnGateways
+    match: {}
+    not_found: InvalidVpcGatewayAttachment.NotFound
+    as: vgw
+  - op: DetachInternetGateway
+    when: $igw
+    params: {InternetGatewayId: $igw.InternetGatewayId, VpcId: $id.VpcId}
+  - op: DetachVpnGateway
+    when: $vgw
+    params: {VpnGatewayId: $vgw.VpnGatewayId, VpcId: $id.VpcId}
+list:  # children_of the VPC: its internet gateway attachment (VPN attachments: by id)
   call: {op: DescribeInternetGateways, items: InternetGateways}
-  as: attachment
-  params: {by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}}
+  identifier: {AttachmentType: internet-gateway, VpcId: '$item.Attachments[0].VpcId'}
+  where: "$length(item.Attachments || `[]`) > `0`"
+  params:
+    children_of: {Filters: [{Name: attachment.vpc-id, Values: [$parent_id]}]}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): the
+# attachment is authorized on its gateway and its VPC; it has no ARN of its own.
 x-permissions:
-  arn: {'ec2:TODO': {}}
+  arn:
+    ec2:vpc: {VpcId: $id.VpcId}
   related:
-    - type: ec2:internet-gateway
-      arn: {InternetGatewayId: $props.InternetGatewayId}
-      actions: ['ec2:AttachInternetGateway']
-    - {type: 'ec2:vpc', arn: {VpcId: $props.VpcId}, actions: ['ec2:AttachInternetGateway']}
-  dismissed:  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
-    ec2:AttachVpnGateway: 'TODO: why the mapping never needs it'
-    ec2:DescribeVpnGateways: 'TODO: why the mapping never needs it'
-    ec2:DetachVpnGateway: 'TODO: why the mapping never needs it'
-x-draft:
-  - at: create.identifier
-    why: '`AttachmentType` is not in the AttachInternetGateway answer: build it (template) or read it'
-  - at: create.identifier
-    why: '`VpcId` is not in the AttachInternetGateway answer: build it (template) or read it'
-  - at: read.calls[0]
-    why: '`DescribeInternetGateways` takes no member naming the object: write its parameters'
-  - {at: delete, why: '`DetachInternetGateway` takes no member naming the object: write its parameters'}
-  - {at: delete, why: '`DetachInternetGateway` requires `InternetGatewayId`'}
-  - {at: delete, why: '`DetachInternetGateway` requires `VpcId`'}
-  - {at: served, why: '2 properties not (fully) mapped: InternetGatewayId, VpnGatewayId (report § Unmapped)'}
-  - at: x-permissions.dismissed
-    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
-  - at: review
-    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'
+    - {type: ec2:internet-gateway, arn: {InternetGatewayId: $props.InternetGatewayId},
+       actions: [ec2:AttachInternetGateway, ec2:DetachInternetGateway]}
+    - {type: ec2:vpn-gateway, arn: {VpnGatewayId: $props.VpnGatewayId},
+       actions: [ec2:AttachVpnGateway, ec2:DetachVpnGateway]}
