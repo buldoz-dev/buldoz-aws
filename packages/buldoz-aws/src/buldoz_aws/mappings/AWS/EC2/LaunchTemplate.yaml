@@ -1,14 +1,25 @@
-# AWS::EC2::LaunchTemplate: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-launchtemplate.json and botocore 1.44.23 `ec2`.
-# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+# AWS::EC2::LaunchTemplate: provider-assigned LaunchTemplateId, natural key the unique
+# LaunchTemplateName (ownership natural_key: CloudFormation gives the template no Tags
+# property, its top-level TagSpecifications are write-only create data, so there is
+# nothing to carry markers — tagless like a rule, found by name). LaunchTemplateData,
+# VersionDescription and TagSpecifications are write-only (CloudFormation's contract):
+# never read back, drift comes from the desired state. A change to the data or the
+# description makes a new version and points the default at it (what CloudFormation's
+# update does); SourceVersion $Latest carries the unchanged members when only the
+# description moves. The template's own tags (TagSpecifications, ResourceType
+# launch-template) are replaced whole: read, delete the old, create the new.
+# Drafted by scripts/draft_type.py from aws-ec2-launchtemplate.json + botocore 1.44.23;
+# versioned update, tag replacement and lookup written by hand (12-21).
 format: 1
 type: aws:AWS::EC2::LaunchTemplate
 service: ec2
+natural_key: ["$LaunchTemplateName"]
 create:
   call:
     op: CreateLaunchTemplate
     params:
       LaunchTemplateName: $props.LaunchTemplateName
-      VersionDescription: $props.VersionDescription
+      VersionDescription: $nonempty(props.VersionDescription)
       LaunchTemplateData: $props.LaunchTemplateData
       TagSpecifications: $props.TagSpecifications
   identifier: {LaunchTemplateId: $out.LaunchTemplate.LaunchTemplateId}
@@ -18,33 +29,72 @@ read:
       params: {LaunchTemplateIds: [$id.LaunchTemplateId]}
       items: LaunchTemplates
       match: {LaunchTemplateId: $id.LaunchTemplateId}
-      not_found: InvalidLaunchTemplateID.NotFound
+      not_found: InvalidLaunchTemplateId.NotFoundException
       as: template
   identifier: {LaunchTemplateId: $template.LaunchTemplateId}
   properties:
-    LaunchTemplateName: $template.LaunchTemplateName
-    LatestVersionNumber: $template.LatestVersionNumber
     LaunchTemplateId: $template.LaunchTemplateId
-    DefaultVersionNumber: $template.DefaultVersionNumber
+    LaunchTemplateName: $template.LaunchTemplateName
+    LatestVersionNumber: $to_string(template.LatestVersionNumber)
+    DefaultVersionNumber: $to_string(template.DefaultVersionNumber)
   created_at: $epoch(template.CreateTime)
+update:
+  - covers: [LaunchTemplateData, VersionDescription]
+    call:
+      # SourceVersion $Latest: a description-only change keeps the data (write-only:
+      # the current version's members are not read back)
+      - op: CreateLaunchTemplateVersion
+        as: ver
+        params:
+          LaunchTemplateId: $id.LaunchTemplateId
+          SourceVersion: $$Latest
+          LaunchTemplateData: "$props.LaunchTemplateData || `{}`"
+          VersionDescription: $nonempty(props.VersionDescription)
+      - op: ModifyLaunchTemplate
+        params:
+          LaunchTemplateId: $id.LaunchTemplateId
+          DefaultVersion: $to_string(ver.LaunchTemplateVersion.VersionNumber)
+  - covers: [TagSpecifications]
+    call:  # whole-set: the current tags go, the asked ones come
+      - op: DescribeTags
+        params: {Filters: [{Name: resource-id, Values: [$id.LaunchTemplateId]}]}
+        items: Tags
+        as: cur
+      - op: DeleteTags
+        when: "$length(cur || `[]`) > `0`"
+        params: {Resources: [$id.LaunchTemplateId], Tags: '$cur[].{Key: Key}'}
+      - op: CreateTags
+        when: "$length(patch.TagSpecifications[].Tags[] || `[]`) > `0`"
+        params: {Resources: [$id.LaunchTemplateId], Tags: '$patch.TagSpecifications[].Tags[]'}
+    unset:
+      - op: DescribeTags
+        params: {Filters: [{Name: resource-id, Values: [$id.LaunchTemplateId]}]}
+        items: Tags
+        as: cur
+      - op: DeleteTags
+        when: "$length(cur || `[]`) > `0`"
+        params: {Resources: [$id.LaunchTemplateId], Tags: '$cur[].{Key: Key}'}
 delete: {op: DeleteLaunchTemplate, params: {LaunchTemplateId: $id.LaunchTemplateId}}
-list:
+lookup:  # by_natural_key: the name is unique
+  call:
+    op: DescribeLaunchTemplates
+    params: {LaunchTemplateNames: [$key.LaunchTemplateName]}
+    items: LaunchTemplates
+    match: {LaunchTemplateName: $key.LaunchTemplateName}
+    not_found: InvalidLaunchTemplateName.NotFoundException
+    as: found
+  identifier: {LaunchTemplateId: $found.LaunchTemplateId}
+list:  # DescribeLaunchTemplates has no launch-template-id filter: ids read one by one
   call: {op: DescribeLaunchTemplates, items: LaunchTemplates}
   as: template
-  params: {by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
 x-permissions:
-  arn: {'ec2:launch-template': {LaunchTemplateId: $id.LaunchTemplateId}}
-  calls: {CreateLaunchTemplate: {'ec2:CreateTags': 'TODO: always | never | {when: …}', 'iam:PassRole': never}}
-  dismissed:  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
-    ec2:CreateLaunchTemplateVersion: 'TODO: why the mapping never needs it'
-    ec2:CreateTags: 'TODO: why the mapping never needs it'
-    ec2:DeleteTags: 'TODO: why the mapping never needs it'
-x-draft:
-  - at: served
-    why: '3 properties not (fully) mapped: LaunchTemplateData, TagSpecifications, VersionDescription (report § Unmapped)'
-  - at: x-permissions.calls.CreateLaunchTemplate
-    why: 'CreateLaunchTemplate also authorizes `ec2:CreateTags`: classify it'
-  - at: x-permissions.dismissed
-    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
-  - at: review
-    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'
+  arn:
+    ec2:launch-template: {LaunchTemplateId: $id.LaunchTemplateId}
+  calls:
+    # iam:PassRole: EC2 checks the instance profile's role at RunInstances, not here
+    CreateLaunchTemplate: {ec2:CreateTags: {when: $props.TagSpecifications}, iam:PassRole: never}
+    CreateLaunchTemplateVersion: {iam:PassRole: never}
+  beyond_cfn:
+    ec2:DescribeTags: the whole-set tag replacement reads the current tags first (CloudFormation diffs its stored previous TagSpecifications instead)
+    ec2:ModifyLaunchTemplate: a data change points the default version at the new one (CloudFormation leaves the default and launches $Latest)

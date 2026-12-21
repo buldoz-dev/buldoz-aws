@@ -1,5 +1,14 @@
-# AWS::EC2::VPCEndpoint: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-vpcendpoint.json and botocore 1.44.23 `ec2`.
-# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+# AWS::EC2::VPCEndpoint: provider-assigned Id, tags on create (TagSpecifications),
+# server-side tag filters. The create waits for 'available' (gateway endpoints are
+# immediate, interface endpoints take minutes) and fails on 'failed'/'rejected'. The
+# route table / subnet / security group attachments change with ModifyVpcEndpoint's
+# Add*/Remove* lists (one call per item: add/remove entries); the policy and the DNS
+# options with ModifyVpcEndpoint in place, an unset policy with ResetPolicy (AWS then
+# answers the full-access default: the registry default matches it). An endpoint being
+# deleted ('deleting'/'deleted') reads as gone; DeleteVpcEndpoints is a batch call that
+# answers failures in Unsuccessful instead of raising: the fail block re-raises them.
+# Drafted by scripts/draft_type.py from aws-ec2-vpcendpoint.json + botocore 1.44.23;
+# wait, add/remove entries, policy reset and delete fail written by hand (12-21).
 format: 1
 type: aws:AWS::EC2::VPCEndpoint
 service: ec2
@@ -8,20 +17,27 @@ create:
   call:
     op: CreateVpcEndpoint
     params:
-      VpcEndpointType: $props.VpcEndpointType
       VpcId: $props.VpcId
-      ServiceName: $props.ServiceName
+      ServiceName: $nonempty(props.ServiceName)
+      VpcEndpointType: $nonempty(props.VpcEndpointType)
       PolicyDocument: $wire.PolicyDocument
       RouteTableIds: $props.RouteTableIds
       SubnetIds: $props.SubnetIds
       SecurityGroupIds: $props.SecurityGroupIds
-      IpAddressType: $props.IpAddressType
+      IpAddressType: $nonempty(props.IpAddressType)
       DnsOptions: $props.DnsOptions
       PrivateDnsEnabled: $props.PrivateDnsEnabled
+      ServiceNetworkArn: $nonempty(props.ServiceNetworkArn)
+      ResourceConfigurationArn: $nonempty(props.ResourceConfigurationArn)
+      ServiceRegion: $nonempty(props.ServiceRegion)
       TagSpecifications: "$when(tags, [{ResourceType: 'vpc-endpoint', Tags: tags_kv}])"
-      ServiceNetworkArn: $props.ServiceNetworkArn
-      ResourceConfigurationArn: $props.ResourceConfigurationArn
-      ServiceRegion: $props.ServiceRegion
+    wait:
+      call: {op: DescribeVpcEndpoints, params: {VpcEndpointIds: [$out.VpcEndpoint.VpcEndpointId]}}
+      until: "$poll.VpcEndpoints[0].State == 'available'"
+      fail_if: "$contains(['failed', 'rejected', 'expired'], poll.VpcEndpoints[0].State || '')"
+      code: EndpointFailed
+      message: "$join(' ', ['vpc endpoint state:', poll.VpcEndpoints[0].State || 'gone'])"
+      timeout: 600
   identifier: {Id: $out.VpcEndpoint.VpcEndpointId}
 read:
   calls:
@@ -29,68 +45,84 @@ read:
       params: {VpcEndpointIds: [$id.Id]}
       items: VpcEndpoints
       match: {VpcEndpointId: $id.Id}
-      absent_if: "$contains(['Deleting', 'Deleted'], endpoint.State)"  # x-draft: `State` values ['Deleting', 'Deleted']: an object being deleted reads as gone; c…
-      not_found: InvalidID.NotFound
+      absent_if: "$contains(['deleting', 'deleted'], endpoint.State)"
+      not_found: InvalidVpcEndpointId.NotFound
       as: endpoint
   identifier: {Id: $endpoint.VpcEndpointId}
   properties:
     Id: $endpoint.VpcEndpointId
-    CreationTimestamp: $endpoint.CreationTimestamp
-    DnsEntries: $endpoint.DnsEntries
-    NetworkInterfaceIds: $endpoint.NetworkInterfaceIds
-    PolicyDocument: $endpoint.PolicyDocument
-    PrivateDnsEnabled: $endpoint.PrivateDnsEnabled
-    RouteTableIds: $endpoint.RouteTableIds
-    ServiceName: $endpoint.ServiceName
-    SubnetIds: $endpoint.SubnetIds
-    VpcEndpointType: $endpoint.VpcEndpointType
     VpcId: $endpoint.VpcId
-    ServiceNetworkArn: $endpoint.ServiceNetworkArn
-    ResourceConfigurationArn: $endpoint.ResourceConfigurationArn
-    IpAddressType: $endpoint.IpAddressType
+    ServiceName: $endpoint.ServiceName
+    VpcEndpointType: $endpoint.VpcEndpointType
+    PolicyDocument: $endpoint.PolicyDocument
+    RouteTableIds: $endpoint.RouteTableIds
+    SubnetIds: $endpoint.SubnetIds
+    SecurityGroupIds: "$endpoint.Groups[].GroupId"
+    IpAddressType: $nonempty(endpoint.IpAddressType)
     DnsOptions: $endpoint.DnsOptions
+    PrivateDnsEnabled: $endpoint.PrivateDnsEnabled
+    ServiceNetworkArn: $nonempty(endpoint.ServiceNetworkArn)
+    ResourceConfigurationArn: $nonempty(endpoint.ResourceConfigurationArn)
+    ServiceRegion: $nonempty(endpoint.ServiceRegion)
+    # CloudFormation's DnsEntries strings are '<hosted zone id>:<dns name>'
+    DnsEntries: "$endpoint.DnsEntries[].join(':', [HostedZoneId, DnsName])"
+    CreationTimestamp: $iso8601(endpoint.CreationTimestamp)
+    NetworkInterfaceIds: $endpoint.NetworkInterfaceIds
     Tags: $tag_list(endpoint.Tags)
-    ServiceRegion: $endpoint.ServiceRegion
   created_at: $epoch(endpoint.CreationTimestamp)
 update:
-  - covers: [PolicyDocument, IpAddressType, DnsOptions, PrivateDnsEnabled]
+  - covers: [PolicyDocument]
+    call: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, PolicyDocument: $wire.PolicyDocument}}
+    unset: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, ResetPolicy: true}}
+  - covers: [IpAddressType, DnsOptions, PrivateDnsEnabled]
     call:
       op: ModifyVpcEndpoint
       params:
         VpcEndpointId: $id.Id
-        PolicyDocument: $wire.PolicyDocument
-        IpAddressType: $props.IpAddressType
+        IpAddressType: $nonempty(props.IpAddressType)
         DnsOptions: $props.DnsOptions
         PrivateDnsEnabled: $props.PrivateDnsEnabled
-delete: {op: DeleteVpcEndpoints, params: {VpcEndpointIds: [$id.Id]}}
+  - covers: [RouteTableIds]
+    add: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, AddRouteTableIds: [$item]}}
+    remove: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, RemoveRouteTableIds: [$item]}}
+  - covers: [SubnetIds]
+    add: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, AddSubnetIds: [$item]}}
+    remove: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, RemoveSubnetIds: [$item]}}
+  - covers: [SecurityGroupIds]
+    add: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, AddSecurityGroupIds: [$item]}}
+    remove: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, RemoveSecurityGroupIds: [$item]}}
+delete:
+  op: DeleteVpcEndpoints
+  params: {VpcEndpointIds: [$id.Id]}
+  # a batch call: failures come back in Unsuccessful, not as errors
+  fail:
+    if: "$length(out.Unsuccessful || `[]`) > `0`"
+    code: "$out.Unsuccessful[0].Error.Code"
+    classify: true
+    message: "$out.Unsuccessful[0].Error.Message"
 tags:
   tag: {op: CreateTags, params: {Resources: [$id.Id], Tags: $tags_kv}}
   untag: {op: DeleteTags, params: {Resources: [$id.Id], Tags: '$keys[].{Key: @}'}}
 list:
   call: {op: DescribeVpcEndpoints, items: VpcEndpoints}
+  where: "$!contains(['deleting', 'deleted'], item.State)"
   as: endpoint
   params:
     by_ids: {Filters: [{Name: vpc-endpoint-id, Values: '$ids[].Id'}]}
     by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
 x-permissions:
-  arn: {'ec2:vpc-endpoint': {VpcEndpointId: $id.Id}}
-  related: [{type: 'ec2:vpc', arn: {VpcId: $props.VpcId}, actions: ['ec2:CreateVpcEndpoint']}]
-  calls: {CreateVpcEndpoint: {'ec2:CreateTags': always}}
-  dismissed:  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
-    ec2:DescribeSecurityGroups: 'TODO: why the mapping never needs it'
-    ec2:DescribeSubnets: 'TODO: why the mapping never needs it'
-    ec2:DescribeVpcs: 'TODO: why the mapping never needs it'
-    vpc-lattice:CreateServiceNetworkVpcEndpointAssociation: 'TODO: why the mapping never needs it'
-    vpc-lattice:DescribeServiceNetworkVpcEndpointAssociation: 'TODO: why the mapping never needs it'
-    vpce:AllowMultiRegion: 'TODO: why the mapping never needs it'
-x-draft:
-  - at: read.calls[0].absent_if
-    why: "`State` values ['Deleting', 'Deleted']: an object being deleted reads as gone; check (and whether delete must read first)"
-  - at: update[0]
-    why: '`ModifyVpcEndpoint`: what does removing PolicyDocument, IpAddressType, DnsOptions, PrivateDnsEnabled send? (registry default, `cleared`, or an `unset` call)'
-  - at: served
-    why: '3 properties not (fully) mapped: RouteTableIds, SecurityGroupIds, SubnetIds (report § Unmapped)'
-  - at: x-permissions.dismissed
-    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
-  - at: review
-    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'
+  arn:
+    ec2:vpc-endpoint: {VpcEndpointId: $id.Id}
+  related:
+    - {type: ec2:vpc, arn: {VpcId: $props.VpcId}, actions: [ec2:CreateVpcEndpoint]}
+  calls:
+    CreateVpcEndpoint: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = CreateVpcEndpoint
+  dismissed:
+    ec2:DescribeSubnets: CloudFormation validates the subnets; the mapping sends the ids as given and the API answers for them
+    ec2:DescribeSecurityGroups: CloudFormation validates the groups; the mapping sends the ids as given
+    ec2:DescribeVpcs: CloudFormation validates the VPC; the mapping sends the id as given
+    vpc-lattice:CreateServiceNetworkVpcEndpointAssociation: ServiceNetworkArn travels in CreateVpcEndpoint; the association is the service's side, made by AWS
+    vpc-lattice:DescribeServiceNetworkVpcEndpointAssociation: the endpoint's describe answers the service network
+    vpce:AllowMultiRegion: a condition-only action CloudFormation asks for cross-region endpoints (ServiceRegion); granted by policy, never called
+x-floci: Floci 2.6 may answer another default policy or skip the state machine; check the matrix and record divergences

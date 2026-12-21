@@ -138,6 +138,16 @@ class _Functions(functions.Functions):
     def _func_epoch_ms(self, value):
         return None if value is None else value / 1000
 
+    @functions.signature({"types": []})
+    def _func_iso8601(self, value):
+        """datetime, epoch seconds or numeric string → an ISO-8601 UTC string, the form
+        CloudFormation reads timestamps back in (VPC endpoint CreationTimestamp)."""
+        seconds = _epoch(value)
+        if seconds is None:
+            return None
+        text = _dt.datetime.fromtimestamp(seconds, _dt.UTC).isoformat()
+        return text.replace("+00:00", "Z")
+
     @functions.signature({"types": []}, {"types": []})
     def _func_when(self, condition, value):
         """``value`` when ``condition`` is truthy (JMESPath truthiness), else ``null``."""
