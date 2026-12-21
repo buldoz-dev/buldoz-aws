@@ -51,6 +51,13 @@ M2_TYPES = {
     "aws:AWS::S3::Bucket": "aws_s3_bucket",
 }
 
+# Curated beyond the M2 set: natural identities and global location of the IAM
+# and Organizations types a ported Terraform IAM stack uses (buldoz-aws #33).
+IAM_TYPES = (
+    "aws_iam_account_alias", "aws_iam_group", "aws_iam_group_policy_attachment", "aws_iam_policy",
+    "aws_iam_role_policy", "aws_iam_role_policy_attachment", "aws_organizations_account",
+)
+
 
 def provider_pin(lock: Path = LOCK) -> dict[str, Any]:
     """The ``providers.tfaws`` pin of the lock file (what ``install(expected=…)`` checks)."""
