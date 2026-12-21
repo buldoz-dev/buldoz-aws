@@ -1,0 +1,12 @@
+# Curated overlay for tfaws:aws_iam_group on the generated tfplugin layer (hashicorp/aws 6.75.0, 11 § Overlay files).
+# Adoption of Terraform-managed IAM stacks. Apache-2.0 (curated content, no provider schema text).
+type: tfaws:aws_iam_group
+identity:
+  primary:
+  - - name
+  location: global
+  assigned: derived
+overrides:
+  identity:
+    base: sha256:d41fa069c2a764c1703d9540b8fbc68f26a198b31e965760ff2b8fcc007a8b2f
+    reason: 'natural identity [''name''] (id equals the name: overlay read_id); IAM is global'
