@@ -3145,7 +3145,7 @@
   "aws:AWS::IAM::ManagedPolicy": "6855bbbdb55aca69adbd459176f134b60863f173486ab14c16c4112b6d1a7aa1",
   "aws:AWS::IAM::Role": "d1413f90b33a527ddb802b51ddcf0cbeb1085c4cba9817792512dd9904778f33",
   "aws:AWS::KMS::Key": "d511c6e664963430109a75633bd74193af0b7166c10364ba813812b6c22540da",
-  "aws:AWS::Lambda::EventSourceMapping": "1cf4185db1a2dc2208c10e592ca08e24946d59afdc11ac5a362603d636158bce",
+  "aws:AWS::Lambda::EventSourceMapping": "494039dcd68dae2f81855809799feb2298f3802b82bdfddd7efbb3ed1ee91d76",
   "aws:AWS::Lambda::Function": "f5ac3149295927e3f51fbf1bdeb4c5bd36b21eac4bbedd600a4e39895ffc75c8",
   "aws:AWS::Lambda::Permission": "292d1fcf91f4c5d46d8577aaa540e7130485dca0e4283dca1a7e05d0bb11d0a1",
   "aws:AWS::Logs::LogGroup": "2ad29b72d4d36845ba2043bff04ed1a376b6abe92900d742181ee7fa87d98d30",
@@ -5579,7 +5579,19 @@
    "calls": {
     "lambda:CreateEventSourceMapping": [
      {
-      "action": "lambda:CreateEventSourceMapping"
+      "action": "lambda:CreateEventSourceMapping",
+      "conditions": [
+       {
+        "key": "lambda:FunctionArn",
+        "kind": "native",
+        "operator": "ArnLike",
+        "values": [
+         "$starts_with(props.FunctionName || '', 'arn:') && props.FunctionName || join('', ['arn:', instance.partition, ':lambda:', instance.region || '*', ':', instance.account || '*', ':function:', props.FunctionName || '*'])"
+        ]
+       }
+      ],
+      "note": "authorized on * and scoped by lambda:FunctionArn",
+      "resource": "any"
      },
      {
       "action": "lambda:TagResource",
@@ -5595,23 +5607,35 @@
     "lambda:DeleteEventSourceMapping": [
      {
       "action": "lambda:DeleteEventSourceMapping",
-      "bind": [
-       [
-        0,
-        true
-       ]
-      ]
+      "conditions": [
+       {
+        "key": "lambda:FunctionArn",
+        "kind": "native",
+        "operator": "ArnLike",
+        "values": [
+         "$starts_with(props.FunctionName || '', 'arn:') && props.FunctionName || join('', ['arn:', instance.partition, ':lambda:', instance.region || '*', ':', instance.account || '*', ':function:', props.FunctionName || '*'])"
+        ]
+       }
+      ],
+      "note": "authorized on * and scoped by lambda:FunctionArn",
+      "resource": "any"
      }
     ],
     "lambda:GetEventSourceMapping": [
      {
       "action": "lambda:GetEventSourceMapping",
-      "bind": [
-       [
-        0,
-        true
-       ]
-      ]
+      "conditions": [
+       {
+        "key": "lambda:FunctionArn",
+        "kind": "native",
+        "operator": "ArnLike",
+        "values": [
+         "$starts_with(props.FunctionName || '', 'arn:') && props.FunctionName || join('', ['arn:', instance.partition, ':lambda:', instance.region || '*', ':', instance.account || '*', ':function:', props.FunctionName || '*'])"
+        ]
+       }
+      ],
+      "note": "authorized on * and scoped by lambda:FunctionArn",
+      "resource": "any"
      }
     ],
     "lambda:ListEventSourceMappings": [
@@ -5655,12 +5679,18 @@
     "lambda:UpdateEventSourceMapping": [
      {
       "action": "lambda:UpdateEventSourceMapping",
-      "bind": [
-       [
-        0,
-        true
-       ]
-      ]
+      "conditions": [
+       {
+        "key": "lambda:FunctionArn",
+        "kind": "native",
+        "operator": "ArnLike",
+        "values": [
+         "$starts_with(props.FunctionName || '', 'arn:') && props.FunctionName || join('', ['arn:', instance.partition, ':lambda:', instance.region || '*', ':', instance.account || '*', ':function:', props.FunctionName || '*'])"
+        ]
+       }
+      ],
+      "note": "authorized on * and scoped by lambda:FunctionArn",
+      "resource": "any"
      }
     ]
    },

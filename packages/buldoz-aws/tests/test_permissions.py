@@ -216,6 +216,39 @@ def test_lambda_create_passes_its_role():
     assert [r for r in reqs if r["action"] == "lambda:DeleteFunction" and r["contingent"]]
 
 
+ESM = "aws:AWS::Lambda::EventSourceMapping"
+ESM_ACTIONS = {f"lambda:{verb}EventSourceMapping" for verb in ("Create", "Get", "Update", "Delete")}
+
+
+def test_event_source_mapping_actions_are_on_any_scoped_by_function():
+    """Real AWS authorizes the mapping actions on resource * (M7.5 trial, 12-21: Get and
+    Delete denied "on resource: *" under a statement on the mapping's ARN, which the
+    reference lists): resource any, ArnLike lambda:FunctionArn on the function fed."""
+    for entries in (data()["types"][ESM]["calls"][f"lambda:{a.split(':')[1]}"] for a in ESM_ACTIONS):
+        own = entries[0]
+        assert own["resource"] == "any" and "bind" not in own, own
+        assert [c["key"] for c in own["conditions"]] == ["lambda:FunctionArn"], own
+    fn = "arn:aws:lambda:eu-west-3:123456789012:function:"
+    for desired, value in (({"FunctionName": "fn1", "EventSourceArn": "x"}, fn + "fn1"),
+                           ({"FunctionName": fn + "fn2:live", "EventSourceArn": "x"}, fn + "fn2:live"),
+                           ({"FunctionName": {"$t": "ref"}, "EventSourceArn": "x"}, fn + "*"),
+                           (None, fn + "*")):
+        seen = set()
+        for operation in ("create", "read", "update:attributes", "delete"):
+            query = {"identifier": {"Id": "6c1f0a52-0000-4000-8000-000000000000"}}
+            if desired is not None:
+                query["desired"] = desired
+            for r in ask(ESM, operation, **query) or []:
+                if r["action"] not in ESM_ACTIONS:
+                    continue
+                seen.add(r["action"])
+                assert r["resource"] == {"any": True}, r
+                assert {"kind": "native", "key": "lambda:FunctionArn", "operator": "ArnLike",
+                        "values": [value]} in r["conditions"], r
+                assert not [c for c in r["conditions"] if c["kind"] == "resource_tag"], r
+        assert seen >= ESM_ACTIONS - ({"lambda:CreateEventSourceMapping"} if desired is None else set())
+
+
 def test_observe_by_owner_reads_the_tagging_index_and_writes_nothing():
     reqs = ask("aws:AWS::IAM::Role", "observe:by_owner", phase="observe")
     assert reqs and not [r for r in reqs if set(r["labels"]) & WRITE_LABELS]

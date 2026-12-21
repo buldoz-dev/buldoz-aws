@@ -91,7 +91,23 @@ x-permissions:
   arn:
     lambda:eventSourceMapping: {UUID: $id.Id}
   calls:
-    CreateEventSourceMapping: {lambda:TagResource: always}  # the markers ride on the create
+    # The mapping actions are authorized on resource * whatever the reference lists for them (the
+    # mapping's ARN never matches: real AWS, night of 12-21, Get and Delete denied "on resource: *"
+    # under a statement on event-source-mapping:*); what scopes them is lambda:FunctionArn, the
+    # function the mapping feeds (an ARN, or the name the mapping was given; unknown: function:*).
+    CreateEventSourceMapping:
+      lambda:CreateEventSourceMapping: &by_function
+        resource: any
+        conditions:
+          - kind: native
+            key: lambda:FunctionArn
+            operator: ArnLike
+            values: ["$starts_with(props.FunctionName || '', 'arn:') && props.FunctionName || join('', ['arn:', instance.partition, ':lambda:', instance.region || '*', ':', instance.account || '*', ':function:', props.FunctionName || '*'])"]
+        note: authorized on * and scoped by lambda:FunctionArn
+      lambda:TagResource: always  # the markers ride on the create
+    GetEventSourceMapping: {lambda:GetEventSourceMapping: *by_function}
+    UpdateEventSourceMapping: {lambda:UpdateEventSourceMapping: *by_function}
+    DeleteEventSourceMapping: {lambda:DeleteEventSourceMapping: *by_function}
   dismissed:
     kms:DescribeKey: KMSKeyArn (filter criteria encryption) is not served
     kms:GenerateDataKey: KMSKeyArn is not served
