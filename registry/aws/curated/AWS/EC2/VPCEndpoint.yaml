@@ -55,6 +55,10 @@ properties:
     provider_computed: true
     normalize:
     - set@1
+  /IpAddressType:
+    provider_computed: true  # AWS fills it (a gateway endpoint answers one unasked)
+  /DnsOptions:
+    provider_computed: true  # AWS fills the record type it chose
 overrides:
   observe:
     base: sha256:8475b45df57b619b68c54410280aace06cbea9bac3b6a153de513c830b3a11de

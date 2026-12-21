@@ -54,10 +54,15 @@ read:
     VpcId: $endpoint.VpcId
     ServiceName: $endpoint.ServiceName
     VpcEndpointType: $endpoint.VpcEndpointType
-    PolicyDocument: $endpoint.PolicyDocument
-    RouteTableIds: $endpoint.RouteTableIds
-    SubnetIds: $endpoint.SubnetIds
-    SecurityGroupIds: "$endpoint.Groups[].GroupId"
+    # Floci 2.6 answers no policy where AWS answers the full-access default: read it as
+    # the default (never fires on AWS, which always answers one)
+    PolicyDocument: >-
+      $endpoint.PolicyDocument ||
+      '{"Statement": [{"Action": "*", "Effect": "Allow", "Principal": "*", "Resource": "*"}]}'
+    # empty lists read as unset: a gateway endpoint answers [] for the interface fields
+    RouteTableIds: $nonempty(endpoint.RouteTableIds)
+    SubnetIds: $nonempty(endpoint.SubnetIds)
+    SecurityGroupIds: "$nonempty(endpoint.Groups[].GroupId)"
     IpAddressType: $nonempty(endpoint.IpAddressType)
     DnsOptions: $endpoint.DnsOptions
     PrivateDnsEnabled: $endpoint.PrivateDnsEnabled
@@ -65,9 +70,9 @@ read:
     ResourceConfigurationArn: $nonempty(endpoint.ResourceConfigurationArn)
     ServiceRegion: $nonempty(endpoint.ServiceRegion)
     # CloudFormation's DnsEntries strings are '<hosted zone id>:<dns name>'
-    DnsEntries: "$endpoint.DnsEntries[].join(':', [HostedZoneId, DnsName])"
+    DnsEntries: "$nonempty(endpoint.DnsEntries[].join(':', [HostedZoneId, DnsName]))"
+    NetworkInterfaceIds: $nonempty(endpoint.NetworkInterfaceIds)
     CreationTimestamp: $iso8601(endpoint.CreationTimestamp)
-    NetworkInterfaceIds: $endpoint.NetworkInterfaceIds
     Tags: $tag_list(endpoint.Tags)
   created_at: $epoch(endpoint.CreationTimestamp)
 update:

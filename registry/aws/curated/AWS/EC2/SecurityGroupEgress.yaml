@@ -16,12 +16,18 @@ identity:
   - - CidrIpv6
   - - DestinationSecurityGroupId
   - - DestinationPrefixListId
-# Not parent_exclusive like SecurityGroupIngress: every group is born with a default
-# allow-all egress rule, and an exclusive collection would plan its deletion for every
-# owned group that does not declare it (a behaviour change for the native SecurityGroup).
-# Found by its natural key instead; a program declaring the default rule adopts it.
+# parent_exclusive like SecurityGroupIngress, with one carve-out: every group is born
+# with a default allow-all egress rule, which the listing leaves out (the exclusive
+# collection would otherwise plan its deletion for every owned group not declaring it).
+# Consequence: the default rule is never deleted, and cannot be declared either (the
+# authorize answers Duplicate while it stands) — revoke it out of band to manage
+# allow-all egress explicitly, as Terraform users do.
 ownership:
-  strategy: natural_key
+  strategy: parent_exclusive
+  parent:
+    type: aws:AWS::EC2::SecurityGroup
+    ref_property:
+    - GroupId
   idempotency: natural_key
 observe:
   bulk: true

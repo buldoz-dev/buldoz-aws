@@ -17,6 +17,7 @@ drift:
   - calls:  # the template deleted behind our back: created again
       - {service: ec2, op: DeleteLaunchTemplate, params: {LaunchTemplateId: "{id.LaunchTemplateId}"}}
     expect: create
+    refresh: full  # tagless (found by name): `auto` serves the fresh cached row (09 § Freshness)
 verify:
   create:
     - call: {service: ec2, op: DescribeLaunchTemplateVersions, params: {LaunchTemplateId: "{id.LaunchTemplateId}", Versions: ["$Default"]}}

@@ -135,8 +135,8 @@ scenarios:
   - {service: ec2, op: RevokeSecurityGroupEgress, output: {Return: true}}
 - name: children
   operation: children
-  description: 'list.params.children_of: the group''s rules on the server; where drops ingress rules; the default
-    allow-all egress rule is a rule like any other'
+  description: 'list.params.children_of: the group''s rules on the server; where drops ingress rules and the default
+    allow-all egress rule (AWS''s: the exclusive collection must not plan its deletion)'
   covers: [list.params.children_of, list.where]
   input: {parent_id: sg-0a1}
   calls:

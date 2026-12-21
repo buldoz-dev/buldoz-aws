@@ -8,7 +8,7 @@
   "mapping": {
     "path": "AWS/EC2/VPCEndpoint.yaml",
     "type": "aws:AWS::EC2::VPCEndpoint",
-    "sha256": "881d087d758bc70922a9679addc233f0b454571095f3bc48e822916edc9d3934"
+    "sha256": "543673b21576b551b873862fc59dd02ac6278a848d085ae593b6686ae91c4b7b"
   },
   "registry": {
     "tag_property": "Tags",

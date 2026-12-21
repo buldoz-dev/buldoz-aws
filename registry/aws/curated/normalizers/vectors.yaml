@@ -108,3 +108,11 @@ normalizers:
   - ref: *id002
     input: '-1'
     output: '-1'
+  # EC2 key pairs: the public key compared on 'type key' alone (AWS and Floci rewrite the comment)
+  - ref: &id003
+      cel: "v.trim().split(' ')[0] + ' ' + v.trim().split(' ')[1]"
+    input: "ssh-ed25519 AAAAC3Nza key-comment\n"
+    output: ssh-ed25519 AAAAC3Nza
+  - ref: *id003
+    input: ssh-ed25519 AAAAC3Nza
+    output: ssh-ed25519 AAAAC3Nza

@@ -3,9 +3,10 @@
 # mirror of SecurityGroupIngress.yaml with Destination* in place of Source*. Identity the
 # SecurityGroupRuleId AuthorizeSecurityGroupEgress returns; only the description changes
 # in place (ModifySecurityGroupRules takes the whole rule). The default allow-all egress
-# rule every group is born with is a rule like any other: a program declaring it adopts
-# it (same natural key), one not declaring it leaves it alone (the native SecurityGroup
-# mapping never revokes it).
+# rule every group is born with is left out of listings (but kept for by_ids: our own
+# rules read back whole): the group's exclusive collection must not plan its deletion,
+# so it stays, and cannot be declared while it stands (Duplicate) — revoke it out of
+# band to manage allow-all egress explicitly.
 # Drafted by scripts/draft_type.py from aws-ec2-securitygroupegress.json + botocore
 # 1.44.23; rewritten on SecurityGroupIngress.yaml (12-21).
 format: 1
@@ -80,7 +81,12 @@ delete:  # the group is the rule's: read it first
   - {op: RevokeSecurityGroupEgress, params: {GroupId: $rule.GroupId, SecurityGroupRuleIds: [$id.Id]}}
 list:
   call: {op: DescribeSecurityGroupRules, items: SecurityGroupRules}
-  where: $item.IsEgress
+  # egress rules only; the default allow-all rule is AWS's (never listed, or the group's
+  # exclusive collection would plan its deletion) — except for by_ids (`ids` bound then):
+  # a rule of ours that looks like it still reads back
+  where: >-
+    $item.IsEgress && (ids ||
+    !(item.IpProtocol == '-1' && (item.CidrIpv4 == '0.0.0.0/0' || item.CidrIpv6 == '::/0')))
   as: rule
   params:
     by_ids: {Filters: [{Name: security-group-rule-id, Values: "$ids[].Id"}]}

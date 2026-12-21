@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "list.params.children_of: the group's rules on the server; where drops ingress rules; the default allow-all egress rule is a rule like any other",
+  "description": "list.params.children_of: the group's rules on the server; where drops ingress rules and the default allow-all egress rule (AWS's: the exclusive collection must not plan its deletion)",
   "covers": [
     "list.params.children_of",
     "list.where"
@@ -8,7 +8,7 @@
   "mapping": {
     "path": "AWS/EC2/SecurityGroupEgress.yaml",
     "type": "aws:AWS::EC2::SecurityGroupEgress",
-    "sha256": "33f051c0a3f0e0e6ac640f5eacdfd8fc5bb1d5ea8307619200250cb391608c3a"
+    "sha256": "be9336660eb3c52c906831af2051dbf38f0b3efa509905ba2c4f9c5df64b720f"
   },
   "registry": {
     "tag_property": null,
@@ -93,20 +93,6 @@
   ],
   "expect": {
     "result": [
-      {
-        "identifier": {
-          "Id": "sgr-default"
-        },
-        "properties": {
-          "Id": "sgr-default",
-          "GroupId": "sg-0a1",
-          "IpProtocol": "-1",
-          "FromPort": -1,
-          "ToPort": -1,
-          "CidrIp": "0.0.0.0/0"
-        },
-        "created_at": null
-      },
       {
         "identifier": {
           "Id": "sgr-0a1"

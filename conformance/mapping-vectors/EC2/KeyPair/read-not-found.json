@@ -4,7 +4,7 @@
   "mapping": {
     "path": "AWS/EC2/KeyPair.yaml",
     "type": "aws:AWS::EC2::KeyPair",
-    "sha256": "bc15f345d737ccef30464e83beb898204be19f77024660ea286d9ff64917b222"
+    "sha256": "6688081e5bf8ea25ff72d0979898f0874509239fa6ff25d8e36291ba0b937351"
   },
   "registry": {
     "tag_property": "Tags",
@@ -20,8 +20,7 @@
       "PublicKeyMaterial"
     ],
     "write_only": [
-      "KeyFormat",
-      "PublicKeyMaterial"
+      "KeyFormat"
     ],
     "observe_lag": "PT30S"
   },
@@ -43,7 +42,8 @@
       "params": {
         "KeyNames": [
           "app-key"
-        ]
+        ],
+        "IncludePublicKey": true
       },
       "response": {
         "error": {

@@ -1,5 +1,5 @@
-# Tagless: one rule of its group's egress collection (ownership natural_key: the default
-# allow-all egress rule rules out an exclusive collection, see the curated overlay).
+# Tagless: one rule of its group's exclusive egress collection (as SecurityGroupIngress;
+# the default allow-all rule is left out of listings, see the curated overlay).
 type: aws:AWS::EC2::SecurityGroupEgress
 needs:
   group: {sample: aws:AWS::EC2::SecurityGroup}

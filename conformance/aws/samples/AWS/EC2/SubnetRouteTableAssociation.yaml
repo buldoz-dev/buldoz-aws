@@ -16,6 +16,6 @@ drift:
     expect: create
     refresh: full  # tagless (a child of its table): `auto` serves the fresh cached row (09 § Freshness)
 verify:
-  create:
-    - call: {service: ec2, op: DescribeRouteTables, params: {RouteTableIds: ["{props.RouteTableId}"]}}
-      expect: {"RouteTables[0].Associations[?RouteTableAssociationId=='{id.Id}'].SubnetId | [0]": "{subnet.SubnetId}"}
+  create:  # the subnet's one explicit association points at the table (placeholders go in params, not keys)
+    - call: {service: ec2, op: DescribeRouteTables, params: {Filters: [{Name: association.subnet-id, Values: ["{subnet.SubnetId}"]}]}}
+      expect: {"RouteTables[0].RouteTableId": "{table.RouteTableId}"}

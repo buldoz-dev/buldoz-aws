@@ -30,7 +30,7 @@ create:
   identifier: {KeyName: $props.KeyName}
 x-pair: &pair
   op: DescribeKeyPairs
-  params: {KeyNames: [$id.KeyName]}
+  params: {KeyNames: [$id.KeyName], IncludePublicKey: true}
   items: KeyPairs
   match: {KeyName: $id.KeyName}
   not_found: InvalidKeyPair.NotFound
@@ -43,6 +43,8 @@ read:
     KeyType: $pair.KeyType
     KeyFingerprint: $pair.KeyFingerprint
     KeyPairId: $pair.KeyPairId
+    # the registry normalizer compares type + key only: AWS and Floci rewrite the comment
+    PublicKeyMaterial: $nonempty(pair.PublicKey)
     Tags: $tag_list(pair.Tags)
   created_at: $epoch(pair.CreateTime)
 delete: {op: DeleteKeyPair, params: {KeyName: $id.KeyName}}
@@ -53,8 +55,8 @@ tags:  # the EC2 tag API takes the KeyPairId, not the name
   untag:
     - *pair
     - {op: DeleteTags, params: {Resources: [$pair.KeyPairId], Tags: '$keys[].{Key: @}'}}
-list:
-  call: {op: DescribeKeyPairs, items: KeyPairs}
+list:  # IncludePublicKey here too: a listed item stands for the read (`as`)
+  call: {op: DescribeKeyPairs, params: {IncludePublicKey: true}, items: KeyPairs}
   as: pair
   params:
     # the key-name filter, not the KeyNames parameter: a gone key must drop out, not fail the call

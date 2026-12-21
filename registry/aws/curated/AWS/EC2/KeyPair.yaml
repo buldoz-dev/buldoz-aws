@@ -1,15 +1,13 @@
 # Curated overlay for aws:AWS::EC2::KeyPair on the generated CloudFormation layer (11 § Overlay files).
 # Full Cloud Control parity: the generated schema is served whole (no schema override).
 # Tags leave the create-only set (the EC2 tag API changes them in place; ownership
-# markers need that); PublicKeyMaterial joins write_only (the API answers the
-# fingerprint, never the key material).
+# markers need that). PublicKeyMaterial is read back (DescribeKeyPairs IncludePublicKey)
+# and compared on its first two fields: AWS and Floci rewrite the comment, and a
+# generated key's material is the provider's.
 type: aws:AWS::EC2::KeyPair
 create_only:
 - - KeyName
 - - KeyType
-- - KeyFormat
-- - PublicKeyMaterial
-write_only:
 - - KeyFormat
 - - PublicKeyMaterial
 observe:
@@ -43,13 +41,17 @@ api_calls:
 timeouts:
   create: PT2M
   delete: PT2M
+properties:
+  /PublicKeyMaterial:
+    # generated keys: the material is the provider's; imported ones compare on
+    # 'type key' alone (the comment is rewritten to the key name)
+    provider_computed: true
+    normalize:
+    - cel: "v.trim().split(' ')[0] + ' ' + v.trim().split(' ')[1]"
 overrides:
   create_only:
     base: sha256:54dd656aa6b1b8ad069a4ec708351c4fd732892e0924a2cb19b148aeba10f831
     reason: "tags change in place through the EC2 tag API (CloudFormation marks them create-only); the rest as upstream"
-  write_only:
-    base: sha256:5b0fb2b8d887742a778d7c9a57212cf3af98c9b542d9e14109c069e9570f11a8
-    reason: "the EC2 API answers the fingerprint, never the public key material: not read back"
   observe:
     base: sha256:e95b8a0d320ef408b08e5bc626068381aa860003bd3d32d93b27b37934465183
     reason: selectors and operations the native driver serves (server-side tag filters)

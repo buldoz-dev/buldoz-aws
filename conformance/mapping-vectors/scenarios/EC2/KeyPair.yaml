@@ -52,7 +52,7 @@ scenarios:
     properties: {KeyName: app-key}
 - name: read
   operation: read
-  description: DescribeKeyPairs by name (match)
+  description: DescribeKeyPairs by name (match, IncludePublicKey); the comment AWS rewrites is normalized away
   input:
     identifier: {KeyName: app-key}
   calls:
@@ -64,6 +64,7 @@ scenarios:
         KeyPairId: key-0a1
         KeyType: ed25519
         KeyFingerprint: 'SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG'
+        PublicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILjt63+11CoN2bENB5pkphSOt0+xMRNV2sBJwTiBLINN app-key'
         CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
         Tags: [{Key: team, Value: net}]
 - name: read-not-found
