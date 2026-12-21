@@ -1,0 +1,49 @@
+# A `real-aws` label on a pull request starts the nightly CodeBuild project on
+# the PR's head commit (coverage plan § Decided ◆3; buldoz-testinfra
+# aws/README.md § 5b). Adding a label needs triage access; the `real-aws`
+# environment's protection rules are the second gate. The build posts
+# `nightly-aws` commit statuses through the buldoz-ci App, as every night.
+#
+# Accepted trust path (testinfra#1): whoever gets this workflow to run could
+# also override the build's buildspec and run code as the ceiling-capped
+# runner, so it triggers on the label alone and does nothing on synchronize.
+name: real-aws batch
+on:
+  pull_request:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  start:
+    if: github.event.label.name == 'real-aws'
+    runs-on: ubuntu-latest
+    environment: real-aws
+    permissions:
+      id-token: write
+      pull-requests: write # the comment linking the started build
+    steps:
+      - name: Assume the batch starter role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.BATCH_STARTER_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_TEST_REGION }}
+      - name: Start the nightly project on the PR head
+        id: start
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          build_id=$(aws codebuild start-build \
+            --project-name buldoz-nightly-aws \
+            --environment-variables-override "name=PROVIDER_REF,value=${HEAD_SHA},type=PLAINTEXT" \
+            --query build.id --output text)
+          echo "build_id=${build_id}" >> "$GITHUB_OUTPUT"
+      - name: Say so on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ steps.start.outputs.build_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" \
+            --body "real-AWS run started on ${HEAD_SHA}: \`${BUILD_ID}\` — the \`nightly-aws\` status lands on the commit when it ends."
