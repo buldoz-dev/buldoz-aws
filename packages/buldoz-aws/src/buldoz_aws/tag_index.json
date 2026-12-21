@@ -3,7 +3,8 @@
   "global": [
     "aws:AWS::Budgets::Budget",
     "aws:AWS::IAM::ManagedPolicy",
-    "aws:AWS::IAM::Role"
+    "aws:AWS::IAM::Role",
+    "aws:AWS::Organizations::Account"
   ],
   "types": {
     "aws:AWS::ACMPCA::CertificateAuthority": [

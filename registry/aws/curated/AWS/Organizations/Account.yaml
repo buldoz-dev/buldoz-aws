@@ -1,0 +1,11 @@
+# Curated overlay for aws:AWS::Organizations::Account on the generated CloudFormation layer (11 § Overlay files).
+type: aws:AWS::Organizations::Account
+identity:
+  primary:
+  - - AccountId
+  location: global
+  assigned: provider
+overrides:
+  identity:
+    base: sha256:264aa9914299474186a71cda18dde9552df61d5ba1c3018d2f1a58fc5604de72
+    reason: 'Organizations is global: one pid per management account, whatever the backend''s region'

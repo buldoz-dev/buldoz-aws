@@ -1,0 +1,15 @@
+# Curated overlay for aws:AWS::IAM::RolePolicy on the generated CloudFormation layer (11 § Overlay files).
+type: aws:AWS::IAM::RolePolicy
+identity:
+  primary:
+  - - PolicyName
+  - - RoleName
+  location: global
+  assigned: derived
+  natural_key:
+  - - PolicyName
+  - - RoleName
+overrides:
+  identity:
+    base: sha256:d45f5e96db6533d0442c56da98d9698b0e1d8344ef6d6f4217b3d956c192a306
+    reason: 'IAM is global: one pid per account, whatever the backend''s region (as aws:AWS::IAM::Role)'
