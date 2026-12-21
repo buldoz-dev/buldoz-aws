@@ -954,6 +954,9 @@
     "aws:AWS::DirectoryService::SimpleAD": [
       "ds"
     ],
+    "aws:AWS::DocDB::DBCluster": [
+      "rds"
+    ],
     "aws:AWS::DocDB::DBClusterParameterGroup": [
       "rds"
     ],
@@ -1619,6 +1622,12 @@
     "aws:AWS::IAM::User": [
       "iam"
     ],
+    "aws:AWS::IAM::WorkloadIdentityProvider": [
+      "iam"
+    ],
+    "aws:AWS::IAM::WorkloadIdentityTemplate": [
+      "iam"
+    ],
     "aws:AWS::IVS::AdConfiguration": [
       "ivs"
     ],
@@ -2169,6 +2178,9 @@
     ],
     "aws:AWS::MediaConvert::Queue": [
       "mediaconvert"
+    ],
+    "aws:AWS::MediaLive::Channel": [
+      "medialive"
     ],
     "aws:AWS::MediaLive::ChannelPlacementGroup": [
       "medialive"
@@ -2802,6 +2814,9 @@
       "resiliencehub"
     ],
     "aws:AWS::ResilienceHubV2::System": [
+      "resiliencehub"
+    ],
+    "aws:AWS::ResilienceHubV2::TestTemplate": [
       "resiliencehub"
     ],
     "aws:AWS::ResourceExplorer2::Index": [

@@ -3,12 +3,13 @@
   "files": {
     "CloudformationSchema.zip": {
       "url": "https://schema.cloudformation.eu-west-1.amazonaws.com/CloudformationSchema.zip",
-      "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3",
-      "size": 3286724,
-      "retrieved": "2026-12-14",
-      "last_modified": "Mon, 14 Dec 2026 20:27:52 GMT",
-      "etag": "\"ebaba4d179f15e3e3db5f9f1ab541bfa\"",
-      "schemas": 1808
+      "sha256": "897a3aadf03548ffaefa640b8d15e54a8c65b66ab656afd078746068ccd97b78",
+      "size": 3359361,
+      "retrieved": "2026-12-21",
+      "last_modified": "Mon, 21 Dec 2026 09:27:41 GMT",
+      "etag": "\"5aa8e083d75e896f6f7ebf6618033f43\"",
+      "schemas": 1811,
+      "mirror": "https://github.com/buldoz-dev/buldoz-aws/releases/download/upstream-inputs/CloudformationSchema-eu-west-1-897a3aadf03548ffaefa640b8d15e54a8c65b66ab656afd078746068ccd97b78.zip"
     }
   }
 }

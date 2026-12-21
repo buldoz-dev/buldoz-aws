@@ -1,32 +1,32 @@
 {
   "archive": {
-    "retrieved": "2026-12-14",
-    "schemas": 1808,
-    "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    "retrieved": "2026-12-21",
+    "schemas": 1811,
+    "sha256": "897a3aadf03548ffaefa640b8d15e54a8c65b66ab656afd078746068ccd97b78"
   },
   "bundle": {
-    "bytes": 32393914,
-    "files": 1702
+    "bytes": 32801193,
+    "files": 1708
   },
   "counts": {
-    "bulk": 1296,
-    "cloudcontrol": 1680,
+    "bulk": 1300,
+    "cloudcontrol": 1686,
     "native": 18,
     "ownership": {
       "natural_key": 227,
       "parent_exclusive": 1,
-      "state_only": 296,
-      "tags": 1174
+      "state_only": 297,
+      "tags": 1179
     },
-    "skipped": 110,
+    "skipped": 107,
     "skipped_by_reason": {
       "nested primaryIdentifier": 3,
-      "no create handler": 100,
-      "no read handler": 7
+      "no create handler": 96,
+      "no read handler": 8
     },
-    "types": 1698
+    "types": 1704
   },
-  "root": "sha256:82900e2467ae99043130cc3fdafc7695e2ff18b294e1353aa6452960cbb89501",
+  "root": "sha256:8cf2396bba983f0b28d9496097399352059d4c2110b6eb15e8e0c1f98fc9aa92",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"
@@ -70,13 +70,7 @@
     "aws:AWS::CloudFront::StreamingDistribution": [
       "no create handler (non-provisionable)"
     ],
-    "aws:AWS::CloudWatch::AnomalyDetector": [
-      "no create handler (non-provisionable)"
-    ],
     "aws:AWS::CodeStar::GitHubRepository": [
-      "no create handler (non-provisionable)"
-    ],
-    "aws:AWS::DocDB::DBCluster": [
       "no create handler (non-provisionable)"
     ],
     "aws:AWS::EC2::NetworkAclEntry": [
@@ -182,15 +176,12 @@
       "no create handler (non-provisionable)"
     ],
     "aws:AWS::LakeFormation::Permissions": [
-      "no create handler (non-provisionable)"
+      "no read handler"
     ],
     "aws:AWS::ManagedBlockchain::Member": [
       "no create handler (non-provisionable)"
     ],
     "aws:AWS::ManagedBlockchain::Node": [
-      "no create handler (non-provisionable)"
-    ],
-    "aws:AWS::MediaLive::Channel": [
       "no create handler (non-provisionable)"
     ],
     "aws:AWS::MediaStore::Container": [
