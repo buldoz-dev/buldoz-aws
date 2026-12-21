@@ -1,40 +1,80 @@
-# AWS::EC2::EIP: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-eip.json and botocore 1.44.23 `ec2`.
-# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+# AWS::EC2::EIP: provider-assigned {PublicIp, AllocationId}, tags on create
+# (TagSpecifications), server-side tag filters. Two creates: AcceptAddressTransfer when
+# TransferAddress is set (an address another account offered), AllocateAddress otherwise.
+# InstanceId is the legacy inline association (Associate/DisassociateAddress); Domain and
+# PublicIpv4Pool have no modify API, the curated overlay makes them create-only
+# (CloudFormation claims them mutable and its handler ignores the change).
+# NetworkBorderGroup: AllocateAddress answers the region name when none was asked;
+# read back as unset then, so a program leaving it out stays clean.
+# Drafted by scripts/draft_type.py from aws-ec2-eip.json + botocore 1.44.23; the draft's
+# create op (CreateApplicationStatusCheck) was wrong, the rest reviewed (12-21).
 format: 1
 type: aws:AWS::EC2::EIP
 service: ec2
 create:
   call:
-    op: CreateApplicationStatusCheck
-    params:
-      Protocol: 'TODO: required Protocol'  # x-draft: required member `Protocol` matches no property
-      Port: 'TODO: required Port'  # x-draft: required member `Port` matches no property
-      TagSpecifications: "$when(tags, [{ResourceType: 'TODO: resource type', Tags: tags_kv}])"
-  identifier: {PublicIp: 'TODO: identifier PublicIp', AllocationId: 'TODO: identifier AllocationId'}  # x-draft: `PublicIp` is not in the CreateApplicationStatusCheck answer: build it (template…
+    - op: AcceptAddressTransfer
+      when: $props.TransferAddress
+      as: xfer
+      params:
+        Address: $props.TransferAddress
+        TagSpecifications: "$when(tags, [{ResourceType: 'elastic-ip', Tags: tags_kv}])"
+    - op: AllocateAddress
+      when: $!(props.TransferAddress)
+      as: alloc
+      params:
+        Domain: $nonempty(props.Domain)
+        NetworkBorderGroup: $nonempty(props.NetworkBorderGroup)
+        PublicIpv4Pool: $nonempty(props.PublicIpv4Pool)
+        IpamPoolId: $nonempty(props.IpamPoolId)
+        Address: $nonempty(props.Address)
+        TagSpecifications: "$when(tags, [{ResourceType: 'elastic-ip', Tags: tags_kv}])"
+  identifier:
+    PublicIp: $alloc.PublicIp || xfer.AddressTransfer.PublicIp
+    AllocationId: $alloc.AllocationId || xfer.AddressTransfer.AllocationId
 read:
   calls:
     - op: DescribeAddresses
-      params: {PublicIps: [$id.PublicIp], AllocationIds: [$id.AllocationId]}
+      params: {AllocationIds: [$id.AllocationId]}
       items: Addresses
-      match: {PublicIp: $id.PublicIp}
-      not_found: InvalidPublicIpID.NotFound
+      match: {AllocationId: $id.AllocationId}
+      not_found: InvalidAllocationID.NotFound
       as: eip
   identifier: {PublicIp: $eip.PublicIp, AllocationId: $eip.AllocationId}
   properties:
     PublicIp: $eip.PublicIp
     AllocationId: $eip.AllocationId
     Domain: $eip.Domain
-    NetworkBorderGroup: $eip.NetworkBorderGroup
-    InstanceId: $eip.InstanceId
+    NetworkBorderGroup: $when(eip.NetworkBorderGroup != instance.region, eip.NetworkBorderGroup)
+    InstanceId: $nonempty(eip.InstanceId)
     PublicIpv4Pool: $eip.PublicIpv4Pool
     Tags: $tag_list(eip.Tags)
 update:
   - covers: [InstanceId]
+    after_create: true
     call:
       op: AssociateAddress
-      params: {PublicIp: $id.PublicIp, AllocationId: $id.AllocationId, InstanceId: $props.InstanceId}
-    after_create: true
-delete: {op: ReleaseAddress, params: {PublicIp: $id.PublicIp, AllocationId: $id.AllocationId}}
+      params: {AllocationId: $id.AllocationId, InstanceId: $props.InstanceId}
+      # EC2 is eventually consistent: an associate right after the allocate may not find
+      # the address yet (as VPC.yaml's attribute calls)
+      retry: {classes: [NotFound], attempts: 5, delay: 0.5}
+    unset:
+      - op: DescribeAddresses
+        params: {AllocationIds: [$id.AllocationId]}
+        items: Addresses
+        match: {AllocationId: $id.AllocationId}
+        not_found: InvalidAllocationID.NotFound
+        as: cur
+      - {op: DisassociateAddress, when: $cur.AssociationId, params: {AssociationId: $cur.AssociationId}}
+delete:  # an associated address cannot be released: drop the association first
+  - op: DescribeAddresses
+    params: {AllocationIds: [$id.AllocationId]}
+    items: Addresses
+    match: {AllocationId: $id.AllocationId}
+    not_found: InvalidAllocationID.NotFound
+    as: cur
+  - {op: DisassociateAddress, when: $cur.AssociationId, params: {AssociationId: $cur.AssociationId}}
+  - {op: ReleaseAddress, params: {AllocationId: $id.AllocationId}}
 tags:
   tag: {op: CreateTags, params: {Resources: [$id.AllocationId], Tags: $tags_kv}}
   untag: {op: DeleteTags, params: {Resources: [$id.AllocationId], Tags: '$keys[].{Key: @}'}}
@@ -42,31 +82,12 @@ list:
   call: {op: DescribeAddresses, items: Addresses}
   as: eip
   params:
-    by_ids: {Filters: [{Name: public-ip, Values: '$ids[].PublicIp'}]}
+    by_ids: {Filters: [{Name: allocation-id, Values: '$ids[].AllocationId'}]}
     by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
 x-permissions:
-  arn: {'ec2:TODO': {}}
-  calls: {CreateApplicationStatusCheck: {'ec2:CreateTags': always}}
-  dismissed:  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
-    ec2:AcceptAddressTransfer: 'TODO: why the mapping never needs it'
-    ec2:AllocateAddress: 'TODO: why the mapping never needs it'
-    ec2:DescribeTags: 'TODO: why the mapping never needs it'
-    ec2:DisassociateAddress: 'TODO: why the mapping never needs it'
-  beyond_cfn: {'ec2:CreateApplicationStatusCheck': "TODO: why CloudFormation's handlers do not need it"}  # x-draft: actions the mapping needs that the CloudFormation handlers do not list
-x-draft:
-  - {at: create.call.params.Protocol, why: required member `Protocol` matches no property}
-  - {at: create.call.params.Port, why: required member `Port` matches no property}
-  - at: create.identifier
-    why: '`PublicIp` is not in the CreateApplicationStatusCheck answer: build it (template) or read it'
-  - at: create.identifier
-    why: '`AllocationId` is not in the CreateApplicationStatusCheck answer: build it (template) or read it'
-  - at: update[0]
-    why: '`AssociateAddress`: what does removing InstanceId send? (registry default, `cleared`, or an `unset` call)'
-  - at: served
-    why: '6 properties not (fully) mapped: Address, Domain, IpamPoolId, NetworkBorderGroup, PublicIpv4Pool, TransferAddress (report § Unmapped)'
-  - at: x-permissions.dismissed
-    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
-  - at: x-permissions.beyond_cfn
-    why: actions the mapping needs that the CloudFormation handlers do not list
-  - at: review
-    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'
+  arn:
+    ec2:elastic-ip: {AllocationId: $id.AllocationId}
+  calls:
+    AllocateAddress: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = AllocateAddress
+    AcceptAddressTransfer: {ec2:CreateTags: always}

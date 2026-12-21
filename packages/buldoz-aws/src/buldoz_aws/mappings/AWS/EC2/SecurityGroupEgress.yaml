@@ -1,57 +1,101 @@
-# AWS::EC2::SecurityGroupEgress: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-securitygroupegress.json and botocore 1.44.23 `ec2`.
-# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+# AWS::EC2::SecurityGroupEgress: tagless (ownership parent_exclusive), one rule of its
+# group's exclusive egress collection, found by children_of (the group's rules) — the
+# mirror of SecurityGroupIngress.yaml with Destination* in place of Source*. Identity the
+# SecurityGroupRuleId AuthorizeSecurityGroupEgress returns; only the description changes
+# in place (ModifySecurityGroupRules takes the whole rule). The default allow-all egress
+# rule every group is born with is a rule like any other: a program declaring it adopts
+# it (same natural key), one not declaring it leaves it alone (the native SecurityGroup
+# mapping never revokes it).
+# Drafted by scripts/draft_type.py from aws-ec2-securitygroupegress.json + botocore
+# 1.44.23; rewritten on SecurityGroupIngress.yaml (12-21).
 format: 1
 type: aws:AWS::EC2::SecurityGroupEgress
 service: ec2
-let: {arn: 'arn:${instance.partition}:ec2:${instance.region}:${instance.account}:security-group/${id.Id}'}
 create:
   call:
     op: AuthorizeSecurityGroupEgress
     params:
       GroupId: $props.GroupId
-      IpProtocol: $props.IpProtocol
-      FromPort: $props.FromPort
-      ToPort: $props.ToPort
-      CidrIp: $props.CidrIp
-  identifier: {Id: 'TODO: identifier Id'}  # x-draft: `Id` is not in the AuthorizeSecurityGroupEgress answer: build it (template) or r…
+      IpPermissions:
+        - IpProtocol: $to_string(props.IpProtocol)
+          FromPort: $props.FromPort
+          ToPort: $props.ToPort
+          IpRanges: "$when(props.CidrIp, [compact({CidrIp: props.CidrIp, Description: nonempty(props.Description)})])"
+          Ipv6Ranges: "$when(props.CidrIpv6, [compact({CidrIpv6: props.CidrIpv6, Description: nonempty(props.Description)})])"
+          UserIdGroupPairs: >-
+            $when(props.DestinationSecurityGroupId,
+            [compact({GroupId: props.DestinationSecurityGroupId, Description: nonempty(props.Description)})])
+          PrefixListIds: >-
+            $when(props.DestinationPrefixListId,
+            [compact({PrefixListId: props.DestinationPrefixListId, Description: nonempty(props.Description)})])
+    # one permission with two destinations (IPv4 and IPv6…) gives two rules: this type is one
+    fail:
+      if: "$length(out.SecurityGroupRules || `[]`) != `1`"
+      class: Fatal
+      code: UnexpectedRules
+      message: "authorize returned ${length(out.SecurityGroupRules || `[]`)} rules, expected 1"
+  identifier: {Id: "$out.SecurityGroupRules[0].SecurityGroupRuleId"}
+x-rule: &rule
+  op: DescribeSecurityGroupRules
+  params: {SecurityGroupRuleIds: [$id.Id]}
+  items: SecurityGroupRules
+  match: {SecurityGroupRuleId: $id.Id, IsEgress: true}
+  not_found: InvalidSecurityGroupRuleId.NotFound
+  as: rule
 read:
-  calls:
-    - op: DescribeSecurityGroupRules
-      params: {}
-      items: SecurityGroupRules
-      match: {GroupId: $id.Id}
-      not_found: InvalidID.NotFound
-      as: egress
-  identifier: {Id: $egress.GroupId}
+  calls: [*rule]
+  identifier: {Id: $rule.SecurityGroupRuleId}
   properties:
-    CidrIpv6: $egress.CidrIpv6
-    Description: $egress.Description
-    FromPort: $egress.FromPort
-    ToPort: $egress.ToPort
-    IpProtocol: $egress.IpProtocol
-    Id: $egress.GroupId
-    GroupId: $egress.GroupId
-delete: {op: RevokeSecurityGroupEgress, params: {GroupId: $id.Id}}
+    Id: $rule.SecurityGroupRuleId
+    GroupId: $rule.GroupId
+    IpProtocol: $rule.IpProtocol
+    # all-traffic rules carry ports -1/-1, as AWS answers them: a program spelling them
+    # compares equal, one leaving them out never manages them
+    FromPort: $rule.FromPort
+    ToPort: $rule.ToPort
+    CidrIp: $nonempty(rule.CidrIpv4)
+    CidrIpv6: $nonempty(rule.CidrIpv6)
+    DestinationPrefixListId: $nonempty(rule.PrefixListId)
+    DestinationSecurityGroupId: $nonempty(rule.ReferencedGroupInfo.GroupId)
+    Description: $nonempty(rule.Description)
+update:
+  - covers: [Description]
+    call:
+      op: ModifySecurityGroupRules
+      params:
+        GroupId: $current.GroupId
+        SecurityGroupRules:
+          - SecurityGroupRuleId: $id.Id
+            SecurityGroupRule:
+              IpProtocol: $props.IpProtocol
+              FromPort: $props.FromPort
+              ToPort: $props.ToPort
+              CidrIpv4: $nonempty(props.CidrIp)
+              CidrIpv6: $nonempty(props.CidrIpv6)
+              PrefixListId: $nonempty(props.DestinationPrefixListId)
+              ReferencedGroupId: $nonempty(props.DestinationSecurityGroupId)
+              Description: "$props.Description || ''"
+delete:  # the group is the rule's: read it first
+  - *rule
+  - {op: RevokeSecurityGroupEgress, params: {GroupId: $rule.GroupId, SecurityGroupRuleIds: [$id.Id]}}
 list:
   call: {op: DescribeSecurityGroupRules, items: SecurityGroupRules}
-  as: egress
+  where: $item.IsEgress
+  as: rule
   params:
-    by_ids: {Filters: [{Name: group-id, Values: '$ids[].Id'}]}
-    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+    by_ids: {Filters: [{Name: security-group-rule-id, Values: "$ids[].Id"}]}
+    children_of: {Filters: [{Name: group-id, Values: [$parent_id]}]}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): a rule is
+# authorized on its security group (and on the rule itself, once it exists)
 x-permissions:
-  arn: {'ec2:security-group': {SecurityGroupId: $id.Id}}
-  calls: {AuthorizeSecurityGroupEgress: {'ec2:CreateTags': 'TODO: always | never | {when: …}'}}
-  dismissed: {'ec2:UpdateSecurityGroupRuleDescriptionsEgress': 'TODO: why the mapping never needs it'}  # x-draft: CloudFormation handler permissions the mapping does not produce: say why (or ser…
-x-draft:
-  - at: create.identifier
-    why: '`Id` is not in the AuthorizeSecurityGroupEgress answer: build it (template) or read it'
-  - at: read.calls[0]
-    why: '`DescribeSecurityGroupRules` takes no member naming the object: write its parameters'
-  - at: served
-    why: '5 properties not (fully) mapped: CidrIp, CidrIpv6, Description, DestinationPrefixListId, DestinationSecurityGroupId (report § Unmapped)'
-  - at: x-permissions.calls.AuthorizeSecurityGroupEgress
-    why: 'AuthorizeSecurityGroupEgress also authorizes `ec2:CreateTags`: classify it'
-  - at: x-permissions.dismissed
-    why: 'CloudFormation handler permissions the mapping does not produce: say why (or serve what needs them)'
-  - at: review
-    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'
+  arn:
+    ec2:security-group: {SecurityGroupId: $props.GroupId}
+  related:
+    - {type: ec2:security-group-rule, arn: {SecurityGroupRuleId: $id.Id},
+       actions: [ec2:AuthorizeSecurityGroupEgress, ec2:ModifySecurityGroupRules]}
+  calls:
+    AuthorizeSecurityGroupEgress: {ec2:CreateTags: never}  # no TagSpecifications: a rule is tagless
+  dismissed:
+    ec2:UpdateSecurityGroupRuleDescriptionsEgress: Description changes through ModifySecurityGroupRules
+  beyond_cfn:
+    ec2:ModifySecurityGroupRules: Description changes through ModifySecurityGroupRules (CloudFormation uses UpdateSecurityGroupRuleDescriptionsEgress)

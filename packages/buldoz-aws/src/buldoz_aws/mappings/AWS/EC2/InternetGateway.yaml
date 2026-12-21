@@ -1,5 +1,9 @@
-# AWS::EC2::InternetGateway: DRAFT (scripts/draft_type.py) from registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-internetgateway.json and botocore 1.44.23 `ec2`.
-# Complete every x-draft note and TODO value, then drop them (docs/plan/aws-coverage.md § Draft generator).
+# AWS::EC2::InternetGateway: provider-assigned InternetGatewayId, tags on create
+# (TagSpecifications), server-side tag filters, tags changed with CreateTags/DeleteTags
+# (as VPC.yaml). No other property: the VPC attachment is AWS::EC2::VPCGatewayAttachment.
+# CreateInternetGateway answers the finished object (no state to wait on); EC2's eventual
+# consistency is covered by the registry's observe.lag.
+# Drafted by scripts/draft_type.py from aws-ec2-internetgateway.json + botocore 1.44.23 (12-21).
 format: 1
 type: aws:AWS::EC2::InternetGateway
 service: ec2
@@ -7,11 +11,6 @@ create:
   call:
     op: CreateInternetGateway
     params: {TagSpecifications: "$when(tags, [{ResourceType: 'internet-gateway', Tags: tags_kv}])"}
-    wait:
-      call:
-        op: DescribeInternetGateways
-        params: {InternetGatewayIds: [$out.InternetGateway.InternetGatewayId]}
-      until: $poll.length(InternetGateways[0].InternetGatewayId) > `0` == `true`
   identifier: {InternetGatewayId: $out.InternetGateway.InternetGatewayId}
 read:
   calls:
@@ -33,9 +32,9 @@ list:
   params:
     by_ids: {Filters: [{Name: internet-gateway-id, Values: '$ids[].InternetGatewayId'}]}
     by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
 x-permissions:
-  arn: {'ec2:internet-gateway': {InternetGatewayId: $id.InternetGatewayId}}
-  calls: {CreateInternetGateway: {'ec2:CreateTags': always}}
-x-draft:
-  - at: review
-    why: 'drafted, never run: Floci matrix, vectors, real AWS (plan § Definition of done); remove every x-draft entry once checked'
+  arn:
+    ec2:internet-gateway: {InternetGatewayId: $id.InternetGatewayId}
+  calls:
+    CreateInternetGateway: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = CreateInternetGateway
