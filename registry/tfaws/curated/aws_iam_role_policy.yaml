@@ -1,0 +1,13 @@
+# Curated overlay for tfaws:aws_iam_role_policy on the generated tfplugin layer (hashicorp/aws 6.75.0, 11 § Overlay files).
+# Adoption of Terraform-managed IAM stacks. Apache-2.0 (curated content, no provider schema text).
+type: tfaws:aws_iam_role_policy
+identity:
+  primary:
+  - - role
+  - - name
+  location: global
+  assigned: provider
+overrides:
+  identity:
+    base: sha256:d41fa069c2a764c1703d9540b8fbc68f26a198b31e965760ff2b8fcc007a8b2f
+    reason: 'natural identity [''role'', ''name''] (id is role:name: overlay read_id_format); provider-assigned: name is optional+computed (name_prefix); IAM is global'

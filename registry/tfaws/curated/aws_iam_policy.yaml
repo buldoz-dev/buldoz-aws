@@ -1,0 +1,12 @@
+# Curated overlay for tfaws:aws_iam_policy on the generated tfplugin layer (hashicorp/aws 6.75.0, 11 § Overlay files).
+# Adoption of Terraform-managed IAM stacks. Apache-2.0 (curated content, no provider schema text).
+type: tfaws:aws_iam_policy
+identity:
+  primary:
+  - - id
+  location: global
+  assigned: provider
+overrides:
+  identity:
+    base: sha256:d41fa069c2a764c1703d9540b8fbc68f26a198b31e965760ff2b8fcc007a8b2f
+    reason: 'identity stays id (the policy ARN); IAM is global'

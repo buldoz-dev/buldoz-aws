@@ -24,7 +24,12 @@
   },
   "max_inflight": 8,
   "types": {
+    "tfaws:aws_iam_account_alias": {"read_id": "id"},
+    "tfaws:aws_iam_group": {"read_id": "id"},
+    "tfaws:aws_iam_group_policy_attachment": {"read_id": "id", "read_id_format": "{group}/{policy_arn}"},
     "tfaws:aws_iam_role": {"read_id": "id"},
+    "tfaws:aws_iam_role_policy": {"read_id": "id", "read_id_format": "{role}:{name}"},
+    "tfaws:aws_iam_role_policy_attachment": {"read_id": "id", "read_id_format": "{role}/{policy_arn}"},
     "tfaws:aws_s3_bucket": {"read_id": "id"}
   }
 }

@@ -1,6 +1,13 @@
 {
  "curated": [
+  "tfaws:aws_iam_account_alias",
+  "tfaws:aws_iam_group",
+  "tfaws:aws_iam_group_policy_attachment",
+  "tfaws:aws_iam_policy",
   "tfaws:aws_iam_role",
+  "tfaws:aws_iam_role_policy",
+  "tfaws:aws_iam_role_policy_attachment",
+  "tfaws:aws_organizations_account",
   "tfaws:aws_s3_bucket",
   "tfaws:aws_security_group",
   "tfaws:aws_sqs_queue",
@@ -9,11 +16,11 @@
   "tfaws:aws_vpc_security_group_ingress_rule"
  ],
  "notes": [],
- "overlay": "sha256:1a3633d767cedaa33e65eb6ee1e1485a414ccd6cb0b03ccf4422140a738142ff",
+ "overlay": "sha256:8f5d133ece8052d8fdf55562f084f8d5b3808a835adfde494367f9b76ca1b6e5",
  "provider": "registry.opentofu.org/hashicorp/aws",
  "recording": "registry/upstream/tfplugin/hashicorp-aws-6.75.0.json.gz",
  "recording_sha256": "sha256:d3372699b432ee4840b98e2a51727d88d5c39a20c06a276e82bec538b77fc66b",
- "root": "sha256:18bc9cac4bf57171c4cef92183e170b1770bda4bc2b64cad74786f92cf1fcf11",
+ "root": "sha256:762063ca516a4bfbb427008841e2bcc92c8c7bb6d7064db89b77f27fe47654b4",
  "skipped": {
   "tfaws:aws_api_gateway_rest_api_put": [
    "no id attribute and no identity schema attribute required for import among the resource's attributes"

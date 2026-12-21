@@ -10,7 +10,7 @@ import json
 
 from buldoz_core.registry import Bundle
 from buldoz_engine.plain import load_overlay
-from buldoz_tfaws import BUNDLE, M2_TYPES, OVERLAY, RECORDING, recorded, stale
+from buldoz_tfaws import BUNDLE, IAM_TYPES, M2_TYPES, OVERLAY, RECORDING, recorded, stale
 
 
 def test_bundle_and_overlay_are_the_recorded_build(tfaws):
@@ -23,7 +23,7 @@ def test_bundle_and_overlay_are_the_recorded_build(tfaws):
     manifest = json.loads((BUNDLE / "manifest.json").read_text("utf-8"))
     assert manifest["layers"][0]["source"] == \
         "hashicorp-aws-6.75.0.json.gz (registry.opentofu.org/hashicorp/aws 6.75.0, MPL-2.0)"
-    assert report["curated"] == sorted(f"tfaws:{t}" for t in M2_TYPES.values())
+    assert report["curated"] == sorted(f"tfaws:{t}" for t in (*M2_TYPES.values(), *IAM_TYPES))
 
     overlay = load_overlay(OVERLAY)
     types = overlay["types"]
@@ -35,6 +35,13 @@ def test_bundle_and_overlay_are_the_recorded_build(tfaws):
                     "aws_sqs_queue"):
         assert types[f"tfaws:{tf_type}"] == {"tf_type": tf_type, "identity": ["id"], "tag_attribute": "tags",
                                              "tag_format": "map"}
+    # attachments: natural identity, the provider's import id built from it, global (#33)
+    assert types["tfaws:aws_iam_role_policy_attachment"] == {
+        "tf_type": "aws_iam_role_policy_attachment", "identity": ["role", "policy_arn"], "read_id": "id",
+        "read_id_format": "{role}/{policy_arn}", "global_config": ["region"], "list_complete": False}
+    assert types["tfaws:aws_iam_group_policy_attachment"]["read_id_format"] == "{group}/{policy_arn}"
+    assert types["tfaws:aws_iam_role_policy"]["read_id_format"] == "{role}:{name}"
+    assert all("global_config" in types[f"tfaws:{t}"] for t in IAM_TYPES)
     # an uncurated type keeps the safe generated defaults: id, regional, each listed object read
     assert types["tfaws:aws_sns_topic"]["list_complete"] is False
     entry = bundle.entry("tfaws:aws_sqs_queue")

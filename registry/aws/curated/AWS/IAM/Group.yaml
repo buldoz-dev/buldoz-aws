@@ -1,0 +1,13 @@
+# Curated overlay for aws:AWS::IAM::Group on the generated CloudFormation layer (11 § Overlay files).
+type: aws:AWS::IAM::Group
+identity:
+  primary:
+  - - GroupName
+  location: global
+  assigned: derived
+  natural_key:
+  - - GroupName
+overrides:
+  identity:
+    base: sha256:836c5cd470b6d7253847f022f321996a6e23eeeac2ba4e71d7f2f91121d41db1
+    reason: 'IAM is global: one pid per account, whatever the backend''s region (as aws:AWS::IAM::Role)'
