@@ -18,7 +18,8 @@ overrides it per type (05 § AWS backend config, proposal)::
      "api": {"AWS::SQS::Queue": "cloudcontrol"}}      # "*" = every type
 
 An explicit choice the provider cannot serve is refused (``native`` for a type
-without a driver, ``cloudcontrol`` for a composite type); ``"*"`` skips those.
+without a driver, ``cloudcontrol`` for a composite type or a type Cloud Control
+cannot provision, ``NATIVE_ONLY``); ``"*"`` skips those.
 
 A mutation still running comes back to the engine as ``Pending`` with an LRO
 token, which the engine journals and polls (``GetResourceRequestStatus``) —
@@ -43,6 +44,14 @@ from .errors import cloud_error
 
 TOKEN_PREFIX = "cc1:"
 IN_PROGRESS = frozenset({"PENDING", "IN_PROGRESS", "CANCEL_IN_PROGRESS"})
+
+# Native types whose CloudFormation schema Cloud Control cannot provision or read back
+# (no create or no read handler): the native mapping is their only tier
+# (docs/plan/aws-coverage.md § Types with no tier). registry/build.py ``native_only``
+# computes the same set from the pinned schemas (test_aws_registry.py checks they agree).
+NATIVE_ONLY = frozenset({
+    "aws:AWS::SQS::QueuePolicy",
+})
 
 # ProgressEvent.ErrorCode (HandlerErrorCode) → 05 class.
 ERROR_CLASSES: dict[str, str] = {
@@ -70,7 +79,8 @@ ERROR_CLASSES: dict[str, str] = {
 def mode(instance: dict[str, Any], type_name: str, *, native: bool, composite: bool = False) -> str:
     """``native`` or ``cloudcontrol`` for this backend instance and type.
     ``native``: the provider has a driver for the type; ``composite``: the
-    entry has composite steps (served natively only)."""
+    entry has composite steps (served natively only); a ``NATIVE_ONLY`` type
+    is served natively only too."""
     api = instance.get("api") or {}
     local = type_name.split(":", 1)[1]
     explicit = api.get(local)
@@ -83,10 +93,10 @@ def mode(instance: dict[str, Any], type_name: str, *, native: bool, composite: b
             raise cloud_error("Invalid", "NoNativeDriver",
                               f"{local} has no native implementation in this provider: use cloudcontrol")
         return "cloudcontrol"
-    if chosen == "cloudcontrol" and composite:
+    if chosen == "cloudcontrol" and (composite or (native and type_name in NATIVE_ONLY)):
         if explicit:
-            raise cloud_error("Invalid", "CloudControlUnsupported",
-                              f"{local} is composite (steps): it is served natively only")
+            why = "is composite (steps)" if composite else "has no Cloud Control handler to provision it"
+            raise cloud_error("Invalid", "CloudControlUnsupported", f"{local} {why}: it is served natively only")
         return "native"
     return chosen
 

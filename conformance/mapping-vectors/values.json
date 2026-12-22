@@ -476,6 +476,34 @@
       "result": null
     },
     {
+      "description": "split",
+      "value": "$split('a,b,c', ',')",
+      "result": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "description": "split without the separator is one piece",
+      "value": "$split('abc', ',')",
+      "result": [
+        "abc"
+      ]
+    },
+    {
+      "description": "split of an empty string is one empty piece",
+      "value": "$split('', ',')",
+      "result": [
+        ""
+      ]
+    },
+    {
+      "description": "split of null is null",
+      "value": "$split(props.missing, ',')",
+      "result": null
+    },
+    {
       "description": "number: a whole value is an integer",
       "value": "$number(out.Amount)",
       "result": 20
@@ -720,6 +748,11 @@
     {
       "description": "get_ci of a string fails (type)",
       "value": "$get_ci('text', 'k')",
+      "raises": true
+    },
+    {
+      "description": "split with an empty separator fails",
+      "value": "$split('abc', '')",
       "raises": true
     },
     {

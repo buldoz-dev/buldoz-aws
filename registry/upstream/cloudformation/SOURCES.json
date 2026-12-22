@@ -155,6 +155,12 @@
     "aws-sqs-queue.json": {
       "sha256": "2e484214f7c5fdc7f97ae2e5bce027293b2ea55776a3c133ee0326cbde8cedf6",
       "typeName": "AWS::SQS::Queue"
+    },
+    "aws-sqs-queuepolicy.json": {
+      "sha256": "19d0ea9b388b679d7654641ed26650020ddf8f243586f7304556d1e65f7ade9e",
+      "typeName": "AWS::SQS::QueuePolicy",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
     }
   },
   "retrieved": "2026-12-13",

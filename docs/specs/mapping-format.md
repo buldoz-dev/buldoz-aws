@@ -106,7 +106,8 @@ added after the first release are additive and keep `format: 1`: `call.wait`,
 `list.unreadable`, `lookup`, `natural_key`, `inline_zip`/`sha256_base64`/`truncate`/`number`
 functions; then `list.tag_reads`, `list.owned`, update entries' `key`, a call list as
 `create.call`'s value in the schema (the text always allowed one) and the `iam_json` function;
-then `call.retry.message` and `wait.in_row`; then the `get_ci` function. (The task that produced this document called them "1.1"; no such version
+then `call.retry.message` and `wait.in_row`; then the `get_ci` function; then `for_each.values` and the `split`
+function (batch G1: types Cloud Control cannot serve, docs/plan/aws-coverage.md). (The task that produced this document called them "1.1"; no such version
 string exists, see ◆ O-1.) Because the schema is closed, an older interpreter refuses
 a file using a key it does not know rather than ignoring it. A change of meaning of an
 existing construct would bump to `format: 2`.
@@ -163,7 +164,7 @@ Where this format takes a condition (`when`, `until`, `fail_if`, `fail.if`,
 **truthy** when it is not `null`, `""`, `[]`, `{}` or `false` (so `0` is true): the
 same as JMESPath truthiness.
 
-### 6.1 Added functions (20)
+### 6.1 Added functions (21)
 
 All accept `null` where noted and return `null` for it. "Any" means the argument is
 not type-checked by JMESPath; a type the function cannot handle is a runtime failure
@@ -186,6 +187,7 @@ not type-checked by JMESPath; a type the function cannot handle is a runtime fai
 | `to_bool(v)` | Python `bool(v)`: false for `null`, `false`, `0`, `""`, `[]`, `{}` | `to_bool('false')` is **true** |
 | `last_segment(s, sep)` | the text after the last `sep`, ignoring trailing separators | no `sep`: `s`; `null` → `null`; non-string `s` fails (◆ O-4 for multi-character `sep`) |
 | `remove_suffix(s, suf)` | `s` without the suffix `suf` when it ends with it | `null` → `null` |
+| `split(s, sep)` | the pieces of `s` between each `sep`, as Python's `str.split(sep)` (an identifier built from several values: an SQS policy's queue URLs) | `null` → `null`; `""` → `[""]`; an empty `sep` fails |
 | `number(v)` | a number from a number or numeric string; a whole value becomes an integer (`"20.0"` → `20`), else a float | `""`/`null` → `null`; `"1e3"` → `1000`; non-numeric fails (◆ O-5) |
 | `truncate(s, n)` | the first `n` characters (Unicode code points) | `null` → `null` |
 | `compact(v)` | `v` without `null` object members, recursively (through arrays too); `null` array items are kept | |
@@ -301,7 +303,8 @@ For a call `C` with context `E`:
 1. **`when`**: present and not truthy → the call is skipped; its result is `null`.
 2. **`hook`**: the named hook runs with `E` and `args`; its return value is the
    result.
-3. **`for_each: {op, service?, params?, items}`**: a list call (§ 9.5). For each
+3. **`for_each: {op, service?, params?, items}`** or **`for_each: {values}`**: a
+   list call or an evaluated array (§ 9.5). For each
    page of its items, in order:
    - without `batch`: for each item, `C` runs once (step 4) with `item` bound;
      result entry `{item, out}`;
@@ -373,6 +376,11 @@ evaluated in the call's context; it is paginated when the operation has a pagina
 (no `page_size`), else called once and `items` searched over the whole response. Its
 errors are remapped with the mapping's `errors` only (the source has no `errors`, no
 `optional`, no `retry`).
+
+Or `for_each: {values}` (and none of the list call's keys): `values` is evaluated in
+the call's context and is the one page, no call made — the objects a mapping already
+knows (an SQS queue policy sets the `Policy` of each queue it names). `null` is an
+empty page; a value that is not an array fails (`Fatal`/`TypeError`).
 
 ### 9.6 `wait`
 

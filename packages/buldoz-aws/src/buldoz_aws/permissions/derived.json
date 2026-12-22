@@ -3365,6 +3365,7 @@
   "aws:AWS::S3::Bucket": "41010e00e47d6eaba2cc9a032970895f54c98169012e227b3956982eb9649450",
   "aws:AWS::SNS::Topic": "c2ebe6e3f72a2f709cd94c65ab3fbc9c8dff086ad547a4b9d631fce11fb9c50f",
   "aws:AWS::SQS::Queue": "dcd3f21c74f5283946e9b2c796336c3a124955cbdcd06f92dfd0261a446f8c43",
+  "aws:AWS::SQS::QueuePolicy": "f185cea4112cd9b2b1509ca52ae4668820d00526838e0dec7eb015e9832afec8",
   "aws:AWS::Scheduler::Schedule": "453236399b097df32712d2679913496db39ef3bfd82ebe51dd539d25b3c6ac00",
   "aws:AWS::SecretsManager::Secret": "02b10697c0543af8899f6cd525840423ad52cfb43d970dca558fb1ee9f003b01"
  },
@@ -9891,6 +9892,93 @@
        "ContentBasedDeduplication",
        "KmsMasterKeyId",
        "RedrivePolicy"
+      ]
+     }
+    ]
+   },
+   "service": "sqs"
+  },
+  "aws:AWS::SQS::QueuePolicy": {
+   "beyond_cfn": {
+    "sqs:GetQueueAttributes": "the read (CloudFormation's schema has no read handler, so it lists no read action)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:sqs:${Region}:${Account}:${QueueName}",
+     "object": true,
+     "type": "sqs:queue",
+     "vars": {}
+    }
+   ],
+   "calls": {
+    "sqs:GetQueueAttributes": [
+     {
+      "action": "sqs:GetQueueAttributes",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "sqs:SetQueueAttributes": [
+     {
+      "action": "sqs:SetQueueAttributes",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "sqs:SetQueueAttributes"
+    ],
+    "delete": [
+     "sqs:SetQueueAttributes"
+    ],
+    "update": [
+     "sqs:SetQueueAttributes"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "sqs:SetQueueAttributes"
+     }
+    ],
+    "delete": [
+     {
+      "call": "sqs:SetQueueAttributes"
+     }
+    ],
+    "delete_steps": {},
+    "lookup": [
+     {
+      "call": "sqs:GetQueueAttributes"
+     }
+    ],
+    "read": [
+     {
+      "call": "sqs:GetQueueAttributes"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "sqs:SetQueueAttributes"
+       }
+      ],
+      "covers": [
+       "PolicyDocument"
       ]
      }
     ]

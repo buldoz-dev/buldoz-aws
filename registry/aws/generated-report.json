@@ -5,28 +5,28 @@
     "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
   },
   "bundle": {
-    "bytes": 32398971,
-    "files": 1702
+    "bytes": 32401764,
+    "files": 1703
   },
   "counts": {
-    "bulk": 1296,
+    "bulk": 1297,
     "cloudcontrol": 1670,
-    "native": 28,
+    "native": 29,
     "ownership": {
-      "natural_key": 228,
+      "natural_key": 229,
       "parent_exclusive": 5,
       "state_only": 291,
       "tags": 1174
     },
-    "skipped": 110,
+    "skipped": 109,
     "skipped_by_reason": {
       "nested primaryIdentifier": 3,
       "no create handler": 100,
-      "no read handler": 7
+      "no read handler": 6
     },
-    "types": 1698
+    "types": 1699
   },
-  "root": "sha256:d5ff305e156b5eb4bf6c7bf8627e3abc4aff9dcd3690f4c77dcce91a9d2c5fde",
+  "root": "sha256:08e52296c08443eb264a6967085d48fefff090fb505bd2ee53b7d79d82361d4a",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"
@@ -290,9 +290,6 @@
       "no create handler (non-provisionable)"
     ],
     "aws:AWS::SNS::TopicPolicy": [
-      "no read handler"
-    ],
-    "aws:AWS::SQS::QueuePolicy": [
       "no read handler"
     ],
     "aws:AWS::SageMaker::Device": [

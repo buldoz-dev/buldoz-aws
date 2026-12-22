@@ -161,7 +161,15 @@ class MappedDriver(Driver):
             raise self._remap(exc, spec) from None
 
     def _pages(self, ctx: Ctx, spec: Mapping[str, Any], env: Mapping[str, Any]) -> Iterator[list[Any]]:
-        """``for_each`` source: the items of each page of a list call."""
+        """``for_each`` source: the items of each page of a list call, or the evaluated
+        ``values`` (one page, no call: the targets a mapping already knows, an SQS
+        policy's queues)."""
+        if "values" in spec:
+            values = evaluate(spec["values"], env)
+            if values is not None and not isinstance(values, list):
+                raise cloud_error("Fatal", "TypeError", f"{self.type_name}: for_each.values is not a list: {values!r}")
+            yield values or []
+            return
         client = ctx.client(spec.get("service") or self.service)
         method = xform_name(spec["op"])
         params = evaluate(spec.get("params") or {}, env) or {}

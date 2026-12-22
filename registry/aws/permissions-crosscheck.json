@@ -311,6 +311,13 @@
   "derived_only": {},
   "stale": []
  },
+ "aws:AWS::SQS::QueuePolicy": {
+  "cfn_only": {},
+  "derived_only": {
+   "sqs:GetQueueAttributes": "the read (CloudFormation's schema has no read handler, so it lists no read action)"
+  },
+  "stale": []
+ },
  "aws:AWS::Scheduler::Schedule": {
   "cfn_only": {},
   "derived_only": {},

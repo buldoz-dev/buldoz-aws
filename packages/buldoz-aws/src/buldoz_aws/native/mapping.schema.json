@@ -164,9 +164,13 @@
         "hook": {"type": "string"},
         "args": {"type": "object"},
         "for_each": {
-          "type": "object", "required": ["op", "items"], "additionalProperties": false,
+          "type": "object", "additionalProperties": false,
+          "description": "the items to run the call for: a list call's (op, items), or an evaluated array (values: no call)",
           "properties": {"op": {"type": "string"}, "service": {"type": "string"}, "params": {"type": "object"},
-                         "items": {"type": "string"}}
+                         "items": {"type": "string"}, "values": {"$ref": "#/$defs/value"}},
+          "oneOf": [{"required": ["op", "items"], "not": {"required": ["values"]}},
+                    {"required": ["values"], "not": {"anyOf": [{"required": ["op"]}, {"required": ["items"]},
+                                                               {"required": ["params"]}, {"required": ["service"]}]}}]
         },
         "batch": {"type": "boolean", "description": "for_each: one call per page with `items`, not one per item"},
         "wait": {

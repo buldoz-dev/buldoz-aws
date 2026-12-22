@@ -1,0 +1,118 @@
+# Vector scenarios of AWS::SQS::QueuePolicy: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::SQS::QueuePolicy
+scenarios:
+- name: create
+  operation: create
+  description: one SetQueueAttributes per queue (for_each.values), the identifier the URLs joined
+  covers: [call.for_each.values, fn.join]
+  input:
+    properties:
+      Queues: ['https://sqs.eu-west-3.amazonaws.com/123456789012/jobs', 'https://sqs.eu-west-3.amazonaws.com/123456789012/dlq']
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Sid: Send, Effect: Allow, Principal: {AWS: 'arn:aws:iam::123456789012:root'},
+                     Action: 'sqs:SendMessage', Resource: '*'}]
+  calls:
+  - {service: sqs, op: SetQueueAttributes}
+  - {service: sqs, op: SetQueueAttributes}
+- name: plan-identifier
+  operation: plan_identifier
+  description: the identity is the queues, known at plan
+  input:
+    properties:
+      Queues: ['https://sqs.eu-west-3.amazonaws.com/123456789012/jobs']
+      PolicyDocument: {Version: '2012-10-17', Statement: []}
+- name: read
+  operation: read
+  description: each queue's Policy (split of the identifier); the document read from the first
+  covers: [fn.split, call.for_each.values]
+  input:
+    identifier: {Id: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs,https://sqs.eu-west-3.amazonaws.com/123456789012/dlq'}
+  calls:
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes:
+        Policy: '{"Version":"2012-10-17","Statement":[{"Sid":"Send","Effect":"Allow","Principal":{"AWS":"arn:aws:iam::123456789012:root"},"Action":"sqs:SendMessage","Resource":"*"}]}'
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes:
+        Policy: '{"Version":"2012-10-17","Statement":[{"Sid":"Send","Effect":"Allow","Principal":{"AWS":"arn:aws:iam::123456789012:root"},"Action":"sqs:SendMessage","Resource":"*"}]}'
+- name: read-one-queue-without-policy
+  operation: read
+  description: 'absent_if: a queue without a Policy makes the whole policy gone (the next apply sets it again)'
+  covers: [call.absent_if]
+  input:
+    identifier: {Id: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs,https://sqs.eu-west-3.amazonaws.com/123456789012/dlq'}
+  calls:
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes:
+        Policy: '{"Version":"2012-10-17","Statement":[]}'
+  - {service: sqs, op: GetQueueAttributes, output: {}}
+- name: read-not-found
+  operation: read
+  description: 'a queue deleted: AWS.SimpleQueueService.NonExistentQueue is NotFound'
+  input:
+    identifier: {Id: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+  calls:
+  - {service: sqs, op: GetQueueAttributes, error: {code: AWS.SimpleQueueService.NonExistentQueue, http_status: 400}}
+- name: update
+  operation: update
+  description: a new document set on every queue of the identifier
+  input:
+    identifier: {Id: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs,https://sqs.eu-west-3.amazonaws.com/123456789012/dlq'}
+    patch:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Sid: Send, Effect: Allow, Principal: {AWS: 'arn:aws:iam::123456789012:root'},
+                     Action: ['sqs:SendMessage', 'sqs:GetQueueAttributes'], Resource: '*'}]
+    current:
+      Queues: ['https://sqs.eu-west-3.amazonaws.com/123456789012/jobs', 'https://sqs.eu-west-3.amazonaws.com/123456789012/dlq']
+  calls:
+  - {service: sqs, op: SetQueueAttributes}
+  - {service: sqs, op: SetQueueAttributes}
+- name: update-create-only
+  operation: update
+  description: 'Queues is create-only (the identity): NotUpdatable'
+  input:
+    identifier: {Id: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs'}
+    patch: {Queues: ['https://sqs.eu-west-3.amazonaws.com/123456789012/dlq']}
+    current: {}
+- name: delete
+  operation: delete
+  description: an empty Policy on each queue
+  input:
+    identifier: {Id: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs,https://sqs.eu-west-3.amazonaws.com/123456789012/dlq'}
+  calls:
+  - {service: sqs, op: SetQueueAttributes}
+  - {service: sqs, op: SetQueueAttributes}
+- name: delete-queue-gone
+  operation: delete
+  description: 'a queue deleted meanwhile has no policy left to remove (optional: [] keeps the NotFound class)'
+  covers: [call.optional]
+  input:
+    identifier: {Id: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs,https://sqs.eu-west-3.amazonaws.com/123456789012/dlq'}
+  calls:
+  - {service: sqs, op: SetQueueAttributes, error: {code: AWS.SimpleQueueService.NonExistentQueue, http_status: 400}}
+  - {service: sqs, op: SetQueueAttributes}
+- name: find-by-natural-key
+  operation: find_by_natural_key
+  description: 'lookup: the queues must exist, the identity is the key itself, then the full read'
+  covers: [lookup]
+  input:
+    keys:
+    - Queues: ['https://sqs.eu-west-3.amazonaws.com/123456789012/jobs']
+  calls:
+  - service: sqs
+    op: GetQueueAttributes
+    output: {Attributes: {QueueArn: 'arn:aws:sqs:eu-west-3:123456789012:jobs'}}
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes:
+        Policy: '{"Version":"2012-10-17","Statement":[]}'

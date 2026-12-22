@@ -136,6 +136,8 @@ SENTINELS: dict[str, str] = {
                                  "failures re-raised and classified (call.fail.classify); json codec",
     "aws:AWS::EC2::KeyPair": "conditional creates (create.call.when: import vs generate); a derived name "
                              "identity with the tag API on another id",
+    "aws:AWS::SQS::QueuePolicy": "native only (no Cloud Control handler: imported from its pinned schema); "
+                                 "for_each over values; a natural-key lookup without a list API (bulk selectors)",
 }
 # Constructs of the vectors' ``covers`` no Floci run can exercise, each with why
 # (the sentinel coverage check leaves them to the vectors).

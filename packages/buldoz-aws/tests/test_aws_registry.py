@@ -43,7 +43,18 @@ def test_terraform_type_names():
         "aws_ec2_subnet", "aws_ec2_subnet_route_table_association", "aws_ec2_vpc", "aws_ec2_vpc_endpoint",
         "aws_ec2_vpc_gateway_attachment", "aws_iam_managed_policy", "aws_iam_role", "aws_kms_key",
         "aws_lambda_event_source_mapping", "aws_lambda_function", "aws_lambda_permission", "aws_logs_log_group",
-        "aws_s3_bucket", "aws_scheduler_schedule", "aws_secretsmanager_secret", "aws_sns_topic", "aws_sqs_queue"]
+        "aws_s3_bucket", "aws_scheduler_schedule", "aws_secretsmanager_secret", "aws_sns_topic", "aws_sqs_queue",
+        "aws_sqs_queue_policy"]
+
+
+def test_native_only_types_agree_with_the_pinned_schemas():
+    """cloudcontrol.NATIVE_ONLY (the mode refusal) is the set registry/build.py imports
+    whatever its handlers: the native types Cloud Control cannot provision or read back."""
+    from buldoz_aws.cloudcontrol import NATIVE_ONLY
+    from buldoz_aws.registry.build import native_only
+
+    assert native_only() == set(NATIVE_ONLY)
+    assert set(NATIVE_ONLY) <= set(Bundle.open(BUNDLE).types())  # served, not skipped
 
 
 def test_bundle_layers_and_provenance():

@@ -73,6 +73,7 @@ def layers(archive: Path | None = None) -> list[Any]:
         archive = inputs.ensure_archive()
     generated = cfn_layer(UPSTREAM, archive)
     generated.source = " + ".join(p.relative_to(REPO).as_posix() for p in (UPSTREAM, ARCHIVE))
+    serve_native(generated)
     curated = load_layer("curated", CURATED)
     curated.source = CURATED.relative_to(REPO).as_posix()  # manifest: same bytes in every checkout
     docs = upstream_schemas(archive)
@@ -86,6 +87,58 @@ def layers(archive: Path | None = None) -> list[Any]:
 def upstream_schemas(archive: Path = ARCHIVE) -> dict[str, dict[str, Any]]:
     """The CloudFormation schemas by registry type (pinned files first, then the archive)."""
     return tagindex._schemas(UPSTREAM, archive)  # noqa: SLF001
+
+
+# --------------------------------------------------------------------------- native-only types
+#
+# The engine's CloudFormation importer leaves out the types Cloud Control cannot provision
+# or read back (no create or no read handler: `provisionable`), since the generic tier is
+# its only way to serve a type. A type with a native mapping does not need Cloud Control:
+# its pinned per-file schema (registry/upstream/cloudformation, required for a native type)
+# is imported here whatever its handlers, and the type leaves the skipped list
+# (docs/plan/aws-coverage.md § Types with no tier). A nested primary identifier still
+# cannot be an identity (engine 02): such a type stays skipped, mapping or not.
+
+
+def _pinned_files() -> dict[str, Path]:
+    """The pinned per-file schemas by registry type."""
+    out = {}
+    for path in sorted(UPSTREAM.glob("*.json")):
+        if path.name == "SOURCES.json":
+            continue
+        doc = json.loads(path.read_text("utf-8"))
+        out[f"aws:{doc.get('typeName')}"] = path
+    return out
+
+
+def native_only() -> set[str]:
+    """The native types whose pinned schema Cloud Control cannot serve (cloudcontrol.NATIVE_ONLY
+    is this set, checked by test_aws_registry.py)."""
+    from buldoz_registry.cfn import provisionable
+
+    from ..types import MAPPED
+
+    pinned = _pinned_files()
+    return {t for t in MAPPED if t in pinned and provisionable(json.loads(pinned[t].read_text("utf-8")))}
+
+
+def serve_native(generated: Any) -> None:
+    """Import, into the generated layer, the skipped types a native mapping serves (above)."""
+    from buldoz_registry.build import Overlay
+    from buldoz_registry.cfn import cfn_overlay
+
+    from ..types import MAPPED
+
+    pinned = _pinned_files()
+    for type_name in sorted(set(generated.skipped) & set(MAPPED)):
+        path = pinned.get(type_name)
+        if path is None:
+            raise FileNotFoundError(f"{type_name}: a native type needs its pinned schema in {UPSTREAM}")
+        overlay, notes = cfn_overlay(json.loads(path.read_text("utf-8")), ns="aws")  # ValueError: not an identity
+        generated.overlays.append(Overlay(overlay, f"{UPSTREAM.name}/{path.name}"))
+        generated.notes += [f"{type_name}: {n}" for n in notes]
+        del generated.skipped[type_name]
+    generated.overlays.sort(key=lambda o: o.doc["type"])
 
 
 # --------------------------------------------------------------------------- unserved properties
