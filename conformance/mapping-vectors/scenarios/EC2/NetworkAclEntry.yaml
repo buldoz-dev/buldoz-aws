@@ -1,0 +1,218 @@
+# Vector scenarios of AWS::EC2::NetworkAclEntry: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::NetworkAclEntry
+scenarios:
+- name: create
+  operation: create
+  description: 'CreateNetworkAclEntry: Egress absent is sent false, Protocol as text; the identifier
+    "<acl>:ingress:<rule>" is derived'
+  covers: [codec.int_string, fn.to_bool]
+  input:
+    properties: {NetworkAclId: acl-0a1, RuleNumber: 100, Protocol: 6, RuleAction: allow, CidrBlock: 10.0.0.0/8,
+                 PortRange: {From: 443, To: 443}}
+  calls:
+  - {service: ec2, op: CreateNetworkAclEntry}
+- name: create-egress-icmp
+  operation: create
+  description: 'an egress ICMP rule on IPv6: Icmp sent as IcmpTypeCode, the identifier says egress'
+  input:
+    properties: {NetworkAclId: acl-0a1, RuleNumber: 200, Egress: true, Protocol: 58, RuleAction: allow,
+                 Ipv6CidrBlock: '::/0', Icmp: {Type: -1, Code: -1}}
+  calls:
+  - {service: ec2, op: CreateNetworkAclEntry}
+- name: create-acl-propagating
+  operation: create
+  description: 'the ACL just created is not found yet: retried (NotFound), then made'
+  covers: [call.retry]
+  input:
+    properties: {NetworkAclId: acl-0a1, RuleNumber: 100, Protocol: -1, RuleAction: deny, CidrBlock: 0.0.0.0/0}
+  calls:
+  - {service: ec2, op: CreateNetworkAclEntry, error: {code: InvalidNetworkAclID.NotFound, http_status: 400}}
+  - {service: ec2, op: CreateNetworkAclEntry}
+- name: create-exists
+  operation: create
+  description: 'the rule number is taken in that direction: NetworkAclEntryAlreadyExists is AlreadyExists'
+  input:
+    properties: {NetworkAclId: acl-0a1, RuleNumber: 100, Protocol: -1, RuleAction: deny, CidrBlock: 0.0.0.0/0}
+  calls:
+  - {service: ec2, op: CreateNetworkAclEntry, error: {code: NetworkAclEntryAlreadyExists, http_status: 400}}
+- name: plan-identifier
+  operation: plan_identifier
+  description: 'the identity (ACL, direction, rule number) is derived from the properties: known at plan'
+  input:
+    properties: {NetworkAclId: acl-0a1, RuleNumber: 120, Egress: true, Protocol: 6, RuleAction: allow,
+                 CidrBlock: 10.0.0.0/8}
+- name: plan-identifier-unknown-acl
+  operation: plan_identifier
+  description: 'the ACL not known yet (a reference to one being created): no identifier'
+  input:
+    properties: {RuleNumber: 120, Protocol: 6, RuleAction: allow, CidrBlock: 10.0.0.0/8}
+- name: read
+  operation: read
+  description: 'DescribeNetworkAcls of the identifier''s ACL, the entry matched on direction and rule number
+    (an egress rule of the same number is another); Protocol decoded to an integer'
+  covers: [call.match, fn.split, codec.int_string]
+  input:
+    identifier: {Id: 'acl-0a1:ingress:100'}
+  calls:
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - NetworkAclId: acl-0a1
+        VpcId: vpc-0a1
+        IsDefault: false
+        Associations: []
+        Entries:
+        - {RuleNumber: 100, Protocol: '-1', RuleAction: allow, Egress: true, CidrBlock: 0.0.0.0/0}
+        - {RuleNumber: 100, Protocol: '6', RuleAction: allow, Egress: false, CidrBlock: 10.0.0.0/8,
+           PortRange: {From: 443, To: 443}}
+        - {RuleNumber: 32767, Protocol: '-1', RuleAction: deny, Egress: true, CidrBlock: 0.0.0.0/0}
+        - {RuleNumber: 32767, Protocol: '-1', RuleAction: deny, Egress: false, CidrBlock: 0.0.0.0/0}
+        Tags: []
+- name: read-icmp-ipv6
+  operation: read
+  description: 'an egress IPv6 ICMP rule: IcmpTypeCode read as Icmp, Ipv6CidrBlock, no CidrBlock'
+  input:
+    identifier: {Id: 'acl-0a1:egress:200'}
+  calls:
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - NetworkAclId: acl-0a1
+        VpcId: vpc-0a1
+        IsDefault: false
+        Associations: []
+        Entries:
+        - {RuleNumber: 200, Protocol: '58', RuleAction: allow, Egress: true, Ipv6CidrBlock: '::/0',
+           IcmpTypeCode: {Type: -1, Code: -1}}
+        - {RuleNumber: 32768, Protocol: '-1', RuleAction: deny, Egress: true, Ipv6CidrBlock: '::/0'}
+        Tags: []
+- name: read-gone
+  operation: read
+  description: 'the ACL is there, the rule is not: NotFound (match)'
+  input:
+    identifier: {Id: 'acl-0a1:ingress:100'}
+  calls:
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - NetworkAclId: acl-0a1
+        VpcId: vpc-0a1
+        IsDefault: false
+        Associations: []
+        Entries:
+        - {RuleNumber: 100, Protocol: '-1', RuleAction: allow, Egress: true, CidrBlock: 0.0.0.0/0}
+        - {RuleNumber: 32767, Protocol: '-1', RuleAction: deny, Egress: false, CidrBlock: 0.0.0.0/0}
+        Tags: []
+- name: read-not-found
+  operation: read
+  description: 'the ACL is gone: InvalidNetworkAclID.NotFound'
+  input:
+    identifier: {Id: 'acl-0a1:ingress:100'}
+  calls:
+  - {service: ec2, op: DescribeNetworkAcls, error: {code: InvalidNetworkAclID.NotFound, http_status: 400}}
+- name: update
+  operation: update
+  description: 'ReplaceNetworkAclEntry with the whole rule (the identifier''s ACL, number and direction);
+    a property removed (PortRange) is left out'
+  input:
+    identifier: {Id: 'acl-0a1:ingress:100'}
+    patch: {Protocol: -1, RuleAction: deny, PortRange: null}
+    current: {Id: 'acl-0a1:ingress:100', NetworkAclId: acl-0a1, Egress: false, RuleNumber: 100, Protocol: 6,
+              RuleAction: allow, CidrBlock: 10.0.0.0/8, PortRange: {From: 443, To: 443}}
+  calls:
+  - {service: ec2, op: ReplaceNetworkAclEntry}
+- name: update-cidr-to-ipv6
+  operation: update
+  description: 'IPv4 to IPv6 in one ReplaceNetworkAclEntry on an egress rule'
+  input:
+    identifier: {Id: 'acl-0a1:egress:200'}
+    patch: {CidrBlock: null, Ipv6CidrBlock: '::/0'}
+    current: {Id: 'acl-0a1:egress:200', NetworkAclId: acl-0a1, Egress: true, RuleNumber: 200, Protocol: -1,
+              RuleAction: allow, CidrBlock: 0.0.0.0/0}
+  calls:
+  - {service: ec2, op: ReplaceNetworkAclEntry}
+- name: update-create-only
+  operation: update
+  description: 'RuleNumber is create-only (the identity): NotUpdatable'
+  input:
+    identifier: {Id: 'acl-0a1:ingress:100'}
+    patch: {RuleNumber: 110}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteNetworkAclEntry with the identifier's ACL, number and direction
+  input:
+    identifier: {Id: 'acl-0a1:egress:200'}
+  calls:
+  - {service: ec2, op: DeleteNetworkAclEntry}
+- name: delete-not-found
+  operation: delete
+  description: 'the rule is already gone: InvalidNetworkAclEntry.NotFound is NotFound (the engine''s "gone")'
+  input:
+    identifier: {Id: 'acl-0a1:ingress:100'}
+  calls:
+  - {service: ec2, op: DeleteNetworkAclEntry, error: {code: InvalidNetworkAclEntry.NotFound, http_status: 400}}
+- name: children
+  operation: children
+  description: 'list.params.children_of the ACL; AWS''s deny-all rules (32767, IPv6 32768) are not objects;
+    each kept rule read back in full'
+  covers: [list.params.children_of, list.where]
+  input: {parent_id: acl-0a1}
+  calls:
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - NetworkAclId: acl-0a1
+        VpcId: vpc-0a1
+        IsDefault: false
+        Associations: []
+        Entries: &entries
+        - {RuleNumber: 100, Protocol: '6', RuleAction: allow, Egress: false, CidrBlock: 10.0.0.0/8,
+           PortRange: {From: 443, To: 443}}
+        - {RuleNumber: 200, Protocol: '-1', RuleAction: allow, Egress: true, CidrBlock: 0.0.0.0/0}
+        - {RuleNumber: 32767, Protocol: '-1', RuleAction: deny, Egress: true, CidrBlock: 0.0.0.0/0}
+        - {RuleNumber: 32767, Protocol: '-1', RuleAction: deny, Egress: false, CidrBlock: 0.0.0.0/0}
+        - {RuleNumber: 32768, Protocol: '-1', RuleAction: deny, Egress: false, Ipv6CidrBlock: '::/0'}
+        Tags: []
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - {NetworkAclId: acl-0a1, VpcId: vpc-0a1, IsDefault: false, Associations: [], Entries: *entries, Tags: []}
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - {NetworkAclId: acl-0a1, VpcId: vpc-0a1, IsDefault: false, Associations: [], Entries: *entries, Tags: []}
+- name: find-by-natural-key
+  operation: find_by_natural_key
+  description: 'lookup: the ACL must exist, the identity is the key itself (Egress absent: ingress), then
+    the full read; natural_key compares Egress absent as false'
+  covers: [lookup, natural_key]
+  input:
+    keys:
+    - {NetworkAclId: acl-0a1, RuleNumber: 100}
+  calls:
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - {NetworkAclId: acl-0a1, VpcId: vpc-0a1, IsDefault: false, Associations: [], Entries: [], Tags: []}
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - NetworkAclId: acl-0a1
+        VpcId: vpc-0a1
+        IsDefault: false
+        Associations: []
+        Entries:
+        - {RuleNumber: 100, Protocol: '6', RuleAction: allow, Egress: false, CidrBlock: 10.0.0.0/8,
+           PortRange: {From: 443, To: 443}}
+        Tags: []

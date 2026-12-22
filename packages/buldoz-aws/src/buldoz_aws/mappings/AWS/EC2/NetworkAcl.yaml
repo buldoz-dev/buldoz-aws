@@ -1,0 +1,53 @@
+# AWS::EC2::NetworkAcl: provider-assigned id (CloudFormation's `Id`, the NetworkAclId),
+# tags on create (TagSpecifications), server-side tag filters (as VPC.yaml). Its rules are
+# their own type (AWS::EC2::NetworkAclEntry, the exclusive `entries` collection). Every VPC's
+# default network ACL is AWS's (created with the VPC, deleted with it): never listed, and an
+# id pointing at one reads as gone, like the main route table (RouteTable.yaml on A1).
+# Drafted by scripts/draft_type.py from aws-ec2-networkacl.json + botocore 1.44.23 (12-22).
+format: 1
+type: aws:AWS::EC2::NetworkAcl
+service: ec2
+create:
+  call:
+    op: CreateNetworkAcl
+    params:
+      VpcId: $props.VpcId
+      TagSpecifications: "$when(tags, [{ResourceType: 'network-acl', Tags: tags_kv}])"
+    # EC2 is eventually consistent: an ACL sent right after its VPC's create may not find
+    # the VPC yet (as Subnet.yaml)
+    retry: {classes: [NotFound], attempts: 5, delay: 0.5}
+  identifier: {Id: $out.NetworkAcl.NetworkAclId}
+read:
+  calls:
+    - op: DescribeNetworkAcls
+      params: {NetworkAclIds: [$id.Id]}
+      items: NetworkAcls
+      match: {NetworkAclId: $id.Id}
+      absent_if: $acl.IsDefault  # the VPC's default ACL is AWS's
+      not_found: InvalidNetworkAclID.NotFound
+      as: acl
+  identifier: {Id: $acl.NetworkAclId}
+  properties: {Id: $acl.NetworkAclId, VpcId: $acl.VpcId, Tags: $tag_list(acl.Tags)}
+delete: {op: DeleteNetworkAcl, params: {NetworkAclId: $id.Id}}
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.Id], Tags: $tags_kv}}
+  untag: {op: DeleteTags, params: {Resources: [$id.Id], Tags: '$keys[].{Key: @}'}}
+list:
+  call: {op: DescribeNetworkAcls, items: NetworkAcls}
+  # the default ACLs are AWS's; by_owner (`tags` bound) checks the tags again: Floci 2.6.0
+  # ignores DescribeNetworkAcls' tag: filters (vpc-id ones work; real AWS applies both)
+  where: "$!(item.IsDefault) && (!tags || merge(tag_map(item.Tags), tags) == tag_map(item.Tags))"
+  as: acl
+  params:
+    by_ids: {Filters: [{Name: network-acl-id, Values: '$ids[].Id'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    ec2:network-acl: {NaclId: $id.Id}
+  related:
+    - {type: ec2:vpc, arn: {VpcId: $props.VpcId}, actions: [ec2:CreateNetworkAcl]}
+  calls:
+    CreateNetworkAcl: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = CreateNetworkAcl
+  dismissed:
+    ec2:DescribeTags: the tags come with DescribeNetworkAcls (its Tags member)

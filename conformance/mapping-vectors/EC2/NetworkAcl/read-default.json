@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "description": "absent_if: the VPC's default ACL is AWS's: gone",
+  "covers": [
+    "call.absent_if"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/NetworkAcl.yaml",
+    "type": "aws:AWS::EC2::NetworkAcl",
+    "sha256": "dfe21548ffa19a2fb866ecf2fa1bbe7f6e7252381dac6e6d47dca1620b1dcdc9"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "acl-0d1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeNetworkAcls",
+      "params": {
+        "NetworkAclIds": [
+          "acl-0d1"
+        ]
+      },
+      "response": {
+        "output": {
+          "NetworkAcls": [
+            {
+              "NetworkAclId": "acl-0d1",
+              "VpcId": "vpc-0a1",
+              "OwnerId": "123456789012",
+              "IsDefault": true,
+              "Associations": [],
+              "Entries": [
+                {
+                  "RuleNumber": 100,
+                  "Protocol": "-1",
+                  "RuleAction": "allow",
+                  "Egress": false,
+                  "CidrBlock": "0.0.0.0/0"
+                },
+                {
+                  "RuleNumber": 32767,
+                  "Protocol": "-1",
+                  "RuleAction": "deny",
+                  "Egress": false,
+                  "CidrBlock": "0.0.0.0/0"
+                }
+              ],
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "InvalidNetworkAclID.NotFound"
+    },
+    "sleeps": []
+  }
+}

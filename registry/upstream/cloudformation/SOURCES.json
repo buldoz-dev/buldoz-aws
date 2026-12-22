@@ -44,6 +44,18 @@
       "retrieved": "2026-12-21",
       "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
     },
+    "aws-ec2-networkacl.json": {
+      "sha256": "973c81f3d411490b57c13058850fb0431c113c4497bdb627e2accfa343cd6910",
+      "typeName": "AWS::EC2::NetworkAcl",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-ec2-networkaclentry.json": {
+      "sha256": "7b9f175bb2634ab70942385c164d32be13089dd16d15e2247b52eb38024ea7d3",
+      "typeName": "AWS::EC2::NetworkAclEntry",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
     "aws-ec2-route.json": {
       "sha256": "d20ad0ace3f56bd216511de685c9b67d52bd989094e7eb19ff5eb6ff6ffe3d89",
       "typeName": "AWS::EC2::Route",

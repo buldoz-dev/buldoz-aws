@@ -121,3 +121,15 @@ normalizers:
   - ref: *id003
     input: ssh-ed25519 AAAAC3Nza
     output: ssh-ed25519 AAAAC3Nza
+  # AWS::EC2::NetworkAclEntry Egress: absent is false (its default), so a program leaving it
+  # out matches the rule read back at rebuild (natural key)
+  - ref: &egress
+      cel: v == true
+    input: null
+    output: false
+  - ref: *egress
+    input: false
+    output: false
+  - ref: *egress
+    input: true
+    output: true

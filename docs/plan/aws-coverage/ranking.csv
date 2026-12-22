@@ -87,7 +87,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 86,aws_appautoscaling_target,6296,14,AWS::ApplicationAutoScaling::ScalableTarget,same,hand,6296,Y,Y,Y,Y,N,cheap,,
 87,aws_eks_addon,6296,3,AWS::EKS::Addon,same,hand,6296,Y,Y,Y,Y,N,costly,,
 88,aws_appautoscaling_policy,6264,15,AWS::ApplicationAutoScaling::ScalingPolicy,same,hand,6264,Y,Y,Y,Y,N,cheap,,
-89,aws_network_acl,6160,15,AWS::EC2::NetworkAcl,same,hand,6160,Y,Y,Y,Y,N,cheap,,
+89,aws_network_acl,6160,15,AWS::EC2::NetworkAcl,same,hand,6160,Y,Y,Y,Y,Y,cheap,,
 90,aws_api_gateway_stage,6112,1,AWS::ApiGateway::Stage,same,hand,6112,Y,Y,Y,Y,N,cheap,,
 91,aws_iam_access_key,6048,2,AWS::IAM::AccessKey,same,hand,6048,Y,N,N,Y,Y,cheap,ceiling NoUsersNorKeys,
 92,aws_iam_policy_attachment,5992,23,AWS::IAM::ManagedPolicy,property,hand,,Y,Y,Y,Y,Y,cheap,,Roles/Users/Groups (exclusive)
@@ -144,7 +144,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 143,aws_default_vpc,2764,1,-,none,hand,,N,,,,N,,,adopts the default VPC
 144,aws_service_discovery_service,2632,0,AWS::ServiceDiscovery::Service,same,hand,2632,Y,Y,Y,Y,N,cheap,,
 145,aws_default_route_table,2628,2,-,none,hand,,N,,,,N,,,adopts the main route table
-146,aws_network_acl_rule,2568,38,AWS::EC2::NetworkAclEntry,same,hand,2568,N,N,Y,Y,N,cheap,,not served today: no read handler
+146,aws_network_acl_rule,2568,38,AWS::EC2::NetworkAclEntry,same,hand,2568,Y,N,Y,Y,Y,cheap,,
 147,aws_cloudfront_function,2468,2,AWS::CloudFront::Function,same,hand,2468,Y,Y,Y,Y,N,cheap,,
 148,aws_glue_catalog_database,2452,1,AWS::Glue::Database,same,hand,2452,Y,Y,Y,Y,N,cheap,,
 149,aws_ecr_repository_policy,2396,2,AWS::ECR::Repository,property,hand,,Y,Y,Y,Y,N,cheap,,RepositoryPolicyText

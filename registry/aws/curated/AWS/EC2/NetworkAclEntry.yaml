@@ -1,0 +1,95 @@
+# Curated overlay for aws:AWS::EC2::NetworkAclEntry on the generated CloudFormation layer (11 § Overlay files).
+# No tier but the native mapping: Cloud Control has no read handler for the type
+# (docs/plan/aws-coverage.md § Types with no tier). Every CloudFormation property is served.
+type: aws:AWS::EC2::NetworkAclEntry
+# Id: "<NetworkAclId>:<ingress|egress>:<RuleNumber>" (the mapping's identifier), known at
+# plan; Egress absent is ingress (its default)
+derive:
+  Id:
+    cel: "props.NetworkAclId + ':' + ((has(props.Egress) && props.Egress) ? 'egress' : 'ingress') + ':' + string(props.RuleNumber)"
+identity:
+  primary:
+  - - Id
+  location: regional
+  assigned: derived
+  natural_key:
+  - - NetworkAclId
+  - - Egress
+  - - RuleNumber
+# a pure rule (tagless): one entry of its ACL's exclusive collection, found through its parent;
+# AWS's deny-all rules (32767, 32768) are left out of the listing (the mapping's list.where)
+ownership:
+  strategy: parent_exclusive
+  parent:
+    type: aws:AWS::EC2::NetworkAcl
+    ref_property:
+    - NetworkAclId
+  idempotency: natural_key
+# the same rule number and direction cannot hold two entries: the old one goes first
+cbd_default: false
+observe:
+  # no flat list of entries; the provider serves the three selectors in one request (bulk):
+  # the natural key is not the identifier the engine knows at rebuild (Id is derived), so
+  # by_natural_key must reach the mapping's lookup, not a read by id (as SQS::QueuePolicy)
+  bulk: true
+  list_operation: ec2:DescribeNetworkAcls
+  read_operation: ec2:DescribeNetworkAcls
+  selectors:
+  - by_ids
+  - children_of
+  - by_natural_key
+  tag_filter: none
+  page_size: 100  # DescribeNetworkAcls caps MaxResults at 100
+api_calls:
+  observe:
+  - ec2:DescribeNetworkAcls
+  read:
+  - ec2:DescribeNetworkAcls
+  create:
+  - ec2:CreateNetworkAclEntry
+  update:attributes:
+  - ec2:ReplaceNetworkAclEntry
+  delete:
+  - ec2:DeleteNetworkAclEntry
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+# (Terraform's names that are the properties' own snake_case need no alias)
+properties:
+  /Egress:
+    default: false
+    # absent is false: the rebuild compares the natural key without defaults (a program
+    # leaving Egress out must still match the ingress rule it made)
+    normalize:
+    - cel: v == true
+  /CidrBlock:
+    normalize:
+    - cidr@1
+  /Ipv6CidrBlock:
+    normalize:
+    - cidr@1
+  /Icmp:
+    classic_aliases: [icmp_type, icmp_code]
+  /PortRange:
+    classic_aliases: [from_port, to_port]
+  /NetworkAclId:
+    consistency:
+      after: aws:AWS::EC2::NetworkAcl
+      retry:
+      - NotFound
+      - Invalid
+      for: PT30S
+overrides:
+  identity:
+    base: sha256:626759397eb47c80362cae5c16476cc9da105d1b285aa99ab77df503bbc32e05
+    reason: "Id is the ACL, direction and rule number, derived at plan; they are the natural key for idempotent recovery"
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: "a pure rule (tagless): one entry of its network ACL's exclusive collection, found through its parent"
+  observe:
+    base: sha256:1c49f18ddc95f90185c233dd3f06f1ef9cfca70daa97d3efe50978dd5a51aeee
+    reason: "children_of its ACL and by_natural_key through the lookup: no flat describe of entries exists"
+  api_calls:
+    base: sha256:b92f3c99c64436e5cec02571f5a892a5863e6c82c9d8ef12d17e40cb3a69b276
+    reason: the calls the native driver makes

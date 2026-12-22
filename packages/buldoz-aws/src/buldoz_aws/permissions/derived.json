@@ -168,6 +168,18 @@
     "write"
    ]
   },
+  "ec2:CreateNetworkAcl": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "ec2:CreateNetworkAclEntry": {
+   "labels": [
+    "write"
+   ]
+  },
   "ec2:CreateRoute": {
    "labels": [
     "write"
@@ -231,6 +243,16 @@
     "write"
    ]
   },
+  "ec2:DeleteNetworkAcl": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:DeleteNetworkAclEntry": {
+   "labels": [
+    "write"
+   ]
+  },
   "ec2:DeleteRoute": {
    "labels": [
     "write"
@@ -285,6 +307,11 @@
    ]
   },
   "ec2:DescribeLaunchTemplates": {
+   "labels": [
+    "list"
+   ]
+  },
+  "ec2:DescribeNetworkAcls": {
    "labels": [
     "list"
    ]
@@ -387,6 +414,11 @@
    ]
   },
   "ec2:ReleaseAddress": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:ReplaceNetworkAclEntry": {
    "labels": [
     "write"
    ]
@@ -4115,6 +4147,8 @@
   "aws:AWS::EC2::InternetGateway": "3d3374df9e7930b04ea7162a1604571c9f5dcc72cbdfa29754d3daabbf5c1213",
   "aws:AWS::EC2::KeyPair": "6688081e5bf8ea25ff72d0979898f0874509239fa6ff25d8e36291ba0b937351",
   "aws:AWS::EC2::LaunchTemplate": "84f88b5be2e6f6fe70ddd2c9faf81f786b4074edcf2c91a482103cf61e8a77ae",
+  "aws:AWS::EC2::NetworkAcl": "dfe21548ffa19a2fb866ecf2fa1bbe7f6e7252381dac6e6d47dca1620b1dcdc9",
+  "aws:AWS::EC2::NetworkAclEntry": "641b595fa561c7c2e7c9581f098826fb46d966cb5bc45ce454a9e466ae24c096",
   "aws:AWS::EC2::Route": "d75b276e598c71ecde760ab0e84af65aeeed62d05c36a15fc05b0ebd9e121d75",
   "aws:AWS::EC2::RouteTable": "cf7b0f99c9ad07fdb469427d9a1c3600cc1bee7655f42a28504edc2c12104e34",
   "aws:AWS::EC2::SecurityGroup": "892feb90ee3a62c993ee030497388839247003e5a8baa1a9cadd6cd14445a180",
@@ -5758,6 +5792,289 @@
         "call": "ec2:DeleteTags",
         "gated": true
        }
+      ]
+     }
+    ]
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::NetworkAcl": {
+   "beyond_cfn": {},
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:network-acl/${NaclId}",
+     "object": true,
+     "type": "ec2:network-acl",
+     "vars": {
+      "NaclId": "$id.Id"
+     }
+    },
+    {
+     "actions": [
+      "ec2:CreateNetworkAcl"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}",
+     "object": false,
+     "type": "ec2:vpc",
+     "vars": {
+      "VpcId": "$props.VpcId"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:CreateNetworkAcl": [
+     {
+      "action": "ec2:CreateNetworkAcl",
+      "bind": [
+       [
+        0,
+        false
+       ],
+       [
+        1,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     }
+    ],
+    "ec2:CreateTags": [
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteNetworkAcl": [
+     {
+      "action": "ec2:DeleteNetworkAcl",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteTags": [
+     {
+      "action": "ec2:DeleteTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeNetworkAcls": [
+     {
+      "action": "ec2:DescribeNetworkAcls"
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:CreateNetworkAcl",
+     "ec2:DescribeNetworkAcls",
+     "ec2:CreateTags"
+    ],
+    "delete": [
+     "ec2:DeleteTags",
+     "ec2:DeleteNetworkAcl",
+     "ec2:DescribeNetworkAcls"
+    ],
+    "list": [
+     "ec2:DescribeNetworkAcls"
+    ],
+    "read": [
+     "ec2:DescribeNetworkAcls",
+     "ec2:DescribeTags"
+    ],
+    "update": [
+     "ec2:DescribeNetworkAcls",
+     "ec2:DeleteTags",
+     "ec2:CreateTags"
+    ]
+   },
+   "dismissed": {
+    "ec2:DescribeTags": "the tags come with DescribeNetworkAcls (its Tags member)"
+   },
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:CreateNetworkAcl"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DeleteNetworkAcl"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeNetworkAcls"
+      }
+     ],
+     "params": [
+      "by_ids",
+      "by_owner"
+     ],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ec2:DescribeNetworkAcls"
+     }
+    ],
+    "rollback": false,
+    "tags": {
+     "tag": [
+      {
+       "call": "ec2:CreateTags"
+      }
+     ],
+     "untag": [
+      {
+       "call": "ec2:DeleteTags"
+      }
+     ]
+    },
+    "update": []
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::NetworkAclEntry": {
+   "beyond_cfn": {},
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:network-acl/${NaclId}",
+     "object": true,
+     "type": "ec2:network-acl",
+     "vars": {
+      "NaclId": "$props.NetworkAclId"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:CreateNetworkAclEntry": [
+     {
+      "action": "ec2:CreateNetworkAclEntry",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteNetworkAclEntry": [
+     {
+      "action": "ec2:DeleteNetworkAclEntry",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeNetworkAcls": [
+     {
+      "action": "ec2:DescribeNetworkAcls"
+     }
+    ],
+    "ec2:ReplaceNetworkAclEntry": [
+     {
+      "action": "ec2:ReplaceNetworkAclEntry",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:CreateNetworkAclEntry",
+     "ec2:DescribeNetworkAcls"
+    ],
+    "delete": [
+     "ec2:DeleteNetworkAclEntry",
+     "ec2:DescribeNetworkAcls"
+    ],
+    "update": [
+     "ec2:ReplaceNetworkAclEntry",
+     "ec2:DescribeNetworkAcls"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:CreateNetworkAclEntry"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DeleteNetworkAclEntry"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeNetworkAcls"
+      }
+     ],
+     "params": [
+      "children_of"
+     ],
+     "tag_reads": []
+    },
+    "lookup": [
+     {
+      "call": "ec2:DescribeNetworkAcls"
+     }
+    ],
+    "read": [
+     {
+      "call": "ec2:DescribeNetworkAcls"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "ec2:ReplaceNetworkAclEntry"
+       }
+      ],
+      "covers": [
+       "Protocol",
+       "RuleAction",
+       "CidrBlock",
+       "Ipv6CidrBlock",
+       "Icmp",
+       "PortRange"
       ]
      }
     ]

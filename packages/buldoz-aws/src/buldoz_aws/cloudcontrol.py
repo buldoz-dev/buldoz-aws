@@ -51,6 +51,7 @@ IN_PROGRESS = frozenset({"PENDING", "IN_PROGRESS", "CANCEL_IN_PROGRESS"})
 # computes the same set from the pinned schemas (test_aws_registry.py checks they agree).
 NATIVE_ONLY = frozenset({
     "aws:AWS::DocDB::DBCluster",
+    "aws:AWS::EC2::NetworkAclEntry",
     "aws:AWS::IAM::AccessKey",
     "aws:AWS::IAM::UserToGroupAddition",
     "aws:AWS::SES::ReceiptRule",

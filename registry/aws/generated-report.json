@@ -5,28 +5,28 @@
     "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
   },
   "bundle": {
-    "bytes": 32430930,
-    "files": 1708
+    "bytes": 32436453,
+    "files": 1709
   },
   "counts": {
-    "bulk": 1301,
-    "cloudcontrol": 1667,
-    "native": 37,
+    "bulk": 1302,
+    "cloudcontrol": 1666,
+    "native": 39,
     "ownership": {
       "natural_key": 232,
-      "parent_exclusive": 5,
+      "parent_exclusive": 6,
       "state_only": 292,
       "tags": 1175
     },
-    "skipped": 104,
+    "skipped": 103,
     "skipped_by_reason": {
       "nested primaryIdentifier": 3,
       "no create handler": 96,
-      "no read handler": 5
+      "no read handler": 4
     },
-    "types": 1704
+    "types": 1705
   },
-  "root": "sha256:d3d70ace68a9afbeb87b335326734b6fdf41ad6351856c6758cd68d576b45304",
+  "root": "sha256:f4196ef472b9195b920e19c4c59e9cff440d34d9eda4467492bc38b96673e1f2",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"
@@ -75,9 +75,6 @@
     ],
     "aws:AWS::CodeStar::GitHubRepository": [
       "no create handler (non-provisionable)"
-    ],
-    "aws:AWS::EC2::NetworkAclEntry": [
-      "no read handler"
     ],
     "aws:AWS::EC2::NetworkInterfacePermission": [
       "no create handler (non-provisionable)"
