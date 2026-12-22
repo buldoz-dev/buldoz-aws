@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "description": "Serial is create-only (a new serial, a new key): NotUpdatable",
+  "mapping": {
+    "path": "AWS/IAM/AccessKey.yaml",
+    "type": "aws:AWS::IAM::AccessKey",
+    "sha256": "9d320b467f1babfd696f9ba237b131df3ba200602dcf29b432f2a9e195e8fc12"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Status": "Active"
+    },
+    "create_only": [
+      "Serial",
+      "UserName"
+    ],
+    "write_only": [
+      "Serial"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Id": "AKIAEXAMPLEKEY12345"
+    },
+    "patch": {
+      "Serial": 2
+    },
+    "current": {}
+  },
+  "calls": [],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "NotUpdatable"
+    },
+    "sleeps": []
+  }
+}

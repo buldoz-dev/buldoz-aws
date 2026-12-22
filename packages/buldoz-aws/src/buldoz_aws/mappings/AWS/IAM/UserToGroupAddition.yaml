@@ -1,0 +1,62 @@
+# AWS::IAM::UserToGroupAddition: adds users to a group. CloudFormation's schema has no create
+# handler, so Cloud Control cannot serve the type: this mapping is its only tier
+# (docs/plan/aws-coverage.md § Types not served at all today).
+# Additive, as CloudFormation: the listed users are made members, other members are left
+# alone, the delete removes the listed users only (Terraform's aws_iam_group_membership is
+# exclusive instead). Identity: the group name and the user names joined by "|" in the
+# program's order (the overlay's derive: known at plan; "|" is in no IAM name, "," is); a
+# read needs nothing else. GroupName and Users are create-only here (CloudFormation changes
+# Users in place): another list (reordered too) re-creates the addition, the old users
+# removed first (cbd_default false in the overlay: a user in both lists ends a member).
+# Read: each listed user's groups; the addition is gone when any listed user is not a
+# member (the next apply adds them all again; AddUserToGroup of a member is a no-op).
+# Drafted by hand from aws-iam-usertogroupaddition.json + botocore 1.44.23 (the schema lists
+# no handler permissions, so scripts/draft_type.py has nothing to infer from), after
+# AWS::SQS::QueuePolicy (12-22).
+format: 1
+type: aws:AWS::IAM::UserToGroupAddition
+service: iam
+natural_key: [$GroupName, $Users]
+let:
+  parts: "$split(id.Id, '|')"
+  group: "$parts[0]"
+  users: "$parts[1:]"
+create:
+  call:
+    for_each: {values: $props.Users}
+    op: AddUserToGroup
+    params: {GroupName: $props.GroupName, UserName: $item}
+  identifier: {Id: "$join('|', [props.GroupName, props.Users][])"}
+read:
+  calls:
+    - for_each: {values: $users}
+      op: ListGroupsForUser
+      params: {UserName: $item}
+      items: Groups
+      absent_if: "$!contains(m[].GroupName, group)"
+      as: m
+  identifier: {Id: $id.Id}
+  properties:
+    Id: $id.Id
+    GroupName: $group
+    Users: $users
+delete:  # each listed user out of the group; one gone meanwhile (or not a member) has nothing left to remove
+  for_each: {values: $users}
+  op: RemoveUserFromGroup
+  params: {GroupName: $group, UserName: $item}
+  optional: []
+lookup:  # by_natural_key: the identity is the key itself; the group must exist
+  call: {op: GetGroup, params: {GroupName: $key.GroupName, MaxItems: 1}}
+  identifier: {Id: "$join('|', [key.GroupName, key.Users][])"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): memberships are
+# authorized on the group (its path is not known from the addition: a pattern); the read on
+# each user.
+x-permissions:
+  arn:
+    iam:group: {GroupNameWithPath: "$join('', ['*', props.GroupName || group || '*'])"}
+    iam:user: {}
+  beyond_cfn:
+    iam:AddUserToGroup: the create (the schema lists no handler permissions)
+    iam:RemoveUserFromGroup: the delete (the schema lists no handler permissions)
+    iam:ListGroupsForUser: the read (the schema lists no handler permissions)
+    iam:GetGroup: the natural-key lookup (the schema lists no handler permissions)

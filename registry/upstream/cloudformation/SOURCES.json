@@ -90,6 +90,18 @@
       "retrieved": "2026-12-21",
       "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
     },
+    "aws-iam-accesskey.json": {
+      "sha256": "b1f36ca9cad383e463115003fbc6ad85be054f18ae72685a5fdf3c86ae4001c9",
+      "typeName": "AWS::IAM::AccessKey",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-iam-group.json": {
+      "sha256": "a5c2fbd75fd2abc2d0e6184354a6b6acaa7c30faee08e2cac56619fe7dbb783c",
+      "typeName": "AWS::IAM::Group",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
     "aws-iam-managedpolicy.json": {
       "sha256": "dca5255cf325cab22457f5bdae12e1f507c46650f3a281e5a65852625e0a8e05",
       "typeName": "AWS::IAM::ManagedPolicy",
@@ -99,6 +111,18 @@
     "aws-iam-role.json": {
       "sha256": "f43e323a6b7f7e652687bf09bd0c4c2bf986b62cfc8c466b4d5e88e88c4731a1",
       "typeName": "AWS::IAM::Role"
+    },
+    "aws-iam-user.json": {
+      "sha256": "f1062fa5a7f515438224e0a0863d3102e4c4e3e98942dcaf216aa1d5df23bd2c",
+      "typeName": "AWS::IAM::User",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-iam-usertogroupaddition.json": {
+      "sha256": "bd7426a918867eaf2c33f4e2da4088a95e7cbf5c2c46956bf390278e31b4b590",
+      "typeName": "AWS::IAM::UserToGroupAddition",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
     },
     "aws-kms-key.json": {
       "sha256": "41e3e32bfd5bbbe353b5675bd683a324c765862e1ab539bcec61b79b70cf77fc",

@@ -1,0 +1,99 @@
+# Curated overlay for aws:AWS::IAM::UserToGroupAddition on the generated CloudFormation layer (11 § Overlay files).
+# No tier but the native mapping: Cloud Control has no create handler for the type
+# (docs/plan/aws-coverage.md § Types not served at all today). Every CloudFormation
+# property is served.
+type: aws:AWS::IAM::UserToGroupAddition
+description: 'Native mapping (mappings/AWS/IAM/UserToGroupAddition.yaml): adds the listed users to a group, other members left alone (additive, as CloudFormation). Another list of users re-creates the addition.'
+schema:
+  type: object
+  additionalProperties: false
+  required:
+  - GroupName
+  - Users
+  properties:
+    GroupName:
+      type: string
+      minLength: 1
+      maxLength: 128
+    Users:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items:
+        type: string
+    Id:
+      type: string
+create_only:
+- - GroupName
+- - Users
+# Id: the group and user names joined by "|" in the program's order (the mapping's
+# identifier), known at plan
+derive:
+  Id:
+    cel: props.GroupName + '|' + props.Users.join('|')
+identity:
+  primary:
+  - - Id
+  location: global
+  assigned: derived
+  natural_key:
+  - - GroupName
+  - - Users
+# tagless: the group and the users name the addition, the stack owns it by them
+ownership:
+  strategy: natural_key
+  idempotency: natural_key
+# a user in both the old and the new list: the old addition goes first, the new one stays
+cbd_default: false
+observe:
+  # no list API, but the provider serves both selectors in one request (bulk): the
+  # natural key is not the identifier the engine knows at rebuild (Id is derived), so
+  # by_natural_key must reach the mapping's lookup, not a read by id
+  bulk: true
+  read_operation: iam:ListGroupsForUser
+  selectors:
+  - by_ids
+  - by_natural_key
+  tag_filter: none
+api_calls:
+  read:
+  - iam:ListGroupsForUser
+  create:
+  - iam:AddUserToGroup
+  delete:
+  - iam:RemoveUserFromGroup
+timeouts:
+  create: PT2M
+  delete: PT2M
+properties:
+  /GroupName:
+    classic_aliases: [group]
+    # a group created in the same run: AddUserToGroup answers NoSuchEntity until IAM propagates it
+    consistency:
+      after: aws:AWS::IAM::Group
+      retry:
+      - NotFound
+      for: PT1M
+  /Users:
+    # no set@1: the order makes the identity (derive), so a reordered list is a new addition
+    consistency:
+      after: aws:AWS::IAM::User
+      retry:
+      - NotFound
+      for: PT1M
+overrides:
+  description:
+    base: sha256:21f76ba837ed1e3945868ee0c75be78be8414f400b2889284eead1ae713be970
+    reason: reviewed for the native AWS driver
+  schema:
+    base: sha256:fd568c05d53e34c689a2c15ecd6ba30ac480a0c3f0b6c50823053c09f46ad769
+    reason: "every property served; Users a non-empty list of distinct names (the identity joins them)"
+  identity:
+    base: sha256:626759397eb47c80362cae5c16476cc9da105d1b285aa99ab77df503bbc32e05
+    reason: "Id is the group and users, derived at plan; they are the natural key for idempotent recovery; IAM is global"
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: "tagless: the group and its listed users name the addition, the stack owns it by them"
+  observe:
+    base: sha256:1c49f18ddc95f90185c233dd3f06f1ef9cfca70daa97d3efe50978dd5a51aeee
+    reason: selectors and operations the native driver serves

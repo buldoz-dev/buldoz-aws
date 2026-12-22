@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "description": "each listed user out of the group, the others left",
+  "mapping": {
+    "path": "AWS/IAM/UserToGroupAddition.yaml",
+    "type": "aws:AWS::IAM::UserToGroupAddition",
+    "sha256": "55a0bbca1604b052f2efe82ee81f813641f639ee324e94adaf8bc6e19c9c9024"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "GroupName",
+      "Users"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "Id": "deployers|deploy|ci,bot"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "RemoveUserFromGroup",
+      "params": {
+        "GroupName": "deployers",
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "RemoveUserFromGroup",
+      "params": {
+        "GroupName": "deployers",
+        "UserName": "ci,bot"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

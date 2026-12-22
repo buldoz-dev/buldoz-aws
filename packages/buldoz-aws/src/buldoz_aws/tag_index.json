@@ -4,6 +4,7 @@
     "aws:AWS::Budgets::Budget",
     "aws:AWS::IAM::ManagedPolicy",
     "aws:AWS::IAM::Role",
+    "aws:AWS::IAM::User",
     "aws:AWS::Organizations::Account"
   ],
   "types": {

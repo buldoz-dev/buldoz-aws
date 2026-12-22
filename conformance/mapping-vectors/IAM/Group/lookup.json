@@ -1,0 +1,146 @@
+{
+  "format": 1,
+  "description": "lookup: GetGroup per name, then a full read; a name no group answers to is skipped; no group is listed",
+  "covers": [
+    "lookup"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/Group.yaml",
+    "type": "aws:AWS::IAM::Group",
+    "sha256": "ebf675a9c5a5397853be8004a8b1f5f61a599069fdf8c4d33599118553647461"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "GroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "find_by_natural_key",
+  "input": {
+    "keys": [
+      {
+        "GroupName": "deployers"
+      },
+      {
+        "GroupName": "other"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "GetGroup",
+      "params": {
+        "GroupName": "deployers",
+        "MaxItems": 1
+      },
+      "response": {
+        "output": {
+          "Group": {
+            "Path": "/",
+            "GroupName": "deployers",
+            "GroupId": "AGPAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:group/deployers",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          },
+          "Users": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetGroup",
+      "params": {
+        "GroupName": "deployers",
+        "MaxItems": 1
+      },
+      "response": {
+        "output": {
+          "Group": {
+            "Path": "/",
+            "GroupName": "deployers",
+            "GroupId": "AGPAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:group/deployers",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          },
+          "Users": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListAttachedGroupPolicies",
+      "params": {
+        "GroupName": "deployers"
+      },
+      "response": {
+        "output": {
+          "AttachedPolicies": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListGroupPolicies",
+      "params": {
+        "GroupName": "deployers"
+      },
+      "response": {
+        "output": {
+          "PolicyNames": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetGroup",
+      "params": {
+        "GroupName": "other",
+        "MaxItems": 1
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchEntity",
+          "http_status": 404
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "GroupName": "deployers"
+        },
+        "properties": {
+          "GroupName": "deployers",
+          "Arn": "arn:aws:iam::123456789012:group/deployers",
+          "Path": "/",
+          "ManagedPolicyArns": [],
+          "Policies": []
+        },
+        "created_at": 1767323045.0
+      }
+    ],
+    "sleeps": []
+  }
+}

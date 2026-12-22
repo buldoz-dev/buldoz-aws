@@ -401,10 +401,42 @@
     "write"
    ]
   },
+  "iam:AddUserToGroup": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:AttachGroupPolicy": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
   "iam:AttachRolePolicy": {
    "global": true,
    "labels": [
     "permission_management",
+    "write"
+   ]
+  },
+  "iam:AttachUserPolicy": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:CreateAccessKey": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:CreateGroup": {
+   "global": true,
+   "labels": [
     "write"
    ]
   },
@@ -431,6 +463,39 @@
    ],
    "request_tag": true,
    "tag_keys": true
+  },
+  "iam:CreateUser": {
+   "global": true,
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "iam:DeleteAccessKey": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:DeleteGroup": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:DeleteGroupPolicy": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:DeleteLoginProfile": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
   },
   "iam:DeletePolicy": {
    "global": true,
@@ -466,6 +531,26 @@
     "write"
    ]
   },
+  "iam:DeleteUser": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:DeleteUserPermissionsBoundary": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:DeleteUserPolicy": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
   "iam:DetachGroupPolicy": {
    "global": true,
    "labels": [
@@ -485,6 +570,24 @@
    "labels": [
     "permission_management",
     "write"
+   ]
+  },
+  "iam:GetAccessKeyLastUsed": {
+   "global": true,
+   "labels": [
+    "read"
+   ]
+  },
+  "iam:GetGroup": {
+   "global": true,
+   "labels": [
+    "read"
+   ]
+  },
+  "iam:GetGroupPolicy": {
+   "global": true,
+   "labels": [
+    "read"
    ]
   },
   "iam:GetPolicy": {
@@ -511,13 +614,61 @@
     "read"
    ]
   },
+  "iam:GetUser": {
+   "global": true,
+   "labels": [
+    "read"
+   ]
+  },
+  "iam:GetUserPolicy": {
+   "global": true,
+   "labels": [
+    "read"
+   ]
+  },
+  "iam:ListAccessKeys": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListAttachedGroupPolicies": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
   "iam:ListAttachedRolePolicies": {
    "global": true,
    "labels": [
     "list"
    ]
   },
+  "iam:ListAttachedUserPolicies": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
   "iam:ListEntitiesForPolicy": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListGroupPolicies": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListGroups": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListGroupsForUser": {
    "global": true,
    "labels": [
     "list"
@@ -559,7 +710,32 @@
     "list"
    ]
   },
+  "iam:ListUserPolicies": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListUserTags": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListUsers": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
   "iam:PassRole": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:PutGroupPolicy": {
    "global": true,
    "labels": [
     "permission_management",
@@ -577,6 +753,26 @@
    "global": true,
    "labels": [
     "permission_management",
+    "write"
+   ]
+  },
+  "iam:PutUserPermissionsBoundary": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:PutUserPolicy": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:RemoveUserFromGroup": {
+   "global": true,
+   "labels": [
     "write"
    ]
   },
@@ -604,6 +800,15 @@
    "request_tag": true,
    "tag_keys": true
   },
+  "iam:TagUser": {
+   "global": true,
+   "labels": [
+    "tagging",
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
   "iam:UntagPolicy": {
    "global": true,
    "labels": [
@@ -620,6 +825,20 @@
    ],
    "tag_keys": true
   },
+  "iam:UntagUser": {
+   "global": true,
+   "labels": [
+    "tagging",
+    "write"
+   ],
+   "tag_keys": true
+  },
+  "iam:UpdateAccessKey": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
   "iam:UpdateAssumeRolePolicy": {
    "global": true,
    "labels": [
@@ -627,7 +846,19 @@
     "write"
    ]
   },
+  "iam:UpdateGroup": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
   "iam:UpdateRole": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:UpdateUser": {
    "global": true,
    "labels": [
     "write"
@@ -3639,8 +3870,12 @@
   "aws:AWS::EC2::VPC": "c1353cf9e4682666b74b9ec4fcc20b3d288e91b5b87d07dde37ebe4e2e7fe1f7",
   "aws:AWS::EC2::VPCEndpoint": "cd04708dd3542150d20983a6e4a1840f30764ff7e566c6b4875e2436bb93c5e2",
   "aws:AWS::EC2::VPCGatewayAttachment": "b458efb5e5b9686d1f040fa0ff38a8fb9c6320beccbea98987da4dea26294e4a",
+  "aws:AWS::IAM::AccessKey": "9d320b467f1babfd696f9ba237b131df3ba200602dcf29b432f2a9e195e8fc12",
+  "aws:AWS::IAM::Group": "ebf675a9c5a5397853be8004a8b1f5f61a599069fdf8c4d33599118553647461",
   "aws:AWS::IAM::ManagedPolicy": "6855bbbdb55aca69adbd459176f134b60863f173486ab14c16c4112b6d1a7aa1",
   "aws:AWS::IAM::Role": "d1413f90b33a527ddb802b51ddcf0cbeb1085c4cba9817792512dd9904778f33",
+  "aws:AWS::IAM::User": "ec5fe1f4965f1dc549d209eb313774275f5853cda61058b5b06520211c6f5104",
+  "aws:AWS::IAM::UserToGroupAddition": "55a0bbca1604b052f2efe82ee81f813641f639ee324e94adaf8bc6e19c9c9024",
   "aws:AWS::KMS::Key": "70081bb8e833892f08251a4ec83dbcadf4849c14ee43aa660655431cc54ea211",
   "aws:AWS::Lambda::EventSourceMapping": "f75dcc55b5c79c053ab87aedd5ee11be903a5948a29375390c8bd0804d171df4",
   "aws:AWS::Lambda::Function": "f5ac3149295927e3f51fbf1bdeb4c5bd36b21eac4bbedd600a4e39895ffc75c8",
@@ -6745,6 +6980,424 @@
    },
    "service": "ec2"
   },
+  "aws:AWS::IAM::AccessKey": {
+   "beyond_cfn": {
+    "iam:CreateAccessKey": "the create (the schema lists no handler permissions)",
+    "iam:DeleteAccessKey": "the delete (the schema lists no handler permissions)",
+    "iam:GetAccessKeyLastUsed": "the key's user, from its id alone (the schema lists no handler permissions)",
+    "iam:ListAccessKeys": "the read (the schema lists no handler permissions)",
+    "iam:UpdateAccessKey": "Status (the schema lists no handler permissions)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:iam::${Account}:user/${UserNameWithPath}",
+     "object": true,
+     "type": "iam:user",
+     "vars": {
+      "UserNameWithPath": "$join('', ['*', props.UserName || '*'])"
+     }
+    }
+   ],
+   "calls": {
+    "iam:CreateAccessKey": [
+     {
+      "action": "iam:CreateAccessKey",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteAccessKey": [
+     {
+      "action": "iam:DeleteAccessKey",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:GetAccessKeyLastUsed": [
+     {
+      "action": "iam:GetAccessKeyLastUsed",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListAccessKeys": [
+     {
+      "action": "iam:ListAccessKeys",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:UpdateAccessKey": [
+     {
+      "action": "iam:UpdateAccessKey",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {},
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "iam:CreateAccessKey"
+     },
+     {
+      "call": "iam:UpdateAccessKey",
+      "gated": true
+     }
+    ],
+    "delete": [
+     {
+      "call": "iam:GetAccessKeyLastUsed"
+     },
+     {
+      "call": "iam:DeleteAccessKey"
+     }
+    ],
+    "delete_steps": {},
+    "read": [
+     {
+      "call": "iam:GetAccessKeyLastUsed"
+     },
+     {
+      "call": "iam:ListAccessKeys"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "iam:UpdateAccessKey"
+       }
+      ],
+      "covers": [
+       "Status"
+      ]
+     }
+    ]
+   },
+   "service": "iam"
+  },
+  "aws:AWS::IAM::Group": {
+   "beyond_cfn": {
+    "iam:RemoveUserFromGroup": "the delete removes the members first (IAM refuses to delete a group with members)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:iam::${Account}:group/${GroupNameWithPath}",
+     "object": true,
+     "type": "iam:group",
+     "vars": {
+      "GroupNameWithPath": "$join('', [remove_prefix(props && (props.Path || '/') || '*', '/'), id.GroupName || props.GroupName || '*'])"
+     }
+    }
+   ],
+   "calls": {
+    "iam:AttachGroupPolicy": [
+     {
+      "action": "iam:AttachGroupPolicy",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:CreateGroup": [
+     {
+      "action": "iam:CreateGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteGroup": [
+     {
+      "action": "iam:DeleteGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteGroupPolicy": [
+     {
+      "action": "iam:DeleteGroupPolicy",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:DetachGroupPolicy": [
+     {
+      "action": "iam:DetachGroupPolicy",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:GetGroup": [
+     {
+      "action": "iam:GetGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:GetGroupPolicy": [
+     {
+      "action": "iam:GetGroupPolicy",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:ListAttachedGroupPolicies": [
+     {
+      "action": "iam:ListAttachedGroupPolicies",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:ListGroupPolicies": [
+     {
+      "action": "iam:ListGroupPolicies",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:ListGroups": [
+     {
+      "action": "iam:ListGroups"
+     }
+    ],
+    "iam:PutGroupPolicy": [
+     {
+      "action": "iam:PutGroupPolicy",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:RemoveUserFromGroup": [
+     {
+      "action": "iam:RemoveUserFromGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:UpdateGroup": [
+     {
+      "action": "iam:UpdateGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "iam:CreateGroup",
+     "iam:PutGroupPolicy",
+     "iam:AttachGroupPolicy",
+     "iam:GetGroupPolicy",
+     "iam:GetGroup"
+    ],
+    "delete": [
+     "iam:GetGroup",
+     "iam:DeleteGroup",
+     "iam:ListAttachedGroupPolicies",
+     "iam:ListGroupPolicies",
+     "iam:DetachGroupPolicy",
+     "iam:DeleteGroupPolicy",
+     "iam:GetGroupPolicy"
+    ],
+    "list": [
+     "iam:ListGroups"
+    ],
+    "read": [
+     "iam:GetGroup",
+     "iam:ListGroupPolicies",
+     "iam:GetGroupPolicy",
+     "iam:ListAttachedGroupPolicies"
+    ],
+    "update": [
+     "iam:GetGroup",
+     "iam:UpdateGroup",
+     "iam:DetachGroupPolicy",
+     "iam:AttachGroupPolicy",
+     "iam:DeleteGroupPolicy",
+     "iam:PutGroupPolicy",
+     "iam:GetGroupPolicy"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "iam:CreateGroup"
+     }
+    ],
+    "delete": [
+     {
+      "call": "iam:ListAttachedGroupPolicies"
+     },
+     {
+      "call": "iam:DetachGroupPolicy"
+     },
+     {
+      "call": "iam:ListGroupPolicies"
+     },
+     {
+      "call": "iam:DeleteGroupPolicy"
+     },
+     {
+      "call": "iam:GetGroup"
+     },
+     {
+      "call": "iam:RemoveUserFromGroup"
+     },
+     {
+      "call": "iam:DeleteGroup"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "iam:ListGroups"
+      }
+     ],
+     "params": [],
+     "tag_reads": []
+    },
+    "lookup": [
+     {
+      "call": "iam:GetGroup"
+     }
+    ],
+    "read": [
+     {
+      "call": "iam:GetGroup"
+     },
+     {
+      "call": "iam:ListAttachedGroupPolicies"
+     },
+     {
+      "call": "iam:ListGroupPolicies"
+     },
+     {
+      "call": "iam:GetGroupPolicy"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "iam:UpdateGroup"
+       }
+      ],
+      "covers": [
+       "Path"
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "iam:AttachGroupPolicy"
+       }
+      ],
+      "after_create": true,
+      "covers": [
+       "ManagedPolicyArns"
+      ],
+      "remove": [
+       {
+        "call": "iam:DetachGroupPolicy"
+       }
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "iam:PutGroupPolicy"
+       }
+      ],
+      "after_create": true,
+      "covers": [
+       "Policies"
+      ],
+      "remove": [
+       {
+        "call": "iam:DeleteGroupPolicy"
+       }
+      ]
+     }
+    ]
+   },
+   "service": "iam"
+  },
   "aws:AWS::IAM::ManagedPolicy": {
    "beyond_cfn": {
     "iam:ListPolicyTags": "the markers (CloudFormation's schema has no Tags for a managed policy)",
@@ -7532,6 +8185,618 @@
       ]
      }
     ]
+   },
+   "service": "iam"
+  },
+  "aws:AWS::IAM::User": {
+   "beyond_cfn": {
+    "iam:ListUsers": "the list (CloudFormation's handler lists it as iam:listUsers)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:iam::${Account}:user/${UserNameWithPath}",
+     "object": true,
+     "type": "iam:user",
+     "vars": {
+      "UserNameWithPath": "$join('', [remove_prefix(props && (props.Path || '/') || '*', '/'), id.UserName || props.UserName || '*'])"
+     }
+    },
+    {
+     "actions": [
+      "iam:AddUserToGroup",
+      "iam:RemoveUserFromGroup"
+     ],
+     "format": "arn:${Partition}:iam::${Account}:group/${GroupNameWithPath}",
+     "object": false,
+     "type": "iam:group",
+     "vars": {}
+    }
+   ],
+   "calls": {
+    "iam:AddUserToGroup": [
+     {
+      "action": "iam:AddUserToGroup",
+      "bind": [
+       [
+        1,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:AttachUserPolicy": [
+     {
+      "action": "iam:AttachUserPolicy",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:CreateUser": [
+     {
+      "action": "iam:CreateUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     },
+     {
+      "action": "iam:TagUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     }
+    ],
+    "iam:DeleteAccessKey": [
+     {
+      "action": "iam:DeleteAccessKey",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteLoginProfile": [
+     {
+      "action": "iam:DeleteLoginProfile",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteUser": [
+     {
+      "action": "iam:DeleteUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteUserPermissionsBoundary": [
+     {
+      "action": "iam:DeleteUserPermissionsBoundary",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteUserPolicy": [
+     {
+      "action": "iam:DeleteUserPolicy",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DetachUserPolicy": [
+     {
+      "action": "iam:DetachUserPolicy",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:GetUser": [
+     {
+      "action": "iam:GetUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:GetUserPolicy": [
+     {
+      "action": "iam:GetUserPolicy",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListAccessKeys": [
+     {
+      "action": "iam:ListAccessKeys",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListAttachedUserPolicies": [
+     {
+      "action": "iam:ListAttachedUserPolicies",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListGroupsForUser": [
+     {
+      "action": "iam:ListGroupsForUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListUserPolicies": [
+     {
+      "action": "iam:ListUserPolicies",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListUserTags": [
+     {
+      "action": "iam:ListUserTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListUsers": [
+     {
+      "action": "iam:ListUsers"
+     }
+    ],
+    "iam:PutUserPermissionsBoundary": [
+     {
+      "action": "iam:PutUserPermissionsBoundary",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:PutUserPolicy": [
+     {
+      "action": "iam:PutUserPolicy",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:RemoveUserFromGroup": [
+     {
+      "action": "iam:RemoveUserFromGroup",
+      "bind": [
+       [
+        1,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:TagUser": [
+     {
+      "action": "iam:TagUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:UntagUser": [
+     {
+      "action": "iam:UntagUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:UpdateUser": [
+     {
+      "action": "iam:UpdateUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "iam:CreateLoginProfile",
+     "iam:AddUserToGroup",
+     "iam:PutUserPolicy",
+     "iam:AttachUserPolicy",
+     "iam:CreateUser",
+     "iam:GetUser",
+     "iam:TagUser"
+    ],
+    "delete": [
+     "iam:DeleteAccessKey",
+     "iam:RemoveUserFromGroup",
+     "iam:DeleteUserPolicy",
+     "iam:DeleteUser",
+     "iam:DetachUserPolicy",
+     "iam:DeleteLoginProfile",
+     "iam:ListAccessKeys",
+     "iam:GetUserPolicy",
+     "iam:ListGroupsForUser",
+     "iam:ListAttachedUserPolicies",
+     "iam:ListUserPolicies",
+     "iam:GetUser",
+     "iam:GetLoginProfile"
+    ],
+    "list": [
+     "iam:listUsers"
+    ],
+    "read": [
+     "iam:GetUserPolicy",
+     "iam:ListGroupsForUser",
+     "iam:ListAttachedUserPolicies",
+     "iam:ListUserPolicies",
+     "iam:GetUser",
+     "iam:GetLoginProfile"
+    ],
+    "update": [
+     "iam:UpdateLoginProfile",
+     "iam:UpdateUser",
+     "iam:PutUserPermissionsBoundary",
+     "iam:AttachUserPolicy",
+     "iam:DeleteUserPolicy",
+     "iam:DeleteUserPermissionsBoundary",
+     "iam:TagUser",
+     "iam:UntagUser",
+     "iam:CreateLoginProfile",
+     "iam:RemoveUserFromGroup",
+     "iam:AddUserToGroup",
+     "iam:PutUserPolicy",
+     "iam:DetachUserPolicy",
+     "iam:GetLoginProfile",
+     "iam:DeleteLoginProfile",
+     "iam:GetUser",
+     "iam:ListUserTags"
+    ]
+   },
+   "dismissed": {
+    "iam:CreateLoginProfile": "LoginProfile is not served (a console password; ◆1 falls back to Cloud Control)",
+    "iam:GetLoginProfile": "LoginProfile is not served (the delete removes one blindly)",
+    "iam:UpdateLoginProfile": "LoginProfile is not served",
+    "iam:listUsers": "CloudFormation's list handler spells iam:ListUsers so (the derivation produces it)"
+   },
+   "parts": {
+    "create": [
+     {
+      "call": "iam:CreateUser"
+     }
+    ],
+    "delete": [
+     {
+      "call": "iam:ListAttachedUserPolicies"
+     },
+     {
+      "call": "iam:DetachUserPolicy"
+     },
+     {
+      "call": "iam:ListUserPolicies"
+     },
+     {
+      "call": "iam:DeleteUserPolicy"
+     },
+     {
+      "call": "iam:ListGroupsForUser"
+     },
+     {
+      "call": "iam:RemoveUserFromGroup"
+     },
+     {
+      "call": "iam:ListAccessKeys"
+     },
+     {
+      "call": "iam:DeleteAccessKey"
+     },
+     {
+      "call": "iam:DeleteLoginProfile"
+     },
+     {
+      "call": "iam:DeleteUser"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "iam:ListUsers"
+      }
+     ],
+     "params": [],
+     "tag_reads": [
+      {
+       "call": "iam:ListUserTags"
+      }
+     ]
+    },
+    "lookup": [
+     {
+      "call": "iam:GetUser"
+     }
+    ],
+    "read": [
+     {
+      "call": "iam:GetUser"
+     },
+     {
+      "call": "iam:ListUserTags"
+     },
+     {
+      "call": "iam:ListGroupsForUser"
+     },
+     {
+      "call": "iam:ListAttachedUserPolicies"
+     },
+     {
+      "call": "iam:ListUserPolicies"
+     },
+     {
+      "call": "iam:GetUserPolicy"
+     }
+    ],
+    "rollback": false,
+    "tags": {
+     "tag": [
+      {
+       "call": "iam:TagUser"
+      }
+     ],
+     "untag": [
+      {
+       "call": "iam:UntagUser"
+      }
+     ]
+    },
+    "update": [
+     {
+      "call": [
+       {
+        "call": "iam:UpdateUser"
+       }
+      ],
+      "covers": [
+       "Path"
+      ]
+     },
+     {
+      "call": [
+       {
+        "call": "iam:PutUserPermissionsBoundary"
+       }
+      ],
+      "covers": [
+       "PermissionsBoundary"
+      ],
+      "unset": [
+       {
+        "call": "iam:DeleteUserPermissionsBoundary"
+       }
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "iam:AddUserToGroup"
+       }
+      ],
+      "after_create": true,
+      "covers": [
+       "Groups"
+      ],
+      "remove": [
+       {
+        "call": "iam:RemoveUserFromGroup"
+       }
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "iam:AttachUserPolicy"
+       }
+      ],
+      "after_create": true,
+      "covers": [
+       "ManagedPolicyArns"
+      ],
+      "remove": [
+       {
+        "call": "iam:DetachUserPolicy"
+       }
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "iam:PutUserPolicy"
+       }
+      ],
+      "after_create": true,
+      "covers": [
+       "Policies"
+      ],
+      "remove": [
+       {
+        "call": "iam:DeleteUserPolicy"
+       }
+      ]
+     }
+    ]
+   },
+   "service": "iam"
+  },
+  "aws:AWS::IAM::UserToGroupAddition": {
+   "beyond_cfn": {
+    "iam:AddUserToGroup": "the create (the schema lists no handler permissions)",
+    "iam:GetGroup": "the natural-key lookup (the schema lists no handler permissions)",
+    "iam:ListGroupsForUser": "the read (the schema lists no handler permissions)",
+    "iam:RemoveUserFromGroup": "the delete (the schema lists no handler permissions)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:iam::${Account}:group/${GroupNameWithPath}",
+     "object": true,
+     "type": "iam:group",
+     "vars": {
+      "GroupNameWithPath": "$join('', ['*', props.GroupName || group || '*'])"
+     }
+    },
+    {
+     "format": "arn:${Partition}:iam::${Account}:user/${UserNameWithPath}",
+     "object": true,
+     "type": "iam:user",
+     "vars": {}
+    }
+   ],
+   "calls": {
+    "iam:AddUserToGroup": [
+     {
+      "action": "iam:AddUserToGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:GetGroup": [
+     {
+      "action": "iam:GetGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:ListGroupsForUser": [
+     {
+      "action": "iam:ListGroupsForUser",
+      "bind": [
+       [
+        1,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:RemoveUserFromGroup": [
+     {
+      "action": "iam:RemoveUserFromGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {},
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "iam:AddUserToGroup"
+     }
+    ],
+    "delete": [
+     {
+      "call": "iam:RemoveUserFromGroup"
+     }
+    ],
+    "delete_steps": {},
+    "lookup": [
+     {
+      "call": "iam:GetGroup"
+     }
+    ],
+    "read": [
+     {
+      "call": "iam:ListGroupsForUser"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": []
    },
    "service": "iam"
   },

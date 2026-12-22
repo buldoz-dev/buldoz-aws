@@ -1,0 +1,213 @@
+# Curated overlay for aws:AWS::IAM::User on the generated CloudFormation layer (11 § Overlay files).
+# Native since batch G1 (mappings/AWS/IAM/User.yaml). LoginProfile is not served: a program
+# setting it goes through Cloud Control (◆1, generated-report.json `unserved`).
+type: aws:AWS::IAM::User
+description: 'Native mapping (mappings/AWS/IAM/User.yaml): path, permissions boundary, group memberships (Groups), managed policy attachments (ManagedPolicyArns), inline policies (Policies) and tags. LoginProfile (a console password) is served by Cloud Control.'
+schema:
+  type: object
+  additionalProperties: false
+  definitions:
+    Tag:
+      type: object
+      required:
+      - Key
+      - Value
+      additionalProperties: false
+      properties:
+        Key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        Value:
+          type: string
+          maxLength: 256
+    Policy:
+      type: object
+      required:
+      - PolicyName
+      - PolicyDocument
+      additionalProperties: false
+      properties:
+        PolicyName:
+          type: string
+          minLength: 1
+          maxLength: 128
+        PolicyDocument:
+          type: object
+  properties:
+    UserName:
+      type: string
+      maxLength: 64
+    Path:
+      type: string
+    PermissionsBoundary:
+      type: string
+    Groups:
+      type: array
+      uniqueItems: true
+      items:
+        type: string
+    ManagedPolicyArns:
+      type: array
+      uniqueItems: true
+      items:
+        type: string
+    Policies:
+      type: array
+      items:
+        $ref: '#/definitions/Policy'
+    Tags:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/definitions/Tag'
+    Arn:
+      type: string
+write_only: null  # LoginProfile (its Password) is not served
+derive:
+  Arn:
+    cel: '''arn:'' + partition + '':iam::'' + account + '':user'' + (has(props.Path) ? props.Path : ''/'') + props.UserName'
+identity:
+  primary:
+  - - UserName
+  location: global
+  assigned: derived
+  natural_key:
+  - - UserName
+ownership:
+  strategy: tags
+  tag_property:
+  - Tags
+  tag_format: list_kv
+  tag_on_create: true
+  tag_api: separate
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: iam:ListUsers
+  read_operation: iam:GetUser
+  selectors:
+  - by_ids
+  - by_owner
+  - by_natural_key
+  - unowned_since
+  tag_filter: client
+  page_size: 1000
+api_calls:
+  observe:
+  - iam:ListUsers
+  - iam:GetUser
+  - iam:ListUserTags
+  - iam:ListGroupsForUser
+  - iam:ListAttachedUserPolicies
+  - iam:ListUserPolicies
+  - iam:GetUserPolicy
+  read:
+  - iam:GetUser
+  - iam:ListUserTags
+  - iam:ListGroupsForUser
+  - iam:ListAttachedUserPolicies
+  - iam:ListUserPolicies
+  - iam:GetUserPolicy
+  create:
+  - iam:CreateUser
+  - iam:TagUser
+  - iam:AddUserToGroup
+  - iam:AttachUserPolicy
+  - iam:PutUserPolicy
+  update:tags:
+  - iam:TagUser
+  - iam:UntagUser
+  update:attributes:
+  - iam:UpdateUser
+  - iam:PutUserPermissionsBoundary
+  - iam:DeleteUserPermissionsBoundary
+  - iam:AddUserToGroup
+  - iam:RemoveUserFromGroup
+  - iam:AttachUserPolicy
+  - iam:DetachUserPolicy
+  - iam:PutUserPolicy
+  - iam:DeleteUserPolicy
+  delete:
+  - iam:ListAttachedUserPolicies
+  - iam:DetachUserPolicy
+  - iam:ListUserPolicies
+  - iam:DeleteUserPolicy
+  - iam:ListGroupsForUser
+  - iam:RemoveUserFromGroup
+  - iam:ListAccessKeys
+  - iam:DeleteAccessKey
+  - iam:DeleteLoginProfile
+  - iam:DeleteUser
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /UserName:
+    classic_aliases: [name]
+    autoname:
+      charset: '[A-Za-z0-9+=,.@_-]'
+      case: any
+      max_len: 64
+      suffix_len: 7
+  /Path:
+    default: /
+  /Tags:
+    normalize:
+    - set@1
+    set_key:
+    - Key
+  /Groups:  # computed too: read back [] when none
+    provider_computed: true
+    normalize:
+    - set@1
+    # a group created in the same run: AddUserToGroup answers NoSuchEntity until IAM propagates it
+    consistency:
+      after: aws:AWS::IAM::Group
+      retry:
+      - NotFound
+      for: PT1M
+  /ManagedPolicyArns:  # computed too: read back [] when none
+    provider_computed: true
+    normalize:
+    - set@1
+    # a customer-managed policy created in the same run: AttachUserPolicy answers
+    # NoSuchEntity until IAM propagates it
+    consistency:
+      after: aws:AWS::IAM::ManagedPolicy
+      retry:
+      - NotFound
+      for: PT1M
+  /Policies:
+    classic_aliases: [inline_policy, inline_policies]
+    provider_computed: true
+    normalize:
+    - set@1
+    set_key:
+    - PolicyName
+  /Policies/*/PolicyDocument:
+    normalize:
+    - iam_policy@1
+overrides:
+  description:
+    base: sha256:aee68d8bad72c725d247829f70a081889d05dde3c78b88480fa01eb53e3a1c6d
+    reason: reviewed for the native AWS driver
+  schema:
+    base: sha256:2281dc3157a92837bff78693bb71441b015a0344b85b7307930f29c79be799be
+    reason: "the native driver serves this subset: every CloudFormation property but LoginProfile (a console password: Cloud Control serves a resource setting it, ◆1)"
+  identity:
+    base: sha256:38f7b777ed8c0691b177d9c06ab7635e1d5531957385d83383afe6cf69faa9e9
+    reason: 'IAM is global: one pid per account, whatever the backend''s region (as aws:AWS::IAM::Role)'
+  ownership:
+    base: sha256:6c7164d16b7b1df34799b525ec8c2cfe378f2a67574aaf48887b4ca07fb0d53d
+    reason: the name finds a user again after a lost create answer (natural_key idempotency, as aws:AWS::IAM::Role)
+  observe:
+    base: sha256:c8f5f10f9116848075076a7522fbb6769622f07159eb34c5ecf47067b3e647f1
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:89e6f832d37173eed5cddf44a97c3a1889f7245bbfd94d617c5a564b874f1f1f
+    reason: the calls the native driver makes
+  write_only:
+    base: sha256:de59604f4956cc36dd62cd78f386c4a270350d93bba9395998f9dcd56bae11e6
+    reason: LoginProfile (its Password) is not served by the native driver

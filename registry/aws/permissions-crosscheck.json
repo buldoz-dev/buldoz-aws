@@ -136,6 +136,24 @@
   "derived_only": {},
   "stale": []
  },
+ "aws:AWS::IAM::AccessKey": {
+  "cfn_only": {},
+  "derived_only": {
+   "iam:CreateAccessKey": "the create (the schema lists no handler permissions)",
+   "iam:DeleteAccessKey": "the delete (the schema lists no handler permissions)",
+   "iam:GetAccessKeyLastUsed": "the key's user, from its id alone (the schema lists no handler permissions)",
+   "iam:ListAccessKeys": "the read (the schema lists no handler permissions)",
+   "iam:UpdateAccessKey": "Status (the schema lists no handler permissions)"
+  },
+  "stale": []
+ },
+ "aws:AWS::IAM::Group": {
+  "cfn_only": {},
+  "derived_only": {
+   "iam:RemoveUserFromGroup": "the delete removes the members first (IAM refuses to delete a group with members)"
+  },
+  "stale": []
+ },
  "aws:AWS::IAM::ManagedPolicy": {
   "cfn_only": {
    "iam:AttachGroupPolicy": "Groups is not served (Roles only)",
@@ -154,6 +172,28 @@
   },
   "derived_only": {
    "iam:ListRoleTags": "the tags (CloudFormation reads them with GetRole, which answers only some)"
+  },
+  "stale": []
+ },
+ "aws:AWS::IAM::User": {
+  "cfn_only": {
+   "iam:CreateLoginProfile": "LoginProfile is not served (a console password; ◆1 falls back to Cloud Control)",
+   "iam:GetLoginProfile": "LoginProfile is not served (the delete removes one blindly)",
+   "iam:UpdateLoginProfile": "LoginProfile is not served",
+   "iam:listUsers": "CloudFormation's list handler spells iam:ListUsers so (the derivation produces it)"
+  },
+  "derived_only": {
+   "iam:ListUsers": "the list (CloudFormation's handler lists it as iam:listUsers)"
+  },
+  "stale": []
+ },
+ "aws:AWS::IAM::UserToGroupAddition": {
+  "cfn_only": {},
+  "derived_only": {
+   "iam:AddUserToGroup": "the create (the schema lists no handler permissions)",
+   "iam:GetGroup": "the natural-key lookup (the schema lists no handler permissions)",
+   "iam:ListGroupsForUser": "the read (the schema lists no handler permissions)",
+   "iam:RemoveUserFromGroup": "the delete (the schema lists no handler permissions)"
   },
   "stale": []
  },

@@ -421,9 +421,11 @@ class AwsCloud:
             return self._cc_create(ctx, props, tags, client_token, late_tags)
         if late_tags:
             raise cloud_error("Invalid", "LateTags", f"{type}: late tags are a Cloud Control create option")
-        identifier = driver.create(ctx, props, tags, client_token)
+        # generated: sensitive attributes only the create answers (IAM SecretAccessKey); the SDK
+        # adds them to the Done and marks them, the engine seals them (15 § Storage classes)
+        identifier, generated = driver.create_generated(ctx, props, tags, client_token)
         sent = {**props, **({tag_prop: generic.tags_value(ctx.spec, tags)} if tag_prop and tags else {})}
-        return {"done": {**self.view(ctx, self._read_back(ctx, driver, identifier, sent)), "generated": {}}}
+        return {"done": {**self.view(ctx, self._read_back(ctx, driver, identifier, sent)), "generated": generated}}
 
     @staticmethod
     def _tags(spec: TypeSpec, props: dict[str, Any]) -> dict[str, str]:
@@ -667,7 +669,11 @@ class AwsCloud:
             driver.update_step(ctx, identifier, step, properties, current)
             return {"done": self.view(ctx, self._read_step(ctx, driver, identifier, step, properties))}
         else:
-            patch = {k: v for k, v in properties.items() if k != ctx.spec.tag_property}
+            # a write-only create-only property is never read back: left alone, as through
+            # Cloud Control (_cc_update; the planner replaces on a change: an AccessKey's Serial)
+            spec = ctx.spec
+            patch = {k: v for k, v in properties.items() if k != spec.tag_property
+                     and not (k in spec.write_only and k in spec.create_only and k not in current.properties)}
             changes = self._changes(ctx, patch, current, applied)
             if changes:
                 driver.update(ctx, identifier, changes, current)

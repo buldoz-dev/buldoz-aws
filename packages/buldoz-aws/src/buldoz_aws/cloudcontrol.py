@@ -50,6 +50,8 @@ IN_PROGRESS = frozenset({"PENDING", "IN_PROGRESS", "CANCEL_IN_PROGRESS"})
 # (docs/plan/aws-coverage.md § Types not served at all today). registry/build.py ``native_only``
 # computes the same set from the pinned schemas (test_aws_registry.py checks they agree).
 NATIVE_ONLY = frozenset({
+    "aws:AWS::IAM::AccessKey",
+    "aws:AWS::IAM::UserToGroupAddition",
     "aws:AWS::SES::ReceiptRule",
     "aws:AWS::SNS::TopicPolicy",
     "aws:AWS::SQS::QueuePolicy",

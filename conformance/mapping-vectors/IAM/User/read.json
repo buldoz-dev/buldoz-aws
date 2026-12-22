@@ -1,0 +1,212 @@
+{
+  "format": 1,
+  "description": "GetUser (the boundary nested), tags, groups and attachments paginated (each sorted), inline policies one by one (URL-encoded documents decoded)",
+  "covers": [
+    "fn.nonempty",
+    "fn.iam_json",
+    "call.for_each"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/User.yaml",
+    "type": "aws:AWS::IAM::User",
+    "sha256": "ec5fe1f4965f1dc549d209eb313774275f5853cda61058b5b06520211c6f5104"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "UserName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "UserName": "deploy"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "GetUser",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "User": {
+            "Path": "/ci/",
+            "UserName": "deploy",
+            "UserId": "AIDAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:user/ci/deploy",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            },
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::123456789012:policy/boundary"
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListUserTags",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "Tags": [
+            {
+              "Key": "buldoz:address",
+              "Value": "jobs"
+            },
+            {
+              "Key": "team",
+              "Value": "platform"
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListGroupsForUser",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "Groups": [
+            {
+              "Path": "/",
+              "GroupName": "z-ops",
+              "GroupId": "AGPAEXAMPLE1234567",
+              "Arn": "arn:aws:iam::123456789012:group/z-ops",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            },
+            {
+              "Path": "/",
+              "GroupName": "deployers",
+              "GroupId": "AGPAEXAMPLE7654321",
+              "Arn": "arn:aws:iam::123456789012:group/deployers",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListAttachedUserPolicies",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "AttachedPolicies": [
+            {
+              "PolicyName": "ReadOnlyAccess",
+              "PolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListUserPolicies",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "PolicyNames": [
+            "logs"
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetUserPolicy",
+      "params": {
+        "UserName": "deploy",
+        "PolicyName": "logs"
+      },
+      "response": {
+        "output": {
+          "UserName": "deploy",
+          "PolicyName": "logs",
+          "PolicyDocument": "%7B%22Version%22%3A%20%222012-10-17%22%2C%20%22Statement%22%3A%20%5B%7B%22Effect%22%3A%20%22Allow%22%2C%20%22Action%22%3A%20%22logs%3AGetLogEvents%22%2C%20%22Resource%22%3A%20%22%2A%22%7D%5D%7D"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "UserName": "deploy"
+      },
+      "properties": {
+        "UserName": "deploy",
+        "Arn": "arn:aws:iam::123456789012:user/ci/deploy",
+        "Path": "/ci/",
+        "PermissionsBoundary": "arn:aws:iam::123456789012:policy/boundary",
+        "Tags": [
+          {
+            "Key": "buldoz:address",
+            "Value": "jobs"
+          },
+          {
+            "Key": "team",
+            "Value": "platform"
+          }
+        ],
+        "Groups": [
+          "deployers",
+          "z-ops"
+        ],
+        "ManagedPolicyArns": [
+          "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        ],
+        "Policies": [
+          {
+            "PolicyName": "logs",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "logs:GetLogEvents",
+                  "Resource": "*"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "created_at": 1767323045.0
+    },
+    "sleeps": []
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "description": "Path in place (UpdateUser NewPath; removed: back to its default \"/\"); the boundary removed runs its unset call",
+  "covers": [
+    "update.default",
+    "update.unset"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/User.yaml",
+    "type": "aws:AWS::IAM::User",
+    "sha256": "ec5fe1f4965f1dc549d209eb313774275f5853cda61058b5b06520211c6f5104"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "UserName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "UserName": "deploy"
+    },
+    "patch": {
+      "Path": null,
+      "PermissionsBoundary": null
+    },
+    "current": {
+      "UserName": "deploy",
+      "Path": "/ci/",
+      "PermissionsBoundary": "arn:aws:iam::123456789012:policy/boundary"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "UpdateUser",
+      "params": {
+        "UserName": "deploy",
+        "NewPath": "/"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteUserPermissionsBoundary",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

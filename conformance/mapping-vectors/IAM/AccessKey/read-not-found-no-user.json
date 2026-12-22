@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "description": "absent_if: an answer without UserName (Floci for a key it does not know) is NotFound",
+  "covers": [
+    "call.absent_if"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/AccessKey.yaml",
+    "type": "aws:AWS::IAM::AccessKey",
+    "sha256": "9d320b467f1babfd696f9ba237b131df3ba200602dcf29b432f2a9e195e8fc12"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Status": "Active"
+    },
+    "create_only": [
+      "Serial",
+      "UserName"
+    ],
+    "write_only": [
+      "Serial"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "AKIAEXAMPLEKEY12345"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "GetAccessKeyLastUsed",
+      "params": {
+        "AccessKeyId": "AKIAEXAMPLEKEY12345"
+      },
+      "response": {
+        "output": {
+          "AccessKeyLastUsed": {
+            "ServiceName": "N/A",
+            "Region": "N/A"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "NotFound"
+    },
+    "sleeps": []
+  }
+}

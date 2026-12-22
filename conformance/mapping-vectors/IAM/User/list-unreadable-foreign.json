@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "description": "A listed user whose groups may not be read (AccessDenied) is read through its tags alone (list.unreadable): no markers, so it is someone else's and skipped",
+  "covers": [
+    "list.unreadable"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/User.yaml",
+    "type": "aws:AWS::IAM::User",
+    "sha256": "ec5fe1f4965f1dc549d209eb313774275f5853cda61058b5b06520211c6f5104"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "UserName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "iam",
+      "op": "ListUsers",
+      "params": {},
+      "response": {
+        "output": {
+          "Users": [
+            {
+              "Path": "/",
+              "UserName": "someone",
+              "UserId": "AIDAEXAMPLE7654321",
+              "Arn": "arn:aws:iam::123456789012:user/someone",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetUser",
+      "params": {
+        "UserName": "someone"
+      },
+      "response": {
+        "output": {
+          "User": {
+            "Path": "/",
+            "UserName": "someone",
+            "UserId": "AIDAEXAMPLE7654321",
+            "Arn": "arn:aws:iam::123456789012:user/someone",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListUserTags",
+      "params": {
+        "UserName": "someone"
+      },
+      "response": {
+        "output": {
+          "Tags": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListGroupsForUser",
+      "params": {
+        "UserName": "someone"
+      },
+      "response": {
+        "error": {
+          "code": "AccessDenied",
+          "http_status": 403
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListUserTags",
+      "params": {
+        "UserName": "someone"
+      },
+      "response": {
+        "output": {
+          "Tags": [],
+          "IsTruncated": false
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [],
+    "sleeps": []
+  }
+}

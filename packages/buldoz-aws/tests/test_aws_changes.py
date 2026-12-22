@@ -14,7 +14,7 @@ import pytest
 from buldoz_aws import normalize
 from buldoz_aws.cloud import AwsCloud
 from buldoz_aws.provider import BUNDLE
-from buldoz_aws.types.base import Ctx, Found
+from buldoz_aws.types.base import Ctx, Driver, Found
 from buldoz_provider.errors import CloudError
 from buldoz_provider.registry import Registry
 
@@ -215,7 +215,7 @@ def test_normalizers_follow_the_engine_catalog():
     assert normalize.nested_defaults("P", [{"N": {}}], {"/P/*/N/T": {"default": "X"}}) == [{"N": {"T": "X"}}]
 
 
-class _Flaky:
+class _Flaky(Driver):
     """A driver whose create succeeds and whose reads fail with ``errors`` first."""
 
     def __init__(self, errors):
@@ -302,3 +302,33 @@ def test_an_update_whose_read_never_shows_the_value_answers_the_last_read(monkey
     # nothing changed: one read, no wait
     done, slept = _update_with(monkeypatch, _Lagging(stale=0), {"Name": "ci/s", "Description": "app key"})
     assert done["properties"]["Description"] == "app key" and slept == []
+
+
+class _Key(Driver):
+    """An access key: Serial (write-only, create-only) is never read back."""
+
+    def __init__(self):
+        self.updates = []
+        self.status = "Active"
+
+    def read(self, ctx, identifier):
+        return Found(identifier, {"Id": identifier["Id"], "UserName": "deploy", "Status": self.status})
+
+    def update(self, ctx, identifier, changes, current):
+        self.updates.append(changes)
+        self.status = changes.get("Status", self.status)
+
+
+def test_a_write_only_create_only_property_is_left_alone_by_a_native_update(monkeypatch):
+    """Batch G1 (Floci matrix): an AccessKey's Serial is never read, so it always looked
+    changed and every update was refused CreateOnly; as through Cloud Control it is left
+    alone (a new serial: the planner replaces the key)."""
+    cloud = AwsCloud(REGISTRY)
+    driver = _Key()
+    monkeypatch.setattr("buldoz_aws.cloud.time.sleep", lambda s: None)
+    monkeypatch.setattr(cloud, "_ctx", lambda instance, type_name, tier=None: (
+        Ctx(None, INSTANCE, REGISTRY.get(type_name)), driver))
+    done = cloud.cloud("update", instance=INSTANCE, type="aws:AWS::IAM::AccessKey", identifier={"Id": "AKIA1"},
+                       properties={"UserName": "deploy", "Serial": 1, "Status": "Inactive"})["done"]
+    assert driver.updates == [{"Status": "Inactive"}]
+    assert done["properties"]["Status"] == "Inactive"

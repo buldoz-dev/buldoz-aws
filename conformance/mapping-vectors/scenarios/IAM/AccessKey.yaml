@@ -1,0 +1,126 @@
+# Vector scenarios of AWS::IAM::AccessKey: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json). The secrets are made up.
+type: aws:AWS::IAM::AccessKey
+scenarios:
+- name: create
+  operation: create
+  description: 'CreateAccessKey for the user; Active (the default) needs no second call; the identifier is the key id'
+  covers: [call.when]
+  input:
+    properties: {UserName: deploy, Status: Active, Serial: 1}
+  calls:
+  - service: iam
+    op: CreateAccessKey
+    output:
+      AccessKey: {UserName: deploy, AccessKeyId: AKIAEXAMPLEKEY12345, Status: Active,
+                  SecretAccessKey: wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY, CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+- name: create-generated
+  operation: create_generated
+  description: 'create.generated: the SecretAccessKey of the create''s answer comes back beside the identifier (the
+    engine seals it); Inactive from the start is set right after the create'
+  covers: [create.generated, call.when]
+  input:
+    properties: {UserName: deploy, Status: Inactive}
+  calls:
+  - service: iam
+    op: CreateAccessKey
+    output:
+      AccessKey: {UserName: deploy, AccessKeyId: AKIAEXAMPLEKEY12345, Status: Active,
+                  SecretAccessKey: wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY, CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+  - {service: iam, op: UpdateAccessKey}
+- name: read
+  operation: read
+  description: 'the key''s user from GetAccessKeyLastUsed, its status from the user''s keys (match on the id); never the
+    secret'
+  covers: [call.match]
+  input:
+    identifier: {Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - service: iam
+    op: GetAccessKeyLastUsed
+    output: {UserName: deploy, AccessKeyLastUsed: {ServiceName: N/A, Region: N/A}}
+  - service: iam
+    op: ListAccessKeys
+    output:
+      AccessKeyMetadata:
+      - {UserName: deploy, AccessKeyId: AKIAOTHERKEY0000000, Status: Active, CreateDate: {$timestamp: '2025-06-07T08:09:10Z'}}
+      - {UserName: deploy, AccessKeyId: AKIAEXAMPLEKEY12345, Status: Inactive, CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+- name: read-not-found
+  operation: read
+  description: 'a key that does not exist: real AWS refuses GetAccessKeyLastUsed (AccessDenied on "access key <id>": the
+    action is authorized on a user IAM cannot resolve), which the call''s errors make NotFound'
+  covers: [call.errors]
+  input:
+    identifier: {Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - service: iam
+    op: GetAccessKeyLastUsed
+    error: {code: AccessDenied, http_status: 403, message: 'User: arn:aws:sts::123456789012:assumed-role/runner/s is not
+        authorized to perform iam:GetAccessKeyLastUsed on resource: access key AKIAEXAMPLEKEY12345'}
+- name: read-not-found-no-user
+  operation: read
+  description: 'absent_if: an answer without UserName (Floci for a key it does not know) is NotFound'
+  covers: [call.absent_if]
+  input:
+    identifier: {Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - {service: iam, op: GetAccessKeyLastUsed, output: {AccessKeyLastUsed: {ServiceName: N/A, Region: N/A}}}
+- name: read-deleted-key
+  operation: read
+  description: 'match: the user no longer lists the key: NotFound'
+  covers: [call.match]
+  input:
+    identifier: {Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - {service: iam, op: GetAccessKeyLastUsed, output: {UserName: deploy, AccessKeyLastUsed: {ServiceName: N/A, Region: N/A}}}
+  - service: iam
+    op: ListAccessKeys
+    output:
+      AccessKeyMetadata:
+      - {UserName: deploy, AccessKeyId: AKIAOTHERKEY0000000, Status: Active, CreateDate: {$timestamp: '2025-06-07T08:09:10Z'}}
+      IsTruncated: false
+- name: update
+  operation: update
+  description: 'Status in place: UpdateAccessKey with the user of the observed key'
+  input:
+    identifier: {Id: AKIAEXAMPLEKEY12345}
+    patch: {Status: Inactive}
+    current: {Id: AKIAEXAMPLEKEY12345, UserName: deploy, Status: Active}
+  calls:
+  - {service: iam, op: UpdateAccessKey}
+- name: update-back-to-default
+  operation: update
+  description: 'Status removed: back to its registry default, Active'
+  covers: [update.default]
+  input:
+    identifier: {Id: AKIAEXAMPLEKEY12345}
+    patch: {Status: null}
+    current: {Id: AKIAEXAMPLEKEY12345, UserName: deploy, Status: Inactive}
+  calls:
+  - {service: iam, op: UpdateAccessKey}
+- name: update-create-only
+  operation: update
+  description: 'Serial is create-only (a new serial, a new key): NotUpdatable'
+  input:
+    identifier: {Id: AKIAEXAMPLEKEY12345}
+    patch: {Serial: 2}
+    current: {}
+- name: delete
+  operation: delete
+  description: 'the key''s user first (DeleteAccessKey needs it), then the delete'
+  input:
+    identifier: {Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - {service: iam, op: GetAccessKeyLastUsed, output: {UserName: deploy, AccessKeyLastUsed: {ServiceName: N/A, Region: N/A}}}
+  - {service: iam, op: DeleteAccessKey}
+- name: delete-gone
+  operation: delete
+  description: 'a key already gone: NotFound before any delete (the engine''s "already gone")'
+  input:
+    identifier: {Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - service: iam
+    op: GetAccessKeyLastUsed
+    error: {code: AccessDenied, http_status: 403}

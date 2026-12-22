@@ -43,7 +43,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 42,aws_acm_certificate,19744,4,AWS::CertificateManager::Certificate,same,hand,19744,Y,Y,Y,Y,N,slow,,
 43,aws_cloudfront_distribution,19392,3,AWS::CloudFront::Distribution,same,hand,19392,Y,Y,Y,Y,N,slow,,
 44,aws_launch_template,18800,6,AWS::EC2::LaunchTemplate,same,hand,18800,Y,Y,Y,Y,Y,cheap,,
-45,aws_iam_user,17360,3,AWS::IAM::User,same,hand,17360,Y,Y,Y,Y,N,cheap,ceiling NoUsersNorKeys,
+45,aws_iam_user,17360,3,AWS::IAM::User,same,hand,17360,Y,Y,Y,Y,Y,cheap,ceiling NoUsersNorKeys,
 46,aws_secretsmanager_secret,17344,9,AWS::SecretsManager::Secret,same,hand,17344,Y,Y,Y,Y,Y,cheap,,
 47,aws_s3_object,17216,13,-,none,hand,,N,,,,N,,,"objects are data, not CloudFormation resources"
 48,aws_vpc_security_group_ingress_rule,17120,31,AWS::EC2::SecurityGroupIngress,same,hand,41344,Y,Y,Y,Y,Y,cheap,,
@@ -83,13 +83,13 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 82,aws_db_parameter_group,7168,5,AWS::RDS::DBParameterGroup,same,hand,7168,Y,Y,Y,Y,N,cheap,,
 83,aws_elasticache_subnet_group,7160,4,AWS::ElastiCache::SubnetGroup,same,hand,7160,Y,Y,Y,Y,N,cheap,,
 84,aws_flow_log,6864,6,AWS::EC2::FlowLog,same,hand,6864,Y,Y,Y,Y,N,cheap,,
-85,aws_iam_user_policy_attachment,6368,2,AWS::IAM::User,property,hand,,Y,Y,Y,Y,N,cheap,ceiling NoUsersNorKeys,ManagedPolicyArns
+85,aws_iam_user_policy_attachment,6368,2,AWS::IAM::User,property,hand,,Y,Y,Y,Y,Y,cheap,ceiling NoUsersNorKeys,ManagedPolicyArns
 86,aws_appautoscaling_target,6296,14,AWS::ApplicationAutoScaling::ScalableTarget,same,hand,6296,Y,Y,Y,Y,N,cheap,,
 87,aws_eks_addon,6296,3,AWS::EKS::Addon,same,hand,6296,Y,Y,Y,Y,N,costly,,
 88,aws_appautoscaling_policy,6264,15,AWS::ApplicationAutoScaling::ScalingPolicy,same,hand,6264,Y,Y,Y,Y,N,cheap,,
 89,aws_network_acl,6160,15,AWS::EC2::NetworkAcl,same,hand,6160,Y,Y,Y,Y,N,cheap,,
 90,aws_api_gateway_stage,6112,1,AWS::ApiGateway::Stage,same,hand,6112,Y,Y,Y,Y,N,cheap,,
-91,aws_iam_access_key,6048,2,AWS::IAM::AccessKey,same,hand,6048,N,N,N,Y,N,cheap,ceiling NoUsersNorKeys,not served today: no create handler (non-provisionable)
+91,aws_iam_access_key,6048,2,AWS::IAM::AccessKey,same,hand,6048,Y,N,N,Y,Y,cheap,ceiling NoUsersNorKeys,
 92,aws_iam_policy_attachment,5992,23,AWS::IAM::ManagedPolicy,property,hand,,Y,Y,Y,Y,Y,cheap,,Roles/Users/Groups (exclusive)
 93,aws_ebs_volume,5984,11,AWS::EC2::Volume,same,hand,5984,Y,Y,Y,Y,N,cheap,,
 94,aws_s3_bucket_notification,5936,6,AWS::S3::Bucket,property,hand,,Y,Y,Y,Y,Y,cheap,,NotificationConfiguration
@@ -101,12 +101,12 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 100,aws_default_security_group,5432,2,-,none,hand,,N,,,,N,,,adopts the default group
 101,aws_s3_bucket_logging,5408,4,AWS::S3::Bucket,property,hand,,Y,Y,Y,Y,Y,cheap,,LoggingConfiguration
 102,aws_wafv2_web_acl,5144,4,AWS::WAFv2::WebACL,same,hand,5144,Y,Y,Y,Y,N,cheap,,
-103,aws_sqs_queue_policy,5000,9,AWS::SQS::QueuePolicy,same,hand,5000,N,N,Y,Y,N,cheap,,not served today: no read handler
+103,aws_sqs_queue_policy,5000,9,AWS::SQS::QueuePolicy,same,hand,5000,Y,N,Y,Y,Y,cheap,,
 104,aws_elb,4968,2,AWS::ElasticLoadBalancing::LoadBalancer,same,hand,4968,Y,Y,Y,Y,N,costly,,classic
 105,aws_s3_bucket_cors_configuration,4752,3,AWS::S3::Bucket,property,hand,,Y,Y,Y,Y,Y,cheap,,CorsConfiguration
 106,aws_cloudtrail,4648,2,AWS::CloudTrail::Trail,same,hand,4648,Y,Y,Y,Y,N,cheap,,
 107,aws_elasticache_replication_group,4512,3,AWS::ElastiCache::ReplicationGroup,same,hand,4512,Y,Y,Y,Y,N,costly,,
-108,aws_iam_group,4480,5,AWS::IAM::Group,same,hand,4480,Y,Y,Y,Y,N,cheap,,
+108,aws_iam_group,4480,5,AWS::IAM::Group,same,hand,4480,Y,Y,Y,Y,Y,cheap,,
 109,aws_eip_association,4352,1,AWS::EC2::EIPAssociation,same,hand,4352,Y,Y,N,Y,N,cheap,,
 110,aws_efs_file_system,4248,4,AWS::EFS::FileSystem,same,hand,4248,Y,Y,Y,Y,N,slow,,
 111,aws_rds_cluster,4240,3,AWS::RDS::DBCluster,same,hand,4240,Y,Y,Y,Y,N,costly,,
@@ -134,7 +134,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 133,aws_rds_cluster_instance,3068,3,AWS::RDS::DBInstance,same,hand,38908,Y,Y,Y,Y,N,costly,,member of a cluster
 134,aws_codepipeline,3012,3,AWS::CodePipeline::Pipeline,same,hand,3012,Y,Y,Y,Y,N,cheap,,
 135,aws_eks_access_entry,3008,7,AWS::EKS::AccessEntry,same,hand,3008,Y,Y,Y,Y,N,costly,,
-136,aws_iam_group_membership,2972,3,AWS::IAM::UserToGroupAddition,same,hand,2972,N,N,N,Y,N,cheap,ceiling NoUsersNorKeys,exclusive in Terraform; not served today: no create handler (non-provisionable)
+136,aws_iam_group_membership,2972,3,AWS::IAM::UserToGroupAddition,same,hand,2972,Y,N,N,Y,Y,cheap,ceiling NoUsersNorKeys,exclusive in Terraform
 137,aws_eks_pod_identity_association,2968,2,AWS::EKS::PodIdentityAssociation,same,hand,2968,Y,Y,Y,Y,N,costly,,
 138,aws_api_gateway_usage_plan,2908,0,AWS::ApiGateway::UsagePlan,same,hand,2908,Y,Y,Y,Y,N,cheap,,
 139,aws_api_gateway_authorizer,2892,0,AWS::ApiGateway::Authorizer,same,hand,2892,Y,Y,Y,Y,N,cheap,,
@@ -151,7 +151,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 150,aws_iam_group_policy,2324,3,AWS::IAM::GroupPolicy,same,hand,2324,Y,Y,Y,Y,N,cheap,,
 151,aws_eks_access_policy_association,2204,3,AWS::EKS::AccessEntry,property,hand,,Y,Y,Y,Y,N,costly,,AccessPolicies
 152,aws_codedeploy_deployment_group,2064,2,AWS::CodeDeploy::DeploymentGroup,same,hand,2064,Y,Y,Y,Y,N,cheap,,
-153,aws_iam_group_policy_attachment,2028,10,AWS::IAM::Group,property,hand,,Y,Y,Y,Y,N,cheap,,ManagedPolicyArns
+153,aws_iam_group_policy_attachment,2028,10,AWS::IAM::Group,property,hand,,Y,Y,Y,Y,Y,cheap,,ManagedPolicyArns
 154,aws_kinesis_firehose_delivery_stream,1962,7,AWS::KinesisFirehose::DeliveryStream,same,hand,1962,Y,Y,Y,Y,N,cheap,,
 155,aws_cloudwatch_log_stream,1940,3,AWS::Logs::LogStream,same,hand,1940,Y,Y,N,Y,N,cheap,,
 156,aws_ssm_document,1916,2,AWS::SSM::Document,same,hand,1916,Y,Y,Y,Y,N,cheap,,
@@ -205,14 +205,14 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 204,aws_wafv2_ip_set,1138,2,AWS::WAFv2::IPSet,same,hand,1138,Y,Y,Y,Y,N,cheap,,
 205,aws_api_gateway_domain_name,1112,0,AWS::ApiGateway::DomainName,same,hand,1112,Y,Y,Y,Y,N,slow,,
 206,aws_cloudwatch_event_bus,1112,4,AWS::Events::EventBus,same,hand,1112,Y,Y,Y,Y,N,cheap,,
-207,aws_iam_user_login_profile,1102,2,AWS::IAM::User,property,hand,,Y,Y,Y,Y,N,cheap,ceiling NoUsersNorKeys,LoginProfile
+207,aws_iam_user_login_profile,1102,2,AWS::IAM::User,property,hand,,Y,Y,Y,Y,Y,cheap,ceiling NoUsersNorKeys,LoginProfile
 208,aws_config_delivery_channel,1090,1,AWS::Config::DeliveryChannel,same,hand,1090,Y,Y,Y,Y,N,cheap,account singleton,
 209,aws_elasticsearch_domain,1086,1,AWS::Elasticsearch::Domain,same,hand,1086,Y,Y,Y,Y,N,costly,,
 210,aws_route53_health_check,1086,2,AWS::Route53::HealthCheck,same,hand,1086,Y,Y,Y,Y,N,cheap,,
 211,aws_ses_domain_identity,1086,2,AWS::SES::EmailIdentity,same,hand,2633,Y,Y,Y,Y,N,slow,,
 212,aws_glue_crawler,1078,1,AWS::Glue::Crawler,same,hand,1078,Y,Y,Y,Y,N,cheap,,
 213,aws_opensearch_domain,1060,2,AWS::OpenSearchService::Domain,same,hand,1060,Y,Y,Y,Y,N,costly,,
-214,aws_iam_user_group_membership,1056,3,AWS::IAM::User,property,hand,,Y,Y,Y,Y,N,cheap,ceiling NoUsersNorKeys,Groups
+214,aws_iam_user_group_membership,1056,3,AWS::IAM::User,property,hand,,Y,Y,Y,Y,Y,cheap,ceiling NoUsersNorKeys,Groups
 215,aws_api_gateway_api_key,1040,0,AWS::ApiGateway::ApiKey,same,hand,1040,Y,Y,Y,Y,N,cheap,,
 216,aws_apigatewayv2_api_mapping,1038,1,AWS::ApiGatewayV2::ApiMapping,same,hand,1038,Y,Y,Y,Y,N,slow,,
 217,aws_api_gateway_usage_plan_key,1034,0,AWS::ApiGateway::UsagePlanKey,same,hand,1034,Y,Y,N,Y,N,cheap,,

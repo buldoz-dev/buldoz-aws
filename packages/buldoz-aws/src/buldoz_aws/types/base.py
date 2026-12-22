@@ -55,6 +55,11 @@ class Driver:
     def create(self, ctx: Ctx, props: Props, tags: dict[str, str] | None, client_token: str | None) -> Identifier:
         raise NotImplementedError
 
+    def create_generated(self, ctx: Ctx, props: Props, tags: dict[str, str] | None,
+                         client_token: str | None) -> tuple[Identifier, Props]:
+        """``create``, and the generated sensitive attributes its answer carries (none by default)."""
+        return self.create(ctx, props, tags, client_token), {}
+
     def read(self, ctx: Ctx, identifier: Identifier) -> Found:
         """The object, or ``CloudError`` NotFound."""
         raise NotImplementedError

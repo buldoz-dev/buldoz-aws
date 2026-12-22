@@ -1,0 +1,42 @@
+# Under the role path with (real AWS) the ceiling as permissions boundary: the users the
+# ceiling lets the nightly runner create (/buldoz-test/ only; never a key nor a password
+# here: AWS::IAM::AccessKey is its own type). The group of the update: memberships. Back to
+# the sample, Groups and Policies left out are left alone (others may set them: computed, as
+# Role.ManagedPolicyArns), so no verify back.
+type: aws:AWS::IAM::User
+roles: [tagged, derived]
+needs:
+  group: {sample: aws:AWS::IAM::Group}
+sample:
+  UserName: "{name}"
+  Path: "{role_path}"
+  PermissionsBoundary: "{boundary}"
+  Tags: [{Key: team, Value: iam}]
+update:
+  Groups: ["{group.GroupName}"]
+  Policies:
+    - PolicyName: read-logs
+      PolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Action: "logs:GetLogEvents", Resource: "*"}]}
+replace: {UserName: "{name}-r"}
+drift:
+  - calls:  # the ownership marker removed
+      - {service: iam, op: UntagUser, params: {UserName: "{id.UserName}", TagKeys: ["buldoz:address"]}}
+  - calls:  # a tag changed behind our back: put back
+      - {service: iam, op: TagUser, params: {UserName: "{id.UserName}", Tags: [{Key: team, Value: other}]}}
+    verify:
+      - call: {service: iam, op: ListUserTags, params: {UserName: "{id.UserName}"}}
+        expect: {"Tags[?Key=='team'].Value | [0]": iam}
+  - calls: [{service: iam, op: DeleteUser, params: {UserName: "{id.UserName}"}}]
+    expect: create
+verify:
+  create:
+    - call: {service: iam, op: ListUserTags, params: {UserName: "{id.UserName}"}}
+      expect: {"Tags[?Key=='buldoz:stack'].Value | [0]": "{stack}", "Tags[?Key=='buldoz:address'].Value | [0]": subject,
+               "Tags[?Key=='team'].Value | [0]": iam}
+    - call: {service: iam, op: GetUser, params: {UserName: "{id.UserName}"}}
+      expect: {User.Arn: "arn:aws:iam::{account}:user{role_path}{name}", User.Path: "{role_path}"}
+  update:
+    - call: {service: iam, op: ListGroupsForUser, params: {UserName: "{id.UserName}"}}
+      expect: {"Groups[].GroupName": ["{group.GroupName}"]}
+    - call: {service: iam, op: GetUserPolicy, params: {UserName: "{id.UserName}", PolicyName: read-logs}}
+      expect: {"PolicyDocument.Statement[0].Action": "logs:GetLogEvents"}

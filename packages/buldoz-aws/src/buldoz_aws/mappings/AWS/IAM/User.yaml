@@ -1,0 +1,109 @@
+# AWS::IAM::User: global (IAM answers in us-east-1), identity UserName (derived). Served
+# natively since batch G1, as the user an AWS::IAM::AccessKey or an
+# AWS::IAM::UserToGroupAddition names (Cloud Control served it before: a program setting
+# LoginProfile, unserved, still goes through it, docs/plan/aws-coverage.md ◆1).
+# Path changes in place (UpdateUser NewPath, as CloudFormation). PermissionsBoundary is set
+# by CreateUser, changed by Put/DeleteUserPermissionsBoundary. Groups (memberships),
+# ManagedPolicyArns (attachments) and Policies (inline policies) are set after the create;
+# a program that leaves one out leaves what others set alone (an
+# AWS::IAM::UserToGroupAddition adds users to a group: setting both on one pair makes each
+# the other's drift, as Role.ManagedPolicyArns and ManagedPolicy.Roles).
+# Drafted by scripts/draft_type.py from aws-iam-user.json + botocore 1.44.23, then written
+# by hand after AWS::IAM::Role (12-22).
+format: 1
+type: aws:AWS::IAM::User
+service: iam
+create:
+  call:
+    op: CreateUser
+    params: {UserName: $props.UserName, Path: $props.Path, PermissionsBoundary: $props.PermissionsBoundary,
+             Tags: $tags_kv}
+  identifier: {UserName: $props.UserName}
+read:
+  calls:
+    - {op: GetUser, params: {UserName: $id.UserName}, as: u}
+    - {op: ListUserTags, params: {UserName: $id.UserName}, items: Tags, as: tags}
+    - {op: ListGroupsForUser, params: {UserName: $id.UserName}, items: Groups, as: groups}
+    - {op: ListAttachedUserPolicies, params: {UserName: $id.UserName}, items: AttachedPolicies, as: attached}
+    - for_each: {op: ListUserPolicies, params: {UserName: $id.UserName}, items: PolicyNames}
+      op: GetUserPolicy
+      params: {UserName: $id.UserName, PolicyName: $item}
+      as: inline
+  identifier: {UserName: $u.User.UserName}
+  properties:
+    UserName: $u.User.UserName
+    Arn: $u.User.Arn
+    Path: "$u.User.Path || '/'"
+    PermissionsBoundary: $nonempty(u.User.PermissionsBoundary.PermissionsBoundaryArn)
+    Tags: $tag_list(tags)
+    # none: an empty list, what a program removing them all sends (one that leaves them out
+    # leaves them alone: the engine ignores what a program never set)
+    Groups: "$sort(groups[].GroupName || `[]`)"
+    ManagedPolicyArns: "$sort(attached[].PolicyArn || `[]`)"
+    Policies: "$inline[].{PolicyName: out.PolicyName, PolicyDocument: iam_json(out.PolicyDocument)} || `[]`"
+  created_at: $epoch(u.User.CreateDate)
+update:
+  - covers: [Path]  # back to its default: "/"
+    call: {op: UpdateUser, params: {UserName: $id.UserName, NewPath: $patch.Path}}
+  - covers: [PermissionsBoundary]
+    call: {op: PutUserPermissionsBoundary, params: {UserName: $id.UserName, PermissionsBoundary: $props.PermissionsBoundary}}
+    unset: {op: DeleteUserPermissionsBoundary, params: {UserName: $id.UserName}}
+  - covers: [Groups]
+    after_create: true
+    remove: {op: RemoveUserFromGroup, params: {UserName: $id.UserName, GroupName: $item}}
+    add:  # a group created in the same run may not be visible to IAM yet
+      {op: AddUserToGroup, params: {UserName: $id.UserName, GroupName: $item}, retry: {classes: [NotFound], attempts: 7}}
+  - covers: [ManagedPolicyArns]
+    after_create: true
+    remove: {op: DetachUserPolicy, params: {UserName: $id.UserName, PolicyArn: $item}}
+    add:  # a policy created in the same run may not be visible to IAM yet
+      {op: AttachUserPolicy, params: {UserName: $id.UserName, PolicyArn: $item}, retry: {classes: [NotFound], attempts: 7}}
+  - covers: [Policies]
+    after_create: true
+    key: $item.PolicyName  # PutUserPolicy replaces a policy of that name: no removal in between
+    remove: {op: DeleteUserPolicy, params: {UserName: $id.UserName, PolicyName: $item.PolicyName}}
+    add: {op: PutUserPolicy, params: {UserName: $id.UserName, PolicyName: $item.PolicyName,
+                                      PolicyDocument: $json_encode(item.PolicyDocument)}}
+# IAM refuses to delete a user with attachments, inline policies, group memberships, a
+# login profile or access keys (DeleteConflict): they go first, as CloudFormation's handler
+delete:
+  - {for_each: {op: ListAttachedUserPolicies, params: {UserName: $id.UserName}, items: AttachedPolicies},
+     op: DetachUserPolicy, params: {UserName: $id.UserName, PolicyArn: $item.PolicyArn}}
+  - {for_each: {op: ListUserPolicies, params: {UserName: $id.UserName}, items: PolicyNames},
+     op: DeleteUserPolicy, params: {UserName: $id.UserName, PolicyName: $item}}
+  - {for_each: {op: ListGroupsForUser, params: {UserName: $id.UserName}, items: Groups},
+     op: RemoveUserFromGroup, params: {UserName: $id.UserName, GroupName: $item.GroupName}}
+  - {for_each: {op: ListAccessKeys, params: {UserName: $id.UserName}, items: AccessKeyMetadata},
+     op: DeleteAccessKey, params: {UserName: $id.UserName, AccessKeyId: $item.AccessKeyId}}
+  - {op: DeleteLoginProfile, params: {UserName: $id.UserName}, optional: []}  # none: NoSuchEntity
+  - {op: DeleteUser, params: {UserName: $id.UserName}}
+tags:
+  tag: {op: TagUser, params: {UserName: $id.UserName, Tags: $tags_kv}}
+  untag: {op: UntagUser, params: {UserName: $id.UserName, TagKeys: $keys}}
+list:
+  call: {op: ListUsers, items: Users}
+  identifier: {UserName: $item.UserName}
+  tag_reads: [tags]  # by_owner: the tags first, a full read for the owner's objects only
+  # A full read lists the user's policies and groups, which a caller may not read on users
+  # that are not its own (as AWS::IAM::Role): a user whose full read is Forbidden is read
+  # through its tags alone, and skipped unless they say ours
+  unreadable: [tags]
+lookup:  # by_natural_key: the named user alone, not every user of the account read in full
+  call: {op: GetUser, params: {UserName: $key.UserName}}
+  identifier: {UserName: $out.User.UserName}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    # user/<path without its leading slash><name>; a path unknown (no desired values: a delete) is `*`
+    iam:user: {UserNameWithPath: "$join('', [remove_prefix(props && (props.Path || '/') || '*', '/'), id.UserName || props.UserName || '*'])"}
+  related:  # memberships are authorized on the group (any of the user's: a pattern)
+    - {type: iam:group, arn: {}, actions: [iam:AddUserToGroup, iam:RemoveUserFromGroup]}
+  calls:
+    CreateUser: {iam:TagUser: always}  # the markers ride on the create
+  dismissed:
+    iam:CreateLoginProfile: LoginProfile is not served (a console password; ◆1 falls back to Cloud Control)
+    iam:UpdateLoginProfile: LoginProfile is not served
+    iam:GetLoginProfile: LoginProfile is not served (the delete removes one blindly)
+    iam:listUsers: CloudFormation's list handler spells iam:ListUsers so (the derivation produces it)
+  beyond_cfn:
+    iam:ListUsers: the list (CloudFormation's handler lists it as iam:listUsers)

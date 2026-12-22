@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "description": "NoSuchEntity: NotFound",
+  "mapping": {
+    "path": "AWS/IAM/Group.yaml",
+    "type": "aws:AWS::IAM::Group",
+    "sha256": "ebf675a9c5a5397853be8004a8b1f5f61a599069fdf8c4d33599118553647461"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "GroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "GroupName": "deployers"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "GetGroup",
+      "params": {
+        "GroupName": "deployers",
+        "MaxItems": 1
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchEntity",
+          "http_status": 404
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "NoSuchEntity"
+    },
+    "sleeps": []
+  }
+}

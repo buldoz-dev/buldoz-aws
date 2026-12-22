@@ -19,7 +19,7 @@
         "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "the vector's file name, unique in the type"},
         "operation": {"enum": ["create", "plan_identifier", "read", "update", "update_step", "delete", "delete_step",
                                "tag", "untag", "list", "list_by_owner", "list_by_owner_indexed", "read_many", "children", "find_by_natural_key",
-                               "apply_update"]},
+                               "apply_update", "create_generated"]},
         "description": {"type": "string", "minLength": 1},
         "covers": {"type": "array", "items": {"type": "string"}, "description": "spec constructs exercised (coverage reports, the CI sentinel check)"},
         "instance": {

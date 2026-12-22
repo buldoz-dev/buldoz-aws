@@ -106,8 +106,8 @@ added after the first release are additive and keep `format: 1`: `call.wait`,
 `list.unreadable`, `lookup`, `natural_key`, `inline_zip`/`sha256_base64`/`truncate`/`number`
 functions; then `list.tag_reads`, `list.owned`, update entries' `key`, a call list as
 `create.call`'s value in the schema (the text always allowed one) and the `iam_json` function;
-then `call.retry.message` and `wait.in_row`; then the `get_ci` function; then `for_each.values` and the `split`
-function (batch G1: types Cloud Control cannot serve, docs/plan/aws-coverage.md). (The task that produced this document called them "1.1"; no such version
+then `call.retry.message` and `wait.in_row`; then the `get_ci` function; then `for_each.values`, the `split`
+function and `create.generated` (batch G1: types Cloud Control cannot serve, docs/plan/aws-coverage.md). (The task that produced this document called them "1.1"; no such version
 string exists, see ◆ O-1.) Because the schema is closed, an older interpreter refuses
 a file using a key it does not know rather than ignoring it. A change of meaning of an
 existing construct would bump to `format: 2`.
@@ -453,6 +453,7 @@ create:
   call: …            # call(s)
   identifier: {QueueUrl: $out.QueueUrl}
   returns_existing: {code: QueueAlreadyExists, read: [t], before: …}
+  generated: {SecretAccessKey: $k.AccessKey.SecretAccessKey}   # IAM AccessKey
 ```
 
 Inputs: desired properties (the tag property removed by the shell), tags (map or
@@ -488,6 +489,17 @@ none), client token.
    the entry (§ 10.4) in mode *create*, with `current = {}`.
 
 Result: the identifier.
+
+**`generated`** (operation `create_generated`): read-only sensitive properties that only
+the create answers and no read gives back (IAM `CreateAccessKey`'s `SecretAccessKey`).
+After step 7, each member is evaluated in the create's final context (`out`, the `as`
+bindings); members evaluating to `null` are left out. The result is the pair
+`{identifier, generated}`; `create` alone returns the identifier and never evaluates
+`generated`. The provider shell adds the values to the create's answer, where the SDK
+marks them sensitive (the registry's `sensitive` + `read_only`: a generated secret) and the
+engine seals them (engine 15 § Storage classes); an implementation never logs them. A read
+leaves them out (the mapping's `read.properties` does not name them). Example
+(`IAM/AccessKey/create-generated`).
 
 ### 10.2 `plan_identifier`
 
@@ -678,6 +690,7 @@ index trusted as against AWS; result as `list_by_owner`.
 | Operation | Result |
 |---|---|
 | `create` | identifier |
+| `create_generated` | `{identifier, generated}` (§ 10.1) |
 | `plan_identifier` | identifier or `null` |
 | `read` | `{identifier, properties, created_at}` |
 | `update`, `update_step`, `delete`, `delete_step`, `tag`, `untag` | `null` |
@@ -1020,7 +1033,8 @@ and response shaping stay the implementation's own.
 
 Per type, at least: create, read, read-not-found, update, update of a create-only
 property (`NotUpdatable`), delete, tag/untag where the type has tags,
-`plan_identifier` where the identity is derivable, list. Special paths: `wait`
+`plan_identifier` where the identity is derivable, list, `create_generated` where
+`create.generated` is set. Special paths: `wait`
 (until, `fail_if`, timeout, engine deadline), `settle` and `CreateOnly` (shell),
 codecs (all five), `absent_if`, `fail`, `match`, `optional`/`gone`, pagination
 (single and two-token, `more_results`, `page_size`), `for_each` (per item, batched),

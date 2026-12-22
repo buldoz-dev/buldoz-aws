@@ -5,28 +5,28 @@
     "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
   },
   "bundle": {
-    "bytes": 32412778,
-    "files": 1705
+    "bytes": 32420458,
+    "files": 1707
   },
   "counts": {
-    "bulk": 1299,
-    "cloudcontrol": 1669,
-    "native": 32,
+    "bulk": 1300,
+    "cloudcontrol": 1667,
+    "native": 36,
     "ownership": {
-      "natural_key": 231,
+      "natural_key": 232,
       "parent_exclusive": 5,
-      "state_only": 291,
+      "state_only": 292,
       "tags": 1174
     },
-    "skipped": 107,
+    "skipped": 105,
     "skipped_by_reason": {
       "nested primaryIdentifier": 3,
-      "no create handler": 99,
+      "no create handler": 97,
       "no read handler": 5
     },
-    "types": 1701
+    "types": 1703
   },
-  "root": "sha256:0d8a507b27a84b4814c0403ef83b37c9183e5d923f210c997ea4b1196da295bd",
+  "root": "sha256:80a776bbb5a2e91efaf573b558957afb2a6a10e550cc3f7373910901dc15435f",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"
@@ -151,14 +151,8 @@
     "aws:AWS::Greengrass::SubscriptionDefinitionVersion": [
       "no create handler (non-provisionable)"
     ],
-    "aws:AWS::IAM::AccessKey": [
-      "no create handler (non-provisionable)"
-    ],
     "aws:AWS::IAM::Policy": [
       "no read handler"
-    ],
-    "aws:AWS::IAM::UserToGroupAddition": [
-      "no create handler (non-provisionable)"
     ],
     "aws:AWS::IoTThingsGraph::FlowTemplate": [
       "no create handler (non-provisionable)"
@@ -398,6 +392,9 @@
     "aws:AWS::IAM::ManagedPolicy": [
       "Groups",
       "Users"
+    ],
+    "aws:AWS::IAM::User": [
+      "LoginProfile"
     ],
     "aws:AWS::KMS::Key": [
       "BypassPolicyLockoutSafetyCheck",

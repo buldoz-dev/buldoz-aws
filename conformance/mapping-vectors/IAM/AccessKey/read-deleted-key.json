@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "description": "match: the user no longer lists the key: NotFound",
+  "covers": [
+    "call.match"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/AccessKey.yaml",
+    "type": "aws:AWS::IAM::AccessKey",
+    "sha256": "9d320b467f1babfd696f9ba237b131df3ba200602dcf29b432f2a9e195e8fc12"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Status": "Active"
+    },
+    "create_only": [
+      "Serial",
+      "UserName"
+    ],
+    "write_only": [
+      "Serial"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "AKIAEXAMPLEKEY12345"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "GetAccessKeyLastUsed",
+      "params": {
+        "AccessKeyId": "AKIAEXAMPLEKEY12345"
+      },
+      "response": {
+        "output": {
+          "UserName": "deploy",
+          "AccessKeyLastUsed": {
+            "ServiceName": "N/A",
+            "Region": "N/A"
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListAccessKeys",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "AccessKeyMetadata": [
+            {
+              "UserName": "deploy",
+              "AccessKeyId": "AKIAOTHERKEY0000000",
+              "Status": "Active",
+              "CreateDate": {
+                "$timestamp": "2025-06-07T08:09:10Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "NotFound"
+    },
+    "sleeps": []
+  }
+}

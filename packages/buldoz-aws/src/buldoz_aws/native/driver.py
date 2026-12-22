@@ -338,6 +338,20 @@ class MappedDriver(Driver):
         return props
 
     def create(self, ctx: Ctx, props: Props, tags: dict[str, str] | None, client_token: str | None) -> Identifier:
+        return self._create(ctx, props, tags, client_token)[0]
+
+    def create_generated(self, ctx: Ctx, props: Props, tags: dict[str, str] | None,
+                         client_token: str | None) -> tuple[Identifier, Props]:
+        """``create``, and the ``create.generated`` values (evaluated over ``out``, ``null``
+        ones left out): sensitive attributes the create answers once and no read gives
+        back (IAM ``SecretAccessKey``). The caller hands them to the engine, which seals
+        them (15 § Storage classes, generated); they are never logged here."""
+        identifier, env = self._create(ctx, props, tags, client_token)
+        values = evaluate(self.doc["create"].get("generated") or {}, env) or {}
+        return identifier, {k: v for k, v in values.items() if v is not None}
+
+    def _create(self, ctx: Ctx, props: Props, tags: dict[str, str] | None,
+                client_token: str | None) -> tuple[Identifier, dict[str, Any]]:
         spec = self.doc["create"]
         props = {k: v for k, v in self._omit(props).items() if v is not None}
         wire = {k: encode(self.codecs, k, v) for k, v in props.items()}
@@ -363,7 +377,7 @@ class MappedDriver(Driver):
                     changes = {k: props[k] for k in entry["covers"] if props.get(k) is not None}
                     if changes:
                         self._apply_entry(ctx, entry, identifier, current, changes, "create")
-        return identifier
+        return identifier, env
 
     def _rolled_back(self, ctx: Ctx, spec: Mapping[str, Any], env: dict[str, Any], exc: CloudError) -> CloudError:
         """The object was created, then its wait reached a failure state (a
