@@ -1,0 +1,57 @@
+# A DocumentDB cluster without instances (instances are their own type: a cluster alone
+# bills no instance hours, only its backups beyond the retention's free share). The master
+# password is write-only (role secret). The default VPC's subnet group and security group:
+# AWS::DocDB::DBSubnetGroup is not native. Floci 2.6.0 models the identifier, master user,
+# backup retention and window, maintenance window, deletion protection and tags, and ignores
+# the rest (port, log exports, storage type, network type, Serverless v2 scaling, copy tags
+# to snapshot: accepted, never answered back), so the sample sets only what it models;
+# those properties are pinned by vectors and the real-AWS run.
+type: aws:AWS::DocDB::DBCluster
+roles: [tagged, derived, secret]
+write_only: MasterUserPassword
+sample:
+  DBClusterIdentifier: "{name}"
+  MasterUsername: bdzadmin
+  MasterUserPassword: "Bdz-{name}-one"
+  BackupRetentionPeriod: 1
+  PreferredBackupWindow: "03:00-04:00"
+  PreferredMaintenanceWindow: "tue:05:00-tue:06:00"
+  DeletionProtection: false
+  Tags: [{Key: team, Value: docdb}]
+update:
+  BackupRetentionPeriod: 2
+  PreferredBackupWindow: "01:00-02:00"
+  MasterUserPassword: "Bdz-{name}-two"  # sent again (write-only): resetting-master-credentials, then available
+replace: {DBClusterIdentifier: "{name}-r"}
+drift:
+  - calls:  # retention and maintenance window changed behind our back: put back
+      - service: docdb
+        op: ModifyDBCluster
+        params: {DBClusterIdentifier: "{id.Id}", ApplyImmediately: true, BackupRetentionPeriod: 5,
+                 PreferredMaintenanceWindow: "wed:05:00-wed:06:00"}
+    verify:
+      - call: {service: docdb, op: DescribeDBClusters, params: {DBClusterIdentifier: "{id.Id}"}}
+        expect: {"DBClusters[0].BackupRetentionPeriod": 1, "DBClusters[0].PreferredMaintenanceWindow": "tue:05:00-tue:06:00"}
+  - calls:  # the ownership marker removed: put back, the team tag kept
+      - service: docdb
+        op: RemoveTagsFromResource
+        params: {ResourceName: "arn:{partition}:rds:{region}:{account}:cluster:{id.Id}", TagKeys: ["buldoz:address"]}
+    verify:
+      - call: {service: docdb, op: ListTagsForResource,
+               params: {ResourceName: "arn:{partition}:rds:{region}:{account}:cluster:{id.Id}"}}
+        expect: {"TagList[?Key=='buldoz:address'].Value | [0]": subject, "TagList[?Key=='team'].Value | [0]": docdb}
+verify:
+  create:
+    - call: {service: docdb, op: DescribeDBClusters, params: {DBClusterIdentifier: "{id.Id}"}}
+      expect:
+        "DBClusters[0].Engine": docdb
+        "DBClusters[0].MasterUsername": bdzadmin
+        "DBClusters[0].BackupRetentionPeriod": 1
+        "DBClusters[0].DeletionProtection": false
+    - call: {service: docdb, op: ListTagsForResource,
+             params: {ResourceName: "arn:{partition}:rds:{region}:{account}:cluster:{id.Id}"}}
+      expect: {"TagList[?Key=='buldoz:stack'].Value | [0]": "{stack}", "TagList[?Key=='team'].Value | [0]": docdb}
+  update:
+    - call: {service: docdb, op: DescribeDBClusters, params: {DBClusterIdentifier: "{id.Id}"}}
+      expect: {"DBClusters[0].BackupRetentionPeriod": 2, "DBClusters[0].PreferredBackupWindow": "01:00-02:00",
+               "DBClusters[0].Status": available}

@@ -5,28 +5,28 @@
     "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
   },
   "bundle": {
-    "bytes": 32420458,
-    "files": 1707
+    "bytes": 32430930,
+    "files": 1708
   },
   "counts": {
-    "bulk": 1300,
+    "bulk": 1301,
     "cloudcontrol": 1667,
-    "native": 36,
+    "native": 37,
     "ownership": {
       "natural_key": 232,
       "parent_exclusive": 5,
       "state_only": 292,
-      "tags": 1174
+      "tags": 1175
     },
-    "skipped": 105,
+    "skipped": 104,
     "skipped_by_reason": {
       "nested primaryIdentifier": 3,
-      "no create handler": 97,
+      "no create handler": 96,
       "no read handler": 5
     },
-    "types": 1703
+    "types": 1704
   },
-  "root": "sha256:80a776bbb5a2e91efaf573b558957afb2a6a10e550cc3f7373910901dc15435f",
+  "root": "sha256:d3d70ace68a9afbeb87b335326734b6fdf41ad6351856c6758cd68d576b45304",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"
@@ -74,9 +74,6 @@
       "no create handler (non-provisionable)"
     ],
     "aws:AWS::CodeStar::GitHubRepository": [
-      "no create handler (non-provisionable)"
-    ],
-    "aws:AWS::DocDB::DBCluster": [
       "no create handler (non-provisionable)"
     ],
     "aws:AWS::EC2::NetworkAclEntry": [
@@ -360,6 +357,14 @@
       "Triggers",
       "Visibility",
       "VpcConfig"
+    ],
+    "aws:AWS::DocDB::DBCluster": [
+      "GlobalClusterIdentifier",
+      "RestoreToTime",
+      "RestoreType",
+      "SnapshotIdentifier",
+      "SourceDBClusterIdentifier",
+      "UseLatestRestorableTime"
     ],
     "aws:AWS::EC2::SecurityGroup": [
       "SecurityGroupEgress",

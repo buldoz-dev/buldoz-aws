@@ -1119,6 +1119,49 @@
    ],
    "tag_keys": true
   },
+  "rds:AddTagsToResource": {
+   "labels": [
+    "tagging",
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "rds:CreateDBCluster": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "rds:DeleteDBCluster": {
+   "labels": [
+    "write"
+   ]
+  },
+  "rds:DescribeDBClusters": {
+   "labels": [
+    "list"
+   ]
+  },
+  "rds:ListTagsForResource": {
+   "labels": [
+    "read"
+   ]
+  },
+  "rds:ModifyDBCluster": {
+   "labels": [
+    "write"
+   ]
+  },
+  "rds:RemoveTagsFromResource": {
+   "labels": [
+    "tagging",
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
   "s3:CreateBucket": {
    "labels": [
     "write"
@@ -1307,6 +1350,11 @@
   "secretsmanager:ListSecrets": {
    "labels": [
     "list"
+   ]
+  },
+  "secretsmanager:RotateSecret": {
+   "labels": [
+    "write"
    ]
   },
   "secretsmanager:TagResource": {
@@ -3126,6 +3174,212 @@
   "logs:UpdateLogDelivery": "write",
   "logs:UpdateLookupTable": "write",
   "logs:UpdateScheduledQuery": "write",
+  "rds:AddDBClusterToDBClusterGroup": "write",
+  "rds:AddRoleToDBCluster": "write",
+  "rds:AddRoleToDBInstance": "write",
+  "rds:AddSourceIdentifierToSubscription": "write",
+  "rds:AddTagsToDataGroup": "tagging,write",
+  "rds:AddTagsToResource": "tagging,write",
+  "rds:ApplyPendingMaintenanceAction": "write",
+  "rds:AuthorizeDBSecurityGroupIngress": "permission_management,write",
+  "rds:BacktrackDBCluster": "write",
+  "rds:CancelDBCapacityReservation": "write",
+  "rds:CancelExportTask": "write",
+  "rds:CopyCustomDBEngineVersion": "write",
+  "rds:CopyDBClusterParameterGroup": "write",
+  "rds:CopyDBClusterSnapshot": "write",
+  "rds:CopyDBParameterGroup": "write",
+  "rds:CopyDBSnapshot": "write",
+  "rds:CopyOptionGroup": "write",
+  "rds:CreateBlueGreenDeployment": "write",
+  "rds:CreateBranch": "write",
+  "rds:CreateCustomDBEngineVersion": "write",
+  "rds:CreateDBCapacityReservation": "write",
+  "rds:CreateDBCluster": "write",
+  "rds:CreateDBClusterEndpoint": "write",
+  "rds:CreateDBClusterGroup": "write",
+  "rds:CreateDBClusterGroupAutomatedBackup": "write",
+  "rds:CreateDBClusterGroupSnapshot": "write",
+  "rds:CreateDBClusterParameterGroup": "write",
+  "rds:CreateDBClusterSnapshot": "write",
+  "rds:CreateDBInstance": "write",
+  "rds:CreateDBInstanceReadReplica": "write",
+  "rds:CreateDBParameterGroup": "write",
+  "rds:CreateDBProxy": "write",
+  "rds:CreateDBProxyEndpoint": "write",
+  "rds:CreateDBSecurityGroup": "write",
+  "rds:CreateDBShardGroup": "write",
+  "rds:CreateDBSnapshot": "write",
+  "rds:CreateDBSubnetGroup": "write",
+  "rds:CreateDataGroup": "write",
+  "rds:CreateEventSubscription": "write",
+  "rds:CreateGlobalCluster": "write",
+  "rds:CreateIntegration": "write",
+  "rds:CreateOptionGroup": "write",
+  "rds:CreateTenantDatabase": "write",
+  "rds:CrossRegionCommunication": "write",
+  "rds:DeleteBlueGreenDeployment": "write",
+  "rds:DeleteBranch": "write",
+  "rds:DeleteCustomDBEngineVersion": "write",
+  "rds:DeleteDBCluster": "write",
+  "rds:DeleteDBClusterAutomatedBackup": "write",
+  "rds:DeleteDBClusterEndpoint": "write",
+  "rds:DeleteDBClusterGroup": "write",
+  "rds:DeleteDBClusterGroupAutomatedBackup": "write",
+  "rds:DeleteDBClusterGroupSnapshot": "write",
+  "rds:DeleteDBClusterParameterGroup": "write",
+  "rds:DeleteDBClusterSnapshot": "write",
+  "rds:DeleteDBInstance": "write",
+  "rds:DeleteDBInstanceAutomatedBackup": "write",
+  "rds:DeleteDBParameterGroup": "write",
+  "rds:DeleteDBProxy": "write",
+  "rds:DeleteDBProxyEndpoint": "write",
+  "rds:DeleteDBSecurityGroup": "write",
+  "rds:DeleteDBShardGroup": "write",
+  "rds:DeleteDBSnapshot": "write",
+  "rds:DeleteDBSubnetGroup": "write",
+  "rds:DeleteDataGroup": "write",
+  "rds:DeleteEventSubscription": "write",
+  "rds:DeleteGlobalCluster": "write",
+  "rds:DeleteIntegration": "write",
+  "rds:DeleteOptionGroup": "write",
+  "rds:DeleteTenantDatabase": "write",
+  "rds:DeregisterDBProxyTargets": "write",
+  "rds:DescribeAccountAttributes": "list",
+  "rds:DescribeBlueGreenDeployments": "list",
+  "rds:DescribeBranches": "list",
+  "rds:DescribeCertificates": "list",
+  "rds:DescribeDBCapacityReservations": "list",
+  "rds:DescribeDBClusterAutomatedBackups": "list",
+  "rds:DescribeDBClusterBacktracks": "list",
+  "rds:DescribeDBClusterEndpoints": "list",
+  "rds:DescribeDBClusterGroupAutomatedBackupMembers": "list",
+  "rds:DescribeDBClusterGroupAutomatedBackups": "list",
+  "rds:DescribeDBClusterGroupSnapshots": "list",
+  "rds:DescribeDBClusterGroups": "list",
+  "rds:DescribeDBClusterParameterGroups": "list",
+  "rds:DescribeDBClusterParameters": "list",
+  "rds:DescribeDBClusterSnapshotAttributes": "list",
+  "rds:DescribeDBClusterSnapshotDataGroups": "list",
+  "rds:DescribeDBClusterSnapshots": "list",
+  "rds:DescribeDBClusters": "list",
+  "rds:DescribeDBEngineVersions": "list",
+  "rds:DescribeDBInstanceAutomatedBackups": "list",
+  "rds:DescribeDBInstances": "list",
+  "rds:DescribeDBLogFiles": "list",
+  "rds:DescribeDBMajorEngineVersions": "list",
+  "rds:DescribeDBParameterGroups": "list",
+  "rds:DescribeDBParameters": "list",
+  "rds:DescribeDBProxies": "list",
+  "rds:DescribeDBProxyEndpoints": "list",
+  "rds:DescribeDBProxyTargetGroups": "list",
+  "rds:DescribeDBProxyTargets": "list",
+  "rds:DescribeDBRecommendations": "list",
+  "rds:DescribeDBSecurityGroups": "list",
+  "rds:DescribeDBShardGroups": "list",
+  "rds:DescribeDBSnapshotAttributes": "list",
+  "rds:DescribeDBSnapshotTenantDatabases": "list",
+  "rds:DescribeDBSnapshots": "list",
+  "rds:DescribeDBSubnetGroups": "list",
+  "rds:DescribeDataGroupRestoreWindows": "list",
+  "rds:DescribeDataGroups": "list",
+  "rds:DescribeEngineDefaultClusterParameters": "list",
+  "rds:DescribeEngineDefaultParameters": "list",
+  "rds:DescribeEventCategories": "list",
+  "rds:DescribeEventSubscriptions": "list",
+  "rds:DescribeEvents": "list",
+  "rds:DescribeExportTasks": "list",
+  "rds:DescribeGlobalClusters": "list",
+  "rds:DescribeIntegrations": "list",
+  "rds:DescribeOptionGroupOptions": "list",
+  "rds:DescribeOptionGroups": "list",
+  "rds:DescribeOrderableDBInstanceOptions": "list",
+  "rds:DescribePendingMaintenanceActions": "list",
+  "rds:DescribeRecommendationGroups": "read",
+  "rds:DescribeRecommendations": "read",
+  "rds:DescribeReservedDBInstances": "list",
+  "rds:DescribeReservedDBInstancesOfferings": "list",
+  "rds:DescribeSchemas": "read",
+  "rds:DescribeSourceRegions": "list",
+  "rds:DescribeTenantDatabases": "list",
+  "rds:DescribeValidDBInstanceModifications": "list",
+  "rds:DisableHttpEndpoint": "write",
+  "rds:DisableInternetAccessGateway": "write",
+  "rds:DisableVpcNetworking": "write",
+  "rds:DownloadCompleteDBLogFile": "read",
+  "rds:DownloadDBLogFilePortion": "read",
+  "rds:EnableHttpEndpoint": "write",
+  "rds:EnableInternetAccessGateway": "write",
+  "rds:EnableVpcNetworking": "write",
+  "rds:FailoverDBCluster": "write",
+  "rds:FailoverGlobalCluster": "write",
+  "rds:ListTagsForResource": "read",
+  "rds:ModifyActivityStream": "write",
+  "rds:ModifyCertificates": "write",
+  "rds:ModifyCurrentDBClusterCapacity": "write",
+  "rds:ModifyCustomDBEngineVersion": "write",
+  "rds:ModifyDBCapacityReservation": "write",
+  "rds:ModifyDBCluster": "write",
+  "rds:ModifyDBClusterEndpoint": "write",
+  "rds:ModifyDBClusterGroup": "write",
+  "rds:ModifyDBClusterParameterGroup": "write",
+  "rds:ModifyDBClusterSnapshotAttribute": "write",
+  "rds:ModifyDBInstance": "write",
+  "rds:ModifyDBParameterGroup": "write",
+  "rds:ModifyDBProxy": "write",
+  "rds:ModifyDBProxyEndpoint": "write",
+  "rds:ModifyDBProxyTargetGroup": "write",
+  "rds:ModifyDBRecommendation": "write",
+  "rds:ModifyDBShardGroup": "write",
+  "rds:ModifyDBSnapshot": "write",
+  "rds:ModifyDBSnapshotAttribute": "write",
+  "rds:ModifyDBSubnetGroup": "write",
+  "rds:ModifyDataGroup": "write",
+  "rds:ModifyEventSubscription": "write",
+  "rds:ModifyGlobalCluster": "write",
+  "rds:ModifyIntegration": "write",
+  "rds:ModifyOptionGroup": "write",
+  "rds:ModifyRecommendation": "write",
+  "rds:ModifyTenantDatabase": "write",
+  "rds:MoveDataGroup": "write",
+  "rds:PromoteReadReplica": "write",
+  "rds:PromoteReadReplicaDBCluster": "write",
+  "rds:PurchaseReservedDBInstancesOffering": "write",
+  "rds:RebootDBCluster": "write",
+  "rds:RebootDBInstance": "write",
+  "rds:RebootDBShardGroup": "write",
+  "rds:RegisterDBProxyTargets": "write",
+  "rds:RemoveDBClusterFromDBClusterGroup": "write",
+  "rds:RemoveFromGlobalCluster": "write",
+  "rds:RemoveRoleFromDBCluster": "write",
+  "rds:RemoveRoleFromDBInstance": "write",
+  "rds:RemoveSourceIdentifierFromSubscription": "write",
+  "rds:RemoveTagsFromDataGroup": "tagging,write",
+  "rds:RemoveTagsFromResource": "tagging,write",
+  "rds:ResetDBClusterParameterGroup": "write",
+  "rds:ResetDBParameterGroup": "write",
+  "rds:RestoreDBClusterFromS3": "write",
+  "rds:RestoreDBClusterFromSnapshot": "write",
+  "rds:RestoreDBClusterGroupFromSnapshot": "write",
+  "rds:RestoreDBClusterGroupToPointInTime": "write",
+  "rds:RestoreDBClusterToPointInTime": "write",
+  "rds:RestoreDBInstanceFromDBSnapshot": "write",
+  "rds:RestoreDBInstanceFromS3": "write",
+  "rds:RestoreDBInstanceToPointInTime": "write",
+  "rds:ResyncIntegration": "write",
+  "rds:RevokeDBSecurityGroupIngress": "write",
+  "rds:StartActivityStream": "write",
+  "rds:StartDBCluster": "write",
+  "rds:StartDBInstance": "write",
+  "rds:StartDBInstanceAutomatedBackupsReplication": "write",
+  "rds:StartExportTask": "write",
+  "rds:StopActivityStream": "write",
+  "rds:StopDBCluster": "write",
+  "rds:StopDBInstance": "write",
+  "rds:StopDBInstanceAutomatedBackupsReplication": "write",
+  "rds:SwitchoverBlueGreenDeployment": "write",
+  "rds:SwitchoverGlobalCluster": "write",
+  "rds:SwitchoverReadReplica": "write",
   "s3:AbortMultipartUpload": "write",
   "s3:AllowVendedLogDeliveryForResource": "read",
   "s3:AssociateAccessGrantsIdentityCenter": "permission_management,write",
@@ -3856,6 +4110,7 @@
  "mappings": {
   "aws:AWS::Budgets::Budget": "777730558a471f5897d339b3a153eae71881a47273c642b815c0ce40d0431c09",
   "aws:AWS::CodeBuild::Project": "a4c8efdc544a40aefea53ff8ddbe32e29c46e2631ce47f3ffbec8c8a4b2ecf4d",
+  "aws:AWS::DocDB::DBCluster": "25bf3c2b69a187f787566261816e8caa97930056727fe09d681f8991d9d291e4",
   "aws:AWS::EC2::EIP": "caaf48bb342dcafad5cb65ebc41bbfbfb29fc78b44987ed9c75ba0d360e1e5cd",
   "aws:AWS::EC2::InternetGateway": "3d3374df9e7930b04ea7162a1604571c9f5dcc72cbdfa29754d3daabbf5c1213",
   "aws:AWS::EC2::KeyPair": "6688081e5bf8ea25ff72d0979898f0874509239fa6ff25d8e36291ba0b937351",
@@ -3901,6 +4156,7 @@
   "kms": "4175cf7ad15c23730dee3dd071093b6a6c071a92741f8cf843a0a6855282a3d2",
   "lambda": "2ed78312191dd86b7be5ad305134e86e5c83bd5e6bcbd84ed2d68c512ea77cae",
   "logs": "ed7fc383c98507ec0bc31f639662f52a264471c6c437e4435e054d486cf60e51",
+  "rds": "df3d37b79b6c687f9c729a2ac9d3a4904b213dca7e1e12f9ffac105659abec01",
   "s3": "60b19b1a04a330a87aa8e90a9f84f65859d21975bf3876fb04a4023c3708ae4b",
   "s3express": "9a19bdc47d6a882a38b1a2cdc08f636442406a064054ef4c43726ac42949f231",
   "scheduler": "e76994420811a151e6fed96513a050bab62a6a35545395950c58ba79096f22cd",
@@ -4449,6 +4705,317 @@
     ]
    },
    "service": "codebuild"
+  },
+  "aws:AWS::DocDB::DBCluster": {
+   "beyond_cfn": {
+    "kms:CreateGrant": "DocumentDB's grant on a customer storage key, with the caller's rights (no handlers upstream)",
+    "kms:DescribeKey": "the customer storage key checked with the caller's rights (no handlers upstream)",
+    "rds:AddTagsToResource": "tags on create and tag (no handlers upstream)",
+    "rds:CreateDBCluster": "the create (CloudFormation's schema has no handlers, so it lists no permission)",
+    "rds:DeleteDBCluster": "the delete (no handlers upstream)",
+    "rds:DescribeDBClusters": "the read, the waits and the listing (no handlers upstream)",
+    "rds:ListTagsForResource": "the tags (no handlers upstream)",
+    "rds:ModifyDBCluster": "the update (no handlers upstream)",
+    "rds:RemoveTagsFromResource": "untag (no handlers upstream)",
+    "secretsmanager:CreateSecret": "the managed master password's secret, made with the caller's rights (no handlers upstream)",
+    "secretsmanager:RotateSecret": "RotateMasterUserPassword (no handlers upstream)",
+    "secretsmanager:TagResource": "the managed master password's secret is tagged (no handlers upstream)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}",
+     "object": true,
+     "type": "rds:cluster",
+     "vars": {
+      "DbClusterInstanceName": "$id.Id || props.DBClusterIdentifier"
+     }
+    },
+    {
+     "actions": [
+      "rds:CreateDBCluster"
+     ],
+     "format": "arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}",
+     "object": false,
+     "type": "rds:subgrp",
+     "vars": {
+      "SubnetGroupName": "$props.DBSubnetGroupName || 'default'"
+     }
+    },
+    {
+     "actions": [
+      "rds:CreateDBCluster",
+      "rds:ModifyDBCluster"
+     ],
+     "format": "arn:${Partition}:rds:${Region}:${Account}:cluster-pg:${ClusterParameterGroupName}",
+     "object": false,
+     "type": "rds:cluster-pg",
+     "vars": {
+      "ClusterParameterGroupName": "$props.DBClusterParameterGroupName"
+     }
+    }
+   ],
+   "calls": {
+    "docdb:AddTagsToResource": [
+     {
+      "action": "rds:AddTagsToResource",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "docdb:CreateDBCluster": [
+     {
+      "action": "rds:AddTagsToResource",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     },
+     {
+      "action": "rds:CreateDBCluster",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        1,
+        false
+       ],
+       [
+        2,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "kms:CreateGrant",
+      "conditions": [
+       {
+        "key": "kms:ViaService",
+        "kind": "native",
+        "operator": "StringEquals",
+        "values": [
+         "rds.${instance.region}.amazonaws.com"
+        ]
+       }
+      ],
+      "extra": true,
+      "note": "the storage key's grant to DocumentDB",
+      "resource": "arn:${instance.partition}:kms:${instance.region}:${instance.account}:key/*",
+      "when": "$props.KmsKeyId"
+     },
+     {
+      "action": "kms:DescribeKey",
+      "conditions": [
+       {
+        "key": "kms:ViaService",
+        "kind": "native",
+        "operator": "StringEquals",
+        "values": [
+         "rds.${instance.region}.amazonaws.com"
+        ]
+       }
+      ],
+      "extra": true,
+      "note": "the storage key checked",
+      "resource": "arn:${instance.partition}:kms:${instance.region}:${instance.account}:key/*",
+      "when": "$props.KmsKeyId"
+     },
+     {
+      "action": "secretsmanager:CreateSecret",
+      "extra": true,
+      "note": "the managed master password's secret",
+      "resource": "arn:${instance.partition}:secretsmanager:${instance.region}:${instance.account}:secret:rds!cluster-*",
+      "when": "$props.ManageMasterUserPassword"
+     },
+     {
+      "action": "secretsmanager:TagResource",
+      "extra": true,
+      "note": "the managed master password's secret",
+      "resource": "arn:${instance.partition}:secretsmanager:${instance.region}:${instance.account}:secret:rds!cluster-*",
+      "when": "$props.ManageMasterUserPassword"
+     }
+    ],
+    "docdb:DeleteDBCluster": [
+     {
+      "action": "rds:DeleteDBCluster",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "docdb:DescribeDBClusters": [
+     {
+      "action": "rds:DescribeDBClusters",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "docdb:ListTagsForResource": [
+     {
+      "action": "rds:ListTagsForResource",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "docdb:ModifyDBCluster": [
+     {
+      "action": "rds:ModifyDBCluster",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        2,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "secretsmanager:CreateSecret",
+      "extra": true,
+      "note": "the managed master password's secret",
+      "resource": "arn:${instance.partition}:secretsmanager:${instance.region}:${instance.account}:secret:rds!cluster-*",
+      "when": "$props.ManageMasterUserPassword"
+     },
+     {
+      "action": "secretsmanager:TagResource",
+      "extra": true,
+      "note": "the managed master password's secret",
+      "resource": "arn:${instance.partition}:secretsmanager:${instance.region}:${instance.account}:secret:rds!cluster-*",
+      "when": "$props.ManageMasterUserPassword"
+     },
+     {
+      "action": "secretsmanager:RotateSecret",
+      "extra": true,
+      "note": "the managed master password rotated",
+      "resource": "arn:${instance.partition}:secretsmanager:${instance.region}:${instance.account}:secret:rds!cluster-*",
+      "when": "$props.RotateMasterUserPassword"
+     }
+    ],
+    "docdb:RemoveTagsFromResource": [
+     {
+      "action": "rds:RemoveTagsFromResource",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {},
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "docdb:CreateDBCluster"
+     },
+     {
+      "call": "docdb:DescribeDBClusters"
+     }
+    ],
+    "delete": [
+     {
+      "call": "docdb:DeleteDBCluster"
+     },
+     {
+      "call": "docdb:DescribeDBClusters"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "docdb:DescribeDBClusters"
+      }
+     ],
+     "params": [],
+     "tag_reads": [
+      {
+       "call": "docdb:ListTagsForResource"
+      }
+     ]
+    },
+    "lookup": [
+     {
+      "call": "docdb:DescribeDBClusters"
+     }
+    ],
+    "read": [
+     {
+      "call": "docdb:DescribeDBClusters"
+     },
+     {
+      "call": "docdb:ListTagsForResource"
+     }
+    ],
+    "rollback": true,
+    "tags": {
+     "tag": [
+      {
+       "call": "docdb:AddTagsToResource"
+      }
+     ],
+     "untag": [
+      {
+       "call": "docdb:RemoveTagsFromResource"
+      }
+     ]
+    },
+    "update": [
+     {
+      "call": [
+       {
+        "call": "docdb:ModifyDBCluster"
+       },
+       {
+        "call": "docdb:DescribeDBClusters"
+       }
+      ],
+      "covers": [
+       "EngineVersion",
+       "BackupRetentionPeriod",
+       "CopyTagsToSnapshot",
+       "DBClusterParameterGroupName",
+       "VpcSecurityGroupIds",
+       "Port",
+       "MasterUserPassword",
+       "ManageMasterUserPassword",
+       "MasterUserSecretKmsKeyId",
+       "RotateMasterUserPassword",
+       "PreferredBackupWindow",
+       "PreferredMaintenanceWindow",
+       "StorageType",
+       "EnableCloudwatchLogsExports",
+       "DeletionProtection",
+       "NetworkType",
+       "ServerlessV2ScalingConfiguration"
+      ]
+     }
+    ]
+   },
+   "service": "docdb"
   },
   "aws:AWS::EC2::EIP": {
    "beyond_cfn": {},

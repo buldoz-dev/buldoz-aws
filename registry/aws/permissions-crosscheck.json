@@ -16,6 +16,24 @@
   "derived_only": {},
   "stale": []
  },
+ "aws:AWS::DocDB::DBCluster": {
+  "cfn_only": {},
+  "derived_only": {
+   "kms:CreateGrant": "DocumentDB's grant on a customer storage key, with the caller's rights (no handlers upstream)",
+   "kms:DescribeKey": "the customer storage key checked with the caller's rights (no handlers upstream)",
+   "rds:AddTagsToResource": "tags on create and tag (no handlers upstream)",
+   "rds:CreateDBCluster": "the create (CloudFormation's schema has no handlers, so it lists no permission)",
+   "rds:DeleteDBCluster": "the delete (no handlers upstream)",
+   "rds:DescribeDBClusters": "the read, the waits and the listing (no handlers upstream)",
+   "rds:ListTagsForResource": "the tags (no handlers upstream)",
+   "rds:ModifyDBCluster": "the update (no handlers upstream)",
+   "rds:RemoveTagsFromResource": "untag (no handlers upstream)",
+   "secretsmanager:CreateSecret": "the managed master password's secret, made with the caller's rights (no handlers upstream)",
+   "secretsmanager:RotateSecret": "RotateMasterUserPassword (no handlers upstream)",
+   "secretsmanager:TagResource": "the managed master password's secret is tagged (no handlers upstream)"
+  },
+  "stale": []
+ },
  "aws:AWS::EC2::EIP": {
   "cfn_only": {},
   "derived_only": {},

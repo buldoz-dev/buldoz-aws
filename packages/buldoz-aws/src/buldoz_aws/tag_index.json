@@ -956,6 +956,9 @@
     "aws:AWS::DirectoryService::SimpleAD": [
       "ds"
     ],
+    "aws:AWS::DocDB::DBCluster": [
+      "rds"
+    ],
     "aws:AWS::DocDB::DBClusterParameterGroup": [
       "rds"
     ],

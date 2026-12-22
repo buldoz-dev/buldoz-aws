@@ -1,0 +1,241 @@
+{
+  "format": 1,
+  "description": "lookup: the named cluster alone (DescribeDBClusters by identifier), then the full read",
+  "covers": [
+    "lookup"
+  ],
+  "mapping": {
+    "path": "AWS/DocDB/DBCluster.yaml",
+    "type": "aws:AWS::DocDB::DBCluster",
+    "sha256": "25bf3c2b69a187f787566261816e8caa97930056727fe09d681f8991d9d291e4"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "BackupRetentionPeriod": 1,
+      "CopyTagsToSnapshot": false,
+      "DeletionProtection": false,
+      "EnableCloudwatchLogsExports": [],
+      "ManageMasterUserPassword": false,
+      "NetworkType": "IPV4",
+      "Port": 27017,
+      "StorageEncrypted": false,
+      "StorageType": "standard"
+    },
+    "create_only": [
+      "AvailabilityZones",
+      "DBClusterIdentifier",
+      "DBSubnetGroupName",
+      "KmsKeyId",
+      "MasterUsername",
+      "StorageEncrypted"
+    ],
+    "write_only": [
+      "MasterUserPassword",
+      "RotateMasterUserPassword"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "find_by_natural_key",
+  "input": {
+    "keys": [
+      {
+        "DBClusterIdentifier": "docs"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "service": "docdb",
+      "op": "DescribeDBClusters",
+      "params": {
+        "DBClusterIdentifier": "docs"
+      },
+      "response": {
+        "output": {
+          "DBClusters": [
+            {
+              "DBClusterIdentifier": "docs",
+              "DBClusterArn": "arn:aws:rds:eu-west-3:123456789012:cluster:docs",
+              "DbClusterResourceId": "cluster-ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+              "Engine": "docdb",
+              "EngineVersion": "5.0.0",
+              "Status": "available",
+              "AvailabilityZones": [
+                "eu-west-3c",
+                "eu-west-3a",
+                "eu-west-3b"
+              ],
+              "BackupRetentionPeriod": 1,
+              "DBClusterParameterGroup": "default.docdb5.0",
+              "DBSubnetGroup": "default",
+              "Endpoint": "docs.cluster-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+              "ReaderEndpoint": "docs.cluster-ro-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+              "MultiAZ": false,
+              "Port": 27017,
+              "MasterUsername": "bdzadmin",
+              "PreferredBackupWindow": "03:00-04:00",
+              "PreferredMaintenanceWindow": "tue:05:00-tue:06:00",
+              "DBClusterMembers": [],
+              "VpcSecurityGroups": [
+                {
+                  "VpcSecurityGroupId": "sg-0123456789abcdef0",
+                  "Status": "active"
+                }
+              ],
+              "HostedZoneId": "Z3ABCDEFGHIJKL",
+              "StorageEncrypted": false,
+              "ClusterCreateTime": {
+                "$timestamp": "2026-12-22T10:00:00Z"
+              },
+              "DeletionProtection": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "docdb",
+      "op": "DescribeDBClusters",
+      "params": {
+        "DBClusterIdentifier": "docs"
+      },
+      "response": {
+        "output": {
+          "DBClusters": [
+            {
+              "DBClusterIdentifier": "docs",
+              "DBClusterArn": "arn:aws:rds:eu-west-3:123456789012:cluster:docs",
+              "DbClusterResourceId": "cluster-ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+              "Engine": "docdb",
+              "EngineVersion": "5.0.0",
+              "Status": "available",
+              "AvailabilityZones": [
+                "eu-west-3c",
+                "eu-west-3a",
+                "eu-west-3b"
+              ],
+              "BackupRetentionPeriod": 1,
+              "DBClusterParameterGroup": "default.docdb5.0",
+              "DBSubnetGroup": "default",
+              "Endpoint": "docs.cluster-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+              "ReaderEndpoint": "docs.cluster-ro-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+              "MultiAZ": false,
+              "Port": 27017,
+              "MasterUsername": "bdzadmin",
+              "PreferredBackupWindow": "03:00-04:00",
+              "PreferredMaintenanceWindow": "tue:05:00-tue:06:00",
+              "DBClusterMembers": [],
+              "VpcSecurityGroups": [
+                {
+                  "VpcSecurityGroupId": "sg-0123456789abcdef0",
+                  "Status": "active"
+                }
+              ],
+              "HostedZoneId": "Z3ABCDEFGHIJKL",
+              "StorageEncrypted": false,
+              "ClusterCreateTime": {
+                "$timestamp": "2026-12-22T10:00:00Z"
+              },
+              "DeletionProtection": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "docdb",
+      "op": "ListTagsForResource",
+      "params": {
+        "ResourceName": "arn:aws:rds:eu-west-3:123456789012:cluster:docs"
+      },
+      "response": {
+        "output": {
+          "TagList": [
+            {
+              "Key": "buldoz:address",
+              "Value": "docs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "docdb"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "Id": "docs"
+        },
+        "properties": {
+          "Id": "docs",
+          "DBClusterIdentifier": "docs",
+          "EngineVersion": "5.0.0",
+          "AvailabilityZones": [
+            "eu-west-3c",
+            "eu-west-3a",
+            "eu-west-3b"
+          ],
+          "BackupRetentionPeriod": 1,
+          "CopyTagsToSnapshot": false,
+          "DBClusterParameterGroupName": "default.docdb5.0",
+          "DBSubnetGroupName": "default",
+          "VpcSecurityGroupIds": [
+            "sg-0123456789abcdef0"
+          ],
+          "Port": 27017,
+          "MasterUsername": "bdzadmin",
+          "ManageMasterUserPassword": false,
+          "PreferredBackupWindow": "03:00-04:00",
+          "PreferredMaintenanceWindow": "tue:05:00-tue:06:00",
+          "StorageEncrypted": false,
+          "StorageType": "standard",
+          "EnableCloudwatchLogsExports": [],
+          "DeletionProtection": false,
+          "NetworkType": "IPV4",
+          "Endpoint": "docs.cluster-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+          "ReadEndpoint": "docs.cluster-ro-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+          "ClusterResourceId": "cluster-ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+          "Tags": [
+            {
+              "Key": "buldoz:address",
+              "Value": "docs"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            },
+            {
+              "Key": "team",
+              "Value": "docdb"
+            }
+          ]
+        },
+        "created_at": 1797933600.0
+      }
+    ],
+    "sleeps": []
+  }
+}

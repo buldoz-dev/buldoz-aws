@@ -94,6 +94,11 @@ normalizers:
       partition: aws
     input: s3.amazonaws.com
     output: s3.amazonaws.com
+  case_insensitive@1:  # DocumentDB answers a maintenance window's days lowercased
+  - input: Tue:01:00-Tue:02:00
+    output: tue:01:00-tue:02:00
+  - input: mon:00:00-mon:03:00
+    output: mon:00:00-mon:03:00
   cel:
   - ref: &id002
       cel: 'v == ''all'' ? ''-1'' : (v == ''6'' ? ''tcp'' : (v == ''17'' ? ''udp'' : (v == ''1'' ? ''icmp'' : v.lowerAscii())))'

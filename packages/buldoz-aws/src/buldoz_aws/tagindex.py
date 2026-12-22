@@ -100,6 +100,8 @@ NAMESPACES: dict[str, list[str]] = {
     "aws:AWS::ServiceCatalog::CloudFormationProduct": ["catalog"],  # …:product/prod-…
     "aws:AWS::IAM::ManagedPolicy": ["iam"],                  # global, never complete
     "aws:AWS::Budgets::Budget": ["budgets"],                 # global, never complete
+    # no handlers upstream (native only): arn:aws:rds:<r>:<a>:cluster:<id>, the RDS control plane's
+    "aws:AWS::DocDB::DBCluster": ["rds"],
     # tags under es:, its ARNs may carry opensearch: (both groups: over-inclusion is harmless)
     "aws:AWS::OpenSearchService::Application": ["opensearch"],
 }

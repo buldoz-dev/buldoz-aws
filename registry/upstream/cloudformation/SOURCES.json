@@ -14,6 +14,12 @@
       "retrieved": "2026-12-14",
       "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
     },
+    "aws-docdb-dbcluster.json": {
+      "sha256": "6f059b63685575ddb47bac1631ba718830fafc0a574bd5a52c72e4469dc665ea",
+      "typeName": "AWS::DocDB::DBCluster",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
     "aws-ec2-eip.json": {
       "sha256": "ed8b6fc99a72ba2231ed2296c4e072ec9524d6036e12e457b6c481db7740a015",
       "typeName": "AWS::EC2::EIP",

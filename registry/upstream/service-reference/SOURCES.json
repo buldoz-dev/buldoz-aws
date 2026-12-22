@@ -55,6 +55,12 @@
       "sha256": "ed7fc383c98507ec0bc31f639662f52a264471c6c437e4435e054d486cf60e51",
       "url": "https://servicereference.us-east-1.amazonaws.com/v1/logs/logs.json"
     },
+    "rds": {
+      "bytes": 188338,
+      "modified": 1797393719,
+      "sha256": "df3d37b79b6c687f9c729a2ac9d3a4904b213dca7e1e12f9ffac105659abec01",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/rds/rds.json"
+    },
     "s3": {
       "bytes": 186153,
       "modified": 1796756524,

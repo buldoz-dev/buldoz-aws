@@ -34,7 +34,7 @@ from buldoz_aws.permissions import derive
 from buldoz_aws.permissions.reference import INDEX_URL, SNAPSHOT, Reference, read_document, sha256
 
 # boto3 client names whose operations live in a file of another IAM prefix
-FILE_OF_CLIENT = {"cloudcontrol": "cloudformation", "resourcegroupstaggingapi": "tag"}
+FILE_OF_CLIENT = {"cloudcontrol": "cloudformation", "resourcegroupstaggingapi": "tag", "docdb": "rds"}
 USER_AGENT = "buldoz-aws-sync/1 (+https://buldoz.dev)"
 
 
