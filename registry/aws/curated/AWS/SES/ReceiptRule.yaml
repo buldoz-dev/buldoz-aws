@@ -217,14 +217,11 @@ timeouts:
   delete: PT2M
 properties:
   /RuleSetName:
-    classic_aliases: [rule_set_name]
     consistency:
       after: aws:AWS::SES::ReceiptRuleSet
       retry:
       - NotFound
       for: PT30S
-  /After:
-    classic_aliases: [after]
   # the API's documented defaults, which it answers even when left out: a program spelling
   # them compares equal to one leaving them out (engine RG-10, nested defaults)
   /Rule/Enabled:

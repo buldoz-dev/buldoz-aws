@@ -39,7 +39,6 @@ timeouts:
   delete: PT2M
 properties:
   /RuleSetName:
-    classic_aliases: [rule_set_name]
     autoname:
       charset: '[A-Za-z0-9_.-]'
       case: any
