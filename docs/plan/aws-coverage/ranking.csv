@@ -111,7 +111,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 110,aws_efs_file_system,4248,4,AWS::EFS::FileSystem,same,hand,4248,Y,Y,Y,Y,N,slow,,
 111,aws_rds_cluster,4240,3,AWS::RDS::DBCluster,same,hand,4240,Y,Y,Y,Y,N,costly,,
 112,aws_budgets_budget,4184,1,AWS::Budgets::Budget,same,hand,4184,Y,N,N,Y,Y,cheap,,
-113,aws_sns_topic_policy,4136,7,AWS::SNS::TopicPolicy,same,hand,4136,N,N,Y,Y,N,cheap,,not served today: no read handler
+113,aws_sns_topic_policy,4136,7,AWS::SNS::TopicPolicy,same,hand,4136,Y,N,Y,Y,Y,cheap,,
 114,aws_codebuild_project,4060,1,AWS::CodeBuild::Project,same,hand,4060,Y,Y,Y,Y,Y,cheap,,
 115,aws_volume_attachment,4040,3,AWS::EC2::VolumeAttachment,same,hand,4040,Y,Y,N,Y,N,cheap,,
 116,aws_network_interface,3992,6,AWS::EC2::NetworkInterface,same,hand,3992,Y,Y,Y,Y,N,cheap,,
@@ -221,7 +221,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 220,aws_secretsmanager_secret_rotation,988,4,AWS::SecretsManager::RotationSchedule,same,hand,988,Y,Y,Y,Y,N,cheap,,
 221,aws_ec2_transit_gateway_peering_attachment,950,0,AWS::EC2::TransitGatewayPeeringAttachment,same,hand,950,Y,Y,Y,Y,N,costly,,
 222,aws_iam_account_password_policy,950,2,-,none,hand,,N,,,,N,,,account setting
-223,aws_docdb_cluster,932,1,AWS::DocDB::DBCluster,same,hand,932,N,N,N,Y,N,costly,,not served today: no create handler (non-provisionable)
+223,aws_docdb_cluster,932,1,AWS::DocDB::DBCluster,same,hand,932,Y,N,N,Y,Y,costly,,
 224,aws_default_subnet,926,0,-,none,hand,,N,,,,N,,,adopts a default subnet
 225,aws_ec2_transit_gateway_peering_attachment_accepter,926,0,-,none,hand,,N,,,,N,,,accepter side
 226,aws_network_acl_association,922,0,AWS::EC2::SubnetNetworkAclAssociation,same,hand,922,Y,Y,N,Y,N,cheap,,
@@ -336,7 +336,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 335,aws_vpn_connection_route,345,2,AWS::EC2::VPNConnectionRoute,same,hand,345,Y,Y,N,Y,N,costly,,
 336,aws_efs_file_system_policy,339,2,AWS::EFS::FileSystem,property,hand,,Y,Y,Y,Y,N,slow,,FileSystemPolicy
 337,aws_guardduty_detector_feature,339,6,AWS::GuardDuty::Detector,property,hand,,Y,Y,Y,Y,N,cheap,account singleton,Features
-338,aws_ses_receipt_rule,339,1,AWS::SES::ReceiptRule,same,hand,339,N,N,N,Y,N,cheap,,not served today: no create handler (non-provisionable)
+338,aws_ses_receipt_rule,339,1,AWS::SES::ReceiptRule,same,hand,339,Y,N,N,Y,Y,cheap,,
 339,aws_opensearchserverless_collection,337,1,AWS::OpenSearchServerless::Collection,same,heuristic,337,Y,Y,Y,N,N,costly,,
 340,aws_appsync_graphql_api,336,1,AWS::AppSync::GraphQLApi,same,hand,336,Y,Y,Y,Y,N,cheap,,
 341,aws_opensearchserverless_access_policy,336,1,AWS::OpenSearchServerless::AccessPolicy,same,heuristic,336,Y,Y,Y,N,N,cheap,,
@@ -366,7 +366,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 365,aws_s3_bucket_accelerate_configuration,309,2,AWS::S3::Bucket,property,hand,,Y,Y,Y,Y,Y,cheap,,AccelerateConfiguration
 366,aws_ec2_client_vpn_endpoint,308,1,AWS::EC2::ClientVpnEndpoint,same,hand,308,Y,Y,Y,Y,N,costly,,
 367,aws_ec2_client_vpn_network_association,308,1,AWS::EC2::ClientVpnTargetNetworkAssociation,same,hand,308,Y,Y,N,Y,N,costly,,
-368,aws_ses_receipt_rule_set,308,1,AWS::SES::ReceiptRuleSet,same,hand,308,Y,Y,N,Y,N,cheap,,
+368,aws_ses_receipt_rule_set,308,1,AWS::SES::ReceiptRuleSet,same,hand,308,Y,Y,N,Y,Y,cheap,,
 369,aws_ssm_maintenance_window_target,306,2,AWS::SSM::MaintenanceWindowTarget,same,hand,306,Y,Y,Y,Y,N,cheap,,
 370,aws_appsync_resolver,305,1,AWS::AppSync::Resolver,same,hand,305,Y,Y,Y,Y,N,cheap,,
 371,aws_apprunner_vpc_connector,299,1,AWS::AppRunner::VpcConnector,same,hand,299,Y,Y,N,N,N,cheap,,
