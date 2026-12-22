@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "description": "one SetTopicAttributes (Policy) per topic, the identifier the ARNs joined",
+  "covers": [
+    "call.for_each.values"
+  ],
+  "mapping": {
+    "path": "AWS/SNS/TopicPolicy.yaml",
+    "type": "aws:AWS::SNS::TopicPolicy",
+    "sha256": "2190039b005215ef9a2835ae0a8690215667a6f6498de0928757571de820d191"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "Topics"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "Topics": [
+        "arn:aws:sns:eu-west-3:123456789012:jobs",
+        "arn:aws:sns:eu-west-3:123456789012:alerts"
+      ],
+      "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "Publish",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::123456789012:root"
+            },
+            "Action": "sns:Publish",
+            "Resource": "*"
+          }
+        ]
+      }
+    }
+  },
+  "calls": [
+    {
+      "service": "sns",
+      "op": "SetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:jobs",
+        "AttributeName": "Policy",
+        "AttributeValue": "{\"Statement\":[{\"Action\":\"sns:Publish\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::123456789012:root\"},\"Resource\":\"*\",\"Sid\":\"Publish\"}],\"Version\":\"2012-10-17\"}"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "sns",
+      "op": "SetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:alerts",
+        "AttributeName": "Policy",
+        "AttributeValue": "{\"Statement\":[{\"Action\":\"sns:Publish\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::123456789012:root\"},\"Resource\":\"*\",\"Sid\":\"Publish\"}],\"Version\":\"2012-10-17\"}"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "Id": "arn:aws:sns:eu-west-3:123456789012:jobs,arn:aws:sns:eu-west-3:123456789012:alerts"
+    },
+    "sleeps": []
+  }
+}

@@ -1,0 +1,74 @@
+# AWS::SNS::TopicPolicy: the access policy of one or more topics (their `Policy` attribute).
+# CloudFormation's schema has no read handler, so Cloud Control cannot serve the type: this
+# mapping is its only tier (docs/plan/aws-coverage.md § Types not served at all today).
+# Same shape as SQS::QueuePolicy. Identity: the topic ARNs joined by "," in the program's
+# order (the overlay's derive: known at plan). Topics is create-only here (CloudFormation
+# changes it in place): another list re-creates the policy, the old topics' policy reset
+# first (cbd_default false in the overlay).
+# A topic always has a policy: SNS gives it a default one (the owner may do anything, the
+# statement `__default_statement_ID`). Delete puts that default back, as CloudFormation's
+# delete handler does; a read finding it (or no policy) on any topic says the policy is gone.
+# Content drift is read on the first topic (the format compares no values across items).
+# Drafted by scripts/draft_type.py from aws-sns-topicpolicy.json + botocore (the handlers
+# list SetTopicAttributes only); written by hand (12-22).
+format: 1
+type: aws:AWS::SNS::TopicPolicy
+service: sns
+codecs: {PolicyDocument: json_string}
+natural_key: ["$Topics"]
+let:
+  topics: "$split(id.Id, ',')"
+create:
+  call:
+    for_each: {values: $props.Topics}
+    op: SetTopicAttributes
+    params: {TopicArn: $item, AttributeName: Policy, AttributeValue: $wire.PolicyDocument}
+  identifier: {Id: "$join(',', props.Topics)"}
+read:
+  calls:
+    - for_each: {values: $topics}
+      op: GetTopicAttributes
+      params: {TopicArn: $item}
+      absent_if: >-
+        $!(a.Attributes.Policy) || json_decode(a.Attributes.Policy).Statement[*].Sid == `["__default_statement_ID"]`
+      as: a
+  identifier: {Id: $id.Id}
+  properties:
+    Id: $id.Id
+    Topics: $topics
+    PolicyDocument: "$a[0].out.Attributes.Policy"
+update:
+  - covers: [PolicyDocument]
+    call:
+      for_each: {values: $topics}
+      op: SetTopicAttributes
+      params: {TopicArn: $item, AttributeName: Policy, AttributeValue: $wire.PolicyDocument}
+delete:  # SNS's default policy back on each topic; a topic deleted meanwhile has none to reset
+  for_each: {values: $topics}
+  op: SetTopicAttributes
+  params:
+    TopicArn: $item
+    AttributeName: Policy
+    AttributeValue: >-
+      $json_encode({Version: '2008-10-17', Id: '__default_policy_ID', Statement: [{Sid: '__default_statement_ID',
+      Effect: 'Allow', Principal: {AWS: '*'}, Action: ['SNS:GetTopicAttributes', 'SNS:SetTopicAttributes',
+      'SNS:AddPermission', 'SNS:RemovePermission', 'SNS:DeleteTopic', 'SNS:Subscribe',
+      'SNS:ListSubscriptionsByTopic', 'SNS:Publish'], Resource: item,
+      Condition: {StringEquals: {"AWS:SourceOwner": instance.account}}}]})
+  optional: []
+lookup:  # by_natural_key: the identity is the key itself; the topics must exist
+  call:
+    for_each: {values: $key.Topics}
+    op: GetTopicAttributes
+    params: {TopicArn: $item}
+  identifier: {Id: "$join(',', key.Topics)"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): every call is
+# authorized on one of the topics (a list: the topic name stays a pattern); the policy has
+# no ARN of its own.
+x-permissions:
+  arn:
+    sns:topic: {}
+  calls:
+    SetTopicAttributes: {iam:PassRole: never}  # only for delivery-status role attributes, never Policy
+  beyond_cfn:
+    sns:GetTopicAttributes: the read (CloudFormation's schema has no read handler, so it lists no read action)

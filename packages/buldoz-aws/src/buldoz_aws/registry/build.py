@@ -96,7 +96,7 @@ def upstream_schemas(archive: Path = ARCHIVE) -> dict[str, dict[str, Any]]:
 # its only way to serve a type. A type with a native mapping does not need Cloud Control:
 # its pinned per-file schema (registry/upstream/cloudformation, required for a native type)
 # is imported here whatever its handlers, and the type leaves the skipped list
-# (docs/plan/aws-coverage.md § Types with no tier). A nested primary identifier still
+# (docs/plan/aws-coverage.md § Types not served at all today). A nested primary identifier still
 # cannot be an identity (engine 02): such a type stays skipped, mapping or not.
 
 

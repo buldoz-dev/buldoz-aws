@@ -1,6 +1,6 @@
 # AWS::SQS::QueuePolicy: the access policy of one or more queues (their `Policy`
 # attribute). CloudFormation's schema has no read handler, so Cloud Control cannot serve
-# the type: this mapping is its only tier (docs/plan/aws-coverage.md § Types with no tier).
+# the type: this mapping is its only tier (docs/plan/aws-coverage.md § Types not served at all today).
 # Identity: the queue URLs joined by "," in the program's order (the overlay's derive: known
 # at plan); a read needs nothing else. Queues is create-only here (CloudFormation changes it
 # in place): another list of queues (reordered too) re-creates the policy, the old queues'

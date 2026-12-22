@@ -1,0 +1,89 @@
+{
+  "format": 1,
+  "description": "lookup: the topics must exist, the identity is the key itself, then the full read",
+  "covers": [
+    "lookup"
+  ],
+  "mapping": {
+    "path": "AWS/SNS/TopicPolicy.yaml",
+    "type": "aws:AWS::SNS::TopicPolicy",
+    "sha256": "2190039b005215ef9a2835ae0a8690215667a6f6498de0928757571de820d191"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "Topics"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "find_by_natural_key",
+  "input": {
+    "keys": [
+      {
+        "Topics": [
+          "arn:aws:sns:eu-west-3:123456789012:jobs"
+        ]
+      }
+    ]
+  },
+  "calls": [
+    {
+      "service": "sns",
+      "op": "GetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:jobs"
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "TopicArn": "arn:aws:sns:eu-west-3:123456789012:jobs"
+          }
+        }
+      }
+    },
+    {
+      "service": "sns",
+      "op": "GetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:jobs"
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "TopicArn": "arn:aws:sns:eu-west-3:123456789012:jobs",
+            "Policy": "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "Id": "arn:aws:sns:eu-west-3:123456789012:jobs"
+        },
+        "properties": {
+          "Id": "arn:aws:sns:eu-west-3:123456789012:jobs",
+          "Topics": [
+            "arn:aws:sns:eu-west-3:123456789012:jobs"
+          ],
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": []
+          }
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}

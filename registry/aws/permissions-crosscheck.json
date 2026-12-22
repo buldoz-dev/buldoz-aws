@@ -306,6 +306,13 @@
   "derived_only": {},
   "stale": []
  },
+ "aws:AWS::SNS::TopicPolicy": {
+  "cfn_only": {},
+  "derived_only": {
+   "sns:GetTopicAttributes": "the read (CloudFormation's schema has no read handler, so it lists no read action)"
+  },
+  "stale": []
+ },
  "aws:AWS::SQS::Queue": {
   "cfn_only": {},
   "derived_only": {},

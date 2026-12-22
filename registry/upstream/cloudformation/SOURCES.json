@@ -152,6 +152,12 @@
       "retrieved": "2026-12-14",
       "archive_sha256": "ad8c5c922c06719029cee5b864cf857b98e6ae629d973c8df86f5d2e112248a8"
     },
+    "aws-sns-topicpolicy.json": {
+      "sha256": "36d733caf7010da3833ec5b6473cbd682476af7f6c87e12ab35ae213afc02cd1",
+      "typeName": "AWS::SNS::TopicPolicy",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
     "aws-sqs-queue.json": {
       "sha256": "2e484214f7c5fdc7f97ae2e5bce027293b2ea55776a3c133ee0326cbde8cedf6",
       "typeName": "AWS::SQS::Queue"

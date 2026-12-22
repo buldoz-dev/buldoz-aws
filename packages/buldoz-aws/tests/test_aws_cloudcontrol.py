@@ -37,7 +37,7 @@ def test_mode_star_skips_unservable_explicit_refused():
 
 
 def test_a_type_cloud_control_cannot_provision_stays_native():
-    """docs/plan/aws-coverage.md § Types with no tier: no create or read handler upstream,
+    """docs/plan/aws-coverage.md § Types not served at all today: no create or read handler upstream,
     so the native mapping is the only tier (``*`` skips it, an explicit choice is refused)."""
     policy = "aws:AWS::SQS::QueuePolicy"
     assert policy in cloudcontrol.NATIVE_ONLY

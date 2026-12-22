@@ -1,0 +1,63 @@
+# Tagless (ownership natural_key: the topics), no list API (observe.bulk for the selectors):
+# read from each topic's Policy attribute. Native only (Cloud Control has no read handler).
+# The policy grants the test account itself, never another (the ceiling's NoSharing spirit).
+# The two topics share one KMS key (the topic sample's need).
+type: aws:AWS::SNS::TopicPolicy
+roles: [derived]
+needs:
+  key: {sample: aws:AWS::KMS::Key}
+  topic: {sample: aws:AWS::SNS::Topic, share: {key: key}}
+  topic2: {sample: aws:AWS::SNS::Topic, share: {key: key}}
+sample:
+  Topics: ["{topic.TopicArn}"]
+  PolicyDocument:
+    Version: "2012-10-17"
+    Statement:
+      - {Sid: Publish, Effect: Allow, Principal: {AWS: "arn:{partition}:iam::{account}:root"}, Action: "sns:Publish",
+         Resource: "{topic.TopicArn}"}
+update:
+  PolicyDocument:
+    Version: "2012-10-17"
+    Statement:
+      - {Sid: Publish, Effect: Allow, Principal: {AWS: "arn:{partition}:iam::{account}:root"},
+         Action: ["sns:Publish", "sns:Subscribe"], Resource: "{topic.TopicArn}"}
+replace: {Topics: ["{topic.TopicArn}", "{topic2.TopicArn}"]}  # a new set of topics: a new policy
+drift:
+  - calls:  # SNS's default policy put back behind our back: the policy is gone, created again
+      - service: sns
+        op: SetTopicAttributes
+        params:
+          TopicArn: "{topic.TopicArn}"
+          AttributeName: Policy
+          AttributeValue: >-
+            {"Version":"2008-10-17","Id":"__default_policy_ID","Statement":[{"Sid":"__default_statement_ID",
+            "Effect":"Allow","Principal":{"AWS":"*"},"Action":["SNS:GetTopicAttributes","SNS:Publish"],
+            "Resource":"{topic.TopicArn}","Condition":{"StringEquals":{"AWS:SourceOwner":"{account}"}}}]}
+    expect: create
+    refresh: full
+    verify:
+      - call: {service: sns, op: GetTopicAttributes, params: {TopicArn: "{topic.TopicArn}"}}
+        expect: {"json_decode(Attributes.Policy).Statement[0].Sid": Publish}
+  - calls:  # another document set behind our back: put back
+      - service: sns
+        op: SetTopicAttributes
+        params:
+          TopicArn: "{topic.TopicArn}"
+          AttributeName: Policy
+          AttributeValue: >-
+            {"Version":"2012-10-17","Statement":[{"Sid":"Drifted","Effect":"Allow",
+            "Principal":{"AWS":"arn:{partition}:iam::{account}:root"},"Action":"sns:Subscribe",
+            "Resource":"{topic.TopicArn}"}]}
+    refresh: full
+    verify:
+      - call: {service: sns, op: GetTopicAttributes, params: {TopicArn: "{topic.TopicArn}"}}
+        expect: {"json_decode(Attributes.Policy).Statement[0].Sid": Publish}
+verify:
+  create:
+    - call: {service: sns, op: GetTopicAttributes, params: {TopicArn: "{topic.TopicArn}"}}
+      expect:
+        "json_decode(Attributes.Policy).Statement[0].Action": "sns:Publish"
+        "json_decode(Attributes.Policy).Statement[0].Principal": {AWS: "arn:{partition}:iam::{account}:root"}
+  update:
+    - call: {service: sns, op: GetTopicAttributes, params: {TopicArn: "{topic.TopicArn}"}}
+      expect: {"json_decode(Attributes.Policy).Statement[0].Action": ["sns:Publish", "sns:Subscribe"]}

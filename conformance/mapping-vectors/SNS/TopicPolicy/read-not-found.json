@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "description": "a topic deleted: NotFound",
+  "mapping": {
+    "path": "AWS/SNS/TopicPolicy.yaml",
+    "type": "aws:AWS::SNS::TopicPolicy",
+    "sha256": "2190039b005215ef9a2835ae0a8690215667a6f6498de0928757571de820d191"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "Topics"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "arn:aws:sns:eu-west-3:123456789012:jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "sns",
+      "op": "GetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:jobs"
+      },
+      "response": {
+        "error": {
+          "code": "NotFound",
+          "http_status": 404
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "NotFound"
+    },
+    "sleeps": []
+  }
+}

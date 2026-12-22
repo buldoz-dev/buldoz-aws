@@ -3364,6 +3364,7 @@
   "aws:AWS::Logs::LogGroup": "2ad29b72d4d36845ba2043bff04ed1a376b6abe92900d742181ee7fa87d98d30",
   "aws:AWS::S3::Bucket": "41010e00e47d6eaba2cc9a032970895f54c98169012e227b3956982eb9649450",
   "aws:AWS::SNS::Topic": "c2ebe6e3f72a2f709cd94c65ab3fbc9c8dff086ad547a4b9d631fce11fb9c50f",
+  "aws:AWS::SNS::TopicPolicy": "2190039b005215ef9a2835ae0a8690215667a6f6498de0928757571de820d191",
   "aws:AWS::SQS::Queue": "dcd3f21c74f5283946e9b2c796336c3a124955cbdcd06f92dfd0261a446f8c43",
   "aws:AWS::SQS::QueuePolicy": "f185cea4112cd9b2b1509ca52ae4668820d00526838e0dec7eb015e9832afec8",
   "aws:AWS::Scheduler::Schedule": "453236399b097df32712d2679913496db39ef3bfd82ebe51dd539d25b3c6ac00",
@@ -9663,6 +9664,93 @@
        "ContentBasedDeduplication",
        "SignatureVersion",
        "TracingConfig"
+      ]
+     }
+    ]
+   },
+   "service": "sns"
+  },
+  "aws:AWS::SNS::TopicPolicy": {
+   "beyond_cfn": {
+    "sns:GetTopicAttributes": "the read (CloudFormation's schema has no read handler, so it lists no read action)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:sns:${Region}:${Account}:${TopicName}",
+     "object": true,
+     "type": "sns:topic",
+     "vars": {}
+    }
+   ],
+   "calls": {
+    "sns:GetTopicAttributes": [
+     {
+      "action": "sns:GetTopicAttributes",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "sns:SetTopicAttributes": [
+     {
+      "action": "sns:SetTopicAttributes",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "sns:SetTopicAttributes"
+    ],
+    "delete": [
+     "sns:SetTopicAttributes"
+    ],
+    "update": [
+     "sns:SetTopicAttributes"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "sns:SetTopicAttributes"
+     }
+    ],
+    "delete": [
+     {
+      "call": "sns:SetTopicAttributes"
+     }
+    ],
+    "delete_steps": {},
+    "lookup": [
+     {
+      "call": "sns:GetTopicAttributes"
+     }
+    ],
+    "read": [
+     {
+      "call": "sns:GetTopicAttributes"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "sns:SetTopicAttributes"
+       }
+      ],
+      "covers": [
+       "PolicyDocument"
       ]
      }
     ]

@@ -1,0 +1,121 @@
+# Vector scenarios of AWS::SNS::TopicPolicy: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::SNS::TopicPolicy
+scenarios:
+- name: create
+  operation: create
+  description: one SetTopicAttributes (Policy) per topic, the identifier the ARNs joined
+  covers: [call.for_each.values]
+  input:
+    properties:
+      Topics: ['arn:aws:sns:eu-west-3:123456789012:jobs', 'arn:aws:sns:eu-west-3:123456789012:alerts']
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Sid: Publish, Effect: Allow, Principal: {AWS: 'arn:aws:iam::123456789012:root'},
+                     Action: 'sns:Publish', Resource: '*'}]
+  calls:
+  - {service: sns, op: SetTopicAttributes}
+  - {service: sns, op: SetTopicAttributes}
+- name: plan-identifier
+  operation: plan_identifier
+  description: the identity is the topics, known at plan
+  input:
+    properties:
+      Topics: ['arn:aws:sns:eu-west-3:123456789012:jobs']
+      PolicyDocument: {Version: '2012-10-17', Statement: []}
+- name: read
+  operation: read
+  description: each topic's Policy (split of the identifier); the document read from the first
+  covers: [fn.split]
+  input:
+    identifier: {Id: 'arn:aws:sns:eu-west-3:123456789012:jobs,arn:aws:sns:eu-west-3:123456789012:alerts'}
+  calls:
+  - service: sns
+    op: GetTopicAttributes
+    output:
+      Attributes:
+        TopicArn: 'arn:aws:sns:eu-west-3:123456789012:jobs'
+        Policy: '{"Version":"2012-10-17","Statement":[{"Sid":"Publish","Effect":"Allow","Principal":{"AWS":"arn:aws:iam::123456789012:root"},"Action":"sns:Publish","Resource":"*"}]}'
+  - service: sns
+    op: GetTopicAttributes
+    output:
+      Attributes:
+        TopicArn: 'arn:aws:sns:eu-west-3:123456789012:alerts'
+        Policy: '{"Version":"2012-10-17","Statement":[{"Sid":"Publish","Effect":"Allow","Principal":{"AWS":"arn:aws:iam::123456789012:root"},"Action":"sns:Publish","Resource":"*"}]}'
+- name: read-default-policy
+  operation: read
+  description: 'absent_if: a topic back on the default policy (its one statement __default_statement_ID) makes the policy gone'
+  covers: [call.absent_if]
+  input:
+    identifier: {Id: 'arn:aws:sns:eu-west-3:123456789012:jobs'}
+  calls:
+  - service: sns
+    op: GetTopicAttributes
+    output:
+      Attributes:
+        TopicArn: 'arn:aws:sns:eu-west-3:123456789012:jobs'
+        Policy: '{"Version":"2008-10-17","Id":"__default_policy_ID","Statement":[{"Sid":"__default_statement_ID","Effect":"Allow","Principal":{"AWS":"*"},"Action":["SNS:Publish"],"Resource":"arn:aws:sns:eu-west-3:123456789012:jobs","Condition":{"StringEquals":{"AWS:SourceOwner":"123456789012"}}}]}'
+- name: read-not-found
+  operation: read
+  description: 'a topic deleted: NotFound'
+  input:
+    identifier: {Id: 'arn:aws:sns:eu-west-3:123456789012:jobs'}
+  calls:
+  - {service: sns, op: GetTopicAttributes, error: {code: NotFound, http_status: 404}}
+- name: update
+  operation: update
+  description: a new document set on every topic of the identifier
+  input:
+    identifier: {Id: 'arn:aws:sns:eu-west-3:123456789012:jobs,arn:aws:sns:eu-west-3:123456789012:alerts'}
+    patch:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Sid: Publish, Effect: Allow, Principal: {AWS: 'arn:aws:iam::123456789012:root'},
+                     Action: ['sns:Publish', 'sns:Subscribe'], Resource: '*'}]
+    current:
+      Topics: ['arn:aws:sns:eu-west-3:123456789012:jobs', 'arn:aws:sns:eu-west-3:123456789012:alerts']
+  calls:
+  - {service: sns, op: SetTopicAttributes}
+  - {service: sns, op: SetTopicAttributes}
+- name: update-create-only
+  operation: update
+  description: 'Topics is create-only (the identity): NotUpdatable'
+  input:
+    identifier: {Id: 'arn:aws:sns:eu-west-3:123456789012:jobs'}
+    patch: {Topics: ['arn:aws:sns:eu-west-3:123456789012:alerts']}
+    current: {}
+- name: delete
+  operation: delete
+  description: SNS's default policy back on each topic (as CloudFormation's delete handler)
+  input:
+    identifier: {Id: 'arn:aws:sns:eu-west-3:123456789012:jobs,arn:aws:sns:eu-west-3:123456789012:alerts'}
+  calls:
+  - {service: sns, op: SetTopicAttributes}
+  - {service: sns, op: SetTopicAttributes}
+- name: delete-topic-gone
+  operation: delete
+  description: 'a topic deleted meanwhile has no policy left to reset (optional: [])'
+  covers: [call.optional]
+  input:
+    identifier: {Id: 'arn:aws:sns:eu-west-3:123456789012:jobs,arn:aws:sns:eu-west-3:123456789012:alerts'}
+  calls:
+  - {service: sns, op: SetTopicAttributes, error: {code: NotFound, http_status: 404}}
+  - {service: sns, op: SetTopicAttributes}
+- name: find-by-natural-key
+  operation: find_by_natural_key
+  description: 'lookup: the topics must exist, the identity is the key itself, then the full read'
+  covers: [lookup]
+  input:
+    keys:
+    - Topics: ['arn:aws:sns:eu-west-3:123456789012:jobs']
+  calls:
+  - service: sns
+    op: GetTopicAttributes
+    output: {Attributes: {TopicArn: 'arn:aws:sns:eu-west-3:123456789012:jobs'}}
+  - service: sns
+    op: GetTopicAttributes
+    output:
+      Attributes:
+        TopicArn: 'arn:aws:sns:eu-west-3:123456789012:jobs'
+        Policy: '{"Version":"2012-10-17","Statement":[]}'

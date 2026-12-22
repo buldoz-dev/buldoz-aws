@@ -1,6 +1,6 @@
 # Curated overlay for aws:AWS::SQS::QueuePolicy on the generated CloudFormation layer (11 § Overlay files).
 # No tier but the native mapping: Cloud Control has no read handler for the type
-# (docs/plan/aws-coverage.md § Types with no tier). Every CloudFormation property is served.
+# (docs/plan/aws-coverage.md § Types not served at all today). Every CloudFormation property is served.
 type: aws:AWS::SQS::QueuePolicy
 schema:
   type: object

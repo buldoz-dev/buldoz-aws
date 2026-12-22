@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "the identity is the topics, known at plan",
+  "mapping": {
+    "path": "AWS/SNS/TopicPolicy.yaml",
+    "type": "aws:AWS::SNS::TopicPolicy",
+    "sha256": "2190039b005215ef9a2835ae0a8690215667a6f6498de0928757571de820d191"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "Topics"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "plan_identifier",
+  "input": {
+    "properties": {
+      "Topics": [
+        "arn:aws:sns:eu-west-3:123456789012:jobs"
+      ],
+      "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": []
+      }
+    }
+  },
+  "calls": [],
+  "expect": {
+    "result": {
+      "Id": "arn:aws:sns:eu-west-3:123456789012:jobs"
+    },
+    "sleeps": []
+  }
+}

@@ -1,0 +1,93 @@
+# Curated overlay for aws:AWS::SNS::TopicPolicy on the generated CloudFormation layer (11 § Overlay files).
+# No tier but the native mapping: Cloud Control has no read handler for the type
+# (docs/plan/aws-coverage.md § Types not served at all today). Every CloudFormation property is served.
+type: aws:AWS::SNS::TopicPolicy
+schema:
+  type: object
+  additionalProperties: false
+  required:
+  - PolicyDocument
+  - Topics
+  properties:
+    PolicyDocument:
+      type: object
+    Topics:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items:
+        type: string
+    Id:
+      type: string
+create_only:
+- - Topics
+# Id: the topic ARNs joined by "," in the program's order (the mapping's identifier),
+# known at plan
+derive:
+  Id:
+    cel: props.Topics.join(',')
+identity:
+  primary:
+  - - Id
+  location: regional
+  assigned: derived
+  natural_key:
+  - - Topics
+# tagless: the topics name the policy (a topic holds one), the stack owns it by them
+ownership:
+  strategy: natural_key
+  idempotency: natural_key
+# a topic in both the old and the new set: the old policy goes first, the new one stays
+cbd_default: false
+observe:
+  # no list API, but the provider serves both selectors in one request (bulk): the
+  # natural key (the topics) is not the identifier the engine knows at rebuild (Id is
+  # derived), so by_natural_key must reach the mapping's lookup, not a read by id
+  bulk: true
+  read_operation: sns:GetTopicAttributes
+  selectors:
+  - by_ids
+  - by_natural_key
+  tag_filter: none
+api_calls:
+  read:
+  - sns:GetTopicAttributes
+  create:
+  - sns:SetTopicAttributes
+  update:attributes:
+  - sns:SetTopicAttributes
+  delete:
+  - sns:SetTopicAttributes
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /PolicyDocument:
+    classic_aliases: [policy]
+    normalize:
+    - iam_policy@1
+  /Topics:
+    classic_aliases: [arn]
+    # no set@1: the order makes the identity (derive), so a reordered list is a new policy
+    consistency:
+      after: aws:AWS::SNS::Topic
+      retry:
+      - NotFound
+      for: PT1M
+overrides:
+  schema:
+    base: sha256:13122504b78b40ecdd9bbe803d238007a8043661077a820043dfb0321380ff09
+    reason: "every property served; PolicyDocument an object (a JSON string is parsed by the front-end, as IAM::ManagedPolicy); Topics a non-empty list of distinct ARNs"
+  identity:
+    base: sha256:626759397eb47c80362cae5c16476cc9da105d1b285aa99ab77df503bbc32e05
+    reason: "Id is the topic ARNs, derived at plan; the topics are the natural key for idempotent recovery"
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: "tagless: the topics name the policy (one per topic), the stack owns it by them"
+  observe:
+    base: sha256:1c49f18ddc95f90185c233dd3f06f1ef9cfca70daa97d3efe50978dd5a51aeee
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:c1082ff2424e4d59f32fc4bedcc3a17aa491db71b08138644d98a19239246f8f
+    reason: the calls the native driver makes

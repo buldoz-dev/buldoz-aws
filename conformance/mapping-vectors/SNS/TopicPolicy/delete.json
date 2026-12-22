@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "description": "SNS's default policy back on each topic (as CloudFormation's delete handler)",
+  "mapping": {
+    "path": "AWS/SNS/TopicPolicy.yaml",
+    "type": "aws:AWS::SNS::TopicPolicy",
+    "sha256": "2190039b005215ef9a2835ae0a8690215667a6f6498de0928757571de820d191"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "Topics"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "Id": "arn:aws:sns:eu-west-3:123456789012:jobs,arn:aws:sns:eu-west-3:123456789012:alerts"
+    }
+  },
+  "calls": [
+    {
+      "service": "sns",
+      "op": "SetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:jobs",
+        "AttributeName": "Policy",
+        "AttributeValue": "{\"Version\": \"2008-10-17\", \"Id\": \"__default_policy_ID\", \"Statement\": [{\"Sid\": \"__default_statement_ID\", \"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"*\"}, \"Action\": [\"SNS:GetTopicAttributes\", \"SNS:SetTopicAttributes\", \"SNS:AddPermission\", \"SNS:RemovePermission\", \"SNS:DeleteTopic\", \"SNS:Subscribe\", \"SNS:ListSubscriptionsByTopic\", \"SNS:Publish\"], \"Resource\": \"arn:aws:sns:eu-west-3:123456789012:jobs\", \"Condition\": {\"StringEquals\": {\"AWS:SourceOwner\": \"123456789012\"}}}]}"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "sns",
+      "op": "SetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:alerts",
+        "AttributeName": "Policy",
+        "AttributeValue": "{\"Version\": \"2008-10-17\", \"Id\": \"__default_policy_ID\", \"Statement\": [{\"Sid\": \"__default_statement_ID\", \"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"*\"}, \"Action\": [\"SNS:GetTopicAttributes\", \"SNS:SetTopicAttributes\", \"SNS:AddPermission\", \"SNS:RemovePermission\", \"SNS:DeleteTopic\", \"SNS:Subscribe\", \"SNS:ListSubscriptionsByTopic\", \"SNS:Publish\"], \"Resource\": \"arn:aws:sns:eu-west-3:123456789012:alerts\", \"Condition\": {\"StringEquals\": {\"AWS:SourceOwner\": \"123456789012\"}}}]}"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

@@ -47,9 +47,10 @@ IN_PROGRESS = frozenset({"PENDING", "IN_PROGRESS", "CANCEL_IN_PROGRESS"})
 
 # Native types whose CloudFormation schema Cloud Control cannot provision or read back
 # (no create or no read handler): the native mapping is their only tier
-# (docs/plan/aws-coverage.md § Types with no tier). registry/build.py ``native_only``
+# (docs/plan/aws-coverage.md § Types not served at all today). registry/build.py ``native_only``
 # computes the same set from the pinned schemas (test_aws_registry.py checks they agree).
 NATIVE_ONLY = frozenset({
+    "aws:AWS::SNS::TopicPolicy",
     "aws:AWS::SQS::QueuePolicy",
 })
 
