@@ -1,0 +1,30 @@
+# AWS::SES::ReceiptRuleSet: a named, empty container of SES receipt rules (email receiving).
+# Tagless (ownership natural_key: the name, also the identity, known at plan). Every
+# property is create-only: no update calls. Deleting a set deletes the rules it holds; the
+# active set cannot be deleted (CannotDelete: deactivate it first, which this type does not
+# do, as CloudFormation's handler does not). The batch G1 dependency of SES::ReceiptRule.
+# Drafted by scripts/draft_type.py from aws-ses-receiptruleset.json + botocore 1.44.23;
+# finished by hand (12-22).
+format: 1
+type: aws:AWS::SES::ReceiptRuleSet
+service: ses
+# SES (query protocol) codes no table knows: the set is gone; the active set is in use
+errors: {RuleSetDoesNotExist: NotFound, CannotDelete: DependencyViolation}
+create:
+  call: {op: CreateReceiptRuleSet, params: {RuleSetName: $props.RuleSetName}}
+  identifier: {RuleSetName: $props.RuleSetName}
+read:
+  calls: [{op: DescribeReceiptRuleSet, params: {RuleSetName: $id.RuleSetName}, as: set}]
+  identifier: {RuleSetName: $set.Metadata.Name}
+  properties: {RuleSetName: $set.Metadata.Name}
+  created_at: $epoch(set.Metadata.CreatedTimestamp)
+delete: {op: DeleteReceiptRuleSet, params: {RuleSetName: $id.RuleSetName}}
+list:
+  # each listed item is a set's metadata: the read's answer as is (no read per set)
+  call: {op: ListReceiptRuleSets, items: RuleSets}
+  items: "[].{Metadata: @}"
+  as: set
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): SES receipt
+# actions support no resource-level permissions (Service Authorization Reference: no
+# resource type for them), so every statement is on "*".
+x-permissions: {}

@@ -5,28 +5,28 @@
     "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
   },
   "bundle": {
-    "bytes": 32404572,
-    "files": 1704
+    "bytes": 32412778,
+    "files": 1705
   },
   "counts": {
-    "bulk": 1298,
-    "cloudcontrol": 1670,
-    "native": 30,
+    "bulk": 1299,
+    "cloudcontrol": 1669,
+    "native": 32,
     "ownership": {
-      "natural_key": 230,
+      "natural_key": 231,
       "parent_exclusive": 5,
       "state_only": 291,
       "tags": 1174
     },
-    "skipped": 108,
+    "skipped": 107,
     "skipped_by_reason": {
       "nested primaryIdentifier": 3,
-      "no create handler": 100,
+      "no create handler": 99,
       "no read handler": 5
     },
-    "types": 1700
+    "types": 1701
   },
-  "root": "sha256:94140330ee44df274b884fde2d8c534c48e491df72eb54d436dbe869441552ad",
+  "root": "sha256:0d8a507b27a84b4814c0403ef83b37c9183e5d923f210c997ea4b1196da295bd",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"
@@ -285,9 +285,6 @@
     ],
     "aws:AWS::S3::StorageLens": [
       "nested primaryIdentifier [['StorageLensConfiguration', 'Id']] (identities key on top-level properties)"
-    ],
-    "aws:AWS::SES::ReceiptRule": [
-      "no create handler (non-provisionable)"
     ],
     "aws:AWS::SageMaker::Device": [
       "nested primaryIdentifier [['Device', 'DeviceName']] (identities key on top-level properties)"

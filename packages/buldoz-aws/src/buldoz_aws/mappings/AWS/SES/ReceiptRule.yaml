@@ -1,0 +1,73 @@
+# AWS::SES::ReceiptRule: one rule of an SES receipt rule set (email receiving). CloudFormation's
+# schema has no handlers at all, so Cloud Control cannot serve the type: this mapping is its
+# only tier (docs/plan/aws-coverage.md § Types not served at all today).
+# Identity (RuleSetName, Id), Id the rule's name (Rule.Name, as CloudFormation's Ref answers
+# it; derived at plan): a rule is addressed by its set and its name. Rule.Name is required
+# here (CloudFormation generates one; the engine autonames top-level properties only) and
+# create-only with RuleSetName: a rule is renamed or moved by a replace.
+# Rule's members and the API's are the same shape: Rule is sent whole (UpdateReceiptRule
+# replaces the whole rule; the shell sends the members the program left out as read).
+# After (the rule this one follows; none: the first of the set) is read from the set's order:
+# the predecessor's name. SetReceiptRulePosition moves it. A program leaving After out never
+# manages the position (rules created by others before ours are not drift).
+# Tagless, owned by its natural key (the set and the name); no list API (a set lists its
+# rules without the set's name in each): found by natural key through `lookup`.
+# Written by hand from aws-ses-receiptrule.json + botocore 1.44.23 `ses` (scripts/draft_type.py
+# refuses a schema without handlers; 12-22).
+format: 1
+type: aws:AWS::SES::ReceiptRule
+service: ses
+# SES (query protocol) codes no table knows: the set or the rule is gone
+errors: {RuleSetDoesNotExist: NotFound, RuleDoesNotExist: NotFound}
+natural_key: [$RuleSetName, $Rule.Name]
+create:
+  call:
+    op: CreateReceiptRule
+    params: {RuleSetName: $props.RuleSetName, After: $props.After, Rule: $props.Rule}
+  identifier: {RuleSetName: $props.RuleSetName, Id: $props.Rule.Name}
+read:
+  calls:
+    - {op: DescribeReceiptRule, params: {RuleSetName: $id.RuleSetName, RuleName: $id.Id}, as: r}
+    - {op: DescribeReceiptRuleSet, params: {RuleSetName: $id.RuleSetName}, as: set}
+  identifier: {RuleSetName: $id.RuleSetName, Id: $r.Rule.Name}
+  properties:
+    Id: $r.Rule.Name
+    RuleSetName: $id.RuleSetName
+    Rule: $r.Rule
+    # the name before ours in the set's order (none when ours is first): ",a,b,ours,c," cut at
+    # ",ours," leaves ",a,b", whose last segment is "b" (rule names hold no comma)
+    After: >-
+      $nonempty(last_segment(split(join(',', ['', join(',', set.Rules[].Name), '']),
+      join('', [',', r.Rule.Name, ',']))[0], ','))
+update:
+  - covers: [Rule]
+    call: {op: UpdateReceiptRule, params: {RuleSetName: $id.RuleSetName, Rule: $props.Rule}}
+  - covers: [After]  # no After: the first of the set (as at create)
+    call: {op: SetReceiptRulePosition, params: {RuleSetName: $id.RuleSetName, RuleName: $id.Id, After: $props.After}}
+delete: {op: DeleteReceiptRule, params: {RuleSetName: $id.RuleSetName, RuleName: $id.Id}}
+lookup:  # by_natural_key: the rule of that name in that set, then the full read
+  call: {op: DescribeReceiptRule, params: {RuleSetName: $key.RuleSetName, RuleName: $key.Rule.Name}}
+  identifier: {RuleSetName: $key.RuleSetName, Id: $out.Rule.Name}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): SES receipt
+# actions support no resource-level permissions (every statement is on "*"); a rule whose
+# actions name a role (S3 encryption, Amazon Connect) passes it to SES.
+x-permissions:
+  related:
+    - type: iam:role  # the role when the actions name one; several: any role (a pattern)
+      resource: >-
+        $length(props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@] || `[]`) == `1`
+        && (props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@])[0] || `null`
+      actions: [iam:PassRole]
+  calls:
+    CreateReceiptRule:
+      iam:PassRole: {when: "$props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@]"}
+    UpdateReceiptRule:
+      iam:PassRole: {when: "$props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@]"}
+  beyond_cfn:
+    ses:CreateReceiptRule: the create (CloudFormation's schema lists no handler)
+    ses:DescribeReceiptRule: the read (CloudFormation's schema lists no handler)
+    ses:DescribeReceiptRuleSet: the read of the rule's position (After)
+    ses:UpdateReceiptRule: the update of the rule (CloudFormation's schema lists no handler)
+    ses:SetReceiptRulePosition: the update of After (CloudFormation's schema lists no handler)
+    ses:DeleteReceiptRule: the delete (CloudFormation's schema lists no handler)
+    iam:PassRole: a role an action names, passed to SES (CloudFormation's schema lists no handler)

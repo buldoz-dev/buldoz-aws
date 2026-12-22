@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "description": "Rule sent whole (its members are the API's); After places it behind that rule; the identifier is the set and the rule's name",
+  "mapping": {
+    "path": "AWS/SES/ReceiptRule.yaml",
+    "type": "aws:AWS::SES::ReceiptRule",
+    "sha256": "852664592ff21c816986f89fd98143fec48949be056fdef31037d01dfbb50435"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "RuleSetName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "RuleSetName": "inbound",
+      "After": "archive",
+      "Rule": {
+        "Name": "tickets",
+        "Enabled": true,
+        "TlsPolicy": "Require",
+        "ScanEnabled": true,
+        "Recipients": [
+          "support.example.com"
+        ],
+        "Actions": [
+          {
+            "S3Action": {
+              "BucketName": "mail-in",
+              "ObjectKeyPrefix": "tickets/",
+              "IamRoleArn": "arn:aws:iam::123456789012:role/ses-s3"
+            }
+          },
+          {
+            "AddHeaderAction": {
+              "HeaderName": "X-Queue",
+              "HeaderValue": "tickets"
+            }
+          },
+          {
+            "StopAction": {
+              "Scope": "RuleSet"
+            }
+          }
+        ]
+      }
+    },
+    "tags": null
+  },
+  "calls": [
+    {
+      "service": "ses",
+      "op": "CreateReceiptRule",
+      "params": {
+        "RuleSetName": "inbound",
+        "After": "archive",
+        "Rule": {
+          "Name": "tickets",
+          "Enabled": true,
+          "TlsPolicy": "Require",
+          "ScanEnabled": true,
+          "Recipients": [
+            "support.example.com"
+          ],
+          "Actions": [
+            {
+              "S3Action": {
+                "BucketName": "mail-in",
+                "ObjectKeyPrefix": "tickets/",
+                "IamRoleArn": "arn:aws:iam::123456789012:role/ses-s3"
+              }
+            },
+            {
+              "AddHeaderAction": {
+                "HeaderName": "X-Queue",
+                "HeaderValue": "tickets"
+              }
+            },
+            {
+              "StopAction": {
+                "Scope": "RuleSet"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "RuleSetName": "inbound",
+      "Id": "tickets"
+    },
+    "sleeps": []
+  }
+}

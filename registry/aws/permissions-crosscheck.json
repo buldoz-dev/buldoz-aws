@@ -293,6 +293,24 @@
   },
   "stale": []
  },
+ "aws:AWS::SES::ReceiptRule": {
+  "cfn_only": {},
+  "derived_only": {
+   "iam:PassRole": "a role an action names, passed to SES (CloudFormation's schema lists no handler)",
+   "ses:CreateReceiptRule": "the create (CloudFormation's schema lists no handler)",
+   "ses:DeleteReceiptRule": "the delete (CloudFormation's schema lists no handler)",
+   "ses:DescribeReceiptRule": "the read (CloudFormation's schema lists no handler)",
+   "ses:DescribeReceiptRuleSet": "the read of the rule's position (After)",
+   "ses:SetReceiptRulePosition": "the update of After (CloudFormation's schema lists no handler)",
+   "ses:UpdateReceiptRule": "the update of the rule (CloudFormation's schema lists no handler)"
+  },
+  "stale": []
+ },
+ "aws:AWS::SES::ReceiptRuleSet": {
+  "cfn_only": {},
+  "derived_only": {},
+  "stale": []
+ },
  "aws:AWS::SNS::Topic": {
   "cfn_only": {
    "iam:GetRole": "delivery-status roles are not served",

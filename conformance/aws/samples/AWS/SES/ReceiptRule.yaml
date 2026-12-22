@@ -1,0 +1,64 @@
+# Tagless (ownership natural_key: the set and Rule.Name), no list API (observe.bulk with
+# by_ids/by_natural_key: a lookup by name). Native only (Cloud Control has no handler).
+# Actions that need no other resource nor any permission granted to SES (an added header, a
+# stop): S3, SNS, Lambda and bounce actions need a bucket policy, a topic policy, a function
+# permission or a verified sender. After is left out: it names another rule of the same set,
+# which the matrix cannot make (a need of its own type is a needs cycle); the vectors pin it.
+type: aws:AWS::SES::ReceiptRule
+roles: [derived]
+needs:
+  ruleset: {sample: aws:AWS::SES::ReceiptRuleSet}
+sample:
+  RuleSetName: "{ruleset.RuleSetName}"
+  Rule:
+    Name: "{name}"
+    Enabled: true
+    Recipients: ["{name}.example.com"]
+    Actions:
+      - AddHeaderAction: {HeaderName: X-Buldoz-Test, HeaderValue: "{name}"}
+update:
+  Rule:
+    Enabled: false
+    ScanEnabled: true
+    TlsPolicy: Require
+    Recipients: ["{name}.example.com", "postmaster@{name}.example.org"]
+    Actions:
+      - AddHeaderAction: {HeaderName: X-Buldoz-Test, HeaderValue: "{name}-u"}
+      - StopAction: {Scope: RuleSet}
+replace: {Rule: {Name: "{name}-r"}}  # a new name: a new rule (UpdateReceiptRule cannot rename)
+drift:
+  - calls:  # another rule behind our back (UpdateReceiptRule replaces the whole rule): put back
+      - service: ses
+        op: UpdateReceiptRule
+        params:
+          RuleSetName: "{id.RuleSetName}"
+          Rule: {Name: "{id.Id}", Enabled: false, Recipients: ["drifted.example.com"]}
+    refresh: full  # no list API: `auto` serves the cached row until max_age
+    verify:
+      - call: {service: ses, op: DescribeReceiptRule, params: {RuleSetName: "{id.RuleSetName}", RuleName: "{id.Id}"}}
+        expect:  # the rule as it was (the replace stage renamed it: {name} no longer applies)
+          Rule.Enabled: true
+          Rule.Recipients: "{before.props.Rule.Recipients}"
+          Rule.Actions: "{before.props.Rule.Actions}"
+  - calls:  # removed behind our back: created again
+      - {service: ses, op: DeleteReceiptRule, params: {RuleSetName: "{id.RuleSetName}", RuleName: "{id.Id}"}}
+    expect: create
+    refresh: full
+    verify:
+      - call: {service: ses, op: DescribeReceiptRule, params: {RuleSetName: "{id.RuleSetName}", RuleName: "{id.Id}"}}
+        expect: {Rule.Name: "{id.Id}", Rule.Enabled: true}
+verify:
+  create:
+    - call: {service: ses, op: DescribeReceiptRule, params: {RuleSetName: "{props.RuleSetName}", RuleName: "{name}"}}
+      expect:
+        Rule.Enabled: true
+        Rule.Recipients: ["{name}.example.com"]
+        Rule.Actions: [{AddHeaderAction: {HeaderName: X-Buldoz-Test, HeaderValue: "{name}"}}]
+  update:
+    - call: {service: ses, op: DescribeReceiptRule, params: {RuleSetName: "{props.RuleSetName}", RuleName: "{name}"}}
+      expect:
+        Rule.Enabled: false
+        Rule.ScanEnabled: true
+        Rule.TlsPolicy: Require
+        "length(Rule.Actions)": 2
+        Rule.Actions[1]: {StopAction: {Scope: RuleSet}}

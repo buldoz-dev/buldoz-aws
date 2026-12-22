@@ -1,0 +1,19 @@
+# Tagless (ownership natural_key: the name, also the identity); listed by ListReceiptRuleSets.
+# Never made active (the active set cannot be deleted). Email receiving: a region where SES
+# receives mail (eu-north-1 answers the receipt APIs, read-only probe 12-22).
+type: aws:AWS::SES::ReceiptRuleSet
+roles: [derived]
+sample: {RuleSetName: "{name}"}
+replace: {RuleSetName: "{name}-r"}
+drift:
+  - calls:  # removed behind our back: created again
+      - {service: ses, op: DeleteReceiptRuleSet, params: {RuleSetName: "{id.RuleSetName}"}}
+    expect: create
+    refresh: full  # tagless, no owner listing: `auto` serves the cached row until max_age
+    verify:
+      - call: {service: ses, op: DescribeReceiptRuleSet, params: {RuleSetName: "{id.RuleSetName}"}}
+        expect: {Metadata.Name: "{id.RuleSetName}"}
+verify:
+  create:
+    - call: {service: ses, op: DescribeReceiptRuleSet, params: {RuleSetName: "{id.RuleSetName}"}}
+      expect: {Metadata.Name: "{name}"}

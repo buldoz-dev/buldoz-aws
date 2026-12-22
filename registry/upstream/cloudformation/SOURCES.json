@@ -146,6 +146,18 @@
       "retrieved": "2026-12-14",
       "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
     },
+    "aws-ses-receiptrule.json": {
+      "sha256": "6c72c7e307a8ce78cbf2ca8534dcb5ae83372abf07d28fb3968a76a1969da5e4",
+      "typeName": "AWS::SES::ReceiptRule",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-ses-receiptruleset.json": {
+      "sha256": "fd75b7a1f8e3c0f1840cbdb18971e222361a0cec742fb29343fc608da5cbe8f2",
+      "typeName": "AWS::SES::ReceiptRuleSet",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
     "aws-sns-topic.json": {
       "sha256": "a0974e5654c0b5953b937c77d4d57691817b70f1361ec5d1db7c4e0749b9df39",
       "typeName": "AWS::SNS::Topic",

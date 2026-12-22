@@ -1098,6 +1098,51 @@
     "write"
    ]
   },
+  "ses:CreateReceiptRule": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ses:CreateReceiptRuleSet": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ses:DeleteReceiptRule": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ses:DeleteReceiptRuleSet": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ses:DescribeReceiptRule": {
+   "labels": [
+    "read"
+   ]
+  },
+  "ses:DescribeReceiptRuleSet": {
+   "labels": [
+    "read"
+   ]
+  },
+  "ses:ListReceiptRuleSets": {
+   "labels": [
+    "read"
+   ]
+  },
+  "ses:SetReceiptRulePosition": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ses:UpdateReceiptRule": {
+   "labels": [
+    "write"
+   ]
+  },
   "sns:CreateTopic": {
    "labels": [
     "write"
@@ -3101,6 +3146,245 @@
   "secretsmanager:UpdateSecret": "write",
   "secretsmanager:UpdateSecretVersionStage": "write",
   "secretsmanager:ValidateResourcePolicy": "permission_management,write",
+  "ses:AllowVendedLogDeliveryForResource": "permission_management,write",
+  "ses:ApplyTrackingConfigurationOverrides": "permission_management,write",
+  "ses:AssociateEmailIdentityCertificate": "write",
+  "ses:BatchGetMetricData": "read",
+  "ses:CancelExportJob": "write",
+  "ses:CloneReceiptRuleSet": "write",
+  "ses:CreateAddonInstance": "write",
+  "ses:CreateAddonSubscription": "write",
+  "ses:CreateAddressList": "write",
+  "ses:CreateAddressListImportJob": "write",
+  "ses:CreateArchive": "write",
+  "ses:CreateConfigurationSet": "write",
+  "ses:CreateConfigurationSetEventDestination": "write",
+  "ses:CreateConfigurationSetTrackingOptions": "write",
+  "ses:CreateContact": "write",
+  "ses:CreateContactList": "write",
+  "ses:CreateCustomVerificationEmailTemplate": "write",
+  "ses:CreateDedicatedIpPool": "write",
+  "ses:CreateDeliverabilityTestReport": "write",
+  "ses:CreateDnsSetupUrl": "write",
+  "ses:CreateEmailIdentity": "write",
+  "ses:CreateEmailIdentityPolicy": "permission_management,write",
+  "ses:CreateEmailTemplate": "write",
+  "ses:CreateExportJob": "write",
+  "ses:CreateImportJob": "write",
+  "ses:CreateIngressPoint": "write",
+  "ses:CreateMultiRegionEndpoint": "write",
+  "ses:CreateReceiptFilter": "write",
+  "ses:CreateReceiptRule": "write",
+  "ses:CreateReceiptRuleSet": "write",
+  "ses:CreateRelay": "write",
+  "ses:CreateRuleSet": "write",
+  "ses:CreateTemplate": "write",
+  "ses:CreateTenant": "write",
+  "ses:CreateTenantResourceAssociation": "write",
+  "ses:CreateTrafficPolicy": "write",
+  "ses:DeleteAddonInstance": "write",
+  "ses:DeleteAddonSubscription": "write",
+  "ses:DeleteAddressList": "write",
+  "ses:DeleteArchive": "write",
+  "ses:DeleteConfigurationSet": "write",
+  "ses:DeleteConfigurationSetEventDestination": "write",
+  "ses:DeleteConfigurationSetTrackingOptions": "write",
+  "ses:DeleteContact": "write",
+  "ses:DeleteContactList": "write",
+  "ses:DeleteCustomVerificationEmailTemplate": "write",
+  "ses:DeleteDedicatedIpPool": "write",
+  "ses:DeleteEmailIdentity": "write",
+  "ses:DeleteEmailIdentityPolicy": "permission_management,write",
+  "ses:DeleteEmailTemplate": "write",
+  "ses:DeleteIdentity": "write",
+  "ses:DeleteIdentityPolicy": "permission_management,write",
+  "ses:DeleteIngressPoint": "write",
+  "ses:DeleteMultiRegionEndpoint": "write",
+  "ses:DeleteReceiptFilter": "write",
+  "ses:DeleteReceiptRule": "write",
+  "ses:DeleteReceiptRuleSet": "write",
+  "ses:DeleteRelay": "write",
+  "ses:DeleteRuleSet": "write",
+  "ses:DeleteSuppressedDestination": "write",
+  "ses:DeleteTemplate": "write",
+  "ses:DeleteTenant": "write",
+  "ses:DeleteTenantResourceAssociation": "write",
+  "ses:DeleteTrafficPolicy": "write",
+  "ses:DeleteVerifiedEmailAddress": "write",
+  "ses:DeregisterMemberFromAddressList": "write",
+  "ses:DescribeActiveReceiptRuleSet": "read",
+  "ses:DescribeConfigurationSet": "read",
+  "ses:DescribeReceiptRule": "read",
+  "ses:DescribeReceiptRuleSet": "read",
+  "ses:DisassociateEmailIdentityCertificate": "write",
+  "ses:GetAccount": "read",
+  "ses:GetAccountSendingEnabled": "read",
+  "ses:GetAddonInstance": "read",
+  "ses:GetAddonSubscription": "read",
+  "ses:GetAddressList": "read",
+  "ses:GetAddressListImportJob": "read",
+  "ses:GetArchive": "read",
+  "ses:GetArchiveExport": "read",
+  "ses:GetArchiveMessage": "read",
+  "ses:GetArchiveMessageContent": "read",
+  "ses:GetArchiveSearch": "read",
+  "ses:GetArchiveSearchResults": "read",
+  "ses:GetBlacklistReports": "read",
+  "ses:GetConfigurationSet": "read",
+  "ses:GetConfigurationSetEventDestinations": "read",
+  "ses:GetContact": "read",
+  "ses:GetContactList": "read",
+  "ses:GetCustomVerificationEmailTemplate": "read",
+  "ses:GetDedicatedIp": "read",
+  "ses:GetDedicatedIpPool": "read",
+  "ses:GetDedicatedIps": "read",
+  "ses:GetDeliverabilityDashboardOptions": "read",
+  "ses:GetDeliverabilityTestReport": "read",
+  "ses:GetDomainDeliverabilityCampaign": "read",
+  "ses:GetDomainStatisticsReport": "read",
+  "ses:GetEmailAddressInsights": "read",
+  "ses:GetEmailIdentity": "read",
+  "ses:GetEmailIdentityPolicies": "read",
+  "ses:GetEmailTemplate": "read",
+  "ses:GetExportJob": "read",
+  "ses:GetHealth": "read",
+  "ses:GetIdentityDkimAttributes": "read",
+  "ses:GetIdentityMailFromDomainAttributes": "read",
+  "ses:GetIdentityNotificationAttributes": "read",
+  "ses:GetIdentityPolicies": "read",
+  "ses:GetIdentityVerificationAttributes": "read",
+  "ses:GetImportJob": "read",
+  "ses:GetIngressPoint": "read",
+  "ses:GetMemberOfAddressList": "read",
+  "ses:GetMessageInsights": "read",
+  "ses:GetMultiRegionEndpoint": "read",
+  "ses:GetRecommendation": "read",
+  "ses:GetRelay": "read",
+  "ses:GetReputationEntity": "read",
+  "ses:GetRuleSet": "read",
+  "ses:GetSendQuota": "read",
+  "ses:GetSendStatistics": "read",
+  "ses:GetSuppressedDestination": "read",
+  "ses:GetTemplate": "read",
+  "ses:GetTenant": "read",
+  "ses:GetTrafficPolicy": "read",
+  "ses:ListAddonInstances": "list",
+  "ses:ListAddonSubscriptions": "list",
+  "ses:ListAddressListImportJobs": "list",
+  "ses:ListAddressLists": "list",
+  "ses:ListArchiveExports": "list",
+  "ses:ListArchiveSearches": "list",
+  "ses:ListArchives": "list",
+  "ses:ListConfigurationSets": "list",
+  "ses:ListContactLists": "list",
+  "ses:ListContacts": "list",
+  "ses:ListCustomVerificationEmailTemplates": "list",
+  "ses:ListDedicatedIpPools": "list",
+  "ses:ListDeliverabilityTestReports": "list",
+  "ses:ListDomainDeliverabilityCampaigns": "read",
+  "ses:ListEmailIdentities": "list",
+  "ses:ListEmailIdentityCertificates": "list",
+  "ses:ListEmailTemplates": "list",
+  "ses:ListExportJobs": "list",
+  "ses:ListIdentities": "list",
+  "ses:ListIdentityPolicies": "list",
+  "ses:ListImportJobs": "list",
+  "ses:ListIngressPoints": "list",
+  "ses:ListMembersOfAddressList": "list",
+  "ses:ListMultiRegionEndpoints": "list",
+  "ses:ListReceiptFilters": "read",
+  "ses:ListReceiptRuleSets": "read",
+  "ses:ListRecommendationEvents": "read",
+  "ses:ListRecommendations": "read",
+  "ses:ListRelays": "list",
+  "ses:ListReputationEntities": "list",
+  "ses:ListResourceTenants": "list",
+  "ses:ListRuleSets": "list",
+  "ses:ListSuppressedDestinations": "read",
+  "ses:ListTagsForResource": "read",
+  "ses:ListTemplates": "list",
+  "ses:ListTenantResources": "list",
+  "ses:ListTenants": "list",
+  "ses:ListTrafficPolicies": "list",
+  "ses:ListVerifiedEmailAddresses": "read",
+  "ses:PutAccountDedicatedIpWarmupAttributes": "write",
+  "ses:PutAccountDeliveryAttributes": "write",
+  "ses:PutAccountDetails": "write",
+  "ses:PutAccountPricingAttributes": "write",
+  "ses:PutAccountSendingAttributes": "write",
+  "ses:PutAccountSuppressionAttributes": "write",
+  "ses:PutAccountVdmAttributes": "write",
+  "ses:PutConfigurationSetArchivingOptions": "write",
+  "ses:PutConfigurationSetDeliveryOptions": "write",
+  "ses:PutConfigurationSetReputationOptions": "write",
+  "ses:PutConfigurationSetSendingOptions": "write",
+  "ses:PutConfigurationSetSuppressionOptions": "write",
+  "ses:PutConfigurationSetTrackingOptions": "write",
+  "ses:PutConfigurationSetVdmOptions": "write",
+  "ses:PutDedicatedIpInPool": "write",
+  "ses:PutDedicatedIpPoolScalingAttributes": "write",
+  "ses:PutDedicatedIpWarmupAttributes": "write",
+  "ses:PutDeliverabilityDashboardOption": "write",
+  "ses:PutEmailIdentityConfigurationSetAttributes": "write",
+  "ses:PutEmailIdentityDkimAttributes": "write",
+  "ses:PutEmailIdentityDkimSigningAttributes": "write",
+  "ses:PutEmailIdentityFeedbackAttributes": "write",
+  "ses:PutEmailIdentityMailFromAttributes": "write",
+  "ses:PutIdentityPolicy": "permission_management,write",
+  "ses:PutSuppressedDestination": "write",
+  "ses:PutTenantSuppressionAttributes": "write",
+  "ses:RegisterMemberToAddressList": "write",
+  "ses:ReorderReceiptRuleSet": "write",
+  "ses:ReplicateEmailIdentityDkimSigningKey": "permission_management,write",
+  "ses:SendBounce": "write",
+  "ses:SendBulkEmail": "write",
+  "ses:SendBulkTemplatedEmail": "write",
+  "ses:SendCustomVerificationEmail": "write",
+  "ses:SendEmail": "write",
+  "ses:SendRawEmail": "write",
+  "ses:SendTemplatedEmail": "write",
+  "ses:SetActiveReceiptRuleSet": "write",
+  "ses:SetIdentityDkimEnabled": "write",
+  "ses:SetIdentityFeedbackForwardingEnabled": "write",
+  "ses:SetIdentityHeadersInNotificationsEnabled": "write",
+  "ses:SetIdentityMailFromDomain": "write",
+  "ses:SetIdentityNotificationTopic": "write",
+  "ses:SetReceiptRulePosition": "write",
+  "ses:StartAddressListImportJob": "write",
+  "ses:StartArchiveExport": "write",
+  "ses:StartArchiveSearch": "write",
+  "ses:StopAddressListImportJob": "write",
+  "ses:StopArchiveExport": "write",
+  "ses:StopArchiveSearch": "write",
+  "ses:TagResource": "tagging,write",
+  "ses:TestRenderEmailTemplate": "write",
+  "ses:TestRenderTemplate": "write",
+  "ses:UntagResource": "tagging,write",
+  "ses:UpdateAccountSendingEnabled": "write",
+  "ses:UpdateArchive": "write",
+  "ses:UpdateConfigurationSet": "write",
+  "ses:UpdateConfigurationSetEventDestination": "write",
+  "ses:UpdateConfigurationSetReputationMetricsEnabled": "write",
+  "ses:UpdateConfigurationSetSendingEnabled": "write",
+  "ses:UpdateConfigurationSetTrackingOptions": "write",
+  "ses:UpdateContact": "write",
+  "ses:UpdateContactList": "write",
+  "ses:UpdateCustomVerificationEmailTemplate": "write",
+  "ses:UpdateEmailIdentityPolicy": "permission_management,write",
+  "ses:UpdateEmailTemplate": "write",
+  "ses:UpdateIngressPoint": "write",
+  "ses:UpdateReceiptRule": "write",
+  "ses:UpdateRecommendation": "write",
+  "ses:UpdateRelay": "write",
+  "ses:UpdateReputationEntityCustomerManagedStatus": "write",
+  "ses:UpdateReputationEntityPolicy": "write",
+  "ses:UpdateRuleSet": "write",
+  "ses:UpdateTemplate": "write",
+  "ses:UpdateTrafficPolicy": "write",
+  "ses:VerifyDomainDkim": "write",
+  "ses:VerifyDomainIdentity": "write",
+  "ses:VerifyEmailAddress": "write",
+  "ses:VerifyEmailIdentity": "write",
   "sns:AddPermission": "permission_management,write",
   "sns:CheckIfPhoneNumberIsOptedOut": "read",
   "sns:ConfirmSubscription": "write",
@@ -3363,10 +3647,12 @@
   "aws:AWS::Lambda::Permission": "d54d1142153ca773617621c878dd105f307222811c3bfcb88ed24cb14939ca81",
   "aws:AWS::Logs::LogGroup": "2ad29b72d4d36845ba2043bff04ed1a376b6abe92900d742181ee7fa87d98d30",
   "aws:AWS::S3::Bucket": "41010e00e47d6eaba2cc9a032970895f54c98169012e227b3956982eb9649450",
+  "aws:AWS::SES::ReceiptRule": "852664592ff21c816986f89fd98143fec48949be056fdef31037d01dfbb50435",
+  "aws:AWS::SES::ReceiptRuleSet": "fb1fca6398e129e8869cabe70176978edddc41a17ff71792225903ff52532d53",
   "aws:AWS::SNS::Topic": "c2ebe6e3f72a2f709cd94c65ab3fbc9c8dff086ad547a4b9d631fce11fb9c50f",
-  "aws:AWS::SNS::TopicPolicy": "2190039b005215ef9a2835ae0a8690215667a6f6498de0928757571de820d191",
+  "aws:AWS::SNS::TopicPolicy": "81d953aec7c96e7a741b80db13d97da0b5cc037159702fba52b192d1003cafd0",
   "aws:AWS::SQS::Queue": "dcd3f21c74f5283946e9b2c796336c3a124955cbdcd06f92dfd0261a446f8c43",
-  "aws:AWS::SQS::QueuePolicy": "f185cea4112cd9b2b1509ca52ae4668820d00526838e0dec7eb015e9832afec8",
+  "aws:AWS::SQS::QueuePolicy": "6de5e21a94d4ec9ba4bb3a649a6929739d6fb9dd8bb3cba635f85d9f1c573341",
   "aws:AWS::Scheduler::Schedule": "453236399b097df32712d2679913496db39ef3bfd82ebe51dd539d25b3c6ac00",
   "aws:AWS::SecretsManager::Secret": "02b10697c0543af8899f6cd525840423ad52cfb43d970dca558fb1ee9f003b01"
  },
@@ -3384,6 +3670,7 @@
   "s3express": "9a19bdc47d6a882a38b1a2cdc08f636442406a064054ef4c43726ac42949f231",
   "scheduler": "e76994420811a151e6fed96513a050bab62a6a35545395950c58ba79096f22cd",
   "secretsmanager": "020d434f4c07ecfc0ab7b8304b877323c5e3db06a01e872c7c192b18431f15e1",
+  "ses": "644cd79877e242171c7d1368876d0933bcf7be974c535c29e3ec5e664703ceac",
   "sns": "36396847c543959df076d04811fa0fc7895a19ab31d946b3aacd0464c4433ed3",
   "sqs": "ab3025f946395ff6dface0582385527a45435b149fdd3e99e3ee9e3d2eafd541",
   "ssm": "44f31293e8eb5b4d9f5eea6ecf13a7ea8a40676eb645698b9de0f5a365636ce5",
@@ -9446,6 +9733,218 @@
     ]
    },
    "service": "s3"
+  },
+  "aws:AWS::SES::ReceiptRule": {
+   "beyond_cfn": {
+    "iam:PassRole": "a role an action names, passed to SES (CloudFormation's schema lists no handler)",
+    "ses:CreateReceiptRule": "the create (CloudFormation's schema lists no handler)",
+    "ses:DeleteReceiptRule": "the delete (CloudFormation's schema lists no handler)",
+    "ses:DescribeReceiptRule": "the read (CloudFormation's schema lists no handler)",
+    "ses:DescribeReceiptRuleSet": "the read of the rule's position (After)",
+    "ses:SetReceiptRulePosition": "the update of After (CloudFormation's schema lists no handler)",
+    "ses:UpdateReceiptRule": "the update of the rule (CloudFormation's schema lists no handler)"
+   },
+   "bindings": [
+    {
+     "actions": [
+      "iam:PassRole"
+     ],
+     "format": "arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}",
+     "object": false,
+     "resource": "$length(props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@] || `[]`) == `1` && (props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@])[0] || `null`",
+     "type": "iam:role"
+    }
+   ],
+   "calls": {
+    "ses:CreateReceiptRule": [
+     {
+      "action": "ses:CreateReceiptRule"
+     },
+     {
+      "action": "iam:PassRole",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ],
+      "context": {
+       "iam:PassedToService": [
+        "ses.amazonaws.com"
+       ]
+      },
+      "dependent": true,
+      "when": "$props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@]"
+     }
+    ],
+    "ses:DeleteReceiptRule": [
+     {
+      "action": "ses:DeleteReceiptRule"
+     }
+    ],
+    "ses:DescribeReceiptRule": [
+     {
+      "action": "ses:DescribeReceiptRule"
+     }
+    ],
+    "ses:DescribeReceiptRuleSet": [
+     {
+      "action": "ses:DescribeReceiptRuleSet"
+     }
+    ],
+    "ses:SetReceiptRulePosition": [
+     {
+      "action": "ses:SetReceiptRulePosition"
+     }
+    ],
+    "ses:UpdateReceiptRule": [
+     {
+      "action": "iam:PassRole",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ],
+      "context": {
+       "iam:PassedToService": [
+        "ses.amazonaws.com"
+       ]
+      },
+      "dependent": true,
+      "when": "$props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@]"
+     },
+     {
+      "action": "ses:UpdateReceiptRule"
+     }
+    ]
+   },
+   "cfn": {},
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "ses:CreateReceiptRule"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ses:DeleteReceiptRule"
+     }
+    ],
+    "delete_steps": {},
+    "lookup": [
+     {
+      "call": "ses:DescribeReceiptRule"
+     }
+    ],
+    "read": [
+     {
+      "call": "ses:DescribeReceiptRule"
+     },
+     {
+      "call": "ses:DescribeReceiptRuleSet"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "ses:UpdateReceiptRule"
+       }
+      ],
+      "covers": [
+       "Rule"
+      ]
+     },
+     {
+      "call": [
+       {
+        "call": "ses:SetReceiptRulePosition"
+       }
+      ],
+      "covers": [
+       "After"
+      ]
+     }
+    ]
+   },
+   "service": "ses"
+  },
+  "aws:AWS::SES::ReceiptRuleSet": {
+   "beyond_cfn": {},
+   "bindings": [],
+   "calls": {
+    "ses:CreateReceiptRuleSet": [
+     {
+      "action": "ses:CreateReceiptRuleSet"
+     }
+    ],
+    "ses:DeleteReceiptRuleSet": [
+     {
+      "action": "ses:DeleteReceiptRuleSet"
+     }
+    ],
+    "ses:DescribeReceiptRuleSet": [
+     {
+      "action": "ses:DescribeReceiptRuleSet"
+     }
+    ],
+    "ses:ListReceiptRuleSets": [
+     {
+      "action": "ses:ListReceiptRuleSets"
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ses:CreateReceiptRuleSet"
+    ],
+    "delete": [
+     "ses:DescribeReceiptRuleSet",
+     "ses:DeleteReceiptRuleSet"
+    ],
+    "list": [
+     "ses:ListReceiptRuleSets"
+    ],
+    "read": [
+     "ses:DescribeReceiptRuleSet"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "ses:CreateReceiptRuleSet"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ses:DeleteReceiptRuleSet"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ses:ListReceiptRuleSets"
+      }
+     ],
+     "params": [],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ses:DescribeReceiptRuleSet"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": []
+   },
+   "service": "ses"
   },
   "aws:AWS::SNS::Topic": {
    "beyond_cfn": {},
