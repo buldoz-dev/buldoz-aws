@@ -41,6 +41,22 @@ scenarios:
     output:
       Attributes:
         Policy: '{"Version":"2012-10-17","Statement":[{"Sid":"Send","Effect":"Allow","Principal":{"AWS":"arn:aws:iam::123456789012:root"},"Action":"sqs:SendMessage","Resource":"*"}]}'
+- name: read-documents-differ
+  operation: read
+  description: "one queue's document changed behind our back: PolicyDocument reads unset (the next plan sets it on all)"
+  input:
+    identifier: {Id: 'https://sqs.eu-west-3.amazonaws.com/123456789012/jobs,https://sqs.eu-west-3.amazonaws.com/123456789012/dlq'}
+  calls:
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes:
+        Policy: '{"Version":"2012-10-17","Statement":[{"Sid":"Send","Effect":"Allow","Principal":{"AWS":"arn:aws:iam::123456789012:root"},"Action":"sqs:SendMessage","Resource":"*"}]}'
+  - service: sqs
+    op: GetQueueAttributes
+    output:
+      Attributes:
+        Policy: '{"Version":"2012-10-17","Statement":[{"Sid":"Drifted","Effect":"Allow","Principal":{"AWS":"arn:aws:iam::123456789012:root"},"Action":"sqs:ReceiveMessage","Resource":"*"}]}'
 - name: read-one-queue-without-policy
   operation: read
   description: 'absent_if: a queue without a Policy makes the whole policy gone (the next apply sets it again)'

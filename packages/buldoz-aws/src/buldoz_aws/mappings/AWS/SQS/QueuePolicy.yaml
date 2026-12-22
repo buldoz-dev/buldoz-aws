@@ -1,13 +1,15 @@
 # AWS::SQS::QueuePolicy: the access policy of one or more queues (their `Policy`
 # attribute). CloudFormation's schema has no read handler, so Cloud Control cannot serve
-# the type: this mapping is its only tier (docs/plan/aws-coverage.md § Types not served at all today).
+# the type: this mapping is its only tier (docs/plan/aws-coverage.md § Types not served at
+# all today).
 # Identity: the queue URLs joined by "," in the program's order (the overlay's derive: known
 # at plan); a read needs nothing else. Queues is create-only here (CloudFormation changes it
 # in place): another list of queues (reordered too) re-creates the policy, the old queues'
 # policy removed first (cbd_default false in the overlay: a queue in both lists ends with
 # the new document). Read: each queue's Policy; the policy is gone when any queue has none
-# (the next apply sets it on all of them again). Content drift is read on the first queue:
-# the format compares no values across items (◆ batch G1 open question).
+# (the next apply sets it on all of them again). One document for every queue: when the
+# queues' documents differ (one changed behind our back), PolicyDocument reads unset, so
+# the next plan sets it on all of them (all equal: the smallest text is the largest).
 # Drafted by scripts/draft_type.py from aws-sqs-queuepolicy.json + botocore 1.44.23 (the
 # handlers list SetQueueAttributes only: nothing to infer); written by hand (12-22).
 format: 1
@@ -34,7 +36,8 @@ read:
   properties:
     Id: $id.Id
     Queues: $queues
-    PolicyDocument: "$q[0].out.Attributes.Policy"
+    PolicyDocument: >-
+      $when(sort(q[].out.Attributes.Policy)[0] == sort(q[].out.Attributes.Policy)[-1], q[0].out.Attributes.Policy)
 update:
   - covers: [PolicyDocument]
     call:

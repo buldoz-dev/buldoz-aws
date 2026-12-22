@@ -8,7 +8,8 @@
 # A topic always has a policy: SNS gives it a default one (the owner may do anything, the
 # statement `__default_statement_ID`). Delete puts that default back, as CloudFormation's
 # delete handler does; a read finding it (or no policy) on any topic says the policy is gone.
-# Content drift is read on the first topic (the format compares no values across items).
+# One document for every topic: when the topics' documents differ (one changed behind our
+# back), PolicyDocument reads unset, so the next plan sets it on all of them.
 # Drafted by scripts/draft_type.py from aws-sns-topicpolicy.json + botocore (the handlers
 # list SetTopicAttributes only); written by hand (12-22).
 format: 1
@@ -36,7 +37,8 @@ read:
   properties:
     Id: $id.Id
     Topics: $topics
-    PolicyDocument: "$a[0].out.Attributes.Policy"
+    PolicyDocument: >-
+      $when(sort(a[].out.Attributes.Policy)[0] == sort(a[].out.Attributes.Policy)[-1], a[0].out.Attributes.Policy)
 update:
   - covers: [PolicyDocument]
     call:
