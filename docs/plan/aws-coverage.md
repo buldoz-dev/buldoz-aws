@@ -1024,9 +1024,11 @@ Grouped; each is marked where it is discussed.
    on pushes to main, smoke dropped, weekly full Floci in 4 shards) but the
    nightly rotation; open: engine bumps, settle on Floci.
 9. **Cloud Control parity** as part of the definition of done.
-10. **Sources for drafting**: Terraform AWS provider (MPL-2.0) as
-    documentation or not at all; CloudFormation handlers (Apache-2.0) as
-    today.
+10. ~~**Sources for drafting**~~: decided 12-22 (Antoine): the Terraform AWS
+    provider (MPL-2.0) may be read as documentation, and its schema facts
+    (attribute names, types, nesting) may ship in Apache-2.0 files such as
+    the Terraform map of buldoz `docs/plan/tf-convert.md`; its descriptions
+    and code are never copied. CloudFormation handlers (Apache-2.0) as today.
 11. ~~**Generator share and batch size**~~: settled 12-19 by the back-test
     (§ Back-test (12-19)): ten per batch for single-API types, a multi-API
     type counts as two.
