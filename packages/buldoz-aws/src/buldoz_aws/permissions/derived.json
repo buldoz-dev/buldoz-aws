@@ -604,12 +604,6 @@
     "write"
    ]
   },
-  "iam:GetAccessKeyLastUsed": {
-   "global": true,
-   "labels": [
-    "read"
-   ]
-  },
   "iam:GetGroup": {
    "global": true,
    "labels": [
@@ -4159,7 +4153,7 @@
   "aws:AWS::EC2::VPC": "c1353cf9e4682666b74b9ec4fcc20b3d288e91b5b87d07dde37ebe4e2e7fe1f7",
   "aws:AWS::EC2::VPCEndpoint": "cd04708dd3542150d20983a6e4a1840f30764ff7e566c6b4875e2436bb93c5e2",
   "aws:AWS::EC2::VPCGatewayAttachment": "b458efb5e5b9686d1f040fa0ff38a8fb9c6320beccbea98987da4dea26294e4a",
-  "aws:AWS::IAM::AccessKey": "9d320b467f1babfd696f9ba237b131df3ba200602dcf29b432f2a9e195e8fc12",
+  "aws:AWS::IAM::AccessKey": "8973bb0cdf881953b07ac9895c7d5b84426c401c5df340077694021adf4b874a",
   "aws:AWS::IAM::Group": "ebf675a9c5a5397853be8004a8b1f5f61a599069fdf8c4d33599118553647461",
   "aws:AWS::IAM::ManagedPolicy": "6855bbbdb55aca69adbd459176f134b60863f173486ab14c16c4112b6d1a7aa1",
   "aws:AWS::IAM::Role": "d1413f90b33a527ddb802b51ddcf0cbeb1085c4cba9817792512dd9904778f33",
@@ -7868,7 +7862,6 @@
    "beyond_cfn": {
     "iam:CreateAccessKey": "the create (the schema lists no handler permissions)",
     "iam:DeleteAccessKey": "the delete (the schema lists no handler permissions)",
-    "iam:GetAccessKeyLastUsed": "the key's user, from its id alone (the schema lists no handler permissions)",
     "iam:ListAccessKeys": "the read (the schema lists no handler permissions)",
     "iam:UpdateAccessKey": "Status (the schema lists no handler permissions)"
    },
@@ -7878,7 +7871,7 @@
      "object": true,
      "type": "iam:user",
      "vars": {
-      "UserNameWithPath": "$join('', ['*', props.UserName || '*'])"
+      "UserNameWithPath": "$join('', ['*', id.UserName || props.UserName || '*'])"
      }
     }
    ],
@@ -7897,17 +7890,6 @@
     "iam:DeleteAccessKey": [
      {
       "action": "iam:DeleteAccessKey",
-      "bind": [
-       [
-        0,
-        true
-       ]
-      ]
-     }
-    ],
-    "iam:GetAccessKeyLastUsed": [
-     {
-      "action": "iam:GetAccessKeyLastUsed",
       "bind": [
        [
         0,
@@ -7953,17 +7935,11 @@
     ],
     "delete": [
      {
-      "call": "iam:GetAccessKeyLastUsed"
-     },
-     {
       "call": "iam:DeleteAccessKey"
      }
     ],
     "delete_steps": {},
     "read": [
-     {
-      "call": "iam:GetAccessKeyLastUsed"
-     },
      {
       "call": "iam:ListAccessKeys"
      }

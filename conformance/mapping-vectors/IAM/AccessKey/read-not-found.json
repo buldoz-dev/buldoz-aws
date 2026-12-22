@@ -1,13 +1,13 @@
 {
   "format": 1,
-  "description": "a key that does not exist: real AWS refuses GetAccessKeyLastUsed (AccessDenied on \"access key <id>\": the action is authorized on a user IAM cannot resolve), which the call's errors make NotFound",
+  "description": "match: the user no longer lists the key: NotFound",
   "covers": [
-    "call.errors"
+    "call.match"
   ],
   "mapping": {
     "path": "AWS/IAM/AccessKey.yaml",
     "type": "aws:AWS::IAM::AccessKey",
-    "sha256": "9d320b467f1babfd696f9ba237b131df3ba200602dcf29b432f2a9e195e8fc12"
+    "sha256": "8973bb0cdf881953b07ac9895c7d5b84426c401c5df340077694021adf4b874a"
   },
   "registry": {
     "tag_property": null,
@@ -32,21 +32,30 @@
   "operation": "read",
   "input": {
     "identifier": {
+      "UserName": "deploy",
       "Id": "AKIAEXAMPLEKEY12345"
     }
   },
   "calls": [
     {
       "service": "iam",
-      "op": "GetAccessKeyLastUsed",
+      "op": "ListAccessKeys",
       "params": {
-        "AccessKeyId": "AKIAEXAMPLEKEY12345"
+        "UserName": "deploy"
       },
       "response": {
-        "error": {
-          "code": "AccessDenied",
-          "http_status": 403,
-          "message": "User: arn:aws:sts::123456789012:assumed-role/runner/s is not authorized to perform iam:GetAccessKeyLastUsed on resource: access key AKIAEXAMPLEKEY12345"
+        "output": {
+          "AccessKeyMetadata": [
+            {
+              "UserName": "deploy",
+              "AccessKeyId": "AKIAOTHERKEY0000000",
+              "Status": "Active",
+              "CreateDate": {
+                "$timestamp": "2025-06-07T08:09:10Z"
+              }
+            }
+          ],
+          "IsTruncated": false
         }
       }
     }
@@ -54,7 +63,7 @@
   "expect": {
     "error": {
       "class": "NotFound",
-      "code": "AccessDenied"
+      "code": "NotFound"
     },
     "sleeps": []
   }

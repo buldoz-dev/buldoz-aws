@@ -28,8 +28,10 @@ schema:
 # Serial never reaches AWS (CloudFormation's rotation counter): no read gives it back
 write_only:
 - - Serial
+# the user beside the key id: IAM lists and deletes keys per user (the mapping's header)
 identity:
   primary:
+  - - UserName
   - - Id
   location: global
   assigned: provider
@@ -46,7 +48,6 @@ observe:
   tag_filter: none
 api_calls:
   read:
-  - iam:GetAccessKeyLastUsed
   - iam:ListAccessKeys
   create:
   - iam:CreateAccessKey
@@ -54,7 +55,6 @@ api_calls:
   update:attributes:
   - iam:UpdateAccessKey
   delete:
-  - iam:GetAccessKeyLastUsed
   - iam:DeleteAccessKey
 timeouts:
   create: PT2M
@@ -83,7 +83,7 @@ overrides:
     reason: every property served; UserName a non-empty name; Status one of IAM's two values
   identity:
     base: sha256:626759397eb47c80362cae5c16476cc9da105d1b285aa99ab77df503bbc32e05
-    reason: 'IAM is global: one pid per account, whatever the backend''s region (as aws:AWS::IAM::Role)'
+    reason: 'the user beside the key id (IAM reads and deletes keys per user); IAM is global: one pid per account, whatever the backend''s region (as aws:AWS::IAM::Role)'
   ownership:
     base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
     reason: "state_only, kept from the generated layer: written out to say why (tagless, no natural key, listed per user)"

@@ -328,7 +328,7 @@ def test_a_write_only_create_only_property_is_left_alone_by_a_native_update(monk
     monkeypatch.setattr("buldoz_aws.cloud.time.sleep", lambda s: None)
     monkeypatch.setattr(cloud, "_ctx", lambda instance, type_name, tier=None: (
         Ctx(None, INSTANCE, REGISTRY.get(type_name)), driver))
-    done = cloud.cloud("update", instance=INSTANCE, type="aws:AWS::IAM::AccessKey", identifier={"Id": "AKIA1"},
+    done = cloud.cloud("update", instance=INSTANCE, type="aws:AWS::IAM::AccessKey", identifier={"UserName": "deploy", "Id": "AKIA1"},
                        properties={"UserName": "deploy", "Serial": 1, "Status": "Inactive"})["done"]
     assert driver.updates == [{"Status": "Inactive"}]
     assert done["properties"]["Status"] == "Inactive"

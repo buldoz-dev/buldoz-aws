@@ -171,7 +171,6 @@
   "derived_only": {
    "iam:CreateAccessKey": "the create (the schema lists no handler permissions)",
    "iam:DeleteAccessKey": "the delete (the schema lists no handler permissions)",
-   "iam:GetAccessKeyLastUsed": "the key's user, from its id alone (the schema lists no handler permissions)",
    "iam:ListAccessKeys": "the read (the schema lists no handler permissions)",
    "iam:UpdateAccessKey": "Status (the schema lists no handler permissions)"
   },

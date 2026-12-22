@@ -1,13 +1,10 @@
 {
   "format": 1,
-  "description": "absent_if: an answer without UserName (Floci for a key it does not know) is NotFound",
-  "covers": [
-    "call.absent_if"
-  ],
+  "description": "a caller without iam:ListAccessKeys gets Forbidden, never NotFound (a missing permission must not read as a deleted key, or the next apply makes a second one)",
   "mapping": {
     "path": "AWS/IAM/AccessKey.yaml",
     "type": "aws:AWS::IAM::AccessKey",
-    "sha256": "9d320b467f1babfd696f9ba237b131df3ba200602dcf29b432f2a9e195e8fc12"
+    "sha256": "8973bb0cdf881953b07ac9895c7d5b84426c401c5df340077694021adf4b874a"
   },
   "registry": {
     "tag_property": null,
@@ -32,30 +29,29 @@
   "operation": "read",
   "input": {
     "identifier": {
+      "UserName": "deploy",
       "Id": "AKIAEXAMPLEKEY12345"
     }
   },
   "calls": [
     {
       "service": "iam",
-      "op": "GetAccessKeyLastUsed",
+      "op": "ListAccessKeys",
       "params": {
-        "AccessKeyId": "AKIAEXAMPLEKEY12345"
+        "UserName": "deploy"
       },
       "response": {
-        "output": {
-          "AccessKeyLastUsed": {
-            "ServiceName": "N/A",
-            "Region": "N/A"
-          }
+        "error": {
+          "code": "AccessDenied",
+          "http_status": 403
         }
       }
     }
   ],
   "expect": {
     "error": {
-      "class": "NotFound",
-      "code": "NotFound"
+      "class": "Forbidden",
+      "code": "AccessDenied"
     },
     "sleeps": []
   }
