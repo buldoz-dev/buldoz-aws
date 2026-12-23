@@ -122,6 +122,14 @@ x-permissions:
     ec2:vpc-endpoint: {VpcEndpointId: $id.Id}
   related:
     - {type: ec2:vpc, arn: {VpcId: $props.VpcId}, actions: [ec2:CreateVpcEndpoint]}
+    # The endpoint's attachments are authorized too (real AWS, A1 run of 12-23: CreateVpcEndpoint
+    # of a gateway endpoint denied "on resource: …:route-table/rtb-…"); the reference lists
+    # route-table, subnet and security-group for CreateVpcEndpoint and ModifyVpcEndpoint (its
+    # Add*/Remove* lists), not for DeleteVpcEndpoints. Each is a list of ids, which one ARN cannot
+    # name: any of the type in the account and region.
+    - {type: ec2:route-table, arn: {}, actions: [ec2:CreateVpcEndpoint, ec2:ModifyVpcEndpoint]}
+    - {type: ec2:subnet, arn: {}, actions: [ec2:CreateVpcEndpoint, ec2:ModifyVpcEndpoint]}
+    - {type: ec2:security-group, arn: {}, actions: [ec2:CreateVpcEndpoint, ec2:ModifyVpcEndpoint]}
   calls:
     CreateVpcEndpoint: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = CreateVpcEndpoint
   dismissed:

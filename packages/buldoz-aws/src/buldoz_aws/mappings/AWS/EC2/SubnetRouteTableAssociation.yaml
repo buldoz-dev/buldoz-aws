@@ -52,7 +52,10 @@ x-permissions:
   arn:
     ec2:route-table: {RouteTableId: $props.RouteTableId}
   related:
-    - {type: ec2:subnet, arn: {SubnetId: $props.SubnetId}, actions: [ec2:AssociateRouteTable]}
+    # the disassociate too: the reference lists route-table and subnet as optional for it, and
+    # real AWS checks the subnet (A1 run of 12-23: DisassociateRouteTable denied "on resource:
+    # …:subnet/subnet-…" under a statement on the route table alone)
+    - {type: ec2:subnet, arn: {SubnetId: $props.SubnetId}, actions: [ec2:AssociateRouteTable, ec2:DisassociateRouteTable]}
   dismissed:
     ec2:ReplaceRouteTableAssociation: both ends are create-only; a change re-creates the association (CloudFormation has no update handler)
     ec2:DescribeSubnets: CloudFormation validates the subnet; the mapping sends the id as given and the API answers for it

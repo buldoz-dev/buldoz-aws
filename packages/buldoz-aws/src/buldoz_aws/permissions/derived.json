@@ -3351,9 +3351,9 @@
   "aws:AWS::EC2::SecurityGroupEgress": "be9336660eb3c52c906831af2051dbf38f0b3efa509905ba2c4f9c5df64b720f",
   "aws:AWS::EC2::SecurityGroupIngress": "1f22808a39d6017bff47071218070d32f062f3ba98b30fef4433dd1039f68cdd",
   "aws:AWS::EC2::Subnet": "1a3ab0f75d0b3dbbf916e71657870f3dcd3f5c6819efc4037c52cdc079c8b465",
-  "aws:AWS::EC2::SubnetRouteTableAssociation": "b243f5d928673d4d634347f8325993dc058d77154c81b0bc3ff6d82a526a3077",
+  "aws:AWS::EC2::SubnetRouteTableAssociation": "f50ae58e64068db738e340e562ca2f76b2c5b5a149966c033ca7597324e00727",
   "aws:AWS::EC2::VPC": "c1353cf9e4682666b74b9ec4fcc20b3d288e91b5b87d07dde37ebe4e2e7fe1f7",
-  "aws:AWS::EC2::VPCEndpoint": "543673b21576b551b873862fc59dd02ac6278a848d085ae593b6686ae91c4b7b",
+  "aws:AWS::EC2::VPCEndpoint": "03c0df91bd6b360ac152579648011e3f56313cea7af1c54a611b603fe67f9ead",
   "aws:AWS::EC2::VPCGatewayAttachment": "b458efb5e5b9686d1f040fa0ff38a8fb9c6320beccbea98987da4dea26294e4a",
   "aws:AWS::IAM::ManagedPolicy": "6855bbbdb55aca69adbd459176f134b60863f173486ab14c16c4112b6d1a7aa1",
   "aws:AWS::IAM::Role": "d1413f90b33a527ddb802b51ddcf0cbeb1085c4cba9817792512dd9904778f33",
@@ -5609,7 +5609,8 @@
     },
     {
      "actions": [
-      "ec2:AssociateRouteTable"
+      "ec2:AssociateRouteTable",
+      "ec2:DisassociateRouteTable"
      ],
      "format": "arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}",
      "object": false,
@@ -5647,6 +5648,10 @@
        [
         0,
         true
+       ],
+       [
+        1,
+        false
        ]
       ]
      }
@@ -5943,6 +5948,36 @@
      "vars": {
       "VpcId": "$props.VpcId"
      }
+    },
+    {
+     "actions": [
+      "ec2:CreateVpcEndpoint",
+      "ec2:ModifyVpcEndpoint"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}",
+     "object": false,
+     "type": "ec2:route-table",
+     "vars": {}
+    },
+    {
+     "actions": [
+      "ec2:CreateVpcEndpoint",
+      "ec2:ModifyVpcEndpoint"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}",
+     "object": false,
+     "type": "ec2:subnet",
+     "vars": {}
+    },
+    {
+     "actions": [
+      "ec2:CreateVpcEndpoint",
+      "ec2:ModifyVpcEndpoint"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:security-group/${SecurityGroupId}",
+     "object": false,
+     "type": "ec2:security-group",
+     "vars": {}
     }
    ],
    "calls": {
@@ -5977,6 +6012,18 @@
        ],
        [
         1,
+        false
+       ],
+       [
+        2,
+        false
+       ],
+       [
+        3,
+        false
+       ],
+       [
+        4,
         false
        ]
       ]
@@ -6016,6 +6063,18 @@
        [
         0,
         true
+       ],
+       [
+        2,
+        false
+       ],
+       [
+        3,
+        false
+       ],
+       [
+        4,
+        false
        ]
       ]
      }
