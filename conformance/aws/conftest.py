@@ -27,6 +27,7 @@ ceiling refuses to create a role without it (buldoz-testinfra aws/bootstrap.cfn.
 from __future__ import annotations
 
 import functools
+import json
 import os
 import shutil
 import sys
@@ -103,6 +104,89 @@ FLOCI_ONLY = {
                         "find, and simulates a principal the runner may not (iam:SimulatePrincipalPolicy)",
     "test_s3_bucket": "creates raw buckets (no ownership markers) in us-east-1 the nightly sweep could not find",
 }
+
+# -- recorded exchanges (buldoz_aws/recording.py, docs/plan/aws-coverage.md § Recorded real-AWS exchanges) ----
+#
+# BULDOZ_AWS_RECORD=<dir>: every provider this session starts records the AWS calls of
+# the test running (its type and its needs' types: a matrix test's `samples`, or a
+# `records(type, ...)` marker); a test that passed leaves <dir>/<Service>/<Type>/<test>.jsonl.
+# Each xdist worker tells its providers the test through its own context file.
+RECORD_DIR = os.environ.get("BULDOZ_AWS_RECORD", "")
+if RECORD_DIR and TARGET:
+    from buldoz_aws import recording as _rec
+
+    RECORD_DIR = os.path.abspath(RECORD_DIR)
+    os.environ[_rec.RECORD_ENV] = RECORD_DIR  # absolute: providers start in other directories
+    _CONTEXT_FILE = Path(RECORD_DIR, _rec.SPOOL,
+                         f"context-{os.environ.get('PYTEST_XDIST_WORKER', 'main')}-{os.getpid()}.json")
+    _CONTEXT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    os.environ[_rec.CONTEXT_ENV] = str(_CONTEXT_FILE)
+    # the provider SDK iterates sets (an update's changed properties): one order in
+    # every provider (and engine) process, so a test recorded again gives the same file
+    os.environ["PYTHONHASHSEED"] = "0"
+_CALL_REPORT = pytest.StashKey[Any]()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    if report.when == "call":
+        item.stash[_CALL_REPORT] = report
+    return report
+
+
+def recorded_types(request) -> list[str]:
+    """The types whose operations a test records: the matrix's type under test and its
+    needs' (its ``samples`` parameter), or those of its ``records`` marker; none otherwise."""
+    marker = request.node.get_closest_marker("records")
+    if marker is not None:
+        return list(marker.args)
+    callspec = getattr(request.node, "callspec", None)
+    samples = callspec.params.get("samples") if callspec is not None else None
+    if samples is None or not hasattr(samples, "type"):
+        return []
+    from . import matrix
+
+    return [samples.type, *dict.fromkeys(t for _, t, _ in matrix.need_order(samples))]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _recording_session():
+    yield
+    if RECORD_DIR and TARGET:
+        _CONTEXT_FILE.unlink(missing_ok=True)
+        try:
+            _CONTEXT_FILE.parent.rmdir()  # the spool, once every worker is done with it
+        except OSError:
+            pass
+
+
+@pytest.fixture(autouse=True)
+def _recording(request):
+    """Around each recorded test: the context file names it; after it passed, its
+    operations become one file (``recording.finalize``, which refuses, failing the
+    teardown, anything that still looks like an account ID or a secret)."""
+    types = recorded_types(request) if RECORD_DIR and TARGET else []
+    if not types or request.node.get_closest_marker("offline"):
+        yield
+        return
+    key = uuid.uuid4().hex
+    context = {"key": key, "test": request.node.nodeid, "types": types, "accounts": [ACCOUNT]}
+    tmp = _CONTEXT_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(context), "utf-8")
+    tmp.replace(_CONTEXT_FILE)
+    try:
+        yield
+    finally:
+        _CONTEXT_FILE.write_text("", "utf-8")
+    report = request.node.stash.get(_CALL_REPORT, None)
+    if report is None or not report.passed:
+        _rec.discard(RECORD_DIR, key)
+        return
+    _rec.finalize(RECORD_DIR, key, {
+        "source": "aws" if TARGET == "aws" else "floci", "test": request.node.nodeid, "type": types[0],
+        "types": types, "region": REGION, "mappings": _rec.mapping_digests(types)})
+
 
 def _require_local_endpoint() -> None:
     # Without an endpoint, botocore would talk to real AWS: refuse rather than rely on skips.
@@ -249,8 +333,6 @@ def rewritten_bundle(out: Path, version: str, edits: dict[str, Callable[[dict[st
     function changing its entry), written under ``out`` for a test that runs
     engine and provider with it (``FaultEngine.use_bundle``). ~1,700 entries
     rewritten: build it once per session."""
-    import json
-
     from buldoz_core.registry import write_bundle
 
     index = json.loads((BUNDLE / "index.json").read_text("utf-8"))

@@ -1088,6 +1088,7 @@ PROBES = [pytest.param(SAMPLES[e["type"]], e["check"], id=f"{SAMPLES[e['type']].
           for e in matrix.divergences() if TARGET == "floci" and e["type"] in FULL]
 
 
+@pytest.mark.records()  # a check expected to fail: no reference exchange (conftest.py)
 @pytest.mark.parametrize(("samples", "check"), PROBES)
 def test_floci_divergence_still_needed(samples, check, request, tmp_path, native_bundle):
     """Each floci-divergences.yaml entry of a type running in full on Floci: the check
