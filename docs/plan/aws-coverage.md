@@ -1326,6 +1326,9 @@ Grouped; each is marked where it is discussed.
     (proposal) vs a separate overlay file; entry field name until 02/11 has
     one; botocore lower bound vs load-time check; renamed property with a
     one-release alias when CloudFormation picks another name.
-15. **`FSx::FileSystem`** (G1): Floci lacks FSx and Cloud Control cannot serve
-    it: native with a real-AWS-only matrix, tfaws, or left out (§ Types not
-    served at all today).
+15. ~~**`FSx::FileSystem`**~~: decided 12-23 (Antoine): **native, tested on
+    real AWS only**, on the weekly costly/slow cadence (◆7). Smallest FSx for
+    Lustre (scratch SSD, 1.2 TiB) is $0.146/GB-month billed per second in
+    eu-north-1, ≈ $0.24/h, so a run (create, update, delete, ~20–30 min) costs
+    ≈ $0.10–0.15; creation takes ~6–10 min. A janitor deletes leftover
+    `bdzt*` file systems. Lands in a later batch (needs runner statements).
