@@ -29,7 +29,7 @@ import datetime as dt
 import hashlib
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
@@ -42,6 +42,7 @@ import yaml
 from botocore.awsrequest import AWSResponse
 from botocore.config import Config
 from botocore.exceptions import (
+    ConnectionClosedError,
     ConnectTimeoutError,
     EndpointConnectionError,
     ParamValidationError,
@@ -172,6 +173,8 @@ _SDK_ERRORS = {
     "EndpointConnectionError": lambda: EndpointConnectionError(endpoint_url="https://vector.invalid"),
     "ConnectTimeoutError": lambda: ConnectTimeoutError(endpoint_url="https://vector.invalid"),
     "ReadTimeoutError": lambda: ReadTimeoutError(endpoint_url="https://vector.invalid"),
+    # a connection AWS closed (recorded exchanges, conformance/real-exchanges)
+    "ConnectionClosedError": lambda: ConnectionClosedError(endpoint_url="https://vector.invalid"),
 }
 
 
@@ -196,11 +199,15 @@ class Script:
     """The AWS side of one vector: the calls expected in order, each with its answer.
 
     ``record``: the parameters are not known yet: each call's are stored in the
-    script (service and operation are still checked, they are the scenario's)."""
+    script (service and operation are still checked, they are the scenario's).
+    ``normalize(params, model)``: the parameters as compared (the recorded
+    exchanges' scrubbing, conformance/real-exchanges)."""
 
-    def __init__(self, calls: list[dict[str, Any]], record: bool = False):
+    def __init__(self, calls: list[dict[str, Any]], record: bool = False,
+                 normalize: Callable[[Any, Any], Any] | None = None):
         self.calls = calls
         self.record = record
+        self.normalize = normalize
         self.position = 0
         self.pending: dict[str, Any] | None = None  # parameters seen, answer not served yet
         self.problems: list[str] = []
@@ -230,6 +237,8 @@ class Script:
             raise self._fail(f"{where}: expected {call['service']}.{call['op']}, got {service}.{op} "
                              f"{json.dumps(to_json(params), sort_keys=True)}")
         actual = to_json(copy.deepcopy(params))
+        if self.normalize is not None:
+            actual = self.normalize(actual, model)
         if self.record:
             call["params"] = actual
         elif not same(actual, call["params"]):

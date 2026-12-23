@@ -74,6 +74,17 @@ POOL_CONNECTIONS = MAX_INFLIGHT * READ_CONCURRENCY
 _TAG_INDEX_RETRY_AFTER = 1.0  # the Tagging API's ThrottledException carries no wait
 _CC_REQUESTS_KEPT = 4096  # Cloud Control requests remembered for a resubmission
 _CC_RESUBMIT_DELAY = 0.5  # seconds before the first resubmission, doubled each time (max 4 s)
+_RECORD_ENV = "BULDOZ_AWS_RECORD"  # recording.RECORD_ENV (recording.py loads only when it is set)
+
+
+def _recorder() -> Any:
+    """recording.py's ``Recorder`` when ``BULDOZ_AWS_RECORD`` is set (the test
+    harness records the exchanges, docs/plan/aws-coverage.md), else None."""
+    if not os.environ.get(_RECORD_ENV):
+        return None
+    from . import recording
+
+    return recording.recorder()
 
 
 def _seconds(duration: Any) -> float:
@@ -200,6 +211,9 @@ class Clients:
                 # endpoint from any of its regions (aws-cn, aws-us-gov have their own)
                 with self._session_lock:
                     raw = self._session.create_client(service, region_name=self._region, config=config, **keys)
+                recorder = _recorder()
+                if recorder is not None:
+                    recorder.attach(raw)
                 client = self._clients[service] = _Guarded(raw)
             return client
 
@@ -313,12 +327,30 @@ class AwsCloud:
         if handler is None:
             raise cloud_error("Invalid", "UnsupportedOperation", f"operation {op!r} is not served by the AWS provider")
         self._use_auth(params.pop("auth", None))
+        recorder = _recorder()
+        if recorder is None:
+            return self._call(handler, params)
+        with recorder.operation(op, params) as recorded:
+            return self._call(handler, params, recorded)
+
+    @staticmethod
+    def _call(handler: Any, params: dict[str, Any], recorded: Any = None) -> Any:
+        """``handler(**params)``, failures as ``CloudError``; ``recorded``: the
+        operation being recorded (recording.py), told the outcome."""
         try:
-            return handler(**params)
-        except CloudError:
+            result = handler(**params)
+        except CloudError as exc:
+            if recorded is not None:
+                recorded.error(exc)
             raise
         except Exception as exc:  # botocore → 05 taxonomy
-            raise from_botocore(exc) from exc
+            error = from_botocore(exc)
+            if recorded is not None:
+                recorded.error(error)
+            raise error from exc
+        if recorded is not None:
+            recorded.result(result)
+        return result
 
     # -- operations ----------------------------------------------------------------
 
@@ -751,6 +783,15 @@ class AwsCloud:
         lifecycle only). ``have``, that read's properties, still showing another value
         for one ``sent``: the object read again as ``_read_updated`` does, its view
         answered; None when ``have`` shows them all."""
+        recorder = _recorder()
+        if recorder is not None:
+            params = {"instance": instance, "type": type, "identifier": identifier, "sent": sent, "have": have}
+            with recorder.operation("read_after_update", params) as recorded:
+                return self._call(lambda **p: self._read_after_update(**p), params, recorded)
+        return self._read_after_update(instance, type, identifier, sent, have)
+
+    def _read_after_update(self, instance: dict[str, Any], type: str, identifier: dict[str, Any],  # noqa: A002
+                           sent: dict[str, Any], have: dict[str, Any]) -> dict[str, Any] | None:
         ctx, driver = self._ctx(instance, type)
         if all(self._same(ctx, k, v, have.get(k)) for k, v in self._waited(ctx, sent).items()):
             return None

@@ -19,3 +19,6 @@ packages/buldoz-tfaws/src/buldoz_tfaws/.build.lock
 # the CloudFormation archive is fetched by digest (registry/upstream/cloudformation-archive/SOURCES.json,
 # buldoz_aws/registry/inputs.py); commits from before the switch track it
 registry/upstream/cloudformation-archive/CloudformationSchema.zip
+
+# recorded exchanges in progress (BULDOZ_AWS_RECORD=<dir>, buldoz_aws/recording.py)
+.spool/

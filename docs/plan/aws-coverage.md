@@ -991,10 +991,147 @@ re-records and the diff PR shows what changed.
 
 | # | Step | Repo | Done when |
 |---|---|---|---|
-| R1 | Recorder + scrubber + scrub check + offline replay harness; recorded first against Floci to prove the format | buldoz-aws | replay tests pass on a Floci recording; scrub check refuses planted secrets |
+| R1 | Recorder + scrubber + scrub check + offline replay harness; recorded first against Floci to prove the format — **built 12-23** (§ R1 as built) | buldoz-aws | replay tests pass on a Floci recording; scrub check refuses planted secrets |
 | R2 | Artifact upload and the diff-PR job | buldoz-testinfra (Antoine's go) | a real run produces a PR |
 | R3 | First real recording reviewed and merged; replay tests on it | buldoz-aws | merged on Antoine's go |
 | R4 | Scenario check and Floci diff report | buldoz-aws | first reports in the weekly run |
+
+### R1 as built (12-23)
+
+**Unit recorded: the provider operation.** A test's engine runs, kit checks
+and plain applies all reach AWS through `AwsCloud` operations (`create`,
+`read`, `update`, `delete`, `tag`, `untag`, `list`, `poll`,
+`read_after_update`…). The recorder (`buldoz_aws/recording.py`) records each
+one with its inputs and outcome, and the AWS calls made under it in their
+order of issue. The replay does not re-run the test (no engine, no kit): it
+runs each recorded operation again, with its recorded inputs, against the
+vectors' stub client answering from the recorded calls. **That is how test
+inputs are reconstructed**: the `op` line's `input` is exactly what the
+engine or the kit handed the provider. Concurrent operations (the engine
+reads several objects at once) are kept apart: each AWS call belongs to the
+operation running on its thread, and a recorded process reads listed objects
+one at a time (`READ_CONCURRENCY = 1`), in the order the replay reads them.
+
+**Who says what is recorded.** `BULDOZ_AWS_RECORD=<dir>` turns recording on
+(conformance/aws/conftest.py passes it to every provider the session starts).
+Around each test the conftest writes a context file
+(`BULDOZ_AWS_RECORD_CONTEXT`, one per xdist worker) naming the test, a spool
+key, the account, and the types it records: a matrix test's type and its
+needs' types, or those of a `records(type, ...)` marker (`records()` with no
+type: nothing; the Floci divergence probes). An operation on another type is
+not recorded (an engine rebuild lists every type of the account). Only a
+test that passed leaves a file.
+
+**Two stages, no secret on disk.**
+
+1. *Provider process*, as each operation ends: botocore's `sensitive` trait
+   (parameters by the input shape, answers by the output shape, through
+   structures, lists and maps), the deny list (`SessionToken`,
+   `AccessKeyId`, `credentials`, `password`…, a secret sink's `value`), the
+   account → `<acct>`, the endpoint → `<endpoint>` (Floci's own
+   `http://localhost:4566` too; URL-encoded inside a pid), then the scrub
+   check; the operation is written to `<dir>/.spool/<key>/`, or only a
+   `.refused` file naming what was found, never the value.
+2. *Test process*, after the test passed (`recording.finalize`): the
+   operations of every provider process the test started, in order
+   (operations that overlapped in time sorted by what they are, so the
+   engine's concurrency does not reorder a re-record), with stable
+   placeholders, checked again, written to
+   `<dir>/<Service>/<Type>/<test>.jsonl`. Any refusal writes nothing and
+   fails the test's teardown with the paths found.
+
+**Scrub check** (both stages): a 12-digit number, an `AKIA…`/`ASIA…` key id,
+a PEM block, or a ≥24-character base64 value in a member named like a secret
+(`secret`, `passw`, `private`, `credential`, `session_token`, `api_key`…).
+Run on the placeholder form: a client token's 32 random hex digits may hold
+12 digits in a row (the first Floci run refused two kit tests for that).
+
+**Format** (`FORMAT = 1`, one JSON object per line, members in their order:
+an IAM policy document's order is what the mapping sends):
+
+- line 1: `{"kind": "header", "format": 1, "source": "floci" | "aws",
+  "test": <node id>, "type", "types", "region", "owned_types": <tag index
+  mode>, "mappings": {type: sha256 of the mapping as the vectors digest it}}`;
+- per operation: `{"kind": "op", "n", "proc": <provider process, 1…>, "op",
+  "input", "result" | "error": {"class", "code", "message"}}`, then its calls:
+  `{"kind": "call", "n", "service", "operation", "params", "output" |
+  "error": {"code", "message", "http_status"} | "sdk_error": <botocore
+  exception>}`. Parameters are taken at botocore's first
+  `before-parameter-build` handler (before it adds idempotency tokens),
+  answers after its `after-call` handlers, without `ResponseMetadata`.
+- file name: the node id without its directory, `::` and `[ ]` → `.`, any
+  other character outside `[A-Za-z0-9_.-]` → `-`
+  (`test_matrix.test_kit.SQS.Queue-lifecycle.jsonl`): no `:` (artifacts).
+- values in the vectors' JSON form (`{"$timestamp": ISO}`, `{"$bytes":
+  base64}`).
+
+**Placeholders.** `<sensitive>` (a number in a sensitive container: 0),
+`<acct>`, `<endpoint>`; instants (`$timestamp`, ISO strings, epoch seconds or
+milliseconds under a time-like member name) → `2001-09-09T01:46:40Z` + their
+rank in the file, spelled as the original (so `CreatedTimestamp` and the
+view's `created_at` stay equal); generated IDs → same-length digits counted
+per kind in order of first appearance (UUIDs `00000000-0000-4000-8000-a…`,
+IAM unique IDs `AROA000…1`, 32 and 17 hex digits, the tests' run ids
+`bdzt00000001` and `-<6|8 hex>` suffixes, 26-character store ids, and the
+`buldoz:managed-by` marker's store id whatever its shape); pagination tokens
+`page-N`, ETags `etag-N`, request IDs `request-N`. Same raw value, same
+placeholder, within a file. A recording session also sets `PYTHONHASHSEED=0`
+for the processes it starts: the provider SDK's plain update builds its
+`properties` from a set (buldoz-python `plain.py` `_update`), whose order
+otherwise changes from one run to the next. A Floci recording never replaces
+a real-AWS one (`finalize` refuses).
+
+**Replay** (`conformance/real-exchanges/`, `-m offline`): `test_replay` per
+file (same calls, same order, same parameters after the stateless scrub,
+same result or error class and code; one `AwsCloud` per recorded process;
+fake clock; no engine deadline), `test_file_is_well_formed_and_scrubbed`,
+`test_recordings_exist`. A failing replay names the operation and call, and
+says when the type's mapping changed since the recording.
+
+**Floci recordings committed** (`source: floci`, step R3 replaces them): the
+matrix tests of SQS Queue, IAM Role, S3 Bucket and Logs LogGroup on Floci
+2.6.0 (kit, plain and engine; `BULDOZ_MATRIX=full`, one worker): 26 files,
+372 operations, 1,887 calls, 1.1 MB; all 26 replay. Recorded twice, each on a
+fresh container: the 26 files are byte-identical. Getting there took map
+order (sorted), the store id (by its marker), `PYTHONHASHSEED`, and members
+kept in their order. What still moves a re-record: two instants in the same
+second or not (an update right after a create: `LastModifiedTimestamp`
+equal to `CreatedTimestamp` or one rank above), and, with several workers,
+account-wide listings showing the other tests' objects (with 6 workers, 11
+of 26 files differed for that).
+
+**What the real run (R3) may meet:**
+
+- **12-digit numbers that are not our account**: AWS-owned accounts in
+  answers (Lambda layer ARNs, ELB and CloudFront service accounts, a
+  service-linked principal) are refused; if they come, add a table of known
+  foreign accounts → `<aws-acct-N>` rather than loosen the check.
+- **Time-dependent loops**: the fake clock advances only by sleeps, not by
+  call latency; a wait that stopped on elapsed time (`_read_settled`'s lag,
+  a mapping `wait` timeout, the engine deadline) may replay one read more or
+  less. Fix if it shows: record each call's offset and set the clock from it.
+- **Account-wide listings** without the tag index (`ListQueues`, `ListRoles`)
+  see other tests' objects (4 workers): the replay is unaffected, the
+  re-record diff is noisy. The real runs use the tag index (`owned_types:
+  aws`) for `by_owner`.
+- **Fields Floci leaves out** that AWS returns (IAM `RoleId`,
+  `RoleLastUsed`, `MaxSessionDuration`; Logs `logGroupArn`,
+  `logGroupClass`, `storedBytes`; SQS `RedriveAllowPolicy`; S3 owner IDs):
+  normalized or kept as they are; a new generated-ID shape that is not in
+  `_GENERATED` only makes re-records noisy.
+- **Cloud Control tokens** (`pending.token`) encode the request token: a
+  generic-tier type's recording will need the token decoded before
+  normalizing.
+
+**R2 (buldoz-testinfra) will need:** `BULDOZ_AWS_RECORD=<dir>` in the
+real-AWS runs (nightly and label runs); the directory (without `.spool/`)
+uploaded as an artifact; a job that diffs it against the committed
+`conformance/real-exchanges/` (adds and changes only: a test that did not
+pass records nothing and must not delete its file; delete only files whose
+test no longer exists) and opens the "real exchanges <date>" PR with the
+buldoz-ci App, merged on Antoine's go; a recording refusal fails the test's
+teardown, so it shows in the run's report (decide whether it turns the
+nightly red). No new permission: recording is local to the runner.
 
 ## Build order
 

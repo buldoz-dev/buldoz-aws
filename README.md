@@ -83,6 +83,8 @@ uv run python -m buldoz_aws.registry.build --check          # does a clean build
 uv run python -m buldoz_aws.permissions.derive --write      # derived.json + cross-check, after a mapping or x-permissions change
 uv run python scripts/sync_service_reference.py --refresh   # fetch the service reference again (then derive --write)
 uv run python scripts/input_diff.py /tmp/stage --fetch --bundle   # what upstream moved since the vendored inputs (the weekly refresh's report)
+BULDOZ_AWS_RECORD=conformance/real-exchanges BULDOZ_MATRIX=full BULDOZ_TEST_FLOCI_ENDPOINT=http://127.0.0.1:19566 \
+  uv run pytest conformance/aws/test_matrix.py -k SQS.Queue   # record the AWS exchanges of these tests (replayed by -m offline)
 ```
 
 The registry bundle (`src/buldoz_aws/bundle`, ~30 MB) is built, not checked

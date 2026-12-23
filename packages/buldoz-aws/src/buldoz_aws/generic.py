@@ -157,7 +157,7 @@ class CloudControlDriver(Driver):
                     return None
                 raise
 
-        if len(identifiers) <= 1:
+        if len(identifiers) <= 1 or READ_CONCURRENCY <= 1:
             return [one(i) for i in identifiers]
         with ThreadPoolExecutor(max_workers=min(READ_CONCURRENCY, len(identifiers))) as pool:
             return list(pool.map(one, identifiers))
