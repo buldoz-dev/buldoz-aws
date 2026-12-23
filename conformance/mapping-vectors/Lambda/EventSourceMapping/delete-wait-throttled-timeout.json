@@ -9,7 +9,7 @@
   "mapping": {
     "path": "AWS/Lambda/EventSourceMapping.yaml",
     "type": "aws:AWS::Lambda::EventSourceMapping",
-    "sha256": "494039dcd68dae2f81855809799feb2298f3802b82bdfddd7efbb3ed1ee91d76"
+    "sha256": "f75dcc55b5c79c053ab87aedd5ee11be903a5948a29375390c8bd0804d171df4"
   },
   "registry": {
     "tag_property": "Tags",
