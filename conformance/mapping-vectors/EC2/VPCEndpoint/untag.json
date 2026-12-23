@@ -4,7 +4,7 @@
   "mapping": {
     "path": "AWS/EC2/VPCEndpoint.yaml",
     "type": "aws:AWS::EC2::VPCEndpoint",
-    "sha256": "03c0df91bd6b360ac152579648011e3f56313cea7af1c54a611b603fe67f9ead"
+    "sha256": "cd04708dd3542150d20983a6e4a1840f30764ff7e566c6b4875e2436bb93c5e2"
   },
   "registry": {
     "tag_property": "Tags",
@@ -18,7 +18,8 @@
             "Principal": "*",
             "Resource": "*"
           }
-        ]
+        ],
+        "Version": "2008-10-17"
       },
       "PrivateDnsEnabled": false,
       "VpcEndpointType": "Gateway"

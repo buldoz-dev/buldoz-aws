@@ -4,9 +4,12 @@ type: aws:AWS::EC2::VPCEndpoint
 roles: [tagged]
 needs:
   vpc: {sample: aws:AWS::EC2::VPC}
-  # vpc2 is the tables' replace target, never exercised here: shared, not re-made
-  table: {sample: aws:AWS::EC2::RouteTable, share: {vpc: vpc, vpc2: vpc}}
-  table2: {sample: aws:AWS::EC2::RouteTable, share: {vpc: vpc, vpc2: vpc}}
+  # vpc2 is the tables' replace target, never exercised here: shared, not re-made.
+  # The tables are per kit object: AWS refuses a second S3 gateway endpoint on a table
+  # that already routes to S3 (RouteAlreadyExists), and identify_recover's second object
+  # has the same address, not the same table (A1 real-AWS run of 12-23; Floci takes it)
+  table: {sample: aws:AWS::EC2::RouteTable, share: {vpc: vpc, vpc2: vpc}, per_sample: true}
+  table2: {sample: aws:AWS::EC2::RouteTable, share: {vpc: vpc, vpc2: vpc}, per_sample: true}
 sample:
   VpcId: "{vpc.VpcId}"
   ServiceName: "com.amazonaws.{region}.s3"

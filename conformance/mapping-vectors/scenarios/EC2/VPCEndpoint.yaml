@@ -5,7 +5,8 @@ type: aws:AWS::EC2::VPCEndpoint
 scenarios:
 - name: create
   operation: create
-  description: 'CreateVpcEndpoint (gateway, tags on create), waited until available (immediate here)'
+  description: 'CreateVpcEndpoint (gateway, tags on create, the engine''s client token cut to 64 characters),
+    waited until available (immediate here)'
   covers: [wait, codec.json]
   input:
     properties:
@@ -15,6 +16,7 @@ scenarios:
       RouteTableIds: [rtb-0a1]
       PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: '*', Action: '*', Resource: '*'}]}
     tags: {team: net, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': s3}
+    client_token: tttttttttttttttttttttttttttttttttttttttt-0123456789abcdef0123456789
   calls:
   - service: ec2
     op: CreateVpcEndpoint
@@ -117,6 +119,76 @@ scenarios:
         - {DnsName: vpce-0a1.logs.eu-west-3.vpce.amazonaws.com, HostedZoneId: Z7HUB22UULQXV}
         CreationTimestamp: {$timestamp: '2026-12-21T10:00:00Z'}
         Tags: [{Key: team, Value: net}]
+- name: read-gateway
+  operation: read
+  description: 'a gateway endpoint as AWS answers it: the full-access default policy in AWS''s spelling (Version
+    2008-10-17, CloudTrail of the A1 run of 12-23), the interface-only lists empty (read as unset), the region of the
+    service (the API''s default: the current Region)'
+  covers: [codec.json, fn.nonempty]
+  input:
+    identifier: {Id: vpce-0a1}
+  calls:
+  - service: ec2
+    op: DescribeVpcEndpoints
+    output:
+      VpcEndpoints:
+      - VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: available
+        PolicyDocument: '{"Version":"2008-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"*","Resource":"*"}]}'
+        RouteTableIds: [rtb-0a1]
+        SubnetIds: []
+        Groups: []
+        IpAddressType: ipv4
+        DnsOptions: {DnsRecordIpType: service-defined}
+        PrivateDnsEnabled: false
+        RequesterManaged: false
+        NetworkInterfaceIds: []
+        DnsEntries: []
+        CreationTimestamp: {$timestamp: '2026-12-23T09:33:58Z'}
+        Tags: [{Key: 'buldoz:address', Value: s3}]
+        ServiceRegion: eu-west-3
+- name: read-policy-collapsed
+  operation: read
+  description: 'AWS answers a policy set with a one-element Action list with the list collapsed to a string (A1 run of
+    12-23): read as answered, equal to the program''s spelling through iam_policy@1'
+  covers: [codec.json]
+  input:
+    identifier: {Id: vpce-0a1}
+  calls:
+  - service: ec2
+    op: DescribeVpcEndpoints
+    output:
+      VpcEndpoints:
+      - VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: available
+        PolicyDocument: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"*"}]}'
+        RouteTableIds: [rtb-0a1, rtb-0b2]
+        CreationTimestamp: {$timestamp: '2026-12-23T09:33:58Z'}
+        Tags: []
+- name: read-no-policy
+  operation: read
+  description: 'Floci 2.6 answers no policy where AWS answers the full-access default: read as AWS spells it'
+  input:
+    identifier: {Id: vpce-0a1}
+  calls:
+  - service: ec2
+    op: DescribeVpcEndpoints
+    output:
+      VpcEndpoints:
+      - VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: available
+        RouteTableIds: [rtb-0a1]
+        CreationTimestamp: {$timestamp: '2026-12-23T09:33:58Z'}
+        Tags: []
 - name: read-deleting
   operation: read
   description: 'absent_if: an endpoint being deleted is gone'

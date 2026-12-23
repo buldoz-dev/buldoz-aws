@@ -1,12 +1,13 @@
 # AWS::EC2::VPCEndpoint: provider-assigned Id, tags on create (TagSpecifications),
 # server-side tag filters. The create waits for 'available' (gateway endpoints are
-# immediate, interface endpoints take minutes) and fails on 'failed'/'rejected'. The
-# route table / subnet / security group attachments change with ModifyVpcEndpoint's
-# Add*/Remove* lists (one call per item: add/remove entries); the policy and the DNS
-# options with ModifyVpcEndpoint in place (an unset policy becomes the registry default,
-# the full-access document AWS answers when none is set). An endpoint being
-# deleted ('deleting'/'deleted') reads as gone; DeleteVpcEndpoints is a batch call that
-# answers failures in Unsuccessful instead of raising: the fail block re-raises them.
+# immediate, interface endpoints take minutes) and fails on 'failed'/'rejected'; the
+# engine's client token makes it idempotent. The route table / subnet / security group
+# attachments change with ModifyVpcEndpoint's Add*/Remove* lists (one call per item:
+# add/remove entries); the policy and the DNS options with ModifyVpcEndpoint in place
+# (an unset policy becomes the registry default, the full-access document AWS answers
+# when none is set). An endpoint being deleted ('deleting'/'deleted') reads as gone;
+# DeleteVpcEndpoints is a batch call that answers failures in Unsuccessful instead of
+# raising: the fail block re-raises them.
 # Drafted by scripts/draft_type.py from aws-ec2-vpcendpoint.json + botocore 1.44.23;
 # wait, add/remove entries, policy reset and delete fail written by hand (12-21).
 format: 1
@@ -31,6 +32,10 @@ create:
       ResourceConfigurationArn: $nonempty(props.ResourceConfigurationArn)
       ServiceRegion: $nonempty(props.ServiceRegion)
       TagSpecifications: "$when(tags, [{ResourceType: 'vpc-endpoint', Tags: tags_kv}])"
+      # the engine's token (64 characters at most): a create sent again after a lost answer
+      # gets the first attempt's endpoint, where a second one would be refused
+      # (RouteAlreadyExists: one gateway endpoint per service and route table)
+      ClientToken: "$truncate(nonempty(client_token), `64`)"
     wait:
       call: {op: DescribeVpcEndpoints, params: {VpcEndpointIds: [$out.VpcEndpoint.VpcEndpointId]}}
       until: "$poll.VpcEndpoints[0].State == 'available'"
@@ -55,10 +60,10 @@ read:
     ServiceName: $endpoint.ServiceName
     VpcEndpointType: $endpoint.VpcEndpointType
     # Floci 2.6 answers no policy where AWS answers the full-access default: read it as
-    # the default (never fires on AWS, which always answers one)
+    # AWS spells it (never fires on AWS, which always answers one)
     PolicyDocument: >-
       $endpoint.PolicyDocument ||
-      '{"Statement": [{"Action": "*", "Effect": "Allow", "Principal": "*", "Resource": "*"}]}'
+      '{"Version":"2008-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"*","Resource":"*"}]}'
     # empty lists read as unset: a gateway endpoint answers [] for the interface fields
     RouteTableIds: $nonempty(endpoint.RouteTableIds)
     SubnetIds: $nonempty(endpoint.SubnetIds)

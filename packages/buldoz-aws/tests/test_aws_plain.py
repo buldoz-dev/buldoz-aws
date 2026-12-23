@@ -178,3 +178,60 @@ def test_an_apply_answers_the_planned_spelling():
         type_name="aws_iam_role", prior_state=_dv(prior), planned_state=_dv(planned), config=_dv(planned)), None)
     assert not applied.diagnostics, applied.diagnostics
     assert json.loads(applied.new_state.json) == planned
+
+
+# A gateway endpoint as real AWS reads it (mapping vector EC2/VPCEndpoint/read-gateway):
+# the full-access default policy in AWS's spelling, the record type and address type it
+# chose, the service's region (the API's default: the current Region).
+GATEWAY = {"Id": "vpce-0a1", "VpcId": "vpc-0a1", "ServiceName": "com.amazonaws.eu-west-3.s3",
+           "VpcEndpointType": "Gateway", "RouteTableIds": ["rtb-0a1"], "PrivateDnsEnabled": False,
+           "PolicyDocument": {"Version": "2008-10-17", "Statement": [
+               {"Effect": "Allow", "Principal": "*", "Action": "*", "Resource": "*"}]},
+           "IpAddressType": "ipv4", "DnsOptions": {"DnsRecordIpType": "service-defined"},
+           "ServiceRegion": "eu-west-3", "CreationTimestamp": "2026-12-23T09:33:58Z"}
+
+
+class _Endpoints(AwsCloud):
+    """CreateVpcEndpoint and DescribeVpcEndpoints answering as real AWS does (A1 run of 12-23)."""
+
+    def __init__(self) -> None:
+        super().__init__(REGISTRY)
+        self.sent: dict = {}
+
+    def op_create(self, instance, type, properties, client_token=None, late_tags=None):  # noqa: A002
+        self.sent = dict(properties)
+        return {"done": {"identifier": {"Id": "vpce-0a1"}}}
+
+    def op_read(self, instance, type, identifier):  # noqa: A002
+        return {"pid": "p", "type": type, "identifier": identifier, "etag": "", "status": "ready",
+                "properties": {**GATEWAY, "Tags": self.sent.get("Tags")}}
+
+
+def test_a_gateway_endpoint_plans_no_change_after_its_create():
+    """The A1 real-AWS plain lifecycle of 12-23: "no-op plan must equal the prior state"
+    for an S3 gateway endpoint (Floci answers neither the region nor its own policy
+    spelling). A configuration leaving ServiceRegion (create-only) and the policy out
+    plans nothing once AWS answered both: ServiceRegion is provider-computed, the default
+    policy is AWS's document."""
+    plain = _plain(_Endpoints())
+    t = "aws_ec2_vpc_endpoint"
+    attributes = {a.name: a for a in plain.GetProviderSchema(None, None).resource_schemas[t].block.attributes}
+    config = {n: None for n in attributes} | {
+        "VpcId": "vpc-0a1", "ServiceName": "com.amazonaws.eu-west-3.s3", "VpcEndpointType": "Gateway",
+        "RouteTableIds": ["rtb-0a1"], "Tags": [{"Key": "buldoz:stack", "Value": "plain"}]}
+    plan = plain.PlanResourceChange(tf.PlanResourceChange.Request(
+        type_name=t, prior_state=_dv(None), proposed_new_state=_dv(config), config=_dv(config)), None)
+    assert not plan.diagnostics, plan.diagnostics
+    applied = plain.ApplyResourceChange(tf.ApplyResourceChange.Request(
+        type_name=t, prior_state=_dv(None), planned_state=plan.planned_state, config=_dv(config),
+        planned_private=plan.planned_private), None)
+    assert not applied.diagnostics, applied.diagnostics
+    state = json.loads(applied.new_state.json)
+    assert state["ServiceRegion"] == "eu-west-3"
+    # Terraform core's proposal: the configuration, prior values for computed attributes it leaves null
+    proposed = {n: state[n] if config[n] is None and attributes[n].computed else config[n] for n in attributes}
+    noop = plain.PlanResourceChange(tf.PlanResourceChange.Request(
+        type_name=t, prior_state=_dv(state), proposed_new_state=_dv(proposed), config=_dv(config)), None)
+    assert not noop.diagnostics, noop.diagnostics
+    assert not noop.requires_replace
+    assert json.loads(noop.planned_state.json) == state

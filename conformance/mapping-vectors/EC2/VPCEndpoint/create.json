@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "CreateVpcEndpoint (gateway, tags on create), waited until available (immediate here)",
+  "description": "CreateVpcEndpoint (gateway, tags on create, the engine's client token cut to 64 characters), waited until available (immediate here)",
   "covers": [
     "wait",
     "codec.json"
@@ -8,7 +8,7 @@
   "mapping": {
     "path": "AWS/EC2/VPCEndpoint.yaml",
     "type": "aws:AWS::EC2::VPCEndpoint",
-    "sha256": "03c0df91bd6b360ac152579648011e3f56313cea7af1c54a611b603fe67f9ead"
+    "sha256": "cd04708dd3542150d20983a6e4a1840f30764ff7e566c6b4875e2436bb93c5e2"
   },
   "registry": {
     "tag_property": "Tags",
@@ -22,7 +22,8 @@
             "Principal": "*",
             "Resource": "*"
           }
-        ]
+        ],
+        "Version": "2008-10-17"
       },
       "PrivateDnsEnabled": false,
       "VpcEndpointType": "Gateway"
@@ -69,7 +70,8 @@
       "buldoz:managed-by": "store",
       "buldoz:stack": "app",
       "buldoz:address": "s3"
-    }
+    },
+    "client_token": "tttttttttttttttttttttttttttttttttttttttt-0123456789abcdef0123456789"
   },
   "calls": [
     {
@@ -105,7 +107,8 @@
               }
             ]
           }
-        ]
+        ],
+        "ClientToken": "tttttttttttttttttttttttttttttttttttttttt-0123456789abcdef0123456"
       },
       "response": {
         "output": {
