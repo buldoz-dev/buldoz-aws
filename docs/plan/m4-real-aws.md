@@ -615,18 +615,25 @@ One failed test, a different one from the two runs before it the same day.
 
 ## Flakes
 
-**(proposal)** Three real-AWS runs on 12-19 each failed exactly one test, a
-different one each time, from AWS timing: IAM propagation, an STS connect
-timeout, a throttled poll (above). Each was a real gap a user's apply would
-meet too, and each was fixed; but each held the night red until then. How a
-one-off timing failure should count:
+**Decided (Antoine, 12-23): A, strict.** Any failed test turns the run red; no
+rerun, no retry, no quarantine. A timing failure on real AWS is a missing wait
+that a user's apply would meet too, so each one is fixed in the engine or the
+provider (a settle, a retry on the documented error, a consistency rule in the
+registry), never absorbed by the test harness. Context: three real-AWS runs on
+12-19 each failed exactly one test, a different one each time, from AWS timing
+(IAM propagation, an STS connect timeout, a throttled poll); each was such a gap
+and each was fixed.
+
+Options weighed:
 
 | Option | What it does | Hidden real bug |
 |---|---|---|
-| A. Strict (today) | any failed test: red, streak issue | nothing hidden; one throttled call blocks a day's work |
-| B. One rerun of the failed tests, reported as flakes | after the suite, the failed tests (only those) run once more in the same build; passed on rerun = **flaky**: the night is green with a flake note, and the flake is filed | the first failure stays on record (traceback, run link) and is triaged like a red one; repeat flakes turn red |
-| C. Retries inside the tests (`pytest-rerunfailures`) | each failed test retried at once on its worker | same contention (throttling, quota) as the failure; the retry is invisible in the junit totals |
-| D. Quarantine (known flaky tests `xfail`) | the test runs, its failure ignored | hides exactly the bugs these runs found; no |
+| **A. Strict (kept)** | any failed test: red, streak issue | nothing hidden; one throttled call blocks a day's work |
+| B. One rerun of the failed tests, reported as flakes | failed tests run once more in the same build; passed on rerun = green with a flake note | the first failure stays on record, but the night is green |
+| C. Retries inside the tests (`pytest-rerunfailures`) | each failed test retried at once on its worker | retry invisible in the junit totals |
+| D. Quarantine (known flaky tests `xfail`) | the test runs, its failure ignored | hides exactly the bugs these runs found |
+
+<details><summary>The rejected B design (kept for reference)</summary>
 
 **Recommendation: B**, with what keeps a real bug visible:
 
@@ -657,6 +664,8 @@ one-off timing failure should count:
 The change lives in test-infra (the owner reviews it); nothing in the suite
 changes. Until it lands, A holds: a one-off failure is fixed, as today.
 
+</details>
+
 ## Proposals (◆)
 
 1. Budget cap 20 USD (console, README § 2b).
@@ -682,7 +691,7 @@ changes. Until it lands, A holds: a one-off failure is fixed, as today.
 14. What the janitor removes is listed, not red; its failures are red.
 15. The janitor's time comes from the sweep's (10 min).
 16. A test failing once then passing on a single rerun of the failed tests is
-    a flake: green night, filed in its own issue, red when repeated (§ Flakes).
+    a timing failure: red, fixed in the engine or provider (§ Flakes, strict).
 
 ## Remaining
 

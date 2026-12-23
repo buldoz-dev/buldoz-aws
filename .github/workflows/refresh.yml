@@ -6,12 +6,12 @@ name: refresh inputs
 # them and open, or update, one pull request with the report as its body. Never
 # merged by this workflow: the owner (or an agent) reviews and merges.
 #
-# A pull request opened with GITHUB_TOKEN starts no `pull_request` workflow, so
-# this job runs the cheap checks itself (their outcome is in the PR body) and
-# then dispatches ci.yml on the branch (workflow_dispatch is the exception to
-# that rule): its run, the full matrix, shows on the PR's head commit. The
-# alternative, a token whose PR triggers CI by itself (the buldoz-dev GitHub
-# App's installation token from a secret), is ◆13 and not set up.
+# The pull request is opened with the buldoz-ci GitHub App's installation token
+# (decided 12-23 instead of the repository setting that lets GITHUB_TOKEN open
+# pull requests): needs the variable BULDOZ_CI_APP_ID and the secret
+# BULDOZ_CI_APP_KEY (a private key of the App, which needs "Pull requests: write"
+# on this repository). A PR opened by the App starts ci.yml by itself. The job
+# also runs the cheap checks (their outcome is in the PR body).
 on:
   schedule:
     - cron: "0 6 * * 1"  # Monday 06:00 UTC
@@ -19,8 +19,6 @@ on:
 
 permissions:
   contents: write  # the refresh branch, and the mirror release of the archive
-  pull-requests: write  # open / update the refresh PR
-  actions: write  # dispatch ci.yml on the refresh branch
 
 concurrency:
   group: refresh-inputs
@@ -140,11 +138,21 @@ jobs:
           curl -fsSL "https://github.com/${{ github.repository }}/releases/download/$MIRROR_RELEASE/$name" | sha256sum | grep -q "^$digest "
           git rm --cached --quiet --ignore-unmatch "$ARCHIVE"
 
+      - name: App token for the pull request
+        id: app
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.BULDOZ_CI_APP_ID }}
+          private-key: ${{ secrets.BULDOZ_CI_APP_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
       - name: Open or update the pull request
         if: steps.diff.outputs.changed == 'true'
         working-directory: buldoz-aws
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           git add -A registry uv.lock packages/buldoz-aws/src/buldoz_aws/permissions packages/buldoz-aws/src/buldoz_aws/tag_index.json
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
@@ -153,14 +161,17 @@ jobs:
           git switch -c "$BRANCH"
           git commit -q -m "chore(inputs): weekly AWS input refresh ($(date -u +%F))" \
             -m "Report: the pull request body (scripts/input_diff.py)."
-          # a branch only this workflow writes: replaced each week
-          git push --force origin "$BRANCH"
+          # a branch only this workflow writes: replaced each week. Pushed with the
+          # App token (checkout's GITHUB_TOKEN header cleared) so an update of an
+          # open PR starts its CI too.
+          git -c http.https://github.com/.extraheader= push --force \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$BRANCH"
           {
             cat "$RUNNER_TEMP/report.md"
             echo
             cat "$RUNNER_TEMP/checks.md"
             echo
-            echo "ci.yml is dispatched on this branch (a PR opened with GITHUB_TOKEN starts no pull_request run): its run shows on the head commit. Full report and diff: artifact \`input-refresh-report\` of [the refresh run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Not auto-merged: review, then merge by hand."
+            echo "Full report and diff: artifact \`input-refresh-report\` of [the refresh run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Not auto-merged: review, then merge by hand."
           } > "$RUNNER_TEMP/body.md"
           number=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')
           if [ -n "$number" ]; then
@@ -169,4 +180,3 @@ jobs:
             gh pr create --base main --head "$BRANCH" --title "chore(inputs): weekly AWS input refresh" \
               --body-file "$RUNNER_TEMP/body.md"
           fi
-          gh workflow run ci.yml --ref "$BRANCH"
