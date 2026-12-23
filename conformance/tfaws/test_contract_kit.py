@@ -12,6 +12,7 @@ stays out (25 s create, 42 s delete: the engine lifecycle covers it)."""
 
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
 import uuid
@@ -83,6 +84,27 @@ class TfawsDriver:
 
     def identity_data_source(self) -> str:
         return "aws_caller_identity"
+
+    # Provider functions (engine 20 § Plain providers): hashicorp/aws declares four,
+    # pure and served without a configured provider.
+    def function_entries(self) -> dict[str, Any]:
+        from buldoz_tfaws import BUNDLE
+
+        entries = (json.loads(p.read_text("utf-8")) for p in sorted((BUNDLE / "functions").glob("*.json")))
+        return {e["function"]: e for e in entries}
+
+    def function_vectors(self) -> dict[str, list[list[Any]]]:
+        role = f"arn:aws:iam::{ACCOUNT}:role"
+        return {
+            "tfaws::arn_build": [["aws", "iam", "", ACCOUNT, "role/app"],
+                                 ["aws", "sqs", REGION, ACCOUNT, "queue-1"]],
+            "tfaws::arn_parse": [[f"{role}/app"], [f"arn:aws:sqs:{REGION}:{ACCOUNT}:queue-1"]],
+            "tfaws::trim_iam_role_path": [[f"{role}/path/to/app"], [f"{role}/app"]],
+            "tfaws::user_agent": [["buldoz", "0.1.0", "conformance"], ["buldoz", "", ""]],
+        }
+
+    def function_refusals(self) -> dict[str, list[list[Any]]]:
+        return {"tfaws::arn_parse": [["not-an-arn"]], "tfaws::trim_iam_role_path": [["not-an-arn"]]}
 
 
 @pytest.fixture(scope="module")
