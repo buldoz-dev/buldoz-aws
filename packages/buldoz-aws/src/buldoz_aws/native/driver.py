@@ -697,9 +697,16 @@ class MappedDriver(Driver):
                 self.run(ctx, entry["call"], {**env, "name": key, "value": wire[key]})
             return
         # Nothing left to send: the unset call when there is something to unset (a
-        # patch back to "no value", a composite step whose property was removed).
+        # patch back to "no value", a composite step whose property was removed). An
+        # entry that declares its own `settle` covers a sub-resource whose reads trail
+        # its writes: in a step, `current` cannot tell it is already gone, so its unset
+        # always runs (S3 lifecycle rules: reads flap between the rules and
+        # NoSuchLifecycleConfiguration for minutes; the read before the removal's step
+        # answered none 30 s to 2 min after the put, so DeleteBucketLifecycle was never
+        # sent: CloudTrail, the three failed runs of 12-23).
         if all(_empty(v) for v in effective.values()) and ("unset" in entry or mode != "update"):
-            if "unset" in entry and any(not _empty(current.get(k)) for k in changes):
+            lagging = mode == "step" and bool(entry.get("settle"))
+            if "unset" in entry and (lagging or any(not _empty(current.get(k)) for k in changes)):
                 self.run(ctx, entry["unset"], env)
             return
         self.run(ctx, entry["call"], env)
