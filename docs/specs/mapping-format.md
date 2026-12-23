@@ -554,7 +554,11 @@ Then:
    `name` and `value` (its wire value).
 3. Otherwise, if every `effective` value is empty (`null`, `""`, `[]`, `{}`) and the
    entry has `unset` or the mode is not *update*: `unset` runs if the entry has one and
-   some changed key has a non-empty current value; nothing else runs.
+   some changed key has a non-empty current value, or, in mode *step*, the entry
+   declares its own `settle` (its reads trail its writes: `current` cannot tell the
+   sub-resource is already gone; S3 lifecycle rules, runs of 12-23: the read before the
+   reset answered none up to 2 min after the put, DeleteBucketLifecycle was never sent
+   and the rules stayed); nothing else runs.
 4. Otherwise `call` runs.
 
 So in mode *update* an entry without `unset` sends its `call` even when the values are
@@ -732,7 +736,7 @@ sent, a property left out at its registry default or, without one, read **gone**
 (the step's reset ran its entry's `unset`). An update entry covering the step may
 declare its own `settle: {reads, every}` (same rules as the top-level one, which
 applies otherwise): one sub-resource that propagates for a while on a type whose
-other writes do not (S3 lifecycle rules: `{3, 5}`, with the registry's
+other writes do not (S3 lifecycle rules: `{3, 1}`, with the registry's
 `observe.lag` for the give-up time; AWS read the old rules back right after the
 put, run of 12-19). Before 12-19 a step's read-back was a single read.
 

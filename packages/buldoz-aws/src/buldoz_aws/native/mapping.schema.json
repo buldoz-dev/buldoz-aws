@@ -206,7 +206,7 @@
         "add": {"$ref": "#/$defs/calls"},
         "remove": {"$ref": "#/$defs/calls"},
         "key": {"$ref": "#/$defs/expr", "description": "collection diff by this key of each item (`item`): `remove` per key gone, `add` per key new or whose item changed (an upsert: IAM PutRolePolicy); without it items compare whole"},
-        "settle": {"$ref": "#/properties/settle", "description": "the read-back of a composite step this entry covers settles so (the type's `settle` otherwise): a sub-resource that propagates for a while (S3 lifecycle rules)"}
+        "settle": {"$ref": "#/properties/settle", "description": "the read-back of a composite step this entry covers settles so (the type's `settle` otherwise): a sub-resource that propagates for a while (S3 lifecycle rules); in a step its `unset` runs whatever the read before shows (a stale read cannot tell it is gone)"}
       },
       "oneOf": [
         {"required": ["call"], "not": {"anyOf": [{"required": ["add"]}, {"required": ["remove"]}]}},

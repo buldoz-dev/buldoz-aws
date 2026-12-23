@@ -303,10 +303,16 @@ Where the doc left a choice (◆):
   (`kms:ViaService`), `s3:GetObject` for S3-sourced code and the EC2
   describes of a VPC config as `extra`; Lambda's event source mapping
   actions (`Create`/`Get`/`Update`/`DeleteEventSourceMapping`) on resource
-  `any` with `ArnLike lambda:FunctionArn` on the function they feed: the
+  `any`, scoped by `lambda:FunctionArn` on the function they feed: the
   reference binds Get/Update/Delete to the mapping's ARN, but real AWS
   authorizes them on `*` (M7.5 trial, 12-21: Get and Delete denied "on
-  resource: *" under a statement on `event-source-mapping:*`).
+  resource: *" under a statement on `event-source-mapping:*`). Lambda takes
+  the key from the mapping, so a mapping being deleted or gone has none
+  (night of 12-23: under `ArnLike`, every Get polling a deleted mapping until
+  gone was denied, calls on live mappings passed): `Get` has no condition
+  (a read that must see a gone mapping as `ResourceNotFoundException`, as in
+  the Lambda guide's example policy), `Delete` takes `ArnLikeIfExists`,
+  `Create`/`Update` (which send the function) `ArnLike`.
 - **Related resources take no marker condition**: a passed role, the VPC of
   a subnet, a security group of a rule do not carry this object's markers.
 - **The check's own requirements**: `iam:SimulatePrincipalPolicy` on

@@ -238,6 +238,28 @@ scenarios:
           NoncurrentVersionExpiration: {NoncurrentDays: 7}
   calls:
   - {service: s3, op: DeleteBucketLifecycle}
+- name: update-step-lifecycle-unset-stale
+  operation: update_step
+  description: 'Lifecycle rules removed while the read before the step shows none (a stale replica): the entry declares its
+    own settle (its reads trail its writes), so the unset call runs whatever `current` shows'
+  covers: [update_step, update.unset, settle]
+  input:
+    identifier: {BucketName: app-bucket}
+    step: lifecycle
+    properties: {}
+    current: {}
+  calls:
+  - {service: s3, op: DeleteBucketLifecycle}
+- name: update-step-cors-nothing-to-reset
+  operation: update_step
+  description: 'CORS removed while the read before the step shows none: an entry without its own settle trusts `current`,
+    nothing sent'
+  covers: [update_step, update.unset]
+  input:
+    identifier: {BucketName: app-bucket}
+    step: cors
+    properties: {}
+    current: {}
 - name: update-step-cors
   operation: update_step
   description: The CORS step puts the rules with S3's member names
@@ -698,6 +720,190 @@ scenarios:
         Status: Disabled
         Prefix: tmp/
         Expiration: {Days: 1}
+  - {service: s3, op: GetBucketCors, error: {code: NoSuchCORSConfiguration, http_status: 404}}
+  - {service: s3, op: DeleteBucketLifecycle}
+  - {service: s3, op: HeadBucket, output: {BucketRegion: eu-west-3, AccessPointAlias: false}}
+  - service: s3
+    op: GetBucketTagging
+    output:
+      TagSet:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+  - service: s3
+    op: GetPublicAccessBlock
+    output:
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+  - service: s3
+    op: GetBucketEncryption
+    output:
+      ServerSideEncryptionConfiguration:
+        Rules:
+        - ApplyServerSideEncryptionByDefault: {SSEAlgorithm: 'aws:kms', KMSMasterKeyID: 'arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab'}
+          BucketKeyEnabled: true
+  - {service: s3, op: GetBucketVersioning, output: {Status: Enabled, MFADelete: Disabled}}
+  - service: s3
+    op: GetBucketOwnershipControls
+    error: {code: OwnershipControlsNotFoundError, http_status: 404}
+  - service: s3
+    op: GetObjectLockConfiguration
+    error: {code: ObjectLockConfigurationNotFoundError, http_status: 404}
+  - service: s3
+    op: GetBucketLifecycleConfiguration
+    output:
+      TransitionDefaultMinimumObjectSize: all_storage_classes_128K
+      Rules:
+      - ID: logs
+        Status: Enabled
+        Filter: {Prefix: logs/}
+        Expiration: {Days: 90}
+        Transitions:
+        - {Days: 30, StorageClass: STANDARD_IA}
+      - ID: uploads
+        Status: Enabled
+        Filter: {}
+        AbortIncompleteMultipartUpload: {DaysAfterInitiation: 2}
+        NoncurrentVersionExpiration: {NoncurrentDays: 7}
+      - ID: old
+        Status: Disabled
+        Prefix: tmp/
+        Expiration: {Days: 1}
+  - {service: s3, op: GetBucketCors, error: {code: NoSuchCORSConfiguration, http_status: 404}}
+  - {service: s3, op: HeadBucket, output: {BucketRegion: eu-west-3, AccessPointAlias: false}}
+  - service: s3
+    op: GetBucketTagging
+    output:
+      TagSet:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+  - service: s3
+    op: GetPublicAccessBlock
+    output:
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+  - service: s3
+    op: GetBucketEncryption
+    output:
+      ServerSideEncryptionConfiguration:
+        Rules:
+        - ApplyServerSideEncryptionByDefault: {SSEAlgorithm: 'aws:kms', KMSMasterKeyID: 'arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab'}
+          BucketKeyEnabled: true
+  - {service: s3, op: GetBucketVersioning, output: {Status: Enabled, MFADelete: Disabled}}
+  - service: s3
+    op: GetBucketOwnershipControls
+    error: {code: OwnershipControlsNotFoundError, http_status: 404}
+  - service: s3
+    op: GetObjectLockConfiguration
+    error: {code: ObjectLockConfigurationNotFoundError, http_status: 404}
+  - service: s3
+    op: GetBucketLifecycleConfiguration
+    error: {code: NoSuchLifecycleConfiguration, http_status: 404}
+  - {service: s3, op: GetBucketCors, error: {code: NoSuchCORSConfiguration, http_status: 404}}
+  - {service: s3, op: HeadBucket, output: {BucketRegion: eu-west-3, AccessPointAlias: false}}
+  - service: s3
+    op: GetBucketTagging
+    output:
+      TagSet:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+  - service: s3
+    op: GetPublicAccessBlock
+    output:
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+  - service: s3
+    op: GetBucketEncryption
+    output:
+      ServerSideEncryptionConfiguration:
+        Rules:
+        - ApplyServerSideEncryptionByDefault: {SSEAlgorithm: 'aws:kms', KMSMasterKeyID: 'arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab'}
+          BucketKeyEnabled: true
+  - {service: s3, op: GetBucketVersioning, output: {Status: Enabled, MFADelete: Disabled}}
+  - service: s3
+    op: GetBucketOwnershipControls
+    error: {code: OwnershipControlsNotFoundError, http_status: 404}
+  - service: s3
+    op: GetObjectLockConfiguration
+    error: {code: ObjectLockConfigurationNotFoundError, http_status: 404}
+  - service: s3
+    op: GetBucketLifecycleConfiguration
+    error: {code: NoSuchLifecycleConfiguration, http_status: 404}
+  - {service: s3, op: GetBucketCors, error: {code: NoSuchCORSConfiguration, http_status: 404}}
+  - {service: s3, op: HeadBucket, output: {BucketRegion: eu-west-3, AccessPointAlias: false}}
+  - service: s3
+    op: GetBucketTagging
+    output:
+      TagSet:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+  - service: s3
+    op: GetPublicAccessBlock
+    output:
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+  - service: s3
+    op: GetBucketEncryption
+    output:
+      ServerSideEncryptionConfiguration:
+        Rules:
+        - ApplyServerSideEncryptionByDefault: {SSEAlgorithm: 'aws:kms', KMSMasterKeyID: 'arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab'}
+          BucketKeyEnabled: true
+  - {service: s3, op: GetBucketVersioning, output: {Status: Enabled, MFADelete: Disabled}}
+  - service: s3
+    op: GetBucketOwnershipControls
+    error: {code: OwnershipControlsNotFoundError, http_status: 404}
+  - service: s3
+    op: GetObjectLockConfiguration
+    error: {code: ObjectLockConfigurationNotFoundError, http_status: 404}
+  - service: s3
+    op: GetBucketLifecycleConfiguration
+    error: {code: NoSuchLifecycleConfiguration, http_status: 404}
+  - {service: s3, op: GetBucketCors, error: {code: NoSuchCORSConfiguration, http_status: 404}}
+- name: apply-update-step-lifecycle-reset-stale-read
+  operation: apply_update
+  description: 'The reset of a sub-resource whose reads trail its writes (an entry with its own settle) when the read before
+    the step answers it gone (a stale replica: NoSuchLifecycleConfiguration): the unset call all the same, then the read-back
+    settles as for a fresh read (runs of 12-23: DeleteBucketLifecycle was never sent and the rules stayed)'
+  covers: [settle, shell.read_back, update.unset]
+  input:
+    identifier: {BucketName: app-bucket}
+    step: lifecycle
+    properties: {}
+  calls:
+  - {service: s3, op: HeadBucket, output: {BucketRegion: eu-west-3, AccessPointAlias: false}}
+  - service: s3
+    op: GetBucketTagging
+    output:
+      TagSet:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      - {Key: team, Value: platform}
+  - service: s3
+    op: GetPublicAccessBlock
+    output:
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+  - service: s3
+    op: GetBucketEncryption
+    output:
+      ServerSideEncryptionConfiguration:
+        Rules:
+        - ApplyServerSideEncryptionByDefault: {SSEAlgorithm: 'aws:kms', KMSMasterKeyID: 'arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab'}
+          BucketKeyEnabled: true
+  - {service: s3, op: GetBucketVersioning, output: {Status: Enabled, MFADelete: Disabled}}
+  - service: s3
+    op: GetBucketOwnershipControls
+    error: {code: OwnershipControlsNotFoundError, http_status: 404}
+  - service: s3
+    op: GetObjectLockConfiguration
+    error: {code: ObjectLockConfigurationNotFoundError, http_status: 404}
+  - service: s3
+    op: GetBucketLifecycleConfiguration
+    error: {code: NoSuchLifecycleConfiguration, http_status: 404}
   - {service: s3, op: GetBucketCors, error: {code: NoSuchCORSConfiguration, http_status: 404}}
   - {service: s3, op: DeleteBucketLifecycle}
   - {service: s3, op: HeadBucket, output: {BucketRegion: eu-west-3, AccessPointAlias: false}}

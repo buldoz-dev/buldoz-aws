@@ -1,0 +1,87 @@
+{
+  "format": 1,
+  "description": "CORS removed while the read before the step shows none: an entry without its own settle trusts `current`, nothing sent",
+  "covers": [
+    "update_step",
+    "update.unset"
+  ],
+  "mapping": {
+    "path": "AWS/S3/Bucket.yaml",
+    "type": "aws:AWS::S3::Bucket",
+    "sha256": "41010e00e47d6eaba2cc9a032970895f54c98169012e227b3956982eb9649450"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {
+      "create": [
+        "BucketName",
+        "ObjectLockEnabled"
+      ],
+      "tags": [
+        "Tags"
+      ],
+      "ownership_controls": [
+        "OwnershipControls"
+      ],
+      "public_access_block": [
+        "PublicAccessBlockConfiguration"
+      ],
+      "encryption": [
+        "BucketEncryption"
+      ],
+      "versioning": [
+        "VersioningConfiguration"
+      ],
+      "lifecycle": [
+        "LifecycleConfiguration"
+      ],
+      "cors": [
+        "CorsConfiguration"
+      ]
+    },
+    "defaults": {
+      "BucketEncryption": {
+        "ServerSideEncryptionConfiguration": [
+          {
+            "BucketKeyEnabled": false,
+            "ServerSideEncryptionByDefault": {
+              "SSEAlgorithm": "AES256"
+            }
+          }
+        ]
+      },
+      "ObjectLockEnabled": false,
+      "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "BlockPublicPolicy": true,
+        "IgnorePublicAcls": true,
+        "RestrictPublicBuckets": true
+      }
+    },
+    "create_only": [
+      "BucketName",
+      "ObjectLockEnabled"
+    ],
+    "write_only": [],
+    "observe_lag": "PT2M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update_step",
+  "input": {
+    "identifier": {
+      "BucketName": "app-bucket"
+    },
+    "step": "cors",
+    "properties": {},
+    "current": {}
+  },
+  "calls": [],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

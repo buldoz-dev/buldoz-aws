@@ -554,6 +554,80 @@ def test_steps_put_or_reset_only_what_the_step_covers(aws):
         driver.update_step(ctx, {"BucketName": "b"}, "website", {}, Found({}, {}))
 
 
+RULES = {"Rules": [{"ID": "logs", "Status": "Enabled", "Filter": {"Prefix": "logs/"}, "Expiration": {"Days": 30}}]}
+
+
+def _bucket_read(s3, lifecycle: dict | None) -> None:
+    """One read of bucket ``b``: its lifecycle rules ``lifecycle`` (None: NoSuchLifecycleConfiguration)."""
+    b = {"Bucket": "b"}
+    s3.add_response("head_bucket", {"BucketRegion": "eu-west-3"}, b)
+    s3.add_response("get_bucket_tagging", {"TagSet": []}, b)
+    s3.add_client_error("get_public_access_block", "NoSuchPublicAccessBlockConfiguration", http_status_code=404)
+    s3.add_client_error("get_bucket_encryption", "ServerSideEncryptionConfigurationNotFoundError",
+                        http_status_code=404)
+    s3.add_response("get_bucket_versioning", {"Status": "Enabled"}, b)
+    s3.add_client_error("get_bucket_ownership_controls", "OwnershipControlsNotFoundError", http_status_code=404)
+    s3.add_client_error("get_object_lock_configuration", "ObjectLockConfigurationNotFoundError", http_status_code=404)
+    if lifecycle is None:
+        s3.add_client_error("get_bucket_lifecycle_configuration", "NoSuchLifecycleConfiguration",
+                            http_status_code=404)
+    else:
+        s3.add_response("get_bucket_lifecycle_configuration", lifecycle, b)
+    s3.add_client_error("get_bucket_cors", "NoSuchCORSConfiguration", http_status_code=404)
+
+
+def test_a_lagging_sub_resource_is_reset_whatever_the_read_before_shows(aws):
+    """Runs of 12-23 (CloudTrail): the removal's lifecycle step never sent
+    DeleteBucketLifecycle, the read before it answering NoSuchLifecycleConfiguration
+    30 s to 2 min after the put (lifecycle reads flap for minutes); the rules stayed.
+    An entry with its own ``settle`` (reads trail writes) runs its unset in a step
+    even when ``current`` shows nothing; an entry without one still skips it."""
+    ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
+    s3 = aws.stub("s3")
+    s3.add_response("delete_bucket_lifecycle", {}, {"Bucket": "b"})
+    driver.update_step(ctx, {"BucketName": "b"}, "lifecycle", {}, Found({}, {}))
+    driver.update_step(ctx, {"BucketName": "b"}, "cors", {}, Found({}, {}))  # no settle: nothing to reset
+    # at create (after_create) or in a patch, an entry never unsets blind
+    driver._apply_entry(ctx, next(e for e in driver.entries if "LifecycleConfiguration" in e["covers"]),
+                        {"BucketName": "b"}, {}, {"LifecycleConfiguration": None}, "create")
+
+
+def _reset_lifecycle(aws, monkeypatch, reads_after: list[dict | None]) -> tuple[_Clock, dict]:
+    """The removal's lifecycle step through the shell, its read before answering no
+    rules (a stale replica), the reads after the reset answering ``reads_after``."""
+    from buldoz_aws.cloud import AwsCloud
+
+    cloud = AwsCloud(REGISTRY)
+    clock = _Clock()
+    monkeypatch.setattr(cloud, "clients", lambda instance, credentials=None: aws)
+    monkeypatch.setattr("buldoz_aws.cloud.time", clock)
+    s3 = aws.stub("s3")
+    _bucket_read(s3, None)
+    s3.add_response("delete_bucket_lifecycle", {}, {"Bucket": "b"})
+    for lifecycle in reads_after:
+        _bucket_read(s3, lifecycle)
+    done = cloud.op_update(INSTANCE, "aws:AWS::S3::Bucket", {"BucketName": "b"}, {}, step="lifecycle")
+    return clock, done["done"]
+
+
+def test_a_lifecycle_reset_settles_on_the_rules_read_gone(aws, monkeypatch):
+    """The reset's read-back settles as the put's does (the entry's settle {3, 1}):
+    the old rules read in between (S3 documents a few minutes of propagation for a
+    deletion too) restart the count; answered at the third read in a row without them."""
+    clock, done = _reset_lifecycle(aws, monkeypatch, [None, RULES, None, None, None])
+    assert "LifecycleConfiguration" not in done["properties"]
+    assert clock.sleeps == [1.0] * 4
+
+
+def test_a_lifecycle_reset_still_propagating_answers_the_last_read_at_the_lag(aws, monkeypatch):
+    """The old rules read back until the registry's observe.lag (PT2M) plus the
+    settle's 3 reads: the last read is answered (the call was made; the engine's own
+    lag wait and the next plan read again)."""
+    clock, done = _reset_lifecycle(aws, monkeypatch, [RULES] * 124)
+    assert done["properties"]["LifecycleConfiguration"]["Rules"][0]["Id"] == "logs"
+    assert clock.sleeps == [1.0] * 123  # reads at 0, 1, … 123 s
+
+
 def test_empty_deletes_versions_one_batch_per_page(aws):
     ctx, driver = ctx_for(aws, "aws:AWS::S3::Bucket")
     s3 = aws.stub("s3")

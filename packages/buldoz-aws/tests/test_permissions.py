@@ -220,14 +220,23 @@ ESM = "aws:AWS::Lambda::EventSourceMapping"
 ESM_ACTIONS = {f"lambda:{verb}EventSourceMapping" for verb in ("Create", "Get", "Update", "Delete")}
 
 
+# the operator each mapping action's lambda:FunctionArn condition takes (None: no condition)
+ESM_SCOPE = {"lambda:CreateEventSourceMapping": "ArnLike", "lambda:UpdateEventSourceMapping": "ArnLike",
+             "lambda:DeleteEventSourceMapping": "ArnLikeIfExists", "lambda:GetEventSourceMapping": None}
+
+
 def test_event_source_mapping_actions_are_on_any_scoped_by_function():
     """Real AWS authorizes the mapping actions on resource * (M7.5 trial, 12-21: Get and
     Delete denied "on resource: *" under a statement on the mapping's ARN, which the
-    reference lists): resource any, ArnLike lambda:FunctionArn on the function fed."""
-    for entries in (data()["types"][ESM]["calls"][f"lambda:{a.split(':')[1]}"] for a in ESM_ACTIONS):
-        own = entries[0]
+    reference lists), scoped by lambda:FunctionArn on the function fed. A mapping being
+    deleted or gone has no such key (night of 12-23: under ArnLike every Get polling a
+    deleted mapping until gone was denied "on resource: *"): Get has no condition, Delete
+    ArnLikeIfExists, Create and Update (which send the function) ArnLike."""
+    for action, operator in ESM_SCOPE.items():
+        own = data()["types"][ESM]["calls"][f"lambda:{action.split(':')[1]}"][0]
         assert own["resource"] == "any" and "bind" not in own, own
-        assert [c["key"] for c in own["conditions"]] == ["lambda:FunctionArn"], own
+        assert [(c["key"], c["operator"]) for c in own.get("conditions") or []] == \
+            ([("lambda:FunctionArn", operator)] if operator else []), own
     fn = "arn:aws:lambda:eu-west-3:123456789012:function:"
     for desired, value in (({"FunctionName": "fn1", "EventSourceArn": "x"}, fn + "fn1"),
                            ({"FunctionName": fn + "fn2:live", "EventSourceArn": "x"}, fn + "fn2:live"),
@@ -243,8 +252,10 @@ def test_event_source_mapping_actions_are_on_any_scoped_by_function():
                     continue
                 seen.add(r["action"])
                 assert r["resource"] == {"any": True}, r
-                assert {"kind": "native", "key": "lambda:FunctionArn", "operator": "ArnLike",
-                        "values": [value]} in r["conditions"], r
+                operator = ESM_SCOPE[r["action"]]
+                scope = [c for c in r["conditions"] if c.get("key") == "lambda:FunctionArn"]
+                assert scope == ([{"kind": "native", "key": "lambda:FunctionArn", "operator": operator,
+                                   "values": [value]}] if operator else []), r
                 assert not [c for c in r["conditions"] if c["kind"] == "resource_tag"], r
         assert seen >= ESM_ACTIONS - ({"lambda:CreateEventSourceMapping"} if desired is None else set())
 
@@ -320,7 +331,7 @@ def test_render_covers_every_requirement_within_the_size_limit():
             for action in stmt["Action"] if isinstance(stmt["Action"], list) else [stmt["Action"]]:
                 assert ACTION.match(action) or re.fullmatch(r"[a-z0-9-]+:[A-Za-z0-9]*\*", action), action
             for operator, keys in (stmt.get("Condition") or {}).items():
-                assert re.fullmatch(r"((ForAnyValue|ForAllValues):)?(String(Not)?Equals|StringLike|ArnLike|Null|Bool)",
+                assert re.fullmatch(r"((ForAnyValue|ForAllValues):)?(String(Not)?Equals|StringLike|ArnLike|Null|Bool)(IfExists)?",
                                     operator), operator
                 assert all(isinstance(v, (str, list)) for v in keys.values())
     assert len({d["name"] for d in out["documents"]}) == len(out["documents"])

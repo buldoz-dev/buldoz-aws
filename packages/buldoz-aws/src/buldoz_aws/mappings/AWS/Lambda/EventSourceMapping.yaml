@@ -91,10 +91,15 @@ x-permissions:
   arn:
     lambda:eventSourceMapping: {UUID: $id.Id}
   calls:
-    # The mapping actions are authorized on resource * whatever the reference lists for them (the
-    # mapping's ARN never matches: real AWS, night of 12-21, Get and Delete denied "on resource: *"
-    # under a statement on event-source-mapping:*); what scopes them is lambda:FunctionArn, the
-    # function the mapping feeds (an ARN, or the name the mapping was given; unknown: function:*).
+    # The mapping actions are authorized on resource * (a statement on event-source-mapping:* never
+    # matched, night of 12-21), scoped by lambda:FunctionArn, the function the mapping feeds (an
+    # ARN, or the name the mapping was given; unknown: function:*). Lambda takes that key from the
+    # mapping: one being deleted or gone has none. Night of 12-23 under ArnLike: every call on a
+    # live mapping passed; each Get polling a deleted mapping until gone and a cleanup's second
+    # Delete were denied "on resource: *". So Get, a read that must tell a gone mapping
+    # (ResourceNotFoundException) from a live one, has no condition (the Lambda guide's example
+    # policy, permissions-user-function.html, has Get/ListEventSourceMappings on * unconditioned);
+    # Delete keeps the scope where there is one (ArnLikeIfExists: no key, no mapping to delete).
     CreateEventSourceMapping:
       lambda:CreateEventSourceMapping: &by_function
         resource: any
@@ -102,12 +107,23 @@ x-permissions:
           - kind: native
             key: lambda:FunctionArn
             operator: ArnLike
-            values: ["$starts_with(props.FunctionName || '', 'arn:') && props.FunctionName || join('', ['arn:', instance.partition, ':lambda:', instance.region || '*', ':', instance.account || '*', ':function:', props.FunctionName || '*'])"]
+            values: &function_arn ["$starts_with(props.FunctionName || '', 'arn:') && props.FunctionName || join('', ['arn:', instance.partition, ':lambda:', instance.region || '*', ':', instance.account || '*', ':function:', props.FunctionName || '*'])"]
         note: authorized on * and scoped by lambda:FunctionArn
       lambda:TagResource: always  # the markers ride on the create
-    GetEventSourceMapping: {lambda:GetEventSourceMapping: *by_function}
+    GetEventSourceMapping:
+      lambda:GetEventSourceMapping:
+        resource: any
+        note: authorized on * and not scoped (a deleting or gone mapping has no lambda:FunctionArn)
     UpdateEventSourceMapping: {lambda:UpdateEventSourceMapping: *by_function}
-    DeleteEventSourceMapping: {lambda:DeleteEventSourceMapping: *by_function}
+    DeleteEventSourceMapping:
+      lambda:DeleteEventSourceMapping:
+        resource: any
+        conditions:
+          - kind: native
+            key: lambda:FunctionArn
+            operator: ArnLikeIfExists
+            values: *function_arn
+        note: authorized on * and scoped by lambda:FunctionArn when the mapping still has one
   dismissed:
     kms:DescribeKey: KMSKeyArn (filter criteria encryption) is not served
     kms:GenerateDataKey: KMSKeyArn is not served

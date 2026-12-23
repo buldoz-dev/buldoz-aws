@@ -94,9 +94,15 @@ update:
           AbortIncompleteMultipartUpload: AbortIncompleteMultipartUpload,
           Transitions: Transitions[].{Days: TransitionInDays, StorageClass: StorageClass}}})
     unset: {op: DeleteBucketLifecycle, params: *bucket}
-    # lifecycle rules propagate for a while: real AWS read the old rules back right after the put
-    # (run of 12-19); the step's read-back wants 3 reads in a row showing them, 1 s apart
-    # (about 2 s; 5 s apart cost 10 s per change even where reads are consistent at once)
+    # lifecycle rules propagate for a while ("a delay of a few minutes", also for a deletion: S3
+    # user guide, lifecycle configuration propagation delay): real AWS read the old rules back
+    # right after the put (run of 12-19); the step's read-back, the put's and the reset's alike,
+    # wants 3 reads in a row showing them (or showing none), 1 s apart (about 2 s; 5 s apart cost
+    # 10 s per change even where reads are consistent at once), or one past observe.lag (PT2M).
+    # Reads flap between the rules and NoSuchLifecycleConfiguration for minutes (runs of 12-23:
+    # the read before the reset answered none 30 s to 2 min after the put), so this entry's
+    # settle also makes its unset run whatever that read shows (driver `_apply_entry`): until
+    # then DeleteBucketLifecycle was skipped and the rules stayed (CloudTrail).
     settle: {reads: 3, every: 1}
   - covers: [CorsConfiguration]
     call:
