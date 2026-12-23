@@ -936,6 +936,66 @@ Columns of `ranking.csv`: `rank`, `tf_type`, `usage`, `module_usage`,
 `in_bundle`, `cc_provisionable`, `cc_update`, `floci`, `native`, `cost`,
 `constraint`, `note` (the property, or why there is no equivalent).
 
+## Recorded real-AWS exchanges (planned, Antoine 12-23)
+
+Today the real-AWS run tests live and keeps only pass/fail and logs; the
+mapping vectors' AWS answers are written by hand in the scenario files
+(`scripts/record_vectors.py` replays them against a stub client). The real
+answers are thrown away. This step keeps them.
+
+**Recording.** The provider's client factory (`cloud.py`, `Clients`) gets a
+recording mode, `BULDOZ_AWS_RECORD=<dir>`, set by the real-AWS run only. It
+hooks botocore's `before-call` / `after-call` events and writes one JSON line
+per call: service, operation, the parameters sent, and the parsed answer or
+the error code and message, grouped per test (`<dir>/<Service>/<Type>/<test
+id>.jsonl`). Concurrent calls keep their order of issue per resource.
+
+**Scrubbing, before anything is written.**
+
+- Every member botocore marks `sensitive` (the model trait: `SecretAccessKey`,
+  `SecretString`, passwords) is replaced by `<sensitive>`, in parameters and
+  answers; a deny list covers the few secrets the models leave unmarked.
+- The account ID becomes `<acct>` everywhere (ARNs keep their shape);
+  request IDs, ETags, timestamps and generated suffixes are normalized to
+  stable placeholders, so a re-record of an unchanged behaviour gives an
+  empty diff.
+- A final check refuses the file if any 12-digit number or a known secret
+  shape (`AKIA…`/`ASIA…` keys, PEM blocks) survives.
+
+**Storage and review.** Scrubbed exchanges are committed under
+`conformance/real-exchanges/<Service>/<Type>/`. The real-AWS build uploads the
+directory as an artifact; when it differs from the committed one, a job opens
+a pull request "real exchanges <date>" with the diff. Those PRs are the
+reference the replay tests trust, so **they merge only on Antoine's go**.
+
+**Uses.**
+
+1. **Offline replay** (`-m offline`, every push): the stub client of
+   `vectorkit.py` answers from the recorded exchanges; the test checks that
+   the mapping sends the same calls with the same parameters and reaches the
+   same outcome. Real AWS shapes, in seconds, without AWS or Floci.
+2. **Scenario check:** a hand-written scenario answer for an operation that
+   has a recorded one is compared field by field (shape and types, not
+   values); a field AWS returns that the scenario lacks, or a type mismatch,
+   is reported so the scenario is corrected.
+3. **Floci accuracy:** the weekly Floci run replays each recorded call on
+   Floci and diffs the answers; a difference is either a mapping tolerance
+   (comment in the mapping) or a new entry for `floci-divergences.yaml`.
+
+**Limits.** A replay checks our side (what we send, how we read the answer),
+not AWS's behaviour over time: eventual consistency, long creations and
+throttling still need live runs. Recordings go stale; each real run
+re-records and the diff PR shows what changed.
+
+**Steps** (after build-order step 4, which gives the label-triggered runs):
+
+| # | Step | Repo | Done when |
+|---|---|---|---|
+| R1 | Recorder + scrubber + scrub check + offline replay harness; recorded first against Floci to prove the format | buldoz-aws | replay tests pass on a Floci recording; scrub check refuses planted secrets |
+| R2 | Artifact upload and the diff-PR job | buldoz-testinfra (Antoine's go) | a real run produces a PR |
+| R3 | First real recording reviewed and merged; replay tests on it | buldoz-aws | merged on Antoine's go |
+| R4 | Scenario check and Floci diff report | buldoz-aws | first reports in the weekly run |
+
 ## Build order
 
 | # | Step | Repo | Done when |
