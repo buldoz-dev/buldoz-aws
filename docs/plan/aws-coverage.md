@@ -548,6 +548,16 @@ batches don't wait on review. Runner policy size: two managed policies of
 6,144 characters each today; Phase A needs ~2 more (◆ split by service
 family).
 
+**Next (decided 12-23, design in buldoz-testinfra
+[`docs/plan/aws-runner-permissions-from-buldoz-aws.md`](https://github.com/buldoz-dev/buldoz-testinfra/blob/main/docs/plan/aws-runner-permissions-from-buldoz-aws.md)):**
+each type's runner permissions and janitor types come from this repository.
+They are generated from the mappings' declared permissions (M7.4) and the
+samples (a `janitor:` key) into a checked-in artifact that testinfra's deploy
+consumes, gated by testinfra's escalation test. A batch then needs no
+testinfra PR, and the ceiling stays the boundary. The paragraph above
+describes the hand-written path that this replaces (test-infra lives in
+buldoz-testinfra `aws/` since 12-19).
+
 Ceiling (root-only change) conflicts in the top 50:
 
 - `AWS::S3::BucketPolicy` (rank 20): `NoSharing` denies `s3:PutBucketPolicy`.
