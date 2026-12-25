@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -325,6 +326,51 @@ def test_a_stale_lifecycle_read_after_an_apply_is_not_drift(fault_engine):
                        message="stale replica (injected)", times=1)
         again = fe.run("compound.py")
         assert any(e["action"] == "GetBucketLifecycle" and e.get("status") == 404 for e in fe.proxy.log(since))
+        assert again["status"] == "finished", again["message"]
+        assert again["actions"] == [], json.dumps(again["actions"], default=str)[:2000]
+    finally:
+        fe.proxy.clear()
+        gone = fe.run("compound.py", case="empty")
+        assert gone["status"] == "finished", gone["message"]
+
+
+def test_a_lifecycle_read_back_none_by_the_cors_step_is_not_kept(fault_engine):
+    """The nightly of 12-24: an update of both steps (lifecycle, then cors) whose
+    cors step read the bucket back while a replica answered
+    NoSuchLifecycleConfiguration. That read was the row's observation (a
+    perpetual-diff suspect "provider returned None"), so the next run's stale
+    read of no rules matched it, was not read again (EN-57) and the plan reverted
+    the lifecycle step. Since engine EN-58 the row keeps the lifecycle step's own
+    read-back: no suspect, and the no-op run that reads none once reads again and
+    changes nothing. The injected answer goes to the first GetBucketLifecycle
+    after PutBucketCors (held until the rule is in place): the cors step's
+    read-back."""
+    fe = fault_engine
+    stale = {"service": "s3", "action": "GetBucketLifecycle"}
+    try:
+        applied = fe.run("compound.py")
+        assert applied["status"] == "finished", applied["message"]
+        held = fe.proxy.hold({"service": "s3", "action": "PutBucketCors"}, when="after")
+        updated: dict[str, Any] = {}
+        run = threading.Thread(target=lambda: updated.update(fe.run("compound.py", case="update")))
+        run.start()
+        event = fe.proxy.wait(120)
+        assert event is not None and event["action"] == "PutBucketCors", event
+        since = fe.proxy.log()[-1]["seq"]
+        fe.proxy.error(404, stale, code="NoSuchLifecycleConfiguration", message="stale replica (injected)", times=1)
+        fe.proxy.release(held)
+        run.join(300)
+        assert not run.is_alive(), "the update run did not finish"
+        assert updated["status"] == "finished", updated["message"]
+        assert [(a["address"], sorted(a["steps"])) for a in updated["actions"]] == [("site", ["cors", "lifecycle"])]
+        assert [e for e in fe.proxy.log(since) if e["action"] == "GetBucketLifecycle" and e.get("status") == 404]
+        assert updated["suspects"] == [], updated["suspects"]
+        assert fe.state()["site"]["observed"]["LifecycleConfiguration"]["Rules"][-1]["Id"] == "tmp"
+
+        since = fe.proxy.log()[-1]["seq"]
+        fe.proxy.error(404, stale, code="NoSuchLifecycleConfiguration", message="stale replica (injected)", times=1)
+        again = fe.run("compound.py", case="update")
+        assert [e for e in fe.proxy.log(since) if e["action"] == "GetBucketLifecycle" and e.get("status") == 404]
         assert again["status"] == "finished", again["message"]
         assert again["actions"] == [], json.dumps(again["actions"], default=str)[:2000]
     finally:

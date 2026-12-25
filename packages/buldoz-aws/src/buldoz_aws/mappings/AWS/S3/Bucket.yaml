@@ -103,6 +103,9 @@ update:
     # the read before the reset answered none 30 s to 2 min after the put), so this entry's
     # settle also makes its unset run whatever that read shows (driver `_apply_entry`): until
     # then DeleteBucketLifecycle was skipped and the rules stayed (CloudTrail).
+    # The cors step after it reads the whole bucket back without waiting for the rules, which
+    # a replica can answer none (nightly of 12-24): the engine keeps this step's read-back of
+    # them on a lagging type (engine EN-58), not the cors step's.
     settle: {reads: 3, every: 1}
   - covers: [CorsConfiguration]
     call:
