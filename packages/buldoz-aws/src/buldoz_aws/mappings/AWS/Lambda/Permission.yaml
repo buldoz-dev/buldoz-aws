@@ -28,11 +28,12 @@ read:
     Id: $s.Sid
     Action: $s.Action
     Principal: $s.Principal.Service || s.Principal.AWS || s.Principal
-    SourceArn: $s.Condition.ArnLike."AWS:SourceArn"
-    SourceAccount: $s.Condition.StringEquals."AWS:SourceAccount"
-    PrincipalOrgID: $s.Condition.StringEquals."aws:PrincipalOrgID"
-    FunctionUrlAuthType: $s.Condition.StringEquals."lambda:FunctionUrlAuthType"
-    EventSourceToken: $s.Condition.StringEquals."lambda:EventSourceToken"
+    # Condition key names are case-insensitive (Lambda writes AWS:SourceArn, others aws:…)
+    SourceArn: $get_ci(s.Condition.ArnLike, 'aws:SourceArn')
+    SourceAccount: $get_ci(s.Condition.StringEquals, 'aws:SourceAccount')
+    PrincipalOrgID: $get_ci(s.Condition.StringEquals, 'aws:PrincipalOrgID')
+    FunctionUrlAuthType: $get_ci(s.Condition.StringEquals, 'lambda:FunctionUrlAuthType')
+    EventSourceToken: $get_ci(s.Condition.StringEquals, 'lambda:EventSourceToken')
 delete: {op: RemovePermission, params: {FunctionName: $id.FunctionName, StatementId: $id.Id}}
 # Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): a statement is
 # authorized on its function (FunctionName: a name, or an ARN, then any function)

@@ -25,7 +25,7 @@ import pytest
 import adapter
 
 from .conftest import TARGET, FaultEngine, botocore_client, finished
-from .test_faults import _converged, _destroy, _queues, _vpcs_of
+from .test_faults import _converged, _destroy, _queue_id, _queues, _vpcs_of
 
 CC = {"api": "cloudcontrol"}
 NATIVE_SQS = {"CreateQueue", "GetQueueAttributes", "ListQueueTags", "TagQueue", "DeleteQueue", "GetQueueUrl"}
@@ -52,7 +52,7 @@ def test_queue_lifecycle_through_cloud_control(fault_engine):
     (url,) = _queues(f"jobs-{fe.run_id}")
     tags = botocore_client("sqs").list_queue_tags(QueueUrl=url).get("Tags") or {}
     assert tags.get("buldoz:address") == "jobs" and tags.get("buldoz:managed-by"), tags
-    assert fe.state()["jobs"]["observed"]["QueueUrl"] == url
+    assert _queue_id(fe.state()["jobs"]["observed"]["QueueUrl"]) == _queue_id(url)
 
     since = _last_seq(fe)
     _converged(fe, what="queue", **CC)  # refresh through GetResource

@@ -48,6 +48,13 @@ def _queues(name: str) -> list[str]:
     return [u for u in urls if u.rstrip("/").rsplit("/", 1)[1] == name]
 
 
+def _queue_id(url: str) -> tuple[str, str]:
+    """A queue URL's identity, (account, name): its host is the endpoint's business
+    (a URL seen through the proxy or Cloud Control need not match the direct one)."""
+    account, name = url.rstrip("/").rsplit("/", 2)[1:]
+    return account, name
+
+
 def _vpcs_of(fe) -> list[dict[str, Any]]:
     """VPCs carrying this store's ownership marker (one store per test)."""
     tags = {t["Key"]: t["Value"] for t in fe.state()["vpc"]["observed"].get("Tags") or []}
@@ -196,7 +203,7 @@ def test_cut_between_create_and_tag_persistent(fault_engine, late_tag_bundle):
     urls = _queues(f"jobs-{fe.run_id}")
     assert len(urls) == 1
     row = fe.state()["jobs"]
-    assert row["observed"]["QueueUrl"] == urls[0]  # recorded, not leaked
+    assert _queue_id(row["observed"]["QueueUrl"]) == _queue_id(urls[0])  # recorded, not leaked
     assert not (botocore_client("sqs").list_queue_tags(QueueUrl=urls[0]).get("Tags") or {})
 
     fe.proxy.clear()

@@ -14,6 +14,7 @@ import jsonschema
 import pytest
 import yaml
 from botocore.stub import Stubber
+from jmespath.exceptions import JMESPathTypeError
 
 from buldoz_aws.cloud import _Guarded
 from buldoz_aws.native import MAPPINGS, MappingError, check, load_all, schema
@@ -1039,6 +1040,21 @@ def test_number_and_truncate():
     assert search("truncate(t, `4`)", {"t": "abcdef"}) == "abcd" and search("truncate(t, `4`)", {}) is None
 
 
+def test_get_ci_reads_a_member_ignoring_case():
+    from buldoz_aws.native.expr import search
+
+    cond = {"AWS:SourceAccount": "1", "aws:sourcearn": "arn"}
+    assert search("get_ci(c, 'aws:SourceAccount')", {"c": cond}) == "1"
+    assert search("get_ci(c, 'AWS:SourceArn')", {"c": cond}) == "arn"
+    assert search("get_ci(c, 'aws:PrincipalOrgID')", {"c": cond}) is None
+    assert search("get_ci(c.missing, 'aws:SourceAccount')", {"c": cond}) is None
+    # an exact match wins over an earlier member that differs only by case
+    assert search("get_ci(c, 'aws:x')", {"c": {"AWS:x": "upper", "aws:x": "exact"}}) == "exact"
+    assert search("get_ci(c, 'É')", {"c": {"é": 1}}) is None  # ASCII case only
+    with pytest.raises(JMESPathTypeError):
+        search("get_ci(c, 'k')", {"c": "text"})
+
+
 def test_codebuild_project_update_and_read(aws):
     """One UpdateProject with the changed properties only: back to no value is the
     registry default (TimeoutInMinutes 60), "" (Description) or the API's default
@@ -1485,6 +1501,20 @@ def test_permission_reads_its_statement_from_the_policy(aws):
     assert driver.read(ctx, {"FunctionName": FN, "Id": "other"}).properties["FunctionUrlAuthType"] == "NONE"
     assert driver.read(ctx, {"FunctionName": FN, "Id": "acct"}).properties["Principal"] == \
         "arn:aws:iam::210987654321:root"  # iam_principal@1 compares it with the account id
+
+
+def test_permission_reads_condition_keys_whatever_their_case(aws):
+    """Condition key names are case-insensitive: an answer spelling them aws:… reads the same."""
+    ctx, driver = ctx_for(aws, "aws:AWS::Lambda::Permission")
+    policy = {"Statement": [
+        {"Sid": "s3", "Effect": "Allow", "Principal": {"Service": "s3.amazonaws.com"},
+         "Action": "lambda:InvokeFunction", "Resource": FN_ARN,
+         "Condition": {"StringEquals": {"aws:sourceaccount": "123456789012", "AWS:PrincipalOrgID": "o-1"},
+                       "ArnLike": {"aws:SourceArn": "arn:aws:s3:::b"}}}]}
+    aws.stub("lambda").add_response("get_policy", {"Policy": json.dumps(policy)}, {"FunctionName": FN})
+    props = driver.read(ctx, {"FunctionName": FN, "Id": "s3"}).properties
+    assert (props["SourceArn"], props["SourceAccount"], props["PrincipalOrgID"]) == (
+        "arn:aws:s3:::b", "123456789012", "o-1")
 
 
 def test_permission_missing_from_the_policy_or_without_policy_is_not_found(aws):

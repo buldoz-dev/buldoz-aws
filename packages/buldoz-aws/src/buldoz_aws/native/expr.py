@@ -69,6 +69,21 @@ def compact(value: Any) -> Any:
     return value
 
 
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def get_ci(value: Mapping[str, Any] | None, name: str) -> Any:
+    """``value[name]``, the name compared ignoring ASCII case: an exact match wins,
+    else the first member (in order) whose name matches ignoring case; ``None``
+    when none does or ``value`` is ``None``."""
+    if value is None:
+        return None
+    if name in value:
+        return value[name]
+    folded = name.translate(_ASCII_LOWER)
+    return next((v for k, v in value.items() if k.translate(_ASCII_LOWER) == folded), None)
+
+
 def _empty(value: Any) -> bool:
     return value is None or value == "" or value == [] or value == {}
 
@@ -107,6 +122,12 @@ class _Functions(functions.Functions):
     def _func_iam_json(self, value):
         """An IAM policy document as IAM answers it (URL-encoded JSON text) → the object."""
         return _iam_doc_from(value)
+
+    @functions.signature({"types": ["object", "null"]}, {"types": ["string"]})
+    def _func_get_ci(self, value, name):
+        """The member ``name`` of an object, its name compared case-insensitively
+        (IAM condition keys: ``AWS:SourceAccount`` is ``aws:SourceAccount``)."""
+        return get_ci(value, name)
 
     @functions.signature({"types": []})
     def _func_epoch(self, value):

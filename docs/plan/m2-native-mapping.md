@@ -106,7 +106,8 @@ JMESPath functions added: `tag_list(map)`, `tag_map(list)`,
 `json_encode`, `json_decode`, `epoch`, `epoch_ms`, `when(cond, value)`,
 `nonempty` (`""`/`[]`/`{}` → null), `to_bool`, `last_segment(s, sep)`,
 `remove_suffix`, `remove_prefix`, `compact`, `inline_zip(runtime, source)` (CloudFormation's
-inline Lambda package, a deterministic zip), `sha256_base64`. JMESPath traps: literals need backticks
+inline Lambda package, a deterministic zip), `sha256_base64`, `get_ci(o, name)` (a member, its name
+compared ignoring case: IAM condition keys). JMESPath traps: literals need backticks
 (`` `true` ``), `!a.b` parses as `(!a).b` (write `!(a.b)`).
 
 ### Context names

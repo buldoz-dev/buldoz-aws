@@ -53,7 +53,13 @@
           "TagValue": "v"
         }
       ],
-      "Arn": "arn:aws:logs:eu-west-3:1:log-group:/a:*"
+      "Arn": "arn:aws:logs:eu-west-3:1:log-group:/a:*",
+      "Condition": {
+        "AWS:SourceAccount": "1",
+        "AWS:SourceArn": "arn:aws:s3:::b",
+        "K": "upper",
+        "k": "exact"
+      }
     }
   },
   "cases": [
@@ -583,6 +589,41 @@
       "result": null
     },
     {
+      "description": "get_ci: an exact match",
+      "value": "$get_ci(out.Condition, 'AWS:SourceAccount')",
+      "result": "1"
+    },
+    {
+      "description": "get_ci: the name compared ignoring case",
+      "value": "$get_ci(out.Condition, 'aws:sourcearn')",
+      "result": "arn:aws:s3:::b"
+    },
+    {
+      "description": "get_ci: an exact match wins over an earlier member differing by case",
+      "value": "$get_ci(out.Condition, 'k')",
+      "result": "exact"
+    },
+    {
+      "description": "get_ci: without an exact match, the first member in order",
+      "value": "$get_ci(`{\"AB\": 1, \"ab\": 2}`, 'Ab')",
+      "result": 1
+    },
+    {
+      "description": "get_ci: ASCII case only",
+      "value": "$get_ci(`{\"é\": 1}`, 'É')",
+      "result": null
+    },
+    {
+      "description": "get_ci: no such member is null",
+      "value": "$get_ci(out.Condition, 'aws:PrincipalOrgID')",
+      "result": null
+    },
+    {
+      "description": "get_ci of null is null",
+      "value": "$get_ci(props.missing, 'k')",
+      "result": null
+    },
+    {
       "description": "built-in to_string of a string is itself",
       "value": "$to_string('x')",
       "result": "x"
@@ -674,6 +715,11 @@
     {
       "description": "last_segment of a number fails (type)",
       "value": "$last_segment(`5`, '/')",
+      "raises": true
+    },
+    {
+      "description": "get_ci of a string fails (type)",
+      "value": "$get_ci('text', 'k')",
       "raises": true
     },
     {
