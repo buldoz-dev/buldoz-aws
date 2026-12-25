@@ -16,12 +16,17 @@ partial, S3 Bucket identifiers only). Unless the entry says
 read with ``GetResource``, ``READ_CONCURRENCY`` at a time; for ``by_owner``
 an object whose listed model carries the tag property is filtered on it
 first, so foreign objects are not read.
+
+Narrowed listings (``NARROWED``): a type whose list handler reads every object
+of a larger family to keep a few is listed by the provider instead, from the
+family's own list call and an identifier test AWS documents, then read with
+``GetResource`` as any identifier-only listing (KMS replica keys).
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -111,6 +116,46 @@ def json_patch(spec: TypeSpec, current: dict[str, Any], changes: dict[str, Any])
     return ops
 
 
+# --------------------------------------------------------------------------- narrowed listings
+
+# The states a KMS key reads as gone in (CloudFormation's KMS handlers: CfnNotFound).
+KMS_GONE = frozenset({"PendingDeletion", "PendingReplicaDeletion"})
+
+
+def kms_replica_keys(ctx: Ctx) -> Iterator[dict[str, Any]]:
+    """The identifiers ``AWS::KMS::ReplicaKey``'s list handler answers (its
+    ``listKeysAndFilterByMetadata``: multi-Region, ``REPLICA``, not pending
+    deletion), with ``DescribeKey`` for the multi-Region keys only. The handler
+    describes every key of the account, from ``ListKeys``: ~600 keys pending
+    deletion in the nightly account, each ``ListResources`` page a describe per
+    key (~2,270 a night, 12-25). A replica shares its primary's key id, and the
+    id of a multi-Region key always starts with ``mrk-`` (KMS developer guide,
+    multi-Region key ids), so no other key can be one. A key deleted since
+    ``ListKeys`` is skipped; any other failure fails the listing, as the
+    handler's does."""
+    kms = ctx.client("kms")
+    for page in kms.get_paginator("list_keys").paginate(PaginationConfig={"PageSize": 1000}):
+        for key in page.get("Keys") or []:
+            key_id = key["KeyId"]
+            if not key_id.startswith("mrk-"):
+                continue
+            try:
+                meta = kms.describe_key(KeyId=key_id)["KeyMetadata"]
+            except CloudError as exc:
+                if exc.error_class == "NotFound":
+                    continue
+                raise
+            replica = (meta.get("MultiRegionConfiguration") or {}).get("MultiRegionKeyType") == "REPLICA"
+            if replica and meta.get("MultiRegion") and meta.get("KeyState") not in KMS_GONE:
+                yield {"KeyId": key_id}
+
+
+# Types listed by the provider instead of their list handler (module doc): type → identifiers.
+NARROWED: dict[str, Callable[[Ctx], Iterator[dict[str, Any]]]] = {
+    "aws:AWS::KMS::ReplicaKey": kms_replica_keys,
+}
+
+
 # --------------------------------------------------------------------------- driver
 
 
@@ -169,9 +214,15 @@ class CloudControlDriver(Driver):
         return bool(self.spec.observe.get("list_complete"))
 
     def listed(self, ctx: Ctx) -> Iterator[Found]:
-        """``ListResources``, every page, as the list handler returns it."""
+        """``ListResources``, every page, as the list handler returns it (a
+        ``NARROWED`` type: the provider's listing of its identifiers)."""
         if not self.spec.bulk:
             raise cloud_error("Invalid", "NoListApi", f"{self.type_name} cannot be listed without a parent")
+        narrowed = NARROWED.get(self.type_name)
+        if narrowed is not None:  # identifiers only: each is read (_complete)
+            for ident in narrowed(ctx):
+                yield Found(ident, model_of(self.spec, ident, None))
+            return
         pages = ctx.client("cloudcontrol").get_paginator("list_resources").paginate(TypeName=local_type(self.type_name))
         for page in pages:
             for description in page.get("ResourceDescriptions") or []:

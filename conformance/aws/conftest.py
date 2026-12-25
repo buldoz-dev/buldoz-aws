@@ -95,6 +95,8 @@ FLOCI_ONLY = {
         "records the calls through the fault proxy, which only fronts Floci (M3)",
     "test_generic.py::test_vpc_lifecycle_and_rebuild_through_list_resources":
         "records the calls through the fault proxy, which only fronts Floci (M3)",
+    "test_generic.py::test_replica_keys_are_listed_from_the_multi_region_keys_only":
+        "a replica key's primary is in another region, where the nightly runner may not write",
     "test_lambda": "injects through the fault proxy (M3)",
     "test_served": "a VPC function's network interfaces outlive it for up to ~20 minutes on AWS (its subnets "
                    "and groups cannot go before), and a test role may attach the tests' own policies only",

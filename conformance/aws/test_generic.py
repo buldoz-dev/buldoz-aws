@@ -142,3 +142,32 @@ def test_update_through_cloud_control(fault_engine):
 def test_role_lifecycle_through_cloud_control(fault_engine):
     raise AssertionError("not reachable")
 
+
+def test_replica_keys_are_listed_from_the_multi_region_keys_only():
+    """generic.NARROWED (docs/plan/m2-cloudcontrol-generic.md § Open issues 8):
+    AWS::KMS::ReplicaKey's listing describes the ``mrk-`` keys only and keeps
+    the handler's REPLICA keys, here against Floci's KMS: a plain key and a
+    primary of this region are left out, a replica made from another region's
+    primary is kept. (Floci's Cloud Control cannot read a replica: no by_owner.)"""
+    from buldoz_aws import generic
+    from buldoz_aws.cloud import _Guarded
+    from buldoz_aws.types.base import Ctx
+
+    from .conftest import REGION
+
+    other = "eu-west-3" if REGION != "eu-west-3" else "eu-west-1"
+    here, there = botocore_client("kms"), botocore_client("kms", other)
+    plain = here.create_key(Description="bdzt-plain")["KeyMetadata"]["KeyId"]
+    primary_here = here.create_key(Description="bdzt-primary", MultiRegion=True)["KeyMetadata"]["KeyId"]
+    primary_there = there.create_key(Description="bdzt-primary", MultiRegion=True)["KeyMetadata"]["KeyId"]
+    replica = there.replicate_key(KeyId=primary_there, ReplicaRegion=REGION)["ReplicaKeyMetadata"]["KeyId"]
+    try:
+        clients = type("Clients", (), {"get": staticmethod(lambda service: _Guarded(botocore_client(service)))})()
+        listed = {i["KeyId"] for i in generic.kms_replica_keys(Ctx(clients, {"region": REGION}, None))}
+        assert replica in listed and not {plain, primary_here} & listed, listed
+    finally:
+        for client, key in ((here, replica), (here, plain), (here, primary_here), (there, primary_there)):
+            try:
+                client.schedule_key_deletion(KeyId=key, PendingWindowInDays=7)
+            except Exception:  # noqa: BLE001 - best effort (a primary waits for its replica)
+                pass

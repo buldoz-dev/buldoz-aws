@@ -86,6 +86,10 @@ VERIFIED_TYPES = frozenset({
     "aws:AWS::SQS::Queue", "aws:AWS::S3::Bucket",
     "aws:AWS::KMS::Key",  # network.py's `key` (with_key); its ARNs: kms:key, the pending-deletion ones too
 })
+# Not verifiable here: AWS::KMS::ReplicaKey (kms:key ARNs too). A replica lives in
+# another region than its primary, and the nightly runner writes in one region only
+# (buldoz-testinfra policies.py, aws:RequestedRegion), so no stack of the check can
+# hold one. Its listing is narrowed instead (generic.NARROWED: multi-Region keys only).
 
 # Curated namespaces (ARN service) of tagged types whose schema lists no tagging
 # permission, or tags under another prefix than its ARNs carry. Added to what the
