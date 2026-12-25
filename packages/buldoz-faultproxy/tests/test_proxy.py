@@ -155,8 +155,9 @@ def test_s3_action_names(env):
     _, proxy, fc = env
     call(proxy, "s3", method="PUT", path="/b1", body=b"")
     call(proxy, "s3", method="PUT", path="/b1?tagging", body=b"")
+    call(proxy, "s3", method="PUT", path="/b1?cors", body=b"")
     call(proxy, "s3", method="DELETE", path="/b1", body=b"")
-    assert [e["action"] for e in fc.log()] == ["CreateBucket", "PutBucketTagging", "DeleteBucket"]
+    assert [e["action"] for e in fc.log()] == ["CreateBucket", "PutBucketTagging", "PutBucketCors", "DeleteBucket"]
 
 
 def test_reset_before_and_after_forward(env):

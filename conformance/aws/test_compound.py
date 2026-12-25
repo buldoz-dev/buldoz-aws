@@ -11,8 +11,10 @@ even after agreeing reads (runs of 12-19). So every S3 read here goes through
 ``eventually`` and the assertion is on the value it read, never on a second
 read; an empty plan is asked again within the same window (a plan reading a
 stale replica proposes the step again) before the run that must change
-nothing. The provider's step read-back settles on the lifecycle rules and the
-registry declares ``observe.lag``."""
+nothing. The provider's step read-back settles on the lifecycle rules, the
+registry declares ``observe.lag``, and the engine keeps that read-back of the
+rules, not the cors step's, which a replica may answer without them (engine
+EN-58, nightly of 12-24: test_faults.py reproduces it on Floci)."""
 
 from __future__ import annotations
 

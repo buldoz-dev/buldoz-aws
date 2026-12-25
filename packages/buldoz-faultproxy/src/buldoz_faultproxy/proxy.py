@@ -63,7 +63,7 @@ _SCOPE = re.compile(r"Credential=[^/,]+/\d{8}/([^/,]+)/([^/,]+)/aws4_request")
 CLOUDCONTROL_LRO_ACTIONS = {"CreateResource", "UpdateResource", "DeleteResource", "GetResourceRequestStatus"}
 # S3 is REST: name the operations the AWS provider uses from method + subresource.
 _S3_SUBRESOURCES = ("tagging", "versioning", "encryption", "publicAccessBlock", "ownershipControls",
-                    "object-lock", "lifecycle", "location", "policy", "acl")
+                    "object-lock", "lifecycle", "location", "policy", "acl", "cors")
 # REST-JSON services (no X-Amz-Target): the operation is named from method + path.
 # Lambda: the operations the AWS provider uses (docs/plan/m2-lambda.md), routes
 # from botocore's model.
