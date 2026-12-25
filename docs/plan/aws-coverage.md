@@ -91,6 +91,22 @@ push. Its limits decide what it can prove:
   Consequence: promotion can't be checked on Floci as "same behaviour as
   the generic tier"; the Cloud Control parity check is real-AWS only
   (§ Conformance additions).
+- **fakecloud as a second emulator: Cloud Control only** (decided, Antoine,
+  12-25). A trial on 12-24 (fakecloud 0.52.0, our full suite) found it below
+  Floci everywhere else: 9 suite failures to Floci's 2 (shared by both:
+  a stale checkout and a timing test), no Budgets, an empty
+  Tagging API, loose IAM validation, lower-case Lambda condition keys. Its one
+  edge is Cloud Control: `UpdateResource` (JSON Patch), `ListResources` and
+  ClientToken replay, all refused by Floci. So: Floci stays the only
+  per-push emulator; once the generic tier's update and list tests exist
+  (today `test_update_through_cloud_control` and
+  `test_role_lifecycle_through_cloud_control` are skipped stubs), they also
+  run on fakecloud in an optional weekly job, with its gaps in a divergence
+  file like Floci's. Its limits there: every request succeeds at once (no
+  IN_PROGRESS), so the asynchronous path stays real-AWS only. Reported
+  upstream: faiscadev/fakecloud#2877 (condition-key case), #2878 (Tagging
+  API), #2879 (LogGroup identifier), #2880 (duplicate create succeeds). The
+  trial's cross-target test fixes are in #48.
 - **Services Floci lacks** (`floci = N` in the ranking): the type goes to
   real AWS directly, with vectors recorded from the real run (§ Conformance
   additions). In the top 200, see § Scope.
