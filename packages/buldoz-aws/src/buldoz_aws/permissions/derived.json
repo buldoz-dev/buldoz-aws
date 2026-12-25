@@ -4144,7 +4144,7 @@
   "aws:AWS::EC2::NetworkAcl": "dfe21548ffa19a2fb866ecf2fa1bbe7f6e7252381dac6e6d47dca1620b1dcdc9",
   "aws:AWS::EC2::NetworkAclEntry": "641b595fa561c7c2e7c9581f098826fb46d966cb5bc45ce454a9e466ae24c096",
   "aws:AWS::EC2::Route": "d75b276e598c71ecde760ab0e84af65aeeed62d05c36a15fc05b0ebd9e121d75",
-  "aws:AWS::EC2::RouteTable": "cf7b0f99c9ad07fdb469427d9a1c3600cc1bee7655f42a28504edc2c12104e34",
+  "aws:AWS::EC2::RouteTable": "369c86b3342f3122cec60e1fbb5e53ff94515bccc984aa6ef72e39a8ba1f70e9",
   "aws:AWS::EC2::SecurityGroup": "892feb90ee3a62c993ee030497388839247003e5a8baa1a9cadd6cd14445a180",
   "aws:AWS::EC2::SecurityGroupEgress": "be9336660eb3c52c906831af2051dbf38f0b3efa509905ba2c4f9c5df64b720f",
   "aws:AWS::EC2::SecurityGroupIngress": "1f22808a39d6017bff47071218070d32f062f3ba98b30fef4433dd1039f68cdd",
@@ -6291,6 +6291,9 @@
     "create": [
      {
       "call": "ec2:CreateRouteTable"
+     },
+     {
+      "call": "ec2:DescribeRouteTables"
      }
     ],
     "delete": [

@@ -13,6 +13,13 @@ create:
     params:
       VpcId: $props.VpcId
       TagSpecifications: "$when(tags, [{ResourceType: 'route-table', Tags: tags_kv}])"
+    # EC2 is eventually consistent: a table just created may read as
+    # InvalidRouteTableID.NotFound for longer than the create's read-back retries (run of
+    # 12-25: six reads over ~3 s, then an import's read, all NotFound). A route table has
+    # no State: the create answers once DescribeRouteTables finds it (as Subnet.yaml)
+    wait:
+      call: {op: DescribeRouteTables, params: {RouteTableIds: [$out.RouteTable.RouteTableId]}}
+      until: "$poll.RouteTables[0].RouteTableId == out.RouteTable.RouteTableId"
   identifier: {RouteTableId: $out.RouteTable.RouteTableId}
 read:
   calls:

@@ -1,10 +1,13 @@
 {
   "format": 1,
-  "description": "CreateRouteTable, tags on create (TagSpecifications)",
+  "description": "CreateRouteTable, tags on create (TagSpecifications), polled until DescribeRouteTables finds it (EC2's read-after-create lag, the first poll NotFound)",
+  "covers": [
+    "wait"
+  ],
   "mapping": {
     "path": "AWS/EC2/RouteTable.yaml",
     "type": "aws:AWS::EC2::RouteTable",
-    "sha256": "cf7b0f99c9ad07fdb469427d9a1c3600cc1bee7655f42a28504edc2c12104e34"
+    "sha256": "369c86b3342f3122cec60e1fbb5e53ff94515bccc984aa6ef72e39a8ba1f70e9"
   },
   "registry": {
     "tag_property": "Tags",
@@ -99,12 +102,76 @@
           }
         }
       }
+    },
+    {
+      "service": "ec2",
+      "op": "DescribeRouteTables",
+      "params": {
+        "RouteTableIds": [
+          "rtb-0a1"
+        ]
+      },
+      "response": {
+        "error": {
+          "code": "InvalidRouteTableID.NotFound",
+          "http_status": 400
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "DescribeRouteTables",
+      "params": {
+        "RouteTableIds": [
+          "rtb-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "RouteTables": [
+            {
+              "RouteTableId": "rtb-0a1",
+              "VpcId": "vpc-0a1",
+              "OwnerId": "123456789012",
+              "Routes": [
+                {
+                  "DestinationCidrBlock": "10.0.0.0/16",
+                  "GatewayId": "local",
+                  "Origin": "CreateRouteTable",
+                  "State": "active"
+                }
+              ],
+              "Associations": [],
+              "Tags": [
+                {
+                  "Key": "buldoz:address",
+                  "Value": "rt"
+                },
+                {
+                  "Key": "buldoz:managed-by",
+                  "Value": "store"
+                },
+                {
+                  "Key": "buldoz:stack",
+                  "Value": "app"
+                },
+                {
+                  "Key": "team",
+                  "Value": "net"
+                }
+              ]
+            }
+          ]
+        }
+      }
     }
   ],
   "expect": {
     "result": {
       "RouteTableId": "rtb-0a1"
     },
-    "sleeps": []
+    "sleeps": [
+      1.0
+    ]
   }
 }

@@ -1665,6 +1665,24 @@ def test_vpc_attributes_right_after_the_create_retry_not_found(aws, no_sleep):
     assert driver.create(ctx, {"CidrBlock": "10.0.0.0/16", "EnableDnsHostnames": True}, None, None) == {"VpcId": VPC}
 
 
+def test_route_table_create_answers_once_the_table_reads(aws, no_sleep):
+    """Real AWS, run of 12-25 (#53): DescribeRouteTables answered
+    InvalidRouteTableID.NotFound for a table just created through the create's six
+    read-back tries (~3 s) and the kit's import right after. The create polls until
+    the table reads, as Subnet and VPC wait for ``available``."""
+    ctx, driver = ctx_for(aws, "aws:AWS::EC2::RouteTable")
+    ec2 = aws.stub("ec2")
+    table = "rtb-0123456789abcdef0"
+    ec2.add_response("create_route_table", {"RouteTable": {"RouteTableId": table, "VpcId": VPC}}, {"VpcId": VPC})
+    for _ in range(2):
+        ec2.add_client_error("describe_route_tables", "InvalidRouteTableID.NotFound", http_status_code=400,
+                             expected_params={"RouteTableIds": [table]})
+    ec2.add_response("describe_route_tables", {"RouteTables": [{"RouteTableId": table, "VpcId": VPC}]},
+                     {"RouteTableIds": [table]})
+    assert driver.create(ctx, {"VpcId": VPC}, None, None) == {"RouteTableId": table}
+    assert len(no_sleep) == 2
+
+
 def test_eventually_consistent_types_declare_their_lag_and_pairs():
     """Review 12-18, findings 10 and 12: a create whose answer was lost is looked for
     while the lists lag; a policy naming a role created in the same run is retried."""

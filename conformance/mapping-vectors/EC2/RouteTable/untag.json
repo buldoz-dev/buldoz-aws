@@ -4,7 +4,7 @@
   "mapping": {
     "path": "AWS/EC2/RouteTable.yaml",
     "type": "aws:AWS::EC2::RouteTable",
-    "sha256": "cf7b0f99c9ad07fdb469427d9a1c3600cc1bee7655f42a28504edc2c12104e34"
+    "sha256": "369c86b3342f3122cec60e1fbb5e53ff94515bccc984aa6ef72e39a8ba1f70e9"
   },
   "registry": {
     "tag_property": "Tags",
