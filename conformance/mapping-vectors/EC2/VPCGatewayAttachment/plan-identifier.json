@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "description": "the identity (kind + VPC) is derived from the properties: known at plan",
+  "mapping": {
+    "path": "AWS/EC2/VPCGatewayAttachment.yaml",
+    "type": "aws:AWS::EC2::VPCGatewayAttachment",
+    "sha256": "b458efb5e5b9686d1f040fa0ff38a8fb9c6320beccbea98987da4dea26294e4a"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "InternetGatewayId",
+      "VpcId",
+      "VpnGatewayId"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "plan_identifier",
+  "input": {
+    "properties": {
+      "VpcId": "vpc-0a1",
+      "InternetGatewayId": "igw-0a1"
+    }
+  },
+  "calls": [],
+  "expect": {
+    "result": {
+      "AttachmentType": "internet-gateway",
+      "VpcId": "vpc-0a1"
+    },
+    "sleeps": []
+  }
+}

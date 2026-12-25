@@ -1,0 +1,149 @@
+{
+  "format": 1,
+  "description": "the wait's fail_if: a failed endpoint rolls the create back (deleted)",
+  "covers": [
+    "wait.fail_if"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/VPCEndpoint.yaml",
+    "type": "aws:AWS::EC2::VPCEndpoint",
+    "sha256": "cd04708dd3542150d20983a6e4a1840f30764ff7e566c6b4875e2436bb93c5e2"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "PolicyDocument": {
+        "Statement": [
+          {
+            "Action": "*",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2008-10-17"
+      },
+      "PrivateDnsEnabled": false,
+      "VpcEndpointType": "Gateway"
+    },
+    "create_only": [
+      "ResourceConfigurationArn",
+      "ServiceName",
+      "ServiceNetworkArn",
+      "ServiceRegion",
+      "VpcEndpointType",
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "VpcId": "vpc-0a1",
+      "ServiceName": "com.amazonaws.eu-west-3.s3"
+    },
+    "tags": {
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "s3"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "CreateVpcEndpoint",
+      "params": {
+        "VpcId": "vpc-0a1",
+        "ServiceName": "com.amazonaws.eu-west-3.s3",
+        "TagSpecifications": [
+          {
+            "ResourceType": "vpc-endpoint",
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "s3"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "VpcEndpoint": {
+            "VpcEndpointId": "vpce-0a1",
+            "VpcEndpointType": "Gateway",
+            "VpcId": "vpc-0a1",
+            "ServiceName": "com.amazonaws.eu-west-3.s3",
+            "State": "pending",
+            "CreationTimestamp": {
+              "$timestamp": "2026-12-21T10:00:00Z"
+            },
+            "Tags": []
+          }
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "DescribeVpcEndpoints",
+      "params": {
+        "VpcEndpointIds": [
+          "vpce-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "VpcEndpoints": [
+            {
+              "VpcEndpointId": "vpce-0a1",
+              "VpcEndpointType": "Gateway",
+              "VpcId": "vpc-0a1",
+              "ServiceName": "com.amazonaws.eu-west-3.s3",
+              "State": "failed",
+              "CreationTimestamp": {
+                "$timestamp": "2026-12-21T10:00:00Z"
+              },
+              "Tags": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "DeleteVpcEndpoints",
+      "params": {
+        "VpcEndpointIds": [
+          "vpce-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "Unsuccessful": []
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "EndpointFailed"
+    },
+    "sleeps": []
+  }
+}

@@ -1,0 +1,317 @@
+# Vector scenarios of AWS::EC2::VPCEndpoint: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::VPCEndpoint
+scenarios:
+- name: create
+  operation: create
+  description: 'CreateVpcEndpoint (gateway, tags on create, the engine''s client token cut to 64 characters),
+    waited until available (immediate here)'
+  covers: [wait, codec.json]
+  input:
+    properties:
+      VpcId: vpc-0a1
+      ServiceName: com.amazonaws.eu-west-3.s3
+      VpcEndpointType: Gateway
+      RouteTableIds: [rtb-0a1]
+      PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: '*', Action: '*', Resource: '*'}]}
+    tags: {team: net, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': s3}
+    client_token: tttttttttttttttttttttttttttttttttttttttt-0123456789abcdef0123456789
+  calls:
+  - service: ec2
+    op: CreateVpcEndpoint
+    output:
+      VpcEndpoint:
+        VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: pending
+        PolicyDocument: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"*","Resource":"*"}]}'
+        RouteTableIds: [rtb-0a1]
+        SubnetIds: []
+        Groups: []
+        PrivateDnsEnabled: false
+        RequesterManaged: false
+        NetworkInterfaceIds: []
+        DnsEntries: []
+        CreationTimestamp: {$timestamp: '2026-12-21T10:00:00Z'}
+        Tags:
+        - {Key: 'buldoz:address', Value: s3}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: net}
+  - service: ec2
+    op: DescribeVpcEndpoints
+    output:
+      VpcEndpoints:
+      - VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: available
+        PolicyDocument: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"*","Resource":"*"}]}'
+        RouteTableIds: [rtb-0a1]
+        SubnetIds: []
+        Groups: []
+        PrivateDnsEnabled: false
+        NetworkInterfaceIds: []
+        DnsEntries: []
+        CreationTimestamp: {$timestamp: '2026-12-21T10:00:00Z'}
+        Tags: []
+- name: create-failed
+  operation: create
+  description: 'the wait''s fail_if: a failed endpoint rolls the create back (deleted)'
+  covers: [wait.fail_if]
+  input:
+    properties: {VpcId: vpc-0a1, ServiceName: com.amazonaws.eu-west-3.s3}
+    tags: {'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': s3}
+  calls:
+  - service: ec2
+    op: CreateVpcEndpoint
+    output:
+      VpcEndpoint:
+        VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: pending
+        CreationTimestamp: {$timestamp: '2026-12-21T10:00:00Z'}
+        Tags: []
+  - service: ec2
+    op: DescribeVpcEndpoints
+    output:
+      VpcEndpoints:
+      - VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: failed
+        CreationTimestamp: {$timestamp: '2026-12-21T10:00:00Z'}
+        Tags: []
+  - {service: ec2, op: DeleteVpcEndpoints, output: {Unsuccessful: []}}
+- name: read
+  operation: read
+  description: 'DescribeVpcEndpoints by id; the policy decoded (json codec), DnsEntries in the zone:name spelling,
+    the groups'' ids as SecurityGroupIds, the timestamp in ISO-8601'
+  covers: [codec.json, fn.iso8601]
+  input:
+    identifier: {Id: vpce-0a1}
+  calls:
+  - service: ec2
+    op: DescribeVpcEndpoints
+    output:
+      VpcEndpoints:
+      - VpcEndpointId: vpce-0a1
+        VpcEndpointType: Interface
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.logs
+        State: available
+        PolicyDocument: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"*","Resource":"*"}]}'
+        RouteTableIds: []
+        SubnetIds: [subnet-0a1]
+        Groups: [{GroupId: sg-0a1, GroupName: default}]
+        IpAddressType: ipv4
+        DnsOptions: {DnsRecordIpType: ipv4}
+        PrivateDnsEnabled: true
+        NetworkInterfaceIds: [eni-0a1]
+        DnsEntries:
+        - {DnsName: vpce-0a1.logs.eu-west-3.vpce.amazonaws.com, HostedZoneId: Z7HUB22UULQXV}
+        CreationTimestamp: {$timestamp: '2026-12-21T10:00:00Z'}
+        Tags: [{Key: team, Value: net}]
+- name: read-gateway
+  operation: read
+  description: 'a gateway endpoint as AWS answers it: the full-access default policy in AWS''s spelling (Version
+    2008-10-17, CloudTrail of the A1 run of 12-23), the interface-only lists empty (read as unset), the region of the
+    service (the API''s default: the current Region)'
+  covers: [codec.json, fn.nonempty]
+  input:
+    identifier: {Id: vpce-0a1}
+  calls:
+  - service: ec2
+    op: DescribeVpcEndpoints
+    output:
+      VpcEndpoints:
+      - VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: available
+        PolicyDocument: '{"Version":"2008-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"*","Resource":"*"}]}'
+        RouteTableIds: [rtb-0a1]
+        SubnetIds: []
+        Groups: []
+        IpAddressType: ipv4
+        DnsOptions: {DnsRecordIpType: service-defined}
+        PrivateDnsEnabled: false
+        RequesterManaged: false
+        NetworkInterfaceIds: []
+        DnsEntries: []
+        CreationTimestamp: {$timestamp: '2026-12-23T09:33:58Z'}
+        Tags: [{Key: 'buldoz:address', Value: s3}]
+        ServiceRegion: eu-west-3
+- name: read-policy-collapsed
+  operation: read
+  description: 'AWS answers a policy set with a one-element Action list with the list collapsed to a string (A1 run of
+    12-23): read as answered, equal to the program''s spelling through iam_policy@1'
+  covers: [codec.json]
+  input:
+    identifier: {Id: vpce-0a1}
+  calls:
+  - service: ec2
+    op: DescribeVpcEndpoints
+    output:
+      VpcEndpoints:
+      - VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: available
+        PolicyDocument: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"*"}]}'
+        RouteTableIds: [rtb-0a1, rtb-0b2]
+        CreationTimestamp: {$timestamp: '2026-12-23T09:33:58Z'}
+        Tags: []
+- name: read-no-policy
+  operation: read
+  description: 'Floci 2.6 answers no policy where AWS answers the full-access default: read as AWS spells it'
+  input:
+    identifier: {Id: vpce-0a1}
+  calls:
+  - service: ec2
+    op: DescribeVpcEndpoints
+    output:
+      VpcEndpoints:
+      - VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: available
+        RouteTableIds: [rtb-0a1]
+        CreationTimestamp: {$timestamp: '2026-12-23T09:33:58Z'}
+        Tags: []
+- name: read-deleting
+  operation: read
+  description: 'absent_if: an endpoint being deleted is gone'
+  covers: [call.absent_if]
+  input:
+    identifier: {Id: vpce-0a1}
+  calls:
+  - service: ec2
+    op: DescribeVpcEndpoints
+    output:
+      VpcEndpoints:
+      - VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: deleting
+        CreationTimestamp: {$timestamp: '2026-12-21T10:00:00Z'}
+        Tags: []
+- name: read-not-found
+  operation: read
+  description: 'InvalidVpcEndpointId.NotFound: NotFound'
+  input:
+    identifier: {Id: vpce-0a1}
+  calls:
+  - {service: ec2, op: DescribeVpcEndpoints, error: {code: InvalidVpcEndpointId.NotFound, http_status: 400}}
+- name: update
+  operation: update
+  description: the policy changes in place (ModifyVpcEndpoint)
+  covers: [codec.json]
+  input:
+    identifier: {Id: vpce-0a1}
+    patch:
+      PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: '*', Action: ['s3:GetObject'], Resource: '*'}]}
+    current: {}
+  calls:
+  - {service: ec2, op: ModifyVpcEndpoint, output: {Return: true}}
+- name: update-policy-unset
+  operation: update
+  description: 'the policy removed: the registry default (the full-access document) is sent explicitly, which is the reset'
+  covers: [update.default]
+  input:
+    identifier: {Id: vpce-0a1}
+    patch: {PolicyDocument: null}
+    current:
+      PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: '*', Action: ['s3:GetObject'], Resource: '*'}]}
+  calls:
+  - {service: ec2, op: ModifyVpcEndpoint, output: {Return: true}}
+- name: update-route-tables
+  operation: update
+  description: 'the route-table set diffed: one ModifyVpcEndpoint per added and removed id (add/remove)'
+  covers: [update.add, update.remove]
+  input:
+    identifier: {Id: vpce-0a1}
+    patch: {RouteTableIds: [rtb-0a1, rtb-0c3]}
+    current: {RouteTableIds: [rtb-0a1, rtb-0b2]}
+  calls:
+  - {service: ec2, op: ModifyVpcEndpoint, output: {Return: true}}
+  - {service: ec2, op: ModifyVpcEndpoint, output: {Return: true}}
+- name: update-create-only
+  operation: update
+  description: 'ServiceName is create-only: NotUpdatable'
+  input:
+    identifier: {Id: vpce-0a1}
+    patch: {ServiceName: com.amazonaws.eu-west-3.dynamodb}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteVpcEndpoints (batch), no Unsuccessful entry
+  input:
+    identifier: {Id: vpce-0a1}
+  calls:
+  - {service: ec2, op: DeleteVpcEndpoints, output: {Unsuccessful: []}}
+- name: delete-not-found
+  operation: delete
+  description: 'the batch answers the failure in Unsuccessful: re-raised and classified (NotFound)'
+  covers: [call.fail, call.fail.classify]
+  input:
+    identifier: {Id: vpce-0a1}
+  calls:
+  - service: ec2
+    op: DeleteVpcEndpoints
+    output:
+      Unsuccessful:
+      - ResourceId: vpce-0a1
+        Error: {Code: InvalidVpcEndpoint.NotFound, Message: 'The VpcEndpoint ID ''vpce-0a1'' does not exist'}
+- name: tag
+  operation: tag
+  description: CreateTags
+  input:
+    identifier: {Id: vpce-0a1}
+    tags: {env: prod}
+  calls:
+  - {service: ec2, op: CreateTags}
+- name: untag
+  operation: untag
+  description: DeleteTags
+  input:
+    identifier: {Id: vpce-0a1}
+    keys: [env]
+  calls:
+  - {service: ec2, op: DeleteTags}
+- name: list
+  operation: list
+  description: where drops endpoints being deleted
+  covers: [list.where]
+  input: {}
+  calls:
+  - service: ec2
+    op: DescribeVpcEndpoints
+    output:
+      VpcEndpoints:
+      - VpcEndpointId: vpce-0a1
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.s3
+        State: available
+        RouteTableIds: [rtb-0a1]
+        CreationTimestamp: {$timestamp: '2026-12-21T10:00:00Z'}
+        Tags: []
+      - VpcEndpointId: vpce-0b2
+        VpcEndpointType: Gateway
+        VpcId: vpc-0a1
+        ServiceName: com.amazonaws.eu-west-3.dynamodb
+        State: deleted
+        CreationTimestamp: {$timestamp: '2026-12-21T09:00:00Z'}
+        Tags: []

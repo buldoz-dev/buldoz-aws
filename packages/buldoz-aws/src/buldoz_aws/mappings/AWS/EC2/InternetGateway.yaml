@@ -1,0 +1,40 @@
+# AWS::EC2::InternetGateway: provider-assigned InternetGatewayId, tags on create
+# (TagSpecifications), server-side tag filters, tags changed with CreateTags/DeleteTags
+# (as VPC.yaml). No other property: the VPC attachment is AWS::EC2::VPCGatewayAttachment.
+# CreateInternetGateway answers the finished object (no state to wait on); EC2's eventual
+# consistency is covered by the registry's observe.lag.
+# Drafted by scripts/draft_type.py from aws-ec2-internetgateway.json + botocore 1.44.23 (12-21).
+format: 1
+type: aws:AWS::EC2::InternetGateway
+service: ec2
+create:
+  call:
+    op: CreateInternetGateway
+    params: {TagSpecifications: "$when(tags, [{ResourceType: 'internet-gateway', Tags: tags_kv}])"}
+  identifier: {InternetGatewayId: $out.InternetGateway.InternetGatewayId}
+read:
+  calls:
+    - op: DescribeInternetGateways
+      params: {InternetGatewayIds: [$id.InternetGatewayId]}
+      items: InternetGateways
+      match: {InternetGatewayId: $id.InternetGatewayId}
+      not_found: InvalidInternetGatewayID.NotFound
+      as: gateway
+  identifier: {InternetGatewayId: $gateway.InternetGatewayId}
+  properties: {InternetGatewayId: $gateway.InternetGatewayId, Tags: $tag_list(gateway.Tags)}
+delete: {op: DeleteInternetGateway, params: {InternetGatewayId: $id.InternetGatewayId}}
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.InternetGatewayId], Tags: $tags_kv}}
+  untag: {op: DeleteTags, params: {Resources: [$id.InternetGatewayId], Tags: '$keys[].{Key: @}'}}
+list:
+  call: {op: DescribeInternetGateways, items: InternetGateways}
+  as: gateway
+  params:
+    by_ids: {Filters: [{Name: internet-gateway-id, Values: '$ids[].InternetGatewayId'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    ec2:internet-gateway: {InternetGatewayId: $id.InternetGatewayId}
+  calls:
+    CreateInternetGateway: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = CreateInternetGateway

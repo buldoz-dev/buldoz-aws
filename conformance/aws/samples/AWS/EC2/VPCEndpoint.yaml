@@ -1,0 +1,38 @@
+# A gateway endpoint to S3: free, immediate, and the policy/route-table paths are the
+# update surface (interface endpoints cost ~$0.01/h and deploy for minutes: not here).
+type: aws:AWS::EC2::VPCEndpoint
+roles: [tagged]
+needs:
+  vpc: {sample: aws:AWS::EC2::VPC}
+  # vpc2 is the tables' replace target, never exercised here: shared, not re-made.
+  # The tables are per kit object: AWS refuses a second S3 gateway endpoint on a table
+  # that already routes to S3 (RouteAlreadyExists), and identify_recover's second object
+  # has the same address, not the same table (A1 real-AWS run of 12-23; Floci takes it)
+  table: {sample: aws:AWS::EC2::RouteTable, share: {vpc: vpc, vpc2: vpc}, per_sample: true}
+  table2: {sample: aws:AWS::EC2::RouteTable, share: {vpc: vpc, vpc2: vpc}, per_sample: true}
+sample:
+  VpcId: "{vpc.VpcId}"
+  ServiceName: "com.amazonaws.{region}.s3"
+  VpcEndpointType: Gateway
+  RouteTableIds: ["{table.RouteTableId}"]
+update:  # the policy set, a route table added (the add/remove collection)
+  PolicyDocument:
+    Version: "2012-10-17"
+    Statement: [{Effect: Allow, Principal: "*", Action: ["s3:GetObject"], Resource: "*"}]
+  RouteTableIds: ["{table.RouteTableId}", "{table2.RouteTableId}"]
+replace: {ServiceName: "com.amazonaws.{region}.dynamodb"}
+drift:
+  - calls:  # the policy drifted and the ownership marker removed: both come back
+      - service: ec2
+        op: ModifyVpcEndpoint
+        params:
+          VpcEndpointId: "{id.Id}"
+          PolicyDocument: '{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Principal":"*","Action":"*","Resource":"*"}]}'
+      - {service: ec2, op: DeleteTags, params: {Resources: ["{id.Id}"], Tags: [{Key: "buldoz:address"}]}}
+verify:
+  create:
+    - call: {service: ec2, op: DescribeVpcEndpoints, params: {VpcEndpointIds: ["{id.Id}"]}}
+      expect: {"VpcEndpoints[0].State": available, "VpcEndpoints[0].Tags[?Key=='buldoz:address'].Value | [0]": subject}
+  update:
+    - call: {service: ec2, op: DescribeVpcEndpoints, params: {VpcEndpointIds: ["{id.Id}"]}}
+      expect: {"length(VpcEndpoints[0].RouteTableIds)": 2}

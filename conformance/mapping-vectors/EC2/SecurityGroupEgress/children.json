@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "description": "list.params.children_of: the group's rules on the server; where drops ingress rules and the default allow-all egress rule (AWS's: the exclusive collection must not plan its deletion)",
+  "covers": [
+    "list.params.children_of",
+    "list.where"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/SecurityGroupEgress.yaml",
+    "type": "aws:AWS::EC2::SecurityGroupEgress",
+    "sha256": "be9336660eb3c52c906831af2051dbf38f0b3efa509905ba2c4f9c5df64b720f"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "CidrIp",
+      "CidrIpv6",
+      "DestinationPrefixListId",
+      "DestinationSecurityGroupId",
+      "FromPort",
+      "GroupId",
+      "IpProtocol",
+      "ToPort"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "children",
+  "input": {
+    "parent_id": "sg-0a1"
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeSecurityGroupRules",
+      "params": {
+        "Filters": [
+          {
+            "Name": "group-id",
+            "Values": [
+              "sg-0a1"
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "SecurityGroupRules": [
+            {
+              "SecurityGroupRuleId": "sgr-default",
+              "GroupId": "sg-0a1",
+              "GroupOwnerId": "123456789012",
+              "IsEgress": true,
+              "IpProtocol": "-1",
+              "FromPort": -1,
+              "ToPort": -1,
+              "CidrIpv4": "0.0.0.0/0",
+              "Tags": []
+            },
+            {
+              "SecurityGroupRuleId": "sgr-0a1",
+              "GroupId": "sg-0a1",
+              "GroupOwnerId": "123456789012",
+              "IsEgress": true,
+              "IpProtocol": "tcp",
+              "FromPort": 443,
+              "ToPort": 443,
+              "CidrIpv4": "10.0.0.0/8",
+              "Tags": []
+            },
+            {
+              "SecurityGroupRuleId": "sgr-in",
+              "GroupId": "sg-0a1",
+              "GroupOwnerId": "123456789012",
+              "IsEgress": false,
+              "IpProtocol": "tcp",
+              "FromPort": 443,
+              "ToPort": 443,
+              "CidrIpv4": "10.0.0.0/8",
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "Id": "sgr-0a1"
+        },
+        "properties": {
+          "Id": "sgr-0a1",
+          "GroupId": "sg-0a1",
+          "IpProtocol": "tcp",
+          "FromPort": 443,
+          "ToPort": 443,
+          "CidrIp": "10.0.0.0/8"
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}

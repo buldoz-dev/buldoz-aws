@@ -1,0 +1,21 @@
+# Tagless relationship (ownership parent_exclusive on its route table); both ends are
+# create-only, moving the subnet to another table replaces (delete before create: a
+# subnet holds one explicit association).
+type: aws:AWS::EC2::SubnetRouteTableAssociation
+needs:
+  vpc: {sample: aws:AWS::EC2::VPC}
+  # vpc2 is the tables' replace target, never exercised here: shared, not re-made
+  subnet: {sample: aws:AWS::EC2::Subnet, share: {vpc: vpc}}
+  table: {sample: aws:AWS::EC2::RouteTable, share: {vpc: vpc, vpc2: vpc}}
+  table2: {sample: aws:AWS::EC2::RouteTable, share: {vpc: vpc, vpc2: vpc}}
+sample: {RouteTableId: "{table.RouteTableId}", SubnetId: "{subnet.SubnetId}"}
+replace: {RouteTableId: "{table2.RouteTableId}"}
+drift:
+  - calls:  # disassociated behind our back: associated again
+      - {service: ec2, op: DisassociateRouteTable, params: {AssociationId: "{id.Id}"}}
+    expect: create
+    refresh: full  # tagless (a child of its table): `auto` serves the fresh cached row (09 § Freshness)
+verify:
+  create:  # the subnet's one explicit association points at the table (placeholders go in params, not keys)
+    - call: {service: ec2, op: DescribeRouteTables, params: {Filters: [{Name: association.subnet-id, Values: ["{subnet.SubnetId}"]}]}}
+      expect: {"RouteTables[0].RouteTableId": "{table.RouteTableId}"}

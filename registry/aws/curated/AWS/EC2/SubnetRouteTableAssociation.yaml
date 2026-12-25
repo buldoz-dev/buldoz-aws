@@ -1,0 +1,70 @@
+# Curated overlay for aws:AWS::EC2::SubnetRouteTableAssociation on the generated CloudFormation layer (11 § Overlay files).
+# Full Cloud Control parity: the generated schema is served whole (no schema override).
+type: aws:AWS::EC2::SubnetRouteTableAssociation
+identity:
+  primary:
+  - - Id
+  location: regional
+  assigned: provider
+  natural_key:
+  - - RouteTableId
+  - - SubnetId
+ownership:
+  strategy: parent_exclusive
+  parent:
+    type: aws:AWS::EC2::RouteTable
+    ref_property:
+    - RouteTableId
+  idempotency: natural_key
+# a subnet holds one explicit association: the old one must go before the new one comes
+cbd_default: false
+observe:
+  bulk: true
+  list_operation: ec2:DescribeRouteTables
+  read_operation: ec2:DescribeRouteTables
+  selectors:
+  - by_ids
+  - children_of
+  - by_natural_key
+  tag_filter: none
+  page_size: 100  # DescribeRouteTables caps MaxResults at 100
+api_calls:
+  observe:
+  - ec2:DescribeRouteTables
+  read:
+  - ec2:DescribeRouteTables
+  create:
+  - ec2:AssociateRouteTable
+  delete:
+  - ec2:DisassociateRouteTable
+timeouts:
+  create: PT2M
+  delete: PT2M
+properties:
+  /RouteTableId:
+    consistency:
+      after: aws:AWS::EC2::RouteTable
+      retry:
+      - NotFound
+      - Invalid
+      for: PT30S
+  /SubnetId:
+    consistency:
+      after: aws:AWS::EC2::Subnet
+      retry:
+      - NotFound
+      - Invalid
+      for: PT30S
+overrides:
+  identity:
+    base: sha256:626759397eb47c80362cae5c16476cc9da105d1b285aa99ab77df503bbc32e05
+    reason: reviewed identity (natural key for idempotent recovery) for the native driver
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: "a pure relationship (tagless): one association of its route table, found through its parent"
+  observe:
+    base: sha256:745cb4ffc35af4694a07aa8b8417edc94455b2cdc8e7db152219c9d682d73cd0
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:afc07ea63064981c1287325170411b270b3c38dab25478a11981e4a0691599bc
+    reason: the calls the native driver makes

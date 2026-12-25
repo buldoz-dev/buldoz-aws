@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "description": "the subnet already holds an explicit association: Resource.AlreadyAssociated is AlreadyExists (errors)",
+  "covers": [
+    "errors"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/SubnetRouteTableAssociation.yaml",
+    "type": "aws:AWS::EC2::SubnetRouteTableAssociation",
+    "sha256": "f50ae58e64068db738e340e562ca2f76b2c5b5a149966c033ca7597324e00727"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "RouteTableId",
+      "SubnetId"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "RouteTableId": "rtb-0a1",
+      "SubnetId": "subnet-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "AssociateRouteTable",
+      "params": {
+        "SubnetId": "subnet-0a1",
+        "RouteTableId": "rtb-0a1"
+      },
+      "response": {
+        "error": {
+          "code": "Resource.AlreadyAssociated",
+          "http_status": 400
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "AlreadyExists",
+      "code": "Resource.AlreadyAssociated"
+    },
+    "sleeps": []
+  }
+}

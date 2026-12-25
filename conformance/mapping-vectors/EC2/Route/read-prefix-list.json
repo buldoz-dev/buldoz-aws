@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "description": "a pl- identifier matches DestinationPrefixListId; a vpce- GatewayId reads back as VpcEndpointId",
+  "covers": [
+    "call.match",
+    "fn.starts_with"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/Route.yaml",
+    "type": "aws:AWS::EC2::Route",
+    "sha256": "d75b276e598c71ecde760ab0e84af65aeeed62d05c36a15fc05b0ebd9e121d75"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "CarrierGatewayId",
+      "CoreNetworkArn",
+      "DestinationCidrBlock",
+      "DestinationIpv6CidrBlock",
+      "DestinationPrefixListId",
+      "EgressOnlyInternetGatewayId",
+      "GatewayId",
+      "InstanceId",
+      "LocalGatewayId",
+      "NatGatewayId",
+      "NetworkInterfaceId",
+      "OdbNetworkArn",
+      "RouteTableId",
+      "TransitGatewayId",
+      "VpcEndpointId",
+      "VpcPeeringConnectionId"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "RouteTableId": "rtb-0a1",
+      "CidrBlock": "pl-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeRouteTables",
+      "params": {
+        "RouteTableIds": [
+          "rtb-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "RouteTables": [
+            {
+              "RouteTableId": "rtb-0a1",
+              "VpcId": "vpc-0a1",
+              "Routes": [
+                {
+                  "DestinationPrefixListId": "pl-0a1",
+                  "GatewayId": "vpce-0a1",
+                  "Origin": "CreateRoute",
+                  "State": "active"
+                }
+              ],
+              "Associations": [],
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "RouteTableId": "rtb-0a1",
+        "CidrBlock": "pl-0a1"
+      },
+      "properties": {
+        "RouteTableId": "rtb-0a1",
+        "CidrBlock": "pl-0a1",
+        "DestinationPrefixListId": "pl-0a1",
+        "VpcEndpointId": "vpce-0a1"
+      },
+      "created_at": null
+    },
+    "sleeps": []
+  }
+}

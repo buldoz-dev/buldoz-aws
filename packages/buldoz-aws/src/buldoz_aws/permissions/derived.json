@@ -94,7 +94,86 @@
    "request_tag": true,
    "tag_keys": true
   },
+  "ec2:AcceptAddressTransfer": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "ec2:AllocateAddress": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "ec2:AssociateAddress": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:AssociateRouteTable": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:AttachInternetGateway": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:AttachVpnGateway": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:AuthorizeSecurityGroupEgress": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
   "ec2:AuthorizeSecurityGroupIngress": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "ec2:CreateInternetGateway": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "ec2:CreateKeyPair": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "ec2:CreateLaunchTemplate": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "ec2:CreateLaunchTemplateVersion": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:CreateRoute": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:CreateRouteTable": {
    "labels": [
     "write"
    ],
@@ -130,6 +209,38 @@
    "request_tag": true,
    "tag_keys": true
   },
+  "ec2:CreateVpcEndpoint": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "ec2:DeleteInternetGateway": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:DeleteKeyPair": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:DeleteLaunchTemplate": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:DeleteRoute": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:DeleteRouteTable": {
+   "labels": [
+    "write"
+   ]
+  },
   "ec2:DeleteSecurityGroup": {
    "labels": [
     "write"
@@ -153,6 +264,36 @@
     "write"
    ]
   },
+  "ec2:DeleteVpcEndpoints": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:DescribeAddresses": {
+   "labels": [
+    "list"
+   ]
+  },
+  "ec2:DescribeInternetGateways": {
+   "labels": [
+    "list"
+   ]
+  },
+  "ec2:DescribeKeyPairs": {
+   "labels": [
+    "list"
+   ]
+  },
+  "ec2:DescribeLaunchTemplates": {
+   "labels": [
+    "list"
+   ]
+  },
+  "ec2:DescribeRouteTables": {
+   "labels": [
+    "list"
+   ]
+  },
   "ec2:DescribeSecurityGroupRules": {
    "labels": [
     "list"
@@ -168,7 +309,17 @@
     "list"
    ]
   },
+  "ec2:DescribeTags": {
+   "labels": [
+    "list"
+   ]
+  },
   "ec2:DescribeVpcAttribute": {
+   "labels": [
+    "list"
+   ]
+  },
+  "ec2:DescribeVpcEndpoints": {
    "labels": [
     "list"
    ]
@@ -176,6 +327,43 @@
   "ec2:DescribeVpcs": {
    "labels": [
     "list"
+   ]
+  },
+  "ec2:DescribeVpnGateways": {
+   "labels": [
+    "list"
+   ]
+  },
+  "ec2:DetachInternetGateway": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:DetachVpnGateway": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:DisassociateAddress": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:DisassociateRouteTable": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:ImportKeyPair": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "ec2:ModifyLaunchTemplate": {
+   "labels": [
+    "write"
    ]
   },
   "ec2:ModifySecurityGroupRules": {
@@ -189,6 +377,21 @@
    ]
   },
   "ec2:ModifyVpcAttribute": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:ModifyVpcEndpoint": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:ReleaseAddress": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:RevokeSecurityGroupEgress": {
    "labels": [
     "write"
    ]
@@ -3138,10 +3341,20 @@
  "mappings": {
   "aws:AWS::Budgets::Budget": "777730558a471f5897d339b3a153eae71881a47273c642b815c0ce40d0431c09",
   "aws:AWS::CodeBuild::Project": "a4c8efdc544a40aefea53ff8ddbe32e29c46e2631ce47f3ffbec8c8a4b2ecf4d",
+  "aws:AWS::EC2::EIP": "caaf48bb342dcafad5cb65ebc41bbfbfb29fc78b44987ed9c75ba0d360e1e5cd",
+  "aws:AWS::EC2::InternetGateway": "3d3374df9e7930b04ea7162a1604571c9f5dcc72cbdfa29754d3daabbf5c1213",
+  "aws:AWS::EC2::KeyPair": "6688081e5bf8ea25ff72d0979898f0874509239fa6ff25d8e36291ba0b937351",
+  "aws:AWS::EC2::LaunchTemplate": "84f88b5be2e6f6fe70ddd2c9faf81f786b4074edcf2c91a482103cf61e8a77ae",
+  "aws:AWS::EC2::Route": "d75b276e598c71ecde760ab0e84af65aeeed62d05c36a15fc05b0ebd9e121d75",
+  "aws:AWS::EC2::RouteTable": "cf7b0f99c9ad07fdb469427d9a1c3600cc1bee7655f42a28504edc2c12104e34",
   "aws:AWS::EC2::SecurityGroup": "892feb90ee3a62c993ee030497388839247003e5a8baa1a9cadd6cd14445a180",
+  "aws:AWS::EC2::SecurityGroupEgress": "be9336660eb3c52c906831af2051dbf38f0b3efa509905ba2c4f9c5df64b720f",
   "aws:AWS::EC2::SecurityGroupIngress": "1f22808a39d6017bff47071218070d32f062f3ba98b30fef4433dd1039f68cdd",
   "aws:AWS::EC2::Subnet": "1a3ab0f75d0b3dbbf916e71657870f3dcd3f5c6819efc4037c52cdc079c8b465",
+  "aws:AWS::EC2::SubnetRouteTableAssociation": "f50ae58e64068db738e340e562ca2f76b2c5b5a149966c033ca7597324e00727",
   "aws:AWS::EC2::VPC": "c1353cf9e4682666b74b9ec4fcc20b3d288e91b5b87d07dde37ebe4e2e7fe1f7",
+  "aws:AWS::EC2::VPCEndpoint": "cd04708dd3542150d20983a6e4a1840f30764ff7e566c6b4875e2436bb93c5e2",
+  "aws:AWS::EC2::VPCGatewayAttachment": "b458efb5e5b9686d1f040fa0ff38a8fb9c6320beccbea98987da4dea26294e4a",
   "aws:AWS::IAM::ManagedPolicy": "6855bbbdb55aca69adbd459176f134b60863f173486ab14c16c4112b6d1a7aa1",
   "aws:AWS::IAM::Role": "d1413f90b33a527ddb802b51ddcf0cbeb1085c4cba9817792512dd9904778f33",
   "aws:AWS::KMS::Key": "70081bb8e833892f08251a4ec83dbcadf4849c14ee43aa660655431cc54ea211",
@@ -3713,6 +3926,1011 @@
    },
    "service": "codebuild"
   },
+  "aws:AWS::EC2::EIP": {
+   "beyond_cfn": {},
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:elastic-ip/${AllocationId}",
+     "object": true,
+     "type": "ec2:elastic-ip",
+     "vars": {
+      "AllocationId": "$id.AllocationId"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:AcceptAddressTransfer": [
+     {
+      "action": "ec2:AcceptAddressTransfer",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     }
+    ],
+    "ec2:AllocateAddress": [
+     {
+      "action": "ec2:AllocateAddress",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     }
+    ],
+    "ec2:AssociateAddress": [
+     {
+      "action": "ec2:AssociateAddress",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:CreateTags": [
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteTags": [
+     {
+      "action": "ec2:DeleteTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeAddresses": [
+     {
+      "action": "ec2:DescribeAddresses"
+     }
+    ],
+    "ec2:DisassociateAddress": [
+     {
+      "action": "ec2:DisassociateAddress",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:ReleaseAddress": [
+     {
+      "action": "ec2:ReleaseAddress",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:AllocateAddress",
+     "ec2:AcceptAddressTransfer",
+     "ec2:DescribeAddresses",
+     "ec2:AssociateAddress",
+     "ec2:CreateTags"
+    ],
+    "delete": [
+     "ec2:ReleaseAddress",
+     "ec2:DescribeAddresses",
+     "ec2:DisassociateAddress"
+    ],
+    "list": [
+     "ec2:DescribeAddresses"
+    ],
+    "read": [
+     "ec2:DescribeAddresses"
+    ],
+    "update": [
+     "ec2:DescribeAddresses",
+     "ec2:DisassociateAddress",
+     "ec2:DeleteTags",
+     "ec2:CreateTags",
+     "ec2:AssociateAddress"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:AcceptAddressTransfer",
+      "gated": true
+     },
+     {
+      "call": "ec2:AllocateAddress",
+      "gated": true
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DescribeAddresses"
+     },
+     {
+      "call": "ec2:DisassociateAddress",
+      "gated": true
+     },
+     {
+      "call": "ec2:ReleaseAddress"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeAddresses"
+      }
+     ],
+     "params": [
+      "by_ids",
+      "by_owner"
+     ],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ec2:DescribeAddresses"
+     }
+    ],
+    "rollback": false,
+    "tags": {
+     "tag": [
+      {
+       "call": "ec2:CreateTags"
+      }
+     ],
+     "untag": [
+      {
+       "call": "ec2:DeleteTags"
+      }
+     ]
+    },
+    "update": [
+     {
+      "after_create": true,
+      "call": [
+       {
+        "call": "ec2:AssociateAddress"
+       }
+      ],
+      "covers": [
+       "InstanceId"
+      ],
+      "unset": [
+       {
+        "call": "ec2:DescribeAddresses"
+       },
+       {
+        "call": "ec2:DisassociateAddress",
+        "gated": true
+       }
+      ]
+     }
+    ]
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::InternetGateway": {
+   "beyond_cfn": {},
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:internet-gateway/${InternetGatewayId}",
+     "object": true,
+     "type": "ec2:internet-gateway",
+     "vars": {
+      "InternetGatewayId": "$id.InternetGatewayId"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:CreateInternetGateway": [
+     {
+      "action": "ec2:CreateInternetGateway",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     }
+    ],
+    "ec2:CreateTags": [
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteInternetGateway": [
+     {
+      "action": "ec2:DeleteInternetGateway",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteTags": [
+     {
+      "action": "ec2:DeleteTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeInternetGateways": [
+     {
+      "action": "ec2:DescribeInternetGateways"
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:CreateInternetGateway",
+     "ec2:CreateTags",
+     "ec2:DescribeInternetGateways"
+    ],
+    "delete": [
+     "ec2:DeleteInternetGateway",
+     "ec2:DescribeInternetGateways"
+    ],
+    "list": [
+     "ec2:DescribeInternetGateways"
+    ],
+    "read": [
+     "ec2:DescribeInternetGateways"
+    ],
+    "update": [
+     "ec2:DeleteTags",
+     "ec2:CreateTags",
+     "ec2:DescribeInternetGateways"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:CreateInternetGateway"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DeleteInternetGateway"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeInternetGateways"
+      }
+     ],
+     "params": [
+      "by_ids",
+      "by_owner"
+     ],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ec2:DescribeInternetGateways"
+     }
+    ],
+    "rollback": false,
+    "tags": {
+     "tag": [
+      {
+       "call": "ec2:CreateTags"
+      }
+     ],
+     "untag": [
+      {
+       "call": "ec2:DeleteTags"
+      }
+     ]
+    },
+    "update": []
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::KeyPair": {
+   "beyond_cfn": {
+    "ec2:DeleteTags": "tags change in place through the EC2 tag API (CloudFormation marks a key pair's tags create-only)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:key-pair/${KeyPairName}",
+     "object": true,
+     "type": "ec2:key-pair",
+     "vars": {
+      "KeyPairName": "$id.KeyName"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:CreateKeyPair": [
+     {
+      "action": "ec2:CreateKeyPair",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     }
+    ],
+    "ec2:CreateTags": [
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteKeyPair": [
+     {
+      "action": "ec2:DeleteKeyPair",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteTags": [
+     {
+      "action": "ec2:DeleteTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeKeyPairs": [
+     {
+      "action": "ec2:DescribeKeyPairs"
+     }
+    ],
+    "ec2:ImportKeyPair": [
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     },
+     {
+      "action": "ec2:ImportKeyPair",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:CreateKeyPair",
+     "ec2:ImportKeyPair",
+     "ec2:CreateTags",
+     "ssm:PutParameter"
+    ],
+    "delete": [
+     "ec2:DeleteKeyPair",
+     "ssm:DeleteParameter",
+     "ec2:DescribeKeyPairs"
+    ],
+    "list": [
+     "ec2:DescribeKeyPairs"
+    ],
+    "read": [
+     "ec2:DescribeKeyPairs"
+    ]
+   },
+   "dismissed": {
+    "ssm:DeleteParameter": "no SSM parameter was written",
+    "ssm:PutParameter": "CloudFormation parks the generated private key in an SSM parameter; the native driver drops KeyMaterial (never kept)"
+   },
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:ImportKeyPair",
+      "gated": true
+     },
+     {
+      "call": "ec2:CreateKeyPair",
+      "gated": true
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DeleteKeyPair"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeKeyPairs"
+      }
+     ],
+     "params": [
+      "by_ids",
+      "by_owner"
+     ],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ec2:DescribeKeyPairs"
+     }
+    ],
+    "rollback": false,
+    "tags": {
+     "tag": [
+      {
+       "call": "ec2:DescribeKeyPairs"
+      },
+      {
+       "call": "ec2:CreateTags"
+      }
+     ],
+     "untag": [
+      {
+       "call": "ec2:DescribeKeyPairs"
+      },
+      {
+       "call": "ec2:DeleteTags"
+      }
+     ]
+    },
+    "update": []
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::LaunchTemplate": {
+   "beyond_cfn": {
+    "ec2:DescribeTags": "the whole-set tag replacement reads the current tags first (CloudFormation diffs its stored previous TagSpecifications instead)",
+    "ec2:ModifyLaunchTemplate": "a data change points the default version at the new one (CloudFormation leaves the default and launches $Latest)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:launch-template/${LaunchTemplateId}",
+     "object": true,
+     "type": "ec2:launch-template",
+     "vars": {
+      "LaunchTemplateId": "$id.LaunchTemplateId"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:CreateLaunchTemplate": [
+     {
+      "action": "ec2:CreateLaunchTemplate",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true,
+      "when": "$props.TagSpecifications"
+     }
+    ],
+    "ec2:CreateLaunchTemplateVersion": [
+     {
+      "action": "ec2:CreateLaunchTemplateVersion",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:CreateTags": [
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteLaunchTemplate": [
+     {
+      "action": "ec2:DeleteLaunchTemplate",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteTags": [
+     {
+      "action": "ec2:DeleteTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeLaunchTemplates": [
+     {
+      "action": "ec2:DescribeLaunchTemplates"
+     }
+    ],
+    "ec2:DescribeTags": [
+     {
+      "action": "ec2:DescribeTags"
+     }
+    ],
+    "ec2:ModifyLaunchTemplate": [
+     {
+      "action": "ec2:ModifyLaunchTemplate",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:CreateLaunchTemplate",
+     "ec2:CreateTags"
+    ],
+    "delete": [
+     "ec2:DeleteLaunchTemplate",
+     "ec2:DeleteTags",
+     "ec2:DescribeLaunchTemplates"
+    ],
+    "list": [
+     "ec2:DescribeLaunchTemplates"
+    ],
+    "read": [
+     "ec2:DescribeLaunchTemplates"
+    ],
+    "update": [
+     "ec2:CreateLaunchTemplateVersion",
+     "ec2:CreateTags",
+     "ec2:DeleteTags"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:CreateLaunchTemplate"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DeleteLaunchTemplate"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeLaunchTemplates"
+      }
+     ],
+     "params": [],
+     "tag_reads": []
+    },
+    "lookup": [
+     {
+      "call": "ec2:DescribeLaunchTemplates"
+     }
+    ],
+    "read": [
+     {
+      "call": "ec2:DescribeLaunchTemplates"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "ec2:CreateLaunchTemplateVersion"
+       },
+       {
+        "call": "ec2:ModifyLaunchTemplate"
+       }
+      ],
+      "covers": [
+       "LaunchTemplateData",
+       "VersionDescription"
+      ]
+     },
+     {
+      "call": [
+       {
+        "call": "ec2:DescribeTags"
+       },
+       {
+        "call": "ec2:DeleteTags",
+        "gated": true
+       },
+       {
+        "call": "ec2:CreateTags",
+        "gated": true
+       }
+      ],
+      "covers": [
+       "TagSpecifications"
+      ],
+      "unset": [
+       {
+        "call": "ec2:DescribeTags"
+       },
+       {
+        "call": "ec2:DeleteTags",
+        "gated": true
+       }
+      ]
+     }
+    ]
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::Route": {
+   "beyond_cfn": {},
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}",
+     "object": true,
+     "type": "ec2:route-table",
+     "vars": {
+      "RouteTableId": "$id.RouteTableId"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:CreateRoute": [
+     {
+      "action": "ec2:CreateRoute",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteRoute": [
+     {
+      "action": "ec2:DeleteRoute",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeRouteTables": [
+     {
+      "action": "ec2:DescribeRouteTables"
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:CreateRoute",
+     "ec2:DescribeRouteTables",
+     "ec2:DescribeNetworkInterfaces"
+    ],
+    "delete": [
+     "ec2:DeleteRoute",
+     "ec2:DescribeRouteTables"
+    ],
+    "list": [
+     "ec2:DescribeRouteTables"
+    ],
+    "read": [
+     "ec2:DescribeRouteTables"
+    ],
+    "update": [
+     "ec2:ReplaceRoute",
+     "ec2:DescribeRouteTables",
+     "ec2:DescribeNetworkInterfaces"
+    ]
+   },
+   "dismissed": {
+    "ec2:DescribeNetworkInterfaces": "CloudFormation validates a NetworkInterfaceId target; the mapping sends the id as given and the API answers for it",
+    "ec2:ReplaceRoute": "a target change re-creates the route (delete before create); the in-place ReplaceRoute entry returns with A4, when a second native target type exists to test it"
+   },
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:CreateRoute"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DeleteRoute"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeRouteTables"
+      }
+     ],
+     "params": [
+      "children_of"
+     ],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ec2:DescribeRouteTables"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": []
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::RouteTable": {
+   "beyond_cfn": {},
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}",
+     "object": true,
+     "type": "ec2:route-table",
+     "vars": {
+      "RouteTableId": "$id.RouteTableId"
+     }
+    },
+    {
+     "actions": [
+      "ec2:CreateRouteTable"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}",
+     "object": false,
+     "type": "ec2:vpc",
+     "vars": {
+      "VpcId": "$props.VpcId"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:CreateRouteTable": [
+     {
+      "action": "ec2:CreateRouteTable",
+      "bind": [
+       [
+        0,
+        false
+       ],
+       [
+        1,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     }
+    ],
+    "ec2:CreateTags": [
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteRouteTable": [
+     {
+      "action": "ec2:DeleteRouteTable",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteTags": [
+     {
+      "action": "ec2:DeleteTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeRouteTables": [
+     {
+      "action": "ec2:DescribeRouteTables"
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:CreateRouteTable",
+     "ec2:CreateTags",
+     "ec2:DescribeRouteTables"
+    ],
+    "delete": [
+     "ec2:DescribeRouteTables",
+     "ec2:DeleteRouteTable"
+    ],
+    "list": [
+     "ec2:DescribeRouteTables"
+    ],
+    "read": [
+     "ec2:DescribeRouteTables"
+    ],
+    "update": [
+     "ec2:CreateTags",
+     "ec2:DeleteTags",
+     "ec2:DescribeRouteTables"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:CreateRouteTable"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DeleteRouteTable"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeRouteTables"
+      }
+     ],
+     "params": [
+      "by_ids",
+      "by_owner"
+     ],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ec2:DescribeRouteTables"
+     }
+    ],
+    "rollback": false,
+    "tags": {
+     "tag": [
+      {
+       "call": "ec2:CreateTags"
+      }
+     ],
+     "untag": [
+      {
+       "call": "ec2:DeleteTags"
+      }
+     ]
+    },
+    "update": []
+   },
+   "service": "ec2"
+  },
   "aws:AWS::EC2::SecurityGroup": {
    "beyond_cfn": {},
    "bindings": [
@@ -3889,6 +5107,152 @@
      ]
     },
     "update": []
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::SecurityGroupEgress": {
+   "beyond_cfn": {
+    "ec2:ModifySecurityGroupRules": "Description changes through ModifySecurityGroupRules (CloudFormation uses UpdateSecurityGroupRuleDescriptionsEgress)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:security-group/${SecurityGroupId}",
+     "object": true,
+     "type": "ec2:security-group",
+     "vars": {
+      "SecurityGroupId": "$props.GroupId"
+     }
+    },
+    {
+     "actions": [
+      "ec2:AuthorizeSecurityGroupEgress",
+      "ec2:ModifySecurityGroupRules"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:security-group-rule/${SecurityGroupRuleId}",
+     "object": false,
+     "type": "ec2:security-group-rule",
+     "vars": {
+      "SecurityGroupRuleId": "$id.Id"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:AuthorizeSecurityGroupEgress": [
+     {
+      "action": "ec2:AuthorizeSecurityGroupEgress",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        1,
+        false
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeSecurityGroupRules": [
+     {
+      "action": "ec2:DescribeSecurityGroupRules"
+     }
+    ],
+    "ec2:ModifySecurityGroupRules": [
+     {
+      "action": "ec2:ModifySecurityGroupRules",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        1,
+        false
+       ]
+      ]
+     }
+    ],
+    "ec2:RevokeSecurityGroupEgress": [
+     {
+      "action": "ec2:RevokeSecurityGroupEgress",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:AuthorizeSecurityGroupEgress",
+     "ec2:RevokeSecurityGroupEgress",
+     "ec2:DescribeSecurityGroupRules"
+    ],
+    "delete": [
+     "ec2:RevokeSecurityGroupEgress",
+     "ec2:DescribeSecurityGroupRules"
+    ],
+    "list": [
+     "ec2:DescribeSecurityGroupRules"
+    ],
+    "read": [
+     "ec2:DescribeSecurityGroupRules"
+    ],
+    "update": [
+     "ec2:UpdateSecurityGroupRuleDescriptionsEgress"
+    ]
+   },
+   "dismissed": {
+    "ec2:UpdateSecurityGroupRuleDescriptionsEgress": "Description changes through ModifySecurityGroupRules"
+   },
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:AuthorizeSecurityGroupEgress"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DescribeSecurityGroupRules"
+     },
+     {
+      "call": "ec2:RevokeSecurityGroupEgress"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeSecurityGroupRules"
+      }
+     ],
+     "params": [
+      "by_ids",
+      "children_of"
+     ],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ec2:DescribeSecurityGroupRules"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "ec2:ModifySecurityGroupRules"
+       }
+      ],
+      "covers": [
+       "Description"
+      ]
+     }
+    ]
    },
    "service": "ec2"
   },
@@ -4232,6 +5596,125 @@
    },
    "service": "ec2"
   },
+  "aws:AWS::EC2::SubnetRouteTableAssociation": {
+   "beyond_cfn": {},
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}",
+     "object": true,
+     "type": "ec2:route-table",
+     "vars": {
+      "RouteTableId": "$props.RouteTableId"
+     }
+    },
+    {
+     "actions": [
+      "ec2:AssociateRouteTable",
+      "ec2:DisassociateRouteTable"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}",
+     "object": false,
+     "type": "ec2:subnet",
+     "vars": {
+      "SubnetId": "$props.SubnetId"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:AssociateRouteTable": [
+     {
+      "action": "ec2:AssociateRouteTable",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        1,
+        false
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeRouteTables": [
+     {
+      "action": "ec2:DescribeRouteTables"
+     }
+    ],
+    "ec2:DisassociateRouteTable": [
+     {
+      "action": "ec2:DisassociateRouteTable",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        1,
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:AssociateRouteTable",
+     "ec2:ReplaceRouteTableAssociation",
+     "ec2:DescribeSubnets",
+     "ec2:DescribeRouteTables"
+    ],
+    "delete": [
+     "ec2:DisassociateRouteTable",
+     "ec2:DescribeSubnets",
+     "ec2:DescribeRouteTables"
+    ],
+    "list": [
+     "ec2:DescribeRouteTables"
+    ],
+    "read": [
+     "ec2:DescribeRouteTables"
+    ]
+   },
+   "dismissed": {
+    "ec2:DescribeSubnets": "CloudFormation validates the subnet; the mapping sends the id as given and the API answers for it",
+    "ec2:ReplaceRouteTableAssociation": "both ends are create-only; a change re-creates the association (CloudFormation has no update handler)"
+   },
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:AssociateRouteTable"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DisassociateRouteTable"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeRouteTables"
+      }
+     ],
+     "params": [
+      "by_ids",
+      "children_of"
+     ],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ec2:DescribeRouteTables"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": []
+   },
+   "service": "ec2"
+  },
   "aws:AWS::EC2::VPC": {
    "beyond_cfn": {},
    "bindings": [
@@ -4441,6 +5924,535 @@
       ]
      }
     ]
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::VPCEndpoint": {
+   "beyond_cfn": {},
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:vpc-endpoint/${VpcEndpointId}",
+     "object": true,
+     "type": "ec2:vpc-endpoint",
+     "vars": {
+      "VpcEndpointId": "$id.Id"
+     }
+    },
+    {
+     "actions": [
+      "ec2:CreateVpcEndpoint"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}",
+     "object": false,
+     "type": "ec2:vpc",
+     "vars": {
+      "VpcId": "$props.VpcId"
+     }
+    },
+    {
+     "actions": [
+      "ec2:CreateVpcEndpoint",
+      "ec2:ModifyVpcEndpoint"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:route-table/${RouteTableId}",
+     "object": false,
+     "type": "ec2:route-table",
+     "vars": {}
+    },
+    {
+     "actions": [
+      "ec2:CreateVpcEndpoint",
+      "ec2:ModifyVpcEndpoint"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:subnet/${SubnetId}",
+     "object": false,
+     "type": "ec2:subnet",
+     "vars": {}
+    },
+    {
+     "actions": [
+      "ec2:CreateVpcEndpoint",
+      "ec2:ModifyVpcEndpoint"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:security-group/${SecurityGroupId}",
+     "object": false,
+     "type": "ec2:security-group",
+     "vars": {}
+    }
+   ],
+   "calls": {
+    "ec2:CreateTags": [
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:CreateVpcEndpoint": [
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     },
+     {
+      "action": "ec2:CreateVpcEndpoint",
+      "bind": [
+       [
+        0,
+        false
+       ],
+       [
+        1,
+        false
+       ],
+       [
+        2,
+        false
+       ],
+       [
+        3,
+        false
+       ],
+       [
+        4,
+        false
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteTags": [
+     {
+      "action": "ec2:DeleteTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteVpcEndpoints": [
+     {
+      "action": "ec2:DeleteVpcEndpoints",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeVpcEndpoints": [
+     {
+      "action": "ec2:DescribeVpcEndpoints"
+     }
+    ],
+    "ec2:ModifyVpcEndpoint": [
+     {
+      "action": "ec2:ModifyVpcEndpoint",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        2,
+        false
+       ],
+       [
+        3,
+        false
+       ],
+       [
+        4,
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:CreateVpcEndpoint",
+     "ec2:DescribeVpcEndpoints",
+     "ec2:DescribeSubnets",
+     "ec2:DescribeSecurityGroups",
+     "vpc-lattice:CreateServiceNetworkVpcEndpointAssociation",
+     "vpc-lattice:DescribeServiceNetworkVpcEndpointAssociation",
+     "ec2:CreateTags",
+     "ec2:DeleteTags",
+     "vpce:AllowMultiRegion",
+     "ec2:DescribeVpcs"
+    ],
+    "delete": [
+     "ec2:DeleteVpcEndpoints",
+     "ec2:DescribeVpcEndpoints",
+     "ec2:DescribeSubnets",
+     "ec2:DescribeSecurityGroups",
+     "vpc-lattice:DescribeServiceNetworkVpcEndpointAssociation",
+     "ec2:CreateTags",
+     "ec2:DeleteTags",
+     "vpce:AllowMultiRegion",
+     "ec2:DescribeVpcs"
+    ],
+    "list": [
+     "ec2:DescribeVpcEndpoints",
+     "ec2:DescribeSubnets",
+     "ec2:DescribeSecurityGroups",
+     "vpc-lattice:DescribeServiceNetworkVpcEndpointAssociation",
+     "ec2:DescribeVpcs"
+    ],
+    "read": [
+     "ec2:DescribeVpcEndpoints",
+     "ec2:DescribeSubnets",
+     "ec2:DescribeSecurityGroups",
+     "vpc-lattice:DescribeServiceNetworkVpcEndpointAssociation",
+     "ec2:DescribeVpcs"
+    ],
+    "update": [
+     "ec2:ModifyVpcEndpoint",
+     "ec2:DescribeVpcEndpoints",
+     "ec2:DescribeSubnets",
+     "ec2:DescribeSecurityGroups",
+     "vpc-lattice:CreateServiceNetworkVpcEndpointAssociation",
+     "vpc-lattice:DescribeServiceNetworkVpcEndpointAssociation",
+     "ec2:CreateTags",
+     "ec2:DeleteTags",
+     "vpce:AllowMultiRegion",
+     "ec2:DescribeVpcs"
+    ]
+   },
+   "dismissed": {
+    "ec2:DescribeSecurityGroups": "CloudFormation validates the groups; the mapping sends the ids as given",
+    "ec2:DescribeSubnets": "CloudFormation validates the subnets; the mapping sends the ids as given and the API answers for them",
+    "ec2:DescribeVpcs": "CloudFormation validates the VPC; the mapping sends the id as given",
+    "vpc-lattice:CreateServiceNetworkVpcEndpointAssociation": "ServiceNetworkArn travels in CreateVpcEndpoint; the association is the service's side, made by AWS",
+    "vpc-lattice:DescribeServiceNetworkVpcEndpointAssociation": "the endpoint's describe answers the service network",
+    "vpce:AllowMultiRegion": "a condition-only action CloudFormation asks for cross-region endpoints (ServiceRegion); granted by policy, never called"
+   },
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:CreateVpcEndpoint"
+     },
+     {
+      "call": "ec2:DescribeVpcEndpoints"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DeleteVpcEndpoints"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeVpcEndpoints"
+      }
+     ],
+     "params": [
+      "by_ids",
+      "by_owner"
+     ],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ec2:DescribeVpcEndpoints"
+     }
+    ],
+    "rollback": true,
+    "tags": {
+     "tag": [
+      {
+       "call": "ec2:CreateTags"
+      }
+     ],
+     "untag": [
+      {
+       "call": "ec2:DeleteTags"
+      }
+     ]
+    },
+    "update": [
+     {
+      "call": [
+       {
+        "call": "ec2:ModifyVpcEndpoint"
+       }
+      ],
+      "covers": [
+       "PolicyDocument"
+      ]
+     },
+     {
+      "call": [
+       {
+        "call": "ec2:ModifyVpcEndpoint"
+       }
+      ],
+      "covers": [
+       "IpAddressType",
+       "DnsOptions",
+       "PrivateDnsEnabled"
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "ec2:ModifyVpcEndpoint"
+       }
+      ],
+      "covers": [
+       "RouteTableIds"
+      ],
+      "remove": [
+       {
+        "call": "ec2:ModifyVpcEndpoint"
+       }
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "ec2:ModifyVpcEndpoint"
+       }
+      ],
+      "covers": [
+       "SubnetIds"
+      ],
+      "remove": [
+       {
+        "call": "ec2:ModifyVpcEndpoint"
+       }
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "ec2:ModifyVpcEndpoint"
+       }
+      ],
+      "covers": [
+       "SecurityGroupIds"
+      ],
+      "remove": [
+       {
+        "call": "ec2:ModifyVpcEndpoint"
+       }
+      ]
+     }
+    ]
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::VPCGatewayAttachment": {
+   "beyond_cfn": {},
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}",
+     "object": true,
+     "type": "ec2:vpc",
+     "vars": {
+      "VpcId": "$id.VpcId"
+     }
+    },
+    {
+     "actions": [
+      "ec2:AttachInternetGateway",
+      "ec2:DetachInternetGateway"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:internet-gateway/${InternetGatewayId}",
+     "object": false,
+     "type": "ec2:internet-gateway",
+     "vars": {
+      "InternetGatewayId": "$props.InternetGatewayId"
+     }
+    },
+    {
+     "actions": [
+      "ec2:AttachVpnGateway",
+      "ec2:DetachVpnGateway"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:vpn-gateway/${VpnGatewayId}",
+     "object": false,
+     "type": "ec2:vpn-gateway",
+     "vars": {
+      "VpnGatewayId": "$props.VpnGatewayId"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:AttachInternetGateway": [
+     {
+      "action": "ec2:AttachInternetGateway",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        1,
+        false
+       ]
+      ]
+     }
+    ],
+    "ec2:AttachVpnGateway": [
+     {
+      "action": "ec2:AttachVpnGateway",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        2,
+        false
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeInternetGateways": [
+     {
+      "action": "ec2:DescribeInternetGateways"
+     }
+    ],
+    "ec2:DescribeVpnGateways": [
+     {
+      "action": "ec2:DescribeVpnGateways"
+     }
+    ],
+    "ec2:DetachInternetGateway": [
+     {
+      "action": "ec2:DetachInternetGateway",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        1,
+        false
+       ]
+      ]
+     }
+    ],
+    "ec2:DetachVpnGateway": [
+     {
+      "action": "ec2:DetachVpnGateway",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        2,
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:AttachInternetGateway",
+     "ec2:AttachVpnGateway",
+     "ec2:DescribeInternetGateways",
+     "ec2:DescribeVpnGateways"
+    ],
+    "delete": [
+     "ec2:DetachInternetGateway",
+     "ec2:DetachVpnGateway",
+     "ec2:DescribeInternetGateways",
+     "ec2:DescribeVpnGateways"
+    ],
+    "list": [
+     "ec2:DescribeInternetGateways",
+     "ec2:DescribeVpnGateways"
+    ],
+    "read": [
+     "ec2:DescribeInternetGateways",
+     "ec2:DescribeVpnGateways"
+    ],
+    "update": [
+     "ec2:AttachInternetGateway",
+     "ec2:AttachVpnGateway",
+     "ec2:DetachInternetGateway",
+     "ec2:DetachVpnGateway",
+     "ec2:DescribeInternetGateways",
+     "ec2:DescribeVpnGateways"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:AttachInternetGateway",
+      "gated": true
+     },
+     {
+      "call": "ec2:AttachVpnGateway",
+      "gated": true
+     },
+     {
+      "call": "ec2:DescribeVpnGateways",
+      "gated": true
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DescribeInternetGateways",
+      "gated": true
+     },
+     {
+      "call": "ec2:DescribeVpnGateways",
+      "gated": true
+     },
+     {
+      "call": "ec2:DetachInternetGateway",
+      "gated": true
+     },
+     {
+      "call": "ec2:DetachVpnGateway",
+      "gated": true
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeInternetGateways"
+      }
+     ],
+     "params": [
+      "children_of"
+     ],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ec2:DescribeInternetGateways",
+      "gated": true
+     },
+     {
+      "call": "ec2:DescribeVpnGateways",
+      "gated": true
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": []
    },
    "service": "ec2"
   },

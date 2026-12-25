@@ -1,0 +1,198 @@
+{
+  "format": 1,
+  "description": "CreateVpcEndpoint (gateway, tags on create, the engine's client token cut to 64 characters), waited until available (immediate here)",
+  "covers": [
+    "wait",
+    "codec.json"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/VPCEndpoint.yaml",
+    "type": "aws:AWS::EC2::VPCEndpoint",
+    "sha256": "cd04708dd3542150d20983a6e4a1840f30764ff7e566c6b4875e2436bb93c5e2"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "PolicyDocument": {
+        "Statement": [
+          {
+            "Action": "*",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2008-10-17"
+      },
+      "PrivateDnsEnabled": false,
+      "VpcEndpointType": "Gateway"
+    },
+    "create_only": [
+      "ResourceConfigurationArn",
+      "ServiceName",
+      "ServiceNetworkArn",
+      "ServiceRegion",
+      "VpcEndpointType",
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "VpcId": "vpc-0a1",
+      "ServiceName": "com.amazonaws.eu-west-3.s3",
+      "VpcEndpointType": "Gateway",
+      "RouteTableIds": [
+        "rtb-0a1"
+      ],
+      "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "tags": {
+      "team": "net",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "s3"
+    },
+    "client_token": "tttttttttttttttttttttttttttttttttttttttt-0123456789abcdef0123456789"
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "CreateVpcEndpoint",
+      "params": {
+        "VpcId": "vpc-0a1",
+        "ServiceName": "com.amazonaws.eu-west-3.s3",
+        "VpcEndpointType": "Gateway",
+        "PolicyDocument": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": \"*\", \"Action\": \"*\", \"Resource\": \"*\"}]}",
+        "RouteTableIds": [
+          "rtb-0a1"
+        ],
+        "TagSpecifications": [
+          {
+            "ResourceType": "vpc-endpoint",
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "s3"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              },
+              {
+                "Key": "team",
+                "Value": "net"
+              }
+            ]
+          }
+        ],
+        "ClientToken": "tttttttttttttttttttttttttttttttttttttttt-0123456789abcdef0123456"
+      },
+      "response": {
+        "output": {
+          "VpcEndpoint": {
+            "VpcEndpointId": "vpce-0a1",
+            "VpcEndpointType": "Gateway",
+            "VpcId": "vpc-0a1",
+            "ServiceName": "com.amazonaws.eu-west-3.s3",
+            "State": "pending",
+            "PolicyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"*\",\"Resource\":\"*\"}]}",
+            "RouteTableIds": [
+              "rtb-0a1"
+            ],
+            "SubnetIds": [],
+            "Groups": [],
+            "PrivateDnsEnabled": false,
+            "RequesterManaged": false,
+            "NetworkInterfaceIds": [],
+            "DnsEntries": [],
+            "CreationTimestamp": {
+              "$timestamp": "2026-12-21T10:00:00Z"
+            },
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "s3"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              },
+              {
+                "Key": "team",
+                "Value": "net"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "DescribeVpcEndpoints",
+      "params": {
+        "VpcEndpointIds": [
+          "vpce-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "VpcEndpoints": [
+            {
+              "VpcEndpointId": "vpce-0a1",
+              "VpcEndpointType": "Gateway",
+              "VpcId": "vpc-0a1",
+              "ServiceName": "com.amazonaws.eu-west-3.s3",
+              "State": "available",
+              "PolicyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"*\",\"Resource\":\"*\"}]}",
+              "RouteTableIds": [
+                "rtb-0a1"
+              ],
+              "SubnetIds": [],
+              "Groups": [],
+              "PrivateDnsEnabled": false,
+              "NetworkInterfaceIds": [],
+              "DnsEntries": [],
+              "CreationTimestamp": {
+                "$timestamp": "2026-12-21T10:00:00Z"
+              },
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "Id": "vpce-0a1"
+    },
+    "sleeps": []
+  }
+}

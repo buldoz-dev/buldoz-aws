@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "description": "AWS answers a policy set with a one-element Action list with the list collapsed to a string (A1 run of 12-23): read as answered, equal to the program's spelling through iam_policy@1",
+  "covers": [
+    "codec.json"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/VPCEndpoint.yaml",
+    "type": "aws:AWS::EC2::VPCEndpoint",
+    "sha256": "cd04708dd3542150d20983a6e4a1840f30764ff7e566c6b4875e2436bb93c5e2"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "PolicyDocument": {
+        "Statement": [
+          {
+            "Action": "*",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2008-10-17"
+      },
+      "PrivateDnsEnabled": false,
+      "VpcEndpointType": "Gateway"
+    },
+    "create_only": [
+      "ResourceConfigurationArn",
+      "ServiceName",
+      "ServiceNetworkArn",
+      "ServiceRegion",
+      "VpcEndpointType",
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "vpce-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeVpcEndpoints",
+      "params": {
+        "VpcEndpointIds": [
+          "vpce-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "VpcEndpoints": [
+            {
+              "VpcEndpointId": "vpce-0a1",
+              "VpcEndpointType": "Gateway",
+              "VpcId": "vpc-0a1",
+              "ServiceName": "com.amazonaws.eu-west-3.s3",
+              "State": "available",
+              "PolicyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"*\"}]}",
+              "RouteTableIds": [
+                "rtb-0a1",
+                "rtb-0b2"
+              ],
+              "CreationTimestamp": {
+                "$timestamp": "2026-12-23T09:33:58Z"
+              },
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "Id": "vpce-0a1"
+      },
+      "properties": {
+        "Id": "vpce-0a1",
+        "VpcId": "vpc-0a1",
+        "ServiceName": "com.amazonaws.eu-west-3.s3",
+        "VpcEndpointType": "Gateway",
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": "*",
+              "Action": "s3:GetObject",
+              "Resource": "*"
+            }
+          ]
+        },
+        "RouteTableIds": [
+          "rtb-0a1",
+          "rtb-0b2"
+        ],
+        "CreationTimestamp": "2026-12-23T09:33:58Z",
+        "Tags": []
+      },
+      "created_at": 1798018438.0
+    },
+    "sleeps": []
+  }
+}

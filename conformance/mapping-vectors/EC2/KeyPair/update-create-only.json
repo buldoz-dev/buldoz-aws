@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "description": "KeyType is create-only: NotUpdatable",
+  "mapping": {
+    "path": "AWS/EC2/KeyPair.yaml",
+    "type": "aws:AWS::EC2::KeyPair",
+    "sha256": "6688081e5bf8ea25ff72d0979898f0874509239fa6ff25d8e36291ba0b937351"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "KeyFormat": "pem",
+      "KeyType": "rsa"
+    },
+    "create_only": [
+      "KeyFormat",
+      "KeyName",
+      "KeyType",
+      "PublicKeyMaterial"
+    ],
+    "write_only": [
+      "KeyFormat"
+    ],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "KeyName": "app-key"
+    },
+    "patch": {
+      "KeyType": "rsa"
+    },
+    "current": {}
+  },
+  "calls": [],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "NotUpdatable"
+    },
+    "sleeps": []
+  }
+}

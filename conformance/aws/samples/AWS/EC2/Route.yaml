@@ -1,0 +1,23 @@
+# Tagless relationship (ownership parent_exclusive on its route table). The target
+# references the attachment's InternetGatewayId, not the gateway's: the route must come
+# after the attachment (an unattached gateway is refused as a target). No update sample:
+# the only free second targets (an egress-only or VPN gateway, a NAT, an instance) are
+# not native yet — the ReplaceRoute path is pinned by its vector (coverage KNOWN_GAPS).
+type: aws:AWS::EC2::Route
+needs:
+  vpc: {sample: aws:AWS::EC2::VPC}
+  igw: {sample: aws:AWS::EC2::InternetGateway}
+  # igw2/vpc2 are the needs' replace targets, never exercised here: shared, not re-made
+  att: {sample: aws:AWS::EC2::VPCGatewayAttachment, share: {vpc: vpc, igw: igw, igw2: igw}}
+  table: {sample: aws:AWS::EC2::RouteTable, share: {vpc: vpc, vpc2: vpc}}
+sample: {RouteTableId: "{table.RouteTableId}", DestinationCidrBlock: 0.0.0.0/0, GatewayId: "{att.InternetGatewayId}"}
+replace: {DestinationCidrBlock: 10.99.0.0/16}
+drift:
+  - calls:  # the route deleted behind our back: created again
+      - {service: ec2, op: DeleteRoute, params: {RouteTableId: "{props.RouteTableId}", DestinationCidrBlock: "{props.DestinationCidrBlock}"}}
+    expect: create
+    refresh: full  # tagless (a child of its table): `auto` serves the fresh cached row (09 § Freshness)
+verify:
+  create:
+    - call: {service: ec2, op: DescribeRouteTables, params: {RouteTableIds: ["{props.RouteTableId}"]}}
+      expect: {"RouteTables[0].Routes[?DestinationCidrBlock=='0.0.0.0/0'].GatewayId | [0]": "{att.InternetGatewayId}"}

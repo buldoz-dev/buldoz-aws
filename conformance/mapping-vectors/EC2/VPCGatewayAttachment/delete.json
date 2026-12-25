@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "description": "the gateway's id is not in the identifier: read it, then DetachInternetGateway",
+  "covers": [
+    "call.when"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/VPCGatewayAttachment.yaml",
+    "type": "aws:AWS::EC2::VPCGatewayAttachment",
+    "sha256": "b458efb5e5b9686d1f040fa0ff38a8fb9c6320beccbea98987da4dea26294e4a"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "InternetGatewayId",
+      "VpcId",
+      "VpnGatewayId"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "AttachmentType": "internet-gateway",
+      "VpcId": "vpc-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeInternetGateways",
+      "params": {
+        "Filters": [
+          {
+            "Name": "attachment.vpc-id",
+            "Values": [
+              "vpc-0a1"
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "InternetGateways": [
+            {
+              "InternetGatewayId": "igw-0a1",
+              "OwnerId": "123456789012",
+              "Attachments": [
+                {
+                  "VpcId": "vpc-0a1",
+                  "State": "available"
+                }
+              ],
+              "Tags": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "DetachInternetGateway",
+      "params": {
+        "InternetGatewayId": "igw-0a1",
+        "VpcId": "vpc-0a1"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

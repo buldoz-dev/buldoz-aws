@@ -1,0 +1,103 @@
+{
+  "format": 1,
+  "description": "PublicKeyMaterial set: ImportKeyPair, tags on create",
+  "covers": [
+    "create.call.when"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/KeyPair.yaml",
+    "type": "aws:AWS::EC2::KeyPair",
+    "sha256": "6688081e5bf8ea25ff72d0979898f0874509239fa6ff25d8e36291ba0b937351"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "KeyFormat": "pem",
+      "KeyType": "rsa"
+    },
+    "create_only": [
+      "KeyFormat",
+      "KeyName",
+      "KeyType",
+      "PublicKeyMaterial"
+    ],
+    "write_only": [
+      "KeyFormat"
+    ],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "KeyName": "app-key",
+      "PublicKeyMaterial": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILjt63+11CoN2bENB5pkphSOt0+xMRNV2sBJwTiBLINN buldoz-test"
+    },
+    "tags": {
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "key"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "ImportKeyPair",
+      "params": {
+        "KeyName": "app-key",
+        "PublicKeyMaterial": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILjt63+11CoN2bENB5pkphSOt0+xMRNV2sBJwTiBLINN buldoz-test",
+        "TagSpecifications": [
+          {
+            "ResourceType": "key-pair",
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "key"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "KeyName": "app-key",
+          "KeyPairId": "key-0a1",
+          "KeyFingerprint": "MD5:aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99",
+          "Tags": [
+            {
+              "Key": "buldoz:address",
+              "Value": "key"
+            },
+            {
+              "Key": "buldoz:managed-by",
+              "Value": "store"
+            },
+            {
+              "Key": "buldoz:stack",
+              "Value": "app"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "KeyName": "app-key"
+    },
+    "sleeps": []
+  }
+}

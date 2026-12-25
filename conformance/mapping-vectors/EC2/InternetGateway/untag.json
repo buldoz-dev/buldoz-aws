@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "description": "DeleteTags",
+  "mapping": {
+    "path": "AWS/EC2/InternetGateway.yaml",
+    "type": "aws:AWS::EC2::InternetGateway",
+    "sha256": "3d3374df9e7930b04ea7162a1604571c9f5dcc72cbdfa29754d3daabbf5c1213"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "untag",
+  "input": {
+    "identifier": {
+      "InternetGatewayId": "igw-0a1"
+    },
+    "keys": [
+      "env"
+    ]
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DeleteTags",
+      "params": {
+        "Resources": [
+          "igw-0a1"
+        ],
+        "Tags": [
+          {
+            "Key": "env"
+          }
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

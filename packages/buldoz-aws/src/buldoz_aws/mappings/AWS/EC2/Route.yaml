@@ -1,0 +1,101 @@
+# AWS::EC2::Route: a pure relationship (tagless), one entry of its route table. Identity
+# {RouteTableId, CidrBlock}, derived at plan: CidrBlock is whichever destination the
+# program set (DestinationCidrBlock, DestinationIpv6CidrBlock or DestinationPrefixListId,
+# create-only), told apart on read by its shape ('pl-' prefix: a prefix list, ':': IPv6).
+# The target (gateway, NAT, instance, interface, peering…) is create-only for now: a
+# change re-creates the route, old gone before new comes (two routes cannot share a
+# destination: cbd_default false). CloudFormation swaps targets in place with
+# ReplaceRoute; that entry returns with the A4 batch, when a second native target type
+# (an instance, a NAT) exists to test it — the matrix may not carry an update stage it
+# cannot run. Routes of a gateway load balancer endpoint come back in GatewayId as
+# 'vpce-…': read into VpcEndpointId, the property that set them.
+# Listing is children_of the route table (a flat describe of routes does not exist), and
+# only routes with Origin CreateRoute: 'local' and propagated routes are not objects.
+# Drafted by scripts/draft_type.py from aws-ec2-route.json + botocore 1.44.23; identity,
+# read matching, delete and list written by hand (12-21).
+format: 1
+type: aws:AWS::EC2::Route
+service: ec2
+natural_key: ["$RouteTableId", "$DestinationCidrBlock || DestinationIpv6CidrBlock || DestinationPrefixListId"]
+x-destination: &destination  # exactly one, by the identifier's shape
+  DestinationCidrBlock: "$when(!starts_with(id.CidrBlock, 'pl-') && !contains(id.CidrBlock, ':'), id.CidrBlock)"
+  DestinationIpv6CidrBlock: "$when(contains(id.CidrBlock, ':'), id.CidrBlock)"
+  DestinationPrefixListId: "$when(starts_with(id.CidrBlock, 'pl-'), id.CidrBlock)"
+create:
+  call:
+    op: CreateRoute
+    params:
+      RouteTableId: $props.RouteTableId
+      DestinationCidrBlock: $nonempty(props.DestinationCidrBlock)
+      DestinationIpv6CidrBlock: $nonempty(props.DestinationIpv6CidrBlock)
+      DestinationPrefixListId: $nonempty(props.DestinationPrefixListId)
+      GatewayId: $nonempty(props.GatewayId)
+      NatGatewayId: $nonempty(props.NatGatewayId)
+      InstanceId: $nonempty(props.InstanceId)
+      NetworkInterfaceId: $nonempty(props.NetworkInterfaceId)
+      VpcPeeringConnectionId: $nonempty(props.VpcPeeringConnectionId)
+      TransitGatewayId: $nonempty(props.TransitGatewayId)
+      LocalGatewayId: $nonempty(props.LocalGatewayId)
+      CarrierGatewayId: $nonempty(props.CarrierGatewayId)
+      EgressOnlyInternetGatewayId: $nonempty(props.EgressOnlyInternetGatewayId)
+      VpcEndpointId: $nonempty(props.VpcEndpointId)
+      CoreNetworkArn: $nonempty(props.CoreNetworkArn)
+      OdbNetworkArn: $nonempty(props.OdbNetworkArn)
+    # EC2 is eventually consistent: a route sent right after its table's create may not
+    # find the table yet (as VPC.yaml's attribute calls)
+    retry: {classes: [NotFound], attempts: 5, delay: 0.5}
+  identifier:
+    RouteTableId: $props.RouteTableId
+    CidrBlock: $props.DestinationCidrBlock || props.DestinationIpv6CidrBlock || props.DestinationPrefixListId
+read:
+  calls:
+    - op: DescribeRouteTables
+      params: {RouteTableIds: [$id.RouteTableId]}
+      items: RouteTables[0].Routes
+      match: *destination
+      not_found: InvalidRoute.NotFound
+      as: route
+  identifier: {RouteTableId: $id.RouteTableId, CidrBlock: $id.CidrBlock}
+  properties:
+    RouteTableId: $id.RouteTableId
+    CidrBlock: $id.CidrBlock
+    DestinationCidrBlock: $nonempty(route.DestinationCidrBlock)
+    DestinationIpv6CidrBlock: $nonempty(route.DestinationIpv6CidrBlock)
+    DestinationPrefixListId: $nonempty(route.DestinationPrefixListId)
+    GatewayId: "$when(!starts_with(route.GatewayId || '', 'vpce-'), nonempty(route.GatewayId))"
+    VpcEndpointId: "$when(starts_with(route.GatewayId || '', 'vpce-'), route.GatewayId)"
+    NatGatewayId: $nonempty(route.NatGatewayId)
+    InstanceId: $nonempty(route.InstanceId)
+    NetworkInterfaceId: $nonempty(route.NetworkInterfaceId)
+    VpcPeeringConnectionId: $nonempty(route.VpcPeeringConnectionId)
+    TransitGatewayId: $nonempty(route.TransitGatewayId)
+    LocalGatewayId: $nonempty(route.LocalGatewayId)
+    CarrierGatewayId: $nonempty(route.CarrierGatewayId)
+    EgressOnlyInternetGatewayId: $nonempty(route.EgressOnlyInternetGatewayId)
+    CoreNetworkArn: $nonempty(route.CoreNetworkArn)
+    OdbNetworkArn: $nonempty(route.OdbNetworkArn)
+delete:
+  op: DeleteRoute
+  params:
+    RouteTableId: $id.RouteTableId
+    <<: *destination
+list:  # children_of the route table; no flat describe of routes exists, so no by_ids
+  call: {op: DescribeRouteTables, items: RouteTables}
+  items: "[0].Routes"
+  # only routes made by CreateRoute are objects ('local' and propagated ones are not),
+  # and not the prefix-list routes a gateway endpoint manages (AWS::EC2::VPCEndpoint
+  # RouteTableIds writes them; the table's exclusive collection must not claim them)
+  where: "$item.Origin == 'CreateRoute' && !(starts_with(item.GatewayId || '', 'vpce-') && item.DestinationPrefixListId)"
+  identifier:
+    RouteTableId: $parent_id
+    CidrBlock: $item.DestinationCidrBlock || item.DestinationIpv6CidrBlock || item.DestinationPrefixListId
+  params:
+    children_of: {RouteTableIds: [$parent_id]}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): a route is
+# authorized on its route table; it has no ARN of its own.
+x-permissions:
+  arn:
+    ec2:route-table: {RouteTableId: $id.RouteTableId}
+  dismissed:
+    ec2:DescribeNetworkInterfaces: CloudFormation validates a NetworkInterfaceId target; the mapping sends the id as given and the API answers for it
+    ec2:ReplaceRoute: a target change re-creates the route (delete before create); the in-place ReplaceRoute entry returns with A4, when a second native target type exists to test it

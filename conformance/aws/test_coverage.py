@@ -12,9 +12,15 @@ pytestmark = pytest.mark.offline
 
 # Gaps that predate the definition of done (docs/plan/aws-coverage.md, 12-19), each
 # closed by the type's next batch or property step (a verify only lands after a
-# real-AWS run has shown it holds). Nothing may be added here for a new type.
+# real-AWS run has shown it holds). Nothing may be added here for a new type — with one
+# argued exception (A1 review, 12-21): a create-only property whose every second valid
+# value needs a non-native resource (EIP: NetworkBorderGroup is the region, the other
+# three need a BYOIP pool, an IPAM pool or a cross-account transfer) cannot carry a
+# replace stage the matrix could run; the gap closes with the batch that makes one
+# native, and the create-only refusal stays pinned by the type's vectors.
 KNOWN_GAPS: dict[str, set[str]] = {
     "aws:AWS::Budgets::Budget": {"vectors.list"},
+    "aws:AWS::EC2::EIP": {"samples.replace"},  # the A1 exception above
     "aws:AWS::EC2::SecurityGroup": {"samples.verify.update"},
     "aws:AWS::KMS::Key": {"samples.verify.create"},
     "aws:AWS::Lambda::EventSourceMapping": {"samples.verify.create"},

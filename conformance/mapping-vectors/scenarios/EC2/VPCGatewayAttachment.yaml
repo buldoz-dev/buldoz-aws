@@ -1,0 +1,135 @@
+# Vector scenarios of AWS::EC2::VPCGatewayAttachment: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::VPCGatewayAttachment
+scenarios:
+- name: create
+  operation: create
+  description: 'AttachInternetGateway; the identifier is derived from the properties (kind + VPC), known at plan'
+  covers: [create.call.when]
+  input:
+    properties: {VpcId: vpc-0a1, InternetGatewayId: igw-0a1}
+  calls:
+  - {service: ec2, op: AttachInternetGateway}
+- name: create-vpn
+  operation: create
+  description: 'VpnGatewayId set: AttachVpnGateway, waited until the VPC attachment is attached'
+  covers: [create.call.when, wait]
+  input:
+    properties: {VpcId: vpc-0a1, VpnGatewayId: vgw-0a1}
+  calls:
+  - service: ec2
+    op: AttachVpnGateway
+    output:
+      VpcAttachment: {VpcId: vpc-0a1, State: attaching}
+  - service: ec2
+    op: DescribeVpnGateways
+    output:
+      VpnGateways:
+      - VpnGatewayId: vgw-0a1
+        State: available
+        Type: ipsec.1
+        VpcAttachments: [{VpcId: vpc-0a1, State: attached}]
+- name: plan-identifier
+  operation: plan_identifier
+  description: 'the identity (kind + VPC) is derived from the properties: known at plan'
+  input:
+    properties: {VpcId: vpc-0a1, InternetGatewayId: igw-0a1}
+- name: read
+  operation: read
+  description: 'an internet-gateway identifier reads through DescribeInternetGateways (attachment.vpc-id filter)'
+  covers: [call.when]
+  input:
+    identifier: {AttachmentType: internet-gateway, VpcId: vpc-0a1}
+  calls:
+  - service: ec2
+    op: DescribeInternetGateways
+    output:
+      InternetGateways:
+      - InternetGatewayId: igw-0a1
+        OwnerId: '123456789012'
+        Attachments: [{VpcId: vpc-0a1, State: available}]
+        Tags: []
+- name: read-vpn
+  operation: read
+  description: 'a vpn-gateway identifier reads through DescribeVpnGateways (attachment.vpc-id + state filters)'
+  covers: [call.when]
+  input:
+    identifier: {AttachmentType: vpn-gateway, VpcId: vpc-0a1}
+  calls:
+  - service: ec2
+    op: DescribeVpnGateways
+    output:
+      VpnGateways:
+      - VpnGatewayId: vgw-0a1
+        State: available
+        Type: ipsec.1
+        VpcAttachments: [{VpcId: vpc-0a1, State: attached}]
+- name: read-not-found
+  operation: read
+  description: 'no internet gateway attached to the VPC: NotFound (the filter answers nothing)'
+  input:
+    identifier: {AttachmentType: internet-gateway, VpcId: vpc-0a1}
+  calls:
+  - {service: ec2, op: DescribeInternetGateways, output: {InternetGateways: []}}
+- name: update-create-only
+  operation: update
+  description: 'the gateway is create-only (changing it re-creates the attachment): NotUpdatable'
+  input:
+    identifier: {AttachmentType: internet-gateway, VpcId: vpc-0a1}
+    patch: {InternetGatewayId: igw-0b2}
+    current: {VpcId: vpc-0a1, InternetGatewayId: igw-0a1}
+- name: delete
+  operation: delete
+  description: 'the gateway''s id is not in the identifier: read it, then DetachInternetGateway'
+  covers: [call.when]
+  input:
+    identifier: {AttachmentType: internet-gateway, VpcId: vpc-0a1}
+  calls:
+  - service: ec2
+    op: DescribeInternetGateways
+    output:
+      InternetGateways:
+      - InternetGatewayId: igw-0a1
+        OwnerId: '123456789012'
+        Attachments: [{VpcId: vpc-0a1, State: available}]
+        Tags: []
+  - {service: ec2, op: DetachInternetGateway}
+- name: delete-vpn
+  operation: delete
+  description: a vpn-gateway identifier reads its gateway and detaches it
+  covers: [call.when]
+  input:
+    identifier: {AttachmentType: vpn-gateway, VpcId: vpc-0a1}
+  calls:
+  - service: ec2
+    op: DescribeVpnGateways
+    output:
+      VpnGateways:
+      - VpnGatewayId: vgw-0a1
+        State: available
+        Type: ipsec.1
+        VpcAttachments: [{VpcId: vpc-0a1, State: attached}]
+  - {service: ec2, op: DetachVpnGateway}
+- name: children
+  operation: children
+  description: 'list.params.children_of the VPC: its internet gateway attachment (VPN attachments: by id)'
+  covers: [list.params.children_of]
+  input: {parent_id: vpc-0a1}
+  calls:
+  - service: ec2
+    op: DescribeInternetGateways
+    output:
+      InternetGateways:
+      - InternetGatewayId: igw-0a1
+        OwnerId: '123456789012'
+        Attachments: [{VpcId: vpc-0a1, State: available}]
+        Tags: []
+  - service: ec2
+    op: DescribeInternetGateways
+    output:
+      InternetGateways:
+      - InternetGatewayId: igw-0a1
+        OwnerId: '123456789012'
+        Attachments: [{VpcId: vpc-0a1, State: available}]
+        Tags: []

@@ -6,14 +6,14 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 5,aws_iam_role_policy_attachment,115968,212,AWS::IAM::Role,property,hand,,Y,Y,Y,Y,Y,cheap,,ManagedPolicyArns
 6,aws_vpc,115712,3,AWS::EC2::VPC,same,heuristic,115712,Y,Y,Y,Y,Y,cheap,quota (5 per region by default),
 7,aws_subnet,105600,15,AWS::EC2::Subnet,same,heuristic,105600,Y,Y,Y,Y,Y,cheap,,
-8,aws_route_table_association,83200,14,AWS::EC2::SubnetRouteTableAssociation,same,hand,83200,Y,Y,N,Y,N,cheap,,or GatewayRouteTableAssociation
-9,aws_internet_gateway,81536,2,AWS::EC2::InternetGateway,same,hand,81536,Y,Y,Y,Y,N,cheap,quota (5 per region by default),
+8,aws_route_table_association,83200,14,AWS::EC2::SubnetRouteTableAssociation,same,hand,83200,Y,Y,N,Y,Y,cheap,,or GatewayRouteTableAssociation
+9,aws_internet_gateway,81536,2,AWS::EC2::InternetGateway,same,hand,81536,Y,Y,Y,Y,Y,cheap,quota (5 per region by default),
 10,aws_iam_role_policy,78464,37,AWS::IAM::RolePolicy,same,hand,78464,Y,Y,Y,Y,N,cheap,,
-11,aws_route_table,78464,13,AWS::EC2::RouteTable,same,hand,78464,Y,Y,Y,Y,N,cheap,,
+11,aws_route_table,78464,13,AWS::EC2::RouteTable,same,hand,78464,Y,Y,Y,Y,Y,cheap,,
 12,aws_iam_policy,68160,136,AWS::IAM::ManagedPolicy,same,hand,68160,Y,Y,Y,Y,Y,cheap,,
 13,aws_cloudwatch_log_group,61440,52,AWS::Logs::LogGroup,same,hand,61440,Y,Y,Y,Y,Y,cheap,,
 14,aws_s3_bucket_public_access_block,59648,9,AWS::S3::Bucket,property,hand,,Y,Y,Y,Y,Y,cheap,,PublicAccessBlockConfiguration
-15,aws_eip,49472,15,AWS::EC2::EIP,same,hand,49472,Y,Y,Y,Y,N,cheap,quota (5 per region by default),
+15,aws_eip,49472,15,AWS::EC2::EIP,same,hand,49472,Y,Y,Y,Y,Y,cheap,quota (5 per region by default),
 16,aws_s3_bucket_versioning,46336,5,AWS::S3::Bucket,property,hand,,Y,Y,Y,Y,Y,cheap,,VersioningConfiguration
 17,aws_lambda_function,44928,14,AWS::Lambda::Function,same,hand,44928,Y,Y,Y,Y,Y,cheap,,
 18,aws_lb_target_group,41984,6,AWS::ElasticLoadBalancingV2::TargetGroup,same,hand,41984,Y,Y,Y,Y,N,cheap,,
@@ -27,13 +27,13 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 26,aws_dynamodb_table,34944,7,AWS::DynamoDB::Table,same,hand,34944,Y,Y,Y,Y,N,cheap,,or GlobalTable with replicas
 27,aws_lambda_permission,34816,23,AWS::Lambda::Permission,same,hand,34816,Y,Y,N,Y,Y,cheap,,
 28,aws_nat_gateway,33984,5,AWS::EC2::NatGateway,same,hand,33984,Y,Y,Y,Y,N,costly,quota (5 per region by default),
-29,aws_key_pair,33216,3,AWS::EC2::KeyPair,same,hand,33216,Y,Y,N,Y,N,cheap,,
+29,aws_key_pair,33216,3,AWS::EC2::KeyPair,same,hand,33216,Y,Y,N,Y,Y,cheap,,
 30,aws_db_subnet_group,32000,6,AWS::RDS::DBSubnetGroup,same,hand,32000,Y,Y,Y,Y,N,cheap,,
 31,aws_ecr_repository,29184,4,AWS::ECR::Repository,same,hand,29184,Y,Y,Y,Y,N,cheap,,
 32,aws_cloudwatch_metric_alarm,27008,31,AWS::CloudWatch::Alarm,same,hand,27008,Y,Y,Y,Y,N,cheap,,
 33,aws_kms_key,26400,22,AWS::KMS::Key,same,hand,26584,Y,Y,Y,Y,Y,cheap,,
 34,aws_ecs_cluster,24864,13,AWS::ECS::Cluster,same,hand,24864,Y,Y,Y,Y,N,cheap,,
-35,aws_route,24704,33,AWS::EC2::Route,same,hand,24704,Y,Y,Y,Y,N,cheap,,
+35,aws_route,24704,33,AWS::EC2::Route,same,hand,24704,Y,Y,Y,Y,Y,cheap,,
 36,aws_security_group_rule,24224,64,AWS::EC2::SecurityGroupIngress,same,hand,41344,Y,Y,Y,Y,Y,cheap,,or SecurityGroupEgress by type
 37,aws_ecs_task_definition,23456,4,AWS::ECS::TaskDefinition,same,hand,23456,Y,Y,Y,Y,N,cheap,,
 38,aws_s3_bucket_lifecycle_configuration,22688,3,AWS::S3::Bucket,property,hand,,Y,Y,Y,Y,Y,cheap,,LifecycleConfiguration
@@ -42,7 +42,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 41,aws_sns_topic,20416,18,AWS::SNS::Topic,same,hand,20416,Y,Y,Y,Y,Y,cheap,,
 42,aws_acm_certificate,19744,4,AWS::CertificateManager::Certificate,same,hand,19744,Y,Y,Y,Y,N,slow,,
 43,aws_cloudfront_distribution,19392,3,AWS::CloudFront::Distribution,same,hand,19392,Y,Y,Y,Y,N,slow,,
-44,aws_launch_template,18800,6,AWS::EC2::LaunchTemplate,same,hand,18800,Y,Y,Y,Y,N,cheap,,
+44,aws_launch_template,18800,6,AWS::EC2::LaunchTemplate,same,hand,18800,Y,Y,Y,Y,Y,cheap,,
 45,aws_iam_user,17360,3,AWS::IAM::User,same,hand,17360,Y,Y,Y,Y,N,cheap,ceiling NoUsersNorKeys,
 46,aws_secretsmanager_secret,17344,9,AWS::SecretsManager::Secret,same,hand,17344,Y,Y,Y,Y,Y,cheap,,
 47,aws_s3_object,17216,13,-,none,hand,,N,,,,N,,,"objects are data, not CloudFormation resources"
@@ -58,10 +58,10 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 57,aws_kms_alias,13424,6,AWS::KMS::Alias,same,hand,13424,Y,Y,Y,Y,N,cheap,,
 58,aws_secretsmanager_secret_version,13280,10,AWS::SecretsManager::Secret,property,hand,,Y,Y,Y,Y,Y,cheap,,SecretString
 59,aws_acm_certificate_validation,13104,2,-,none,hand,,N,,,,N,,,"a wait, not a resource"
-60,aws_vpc_security_group_egress_rule,13008,28,AWS::EC2::SecurityGroupEgress,same,hand,13008,Y,Y,Y,Y,N,cheap,,
+60,aws_vpc_security_group_egress_rule,13008,28,AWS::EC2::SecurityGroupEgress,same,hand,13008,Y,Y,Y,Y,Y,cheap,,
 61,aws_route53_zone,12288,12,AWS::Route53::HostedZone,same,hand,12288,Y,Y,Y,Y,N,slow,,
 62,aws_sqs_queue,11744,26,AWS::SQS::Queue,same,hand,11744,Y,Y,Y,Y,Y,cheap,,
-63,aws_vpc_endpoint,11376,12,AWS::EC2::VPCEndpoint,same,hand,11376,Y,Y,Y,Y,N,cheap,,
+63,aws_vpc_endpoint,11376,12,AWS::EC2::VPCEndpoint,same,hand,11376,Y,Y,Y,Y,Y,cheap,,
 64,aws_ecr_lifecycle_policy,11280,4,AWS::ECR::Repository,property,hand,,Y,Y,Y,Y,N,cheap,,LifecyclePolicy
 65,aws_lb_target_group_attachment,10752,2,AWS::ElasticLoadBalancingV2::TargetGroup,property,hand,,Y,Y,Y,Y,N,cheap,,Targets
 66,aws_api_gateway_rest_api,10704,1,AWS::ApiGateway::RestApi,same,hand,10704,Y,Y,Y,Y,N,cheap,,
@@ -238,7 +238,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 237,aws_config_config_rule,858,3,AWS::Config::ConfigRule,same,hand,858,Y,Y,Y,Y,N,cheap,,
 238,aws_config_configuration_recorder_status,854,1,-,none,hand,,N,,,,N,,,recorder on/off
 239,aws_apprunner_service,836,1,AWS::AppRunner::Service,same,hand,836,Y,Y,Y,N,N,slow,,
-240,aws_vpc_endpoint_route_table_association,832,1,AWS::EC2::VPCEndpoint,property,hand,,Y,Y,Y,Y,N,cheap,,RouteTableIds
+240,aws_vpc_endpoint_route_table_association,832,1,AWS::EC2::VPCEndpoint,property,hand,,Y,Y,Y,Y,Y,cheap,,RouteTableIds
 241,aws_batch_job_definition,799,1,AWS::Batch::JobDefinition,same,hand,799,Y,Y,Y,Y,N,slow,,
 242,aws_organizations_account,795,0,AWS::Organizations::Account,same,hand,795,Y,Y,Y,Y,N,cheap,ceiling NotTheAccount,
 243,aws_organizations_policy_attachment,793,1,AWS::Organizations::Policy,property,hand,,Y,Y,Y,Y,N,cheap,ceiling NotTheAccount,TargetIds
@@ -323,7 +323,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 322,aws_api_gateway_request_validator,367,0,AWS::ApiGateway::RequestValidator,same,hand,367,Y,Y,Y,Y,N,cheap,,
 323,aws_iam_server_certificate,366,0,AWS::IAM::ServerCertificate,same,hand,366,Y,Y,Y,Y,N,cheap,,
 324,aws_ses_domain_identity_verification,366,1,-,none,hand,,N,,,,N,,,"a wait, not a resource"
-325,aws_vpn_gateway_attachment,364,2,AWS::EC2::VPCGatewayAttachment,same,hand,650,Y,Y,Y,Y,N,cheap,,
+325,aws_vpn_gateway_attachment,364,2,AWS::EC2::VPCGatewayAttachment,same,hand,650,Y,Y,Y,Y,Y,cheap,,
 326,aws_api_gateway_gateway_response,363,0,AWS::ApiGateway::GatewayResponse,same,hand,363,Y,Y,Y,Y,N,cheap,,
 327,aws_cloudfront_vpc_origin,361,2,AWS::CloudFront::VpcOrigin,same,hand,361,Y,Y,Y,Y,N,cheap,,
 328,aws_api_gateway_model,357,0,AWS::ApiGateway::Model,same,hand,357,Y,Y,Y,Y,N,cheap,,
@@ -377,7 +377,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 376,aws_redshiftserverless_workgroup,289,0,AWS::RedshiftServerless::Workgroup,same,hand,289,Y,Y,Y,Y,N,costly,,
 377,aws_s3vectors_vector_bucket,287,1,AWS::S3Vectors::VectorBucket,same,heuristic,287,Y,Y,Y,Y,N,cheap,,
 378,aws_ec2_managed_prefix_list,286,1,AWS::EC2::PrefixList,same,hand,286,Y,Y,Y,Y,N,cheap,,
-379,aws_internet_gateway_attachment,286,0,AWS::EC2::VPCGatewayAttachment,same,hand,650,Y,Y,Y,Y,N,cheap,,
+379,aws_internet_gateway_attachment,286,0,AWS::EC2::VPCGatewayAttachment,same,hand,650,Y,Y,Y,Y,Y,cheap,,
 380,aws_synthetics_canary,286,0,AWS::Synthetics::Canary,same,hand,286,Y,Y,Y,N,N,slow,,
 381,aws_iot_thing,283,0,AWS::IoT::Thing,same,hand,283,Y,Y,Y,Y,N,cheap,,
 382,aws_lakeformation_permissions,281,1,AWS::LakeFormation::PrincipalPermissions,same,hand,281,Y,Y,N,Y,N,cheap,,
@@ -466,7 +466,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 465,aws_vpc_ipam,168,2,AWS::EC2::IPAM,same,hand,168,Y,Y,Y,Y,N,cheap,,
 466,aws_budgets_budget_action,167,0,AWS::Budgets::BudgetsAction,same,hand,167,Y,Y,Y,Y,N,cheap,,
 467,aws_pipes_pipe,165,1,AWS::Pipes::Pipe,same,hand,165,Y,Y,Y,Y,N,cheap,,
-468,aws_vpc_endpoint_policy,163,0,AWS::EC2::VPCEndpoint,property,hand,,Y,Y,Y,Y,N,cheap,,PolicyDocument
+468,aws_vpc_endpoint_policy,163,0,AWS::EC2::VPCEndpoint,property,hand,,Y,Y,Y,Y,Y,cheap,,PolicyDocument
 469,aws_codepipeline_webhook,161,2,AWS::CodePipeline::Webhook,same,hand,161,Y,Y,Y,Y,N,cheap,,
 470,aws_wafv2_regex_pattern_set,160,1,AWS::WAFv2::RegexPatternSet,same,hand,160,Y,Y,Y,Y,N,cheap,,
 471,aws_dynamodb_resource_policy,159,1,AWS::DynamoDB::Table,property,hand,,Y,Y,Y,Y,N,cheap,,ResourcePolicy
@@ -558,7 +558,7 @@ rank,tf_type,usage,module_usage,cfn_type,relation,mapped_by,cfn_usage,in_bundle,
 557,aws_opensearchserverless_vpc_endpoint,112,1,AWS::OpenSearchServerless::VpcEndpoint,same,heuristic,112,Y,Y,Y,N,N,cheap,,
 558,aws_dms_s3_endpoint,111,2,-,none,-,,N,,,,N,,,unmapped
 559,aws_fsx_ontap_file_system,111,1,AWS::FSx::FileSystem,same,hand,464,N,N,N,N,N,costly,,ONTAP; not served today: no create handler (non-provisionable)
-560,aws_vpc_endpoint_subnet_association,111,1,AWS::EC2::VPCEndpoint,property,hand,,Y,Y,Y,Y,N,cheap,,SubnetIds
+560,aws_vpc_endpoint_subnet_association,111,1,AWS::EC2::VPCEndpoint,property,hand,,Y,Y,Y,Y,Y,cheap,,SubnetIds
 561,aws_cloudwatch_log_destination_policy,110,0,AWS::Logs::Destination,property,hand,,Y,Y,Y,Y,N,cheap,,DestinationPolicy
 562,aws_config_conformance_pack,109,1,AWS::Config::ConformancePack,same,hand,109,Y,Y,Y,Y,N,cheap,,
 563,aws_securityhub_finding_aggregator,109,1,AWS::SecurityHub::FindingAggregator,same,heuristic,109,Y,Y,Y,Y,N,cheap,,

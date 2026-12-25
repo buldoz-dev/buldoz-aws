@@ -1,0 +1,76 @@
+# AWS::EC2::KeyPair: caller-assigned name (identity derived from KeyName, known at
+# plan), tags on create (TagSpecifications). Two creates: ImportKeyPair when
+# PublicKeyMaterial is set (the common case, Terraform's only one), CreateKeyPair
+# otherwise — its answer's KeyMaterial (the generated private key) is dropped, never
+# read, stored or logged: CloudFormation parks it in an SSM parameter, the native driver
+# does not (an EC2 key pair's private key is only answered once, at create).
+# EC2's tag API addresses the KeyPairId, not the name: tag/untag read it first. The
+# curated overlay keeps Tags mutable (CloudFormation marks them create-only; CreateTags/
+# DeleteTags change them fine) — ownership markers need that anyway.
+# Drafted by scripts/draft_type.py from aws-ec2-keypair.json + botocore 1.44.23; the
+# import path, the tag calls and the delete written by hand (12-21).
+format: 1
+type: aws:AWS::EC2::KeyPair
+service: ec2
+create:
+  call:
+    - op: ImportKeyPair
+      when: $props.PublicKeyMaterial
+      params:
+        KeyName: $props.KeyName
+        PublicKeyMaterial: $props.PublicKeyMaterial
+        TagSpecifications: "$when(tags, [{ResourceType: 'key-pair', Tags: tags_kv}])"
+    - op: CreateKeyPair
+      when: $!(props.PublicKeyMaterial)
+      params:
+        KeyName: $props.KeyName
+        KeyType: $nonempty(props.KeyType)
+        KeyFormat: $nonempty(props.KeyFormat)
+        TagSpecifications: "$when(tags, [{ResourceType: 'key-pair', Tags: tags_kv}])"
+  identifier: {KeyName: $props.KeyName}
+x-pair: &pair
+  op: DescribeKeyPairs
+  params: {KeyNames: [$id.KeyName], IncludePublicKey: true}
+  items: KeyPairs
+  match: {KeyName: $id.KeyName}
+  not_found: InvalidKeyPair.NotFound
+  as: pair
+read:
+  calls: [*pair]
+  identifier: {KeyName: $pair.KeyName}
+  properties:
+    KeyName: $pair.KeyName
+    KeyType: $pair.KeyType
+    KeyFingerprint: $pair.KeyFingerprint
+    KeyPairId: $pair.KeyPairId
+    # the registry normalizer compares type + key only: AWS and Floci rewrite the comment
+    PublicKeyMaterial: $nonempty(pair.PublicKey)
+    Tags: $tag_list(pair.Tags)
+  created_at: $epoch(pair.CreateTime)
+delete: {op: DeleteKeyPair, params: {KeyName: $id.KeyName}}
+tags:  # the EC2 tag API takes the KeyPairId, not the name
+  tag:
+    - *pair
+    - {op: CreateTags, params: {Resources: [$pair.KeyPairId], Tags: $tags_kv}}
+  untag:
+    - *pair
+    - {op: DeleteTags, params: {Resources: [$pair.KeyPairId], Tags: '$keys[].{Key: @}'}}
+list:  # IncludePublicKey here too: a listed item stands for the read (`as`)
+  call: {op: DescribeKeyPairs, params: {IncludePublicKey: true}, items: KeyPairs}
+  as: pair
+  params:
+    # the key-name filter, not the KeyNames parameter: a gone key must drop out, not fail the call
+    by_ids: {Filters: [{Name: key-name, Values: '$ids[].KeyName'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    ec2:key-pair: {KeyPairName: $id.KeyName}
+  calls:
+    CreateKeyPair: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = CreateKeyPair
+    ImportKeyPair: {ec2:CreateTags: always}
+  dismissed:
+    ssm:PutParameter: CloudFormation parks the generated private key in an SSM parameter; the native driver drops KeyMaterial (never kept)
+    ssm:DeleteParameter: no SSM parameter was written
+  beyond_cfn:
+    ec2:DeleteTags: tags change in place through the EC2 tag API (CloudFormation marks a key pair's tags create-only)

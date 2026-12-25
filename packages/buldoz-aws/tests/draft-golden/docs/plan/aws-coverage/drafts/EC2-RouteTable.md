@@ -1,6 +1,6 @@
 # Draft report: AWS::EC2::RouteTable
 
-Drafted by `scripts/draft_type.py` from `registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ec2-routetable.json` and botocore 1.44.23 `ec2` (ec2 protocol). Served: 3 of 3 properties (full Cloud Control parity).
+Drafted by `scripts/draft_type.py` from `registry/upstream/cloudformation/aws-ec2-routetable.json` and botocore 1.44.23 `ec2` (ec2 protocol). Served: 3 of 3 properties (full Cloud Control parity).
 
 ## Inferred
 

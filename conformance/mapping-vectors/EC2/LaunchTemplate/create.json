@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "description": "CreateLaunchTemplate; the template's own tags travel in the program's TagSpecifications (write-only)",
+  "mapping": {
+    "path": "AWS/EC2/LaunchTemplate.yaml",
+    "type": "aws:AWS::EC2::LaunchTemplate",
+    "sha256": "84f88b5be2e6f6fe70ddd2c9faf81f786b4074edcf2c91a482103cf61e8a77ae"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "LaunchTemplateName"
+    ],
+    "write_only": [
+      "LaunchTemplateData",
+      "TagSpecifications",
+      "VersionDescription"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "LaunchTemplateName": "bdzt-app",
+      "LaunchTemplateData": {
+        "InstanceType": "t4g.nano"
+      },
+      "VersionDescription": "v1",
+      "TagSpecifications": [
+        {
+          "ResourceType": "launch-template",
+          "Tags": [
+            {
+              "Key": "team",
+              "Value": "net"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "CreateLaunchTemplate",
+      "params": {
+        "LaunchTemplateName": "bdzt-app",
+        "VersionDescription": "v1",
+        "LaunchTemplateData": {
+          "InstanceType": "t4g.nano"
+        },
+        "TagSpecifications": [
+          {
+            "ResourceType": "launch-template",
+            "Tags": [
+              {
+                "Key": "team",
+                "Value": "net"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "LaunchTemplate": {
+            "LaunchTemplateId": "lt-0a1",
+            "LaunchTemplateName": "bdzt-app",
+            "CreateTime": {
+              "$timestamp": "2026-12-21T10:00:00Z"
+            },
+            "CreatedBy": "arn:aws:iam::123456789012:user/test",
+            "DefaultVersionNumber": 1,
+            "LatestVersionNumber": 1
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "LaunchTemplateId": "lt-0a1"
+    },
+    "sleeps": []
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "description": "lookup: DescribeLaunchTemplates by the unique name, then the full read",
+  "covers": [
+    "lookup"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/LaunchTemplate.yaml",
+    "type": "aws:AWS::EC2::LaunchTemplate",
+    "sha256": "84f88b5be2e6f6fe70ddd2c9faf81f786b4074edcf2c91a482103cf61e8a77ae"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "LaunchTemplateName"
+    ],
+    "write_only": [
+      "LaunchTemplateData",
+      "TagSpecifications",
+      "VersionDescription"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "find_by_natural_key",
+  "input": {
+    "keys": [
+      {
+        "LaunchTemplateName": "bdzt-app"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeLaunchTemplates",
+      "params": {
+        "LaunchTemplateNames": [
+          "bdzt-app"
+        ]
+      },
+      "response": {
+        "output": {
+          "LaunchTemplates": [
+            {
+              "LaunchTemplateId": "lt-0a1",
+              "LaunchTemplateName": "bdzt-app",
+              "CreateTime": {
+                "$timestamp": "2026-12-21T10:00:00Z"
+              },
+              "DefaultVersionNumber": 1,
+              "LatestVersionNumber": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "DescribeLaunchTemplates",
+      "params": {
+        "LaunchTemplateIds": [
+          "lt-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "LaunchTemplates": [
+            {
+              "LaunchTemplateId": "lt-0a1",
+              "LaunchTemplateName": "bdzt-app",
+              "CreateTime": {
+                "$timestamp": "2026-12-21T10:00:00Z"
+              },
+              "DefaultVersionNumber": 1,
+              "LatestVersionNumber": 1
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "LaunchTemplateId": "lt-0a1"
+        },
+        "properties": {
+          "LaunchTemplateId": "lt-0a1",
+          "LaunchTemplateName": "bdzt-app",
+          "LatestVersionNumber": "1",
+          "DefaultVersionNumber": "1"
+        },
+        "created_at": 1797847200.0
+      }
+    ],
+    "sleeps": []
+  }
+}

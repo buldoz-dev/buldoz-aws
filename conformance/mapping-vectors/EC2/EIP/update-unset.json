@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "description": "InstanceId removed: the association read, then DisassociateAddress",
+  "covers": [
+    "update.unset"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/EIP.yaml",
+    "type": "aws:AWS::EC2::EIP",
+    "sha256": "caaf48bb342dcafad5cb65ebc41bbfbfb29fc78b44987ed9c75ba0d360e1e5cd"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Domain": "vpc",
+      "PublicIpv4Pool": "amazon"
+    },
+    "create_only": [
+      "Address",
+      "Domain",
+      "IpamPoolId",
+      "NetworkBorderGroup",
+      "PublicIpv4Pool",
+      "TransferAddress"
+    ],
+    "write_only": [
+      "Address",
+      "IpamPoolId",
+      "TransferAddress"
+    ],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "PublicIp": "192.0.2.10",
+      "AllocationId": "eipalloc-0a1"
+    },
+    "patch": {
+      "InstanceId": null
+    },
+    "current": {
+      "InstanceId": "i-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeAddresses",
+      "params": {
+        "AllocationIds": [
+          "eipalloc-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "Addresses": [
+            {
+              "PublicIp": "192.0.2.10",
+              "AllocationId": "eipalloc-0a1",
+              "Domain": "vpc",
+              "InstanceId": "i-0a1",
+              "AssociationId": "eipassoc-0a1",
+              "Tags": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "DisassociateAddress",
+      "params": {
+        "AssociationId": "eipassoc-0a1"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

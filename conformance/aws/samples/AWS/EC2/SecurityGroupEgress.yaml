@@ -1,0 +1,20 @@
+# Tagless: one rule of its group's exclusive egress collection (as SecurityGroupIngress;
+# the default allow-all rule is left out of listings, see the curated overlay).
+type: aws:AWS::EC2::SecurityGroupEgress
+needs:
+  group: {sample: aws:AWS::EC2::SecurityGroup}
+sample: {GroupId: "{group.GroupId}", IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 10.0.0.0/8}
+update: {Description: https out}
+replace: {FromPort: 8443, ToPort: 8443}
+drift:
+  - calls:  # the rule revoked behind our back: created again
+      - {service: ec2, op: RevokeSecurityGroupEgress, params: {GroupId: "{props.GroupId}", SecurityGroupRuleIds: ["{id.Id}"]}}
+    expect: create
+    refresh: full  # tagless: `auto` serves the fresh cached row (09 § Freshness)
+verify:
+  create:
+    - call: {service: ec2, op: DescribeSecurityGroupRules, params: {SecurityGroupRuleIds: ["{id.Id}"]}}
+      expect: {"SecurityGroupRules[0].GroupId": "{group.GroupId}", "SecurityGroupRules[0].IsEgress": true}
+  update:
+    - call: {service: ec2, op: DescribeSecurityGroupRules, params: {SecurityGroupRuleIds: ["{id.Id}"]}}
+      expect: {"SecurityGroupRules[0].Description": https out, "SecurityGroupRules[0].FromPort": 443}

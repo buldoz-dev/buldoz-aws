@@ -1,0 +1,93 @@
+# AWS::EC2::EIP: provider-assigned {PublicIp, AllocationId}, tags on create
+# (TagSpecifications), server-side tag filters. Two creates: AcceptAddressTransfer when
+# TransferAddress is set (an address another account offered), AllocateAddress otherwise.
+# InstanceId is the legacy inline association (Associate/DisassociateAddress); Domain and
+# PublicIpv4Pool have no modify API, the curated overlay makes them create-only
+# (CloudFormation claims them mutable and its handler ignores the change).
+# NetworkBorderGroup: AllocateAddress answers the region name when none was asked;
+# read back as unset then, so a program leaving it out stays clean.
+# Drafted by scripts/draft_type.py from aws-ec2-eip.json + botocore 1.44.23; the draft's
+# create op (CreateApplicationStatusCheck) was wrong, the rest reviewed (12-21).
+format: 1
+type: aws:AWS::EC2::EIP
+service: ec2
+create:
+  call:
+    - op: AcceptAddressTransfer
+      when: $props.TransferAddress
+      as: xfer
+      params:
+        Address: $props.TransferAddress
+        TagSpecifications: "$when(tags, [{ResourceType: 'elastic-ip', Tags: tags_kv}])"
+    - op: AllocateAddress
+      when: $!(props.TransferAddress)
+      as: alloc
+      params:
+        Domain: $nonempty(props.Domain)
+        NetworkBorderGroup: $nonempty(props.NetworkBorderGroup)
+        PublicIpv4Pool: $nonempty(props.PublicIpv4Pool)
+        IpamPoolId: $nonempty(props.IpamPoolId)
+        Address: $nonempty(props.Address)
+        TagSpecifications: "$when(tags, [{ResourceType: 'elastic-ip', Tags: tags_kv}])"
+  identifier:
+    PublicIp: $alloc.PublicIp || xfer.AddressTransfer.PublicIp
+    AllocationId: $alloc.AllocationId || xfer.AddressTransfer.AllocationId
+read:
+  calls:
+    - op: DescribeAddresses
+      params: {AllocationIds: [$id.AllocationId]}
+      items: Addresses
+      match: {AllocationId: $id.AllocationId}
+      not_found: InvalidAllocationID.NotFound
+      as: eip
+  identifier: {PublicIp: $eip.PublicIp, AllocationId: $eip.AllocationId}
+  properties:
+    PublicIp: $eip.PublicIp
+    AllocationId: $eip.AllocationId
+    Domain: $eip.Domain
+    NetworkBorderGroup: $when(eip.NetworkBorderGroup != instance.region, eip.NetworkBorderGroup)
+    InstanceId: $nonempty(eip.InstanceId)
+    PublicIpv4Pool: $eip.PublicIpv4Pool
+    Tags: $tag_list(eip.Tags)
+update:
+  - covers: [InstanceId]
+    after_create: true
+    call:
+      op: AssociateAddress
+      params: {AllocationId: $id.AllocationId, InstanceId: $props.InstanceId}
+      # EC2 is eventually consistent: an associate right after the allocate may not find
+      # the address yet (as VPC.yaml's attribute calls)
+      retry: {classes: [NotFound], attempts: 5, delay: 0.5}
+    unset:
+      - op: DescribeAddresses
+        params: {AllocationIds: [$id.AllocationId]}
+        items: Addresses
+        match: {AllocationId: $id.AllocationId}
+        not_found: InvalidAllocationID.NotFound
+        as: cur
+      - {op: DisassociateAddress, when: $cur.AssociationId, params: {AssociationId: $cur.AssociationId}}
+delete:  # an associated address cannot be released: drop the association first
+  - op: DescribeAddresses
+    params: {AllocationIds: [$id.AllocationId]}
+    items: Addresses
+    match: {AllocationId: $id.AllocationId}
+    not_found: InvalidAllocationID.NotFound
+    as: cur
+  - {op: DisassociateAddress, when: $cur.AssociationId, params: {AssociationId: $cur.AssociationId}}
+  - {op: ReleaseAddress, params: {AllocationId: $id.AllocationId}}
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.AllocationId], Tags: $tags_kv}}
+  untag: {op: DeleteTags, params: {Resources: [$id.AllocationId], Tags: '$keys[].{Key: @}'}}
+list:
+  call: {op: DescribeAddresses, items: Addresses}
+  as: eip
+  params:
+    by_ids: {Filters: [{Name: allocation-id, Values: '$ids[].AllocationId'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    ec2:elastic-ip: {AllocationId: $id.AllocationId}
+  calls:
+    AllocateAddress: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = AllocateAddress
+    AcceptAddressTransfer: {ec2:CreateTags: always}

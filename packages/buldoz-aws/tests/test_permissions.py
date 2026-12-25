@@ -260,6 +260,35 @@ def test_event_source_mapping_actions_are_on_any_scoped_by_function():
         assert seen >= ESM_ACTIONS - ({"lambda:CreateEventSourceMapping"} if desired is None else set())
 
 
+def test_vpc_endpoint_writes_are_also_authorized_on_its_attachments():
+    """A1 run of 12-23: CreateVpcEndpoint of a gateway endpoint denied "on resource:
+    …:route-table/rtb-…". Create and Modify (the Add*/Remove* lists) are asked on the
+    route tables, subnets and security groups too (lists of ids: any of the type in the
+    account and region); the delete is on the endpoint alone."""
+    ec2 = "arn:aws:ec2:eu-west-3:123456789012:"
+    want = {f"{ec2}{t}/*" for t in ("route-table", "subnet", "security-group")}
+    desired = {"VpcId": "vpc-1", "ServiceName": "com.amazonaws.eu-west-3.s3", "VpcEndpointType": "Gateway",
+               "RouteTableIds": ["rtb-1", "rtb-2"]}
+    for operation, action in (("create", "ec2:CreateVpcEndpoint"), ("update:attributes", "ec2:ModifyVpcEndpoint")):
+        reqs = ask("aws:AWS::EC2::VPCEndpoint", operation, identifier={"Id": "vpce-1"}, desired=desired) or []
+        on = {r["resource"].get("pattern", r["resource"].get("exact")) for r in reqs if r["action"] == action}
+        assert want <= on, (operation, sorted(on))
+    reqs = ask("aws:AWS::EC2::VPCEndpoint", "delete", identifier={"Id": "vpce-1"}, desired=desired) or []
+    on = {r["resource"].get("pattern", r["resource"].get("exact")) for r in reqs if r["action"] == "ec2:DeleteVpcEndpoints"}
+    assert on and not on & want, sorted(on)
+
+
+def test_route_table_disassociation_is_also_authorized_on_the_subnet():
+    """A1 run of 12-23: DisassociateRouteTable denied "on resource: …:subnet/subnet-…"
+    under a statement on the route table alone (the reference lists both, optional)."""
+    reqs = ask("aws:AWS::EC2::SubnetRouteTableAssociation", "delete", identifier={"Id": "rtbassoc-1"},
+               desired={"SubnetId": "subnet-1", "RouteTableId": "rtb-1"}) or []
+    on = {r["resource"].get("pattern", r["resource"].get("exact")) for r in reqs
+          if r["action"] == "ec2:DisassociateRouteTable"}
+    ec2 = "arn:aws:ec2:eu-west-3:123456789012:"
+    assert {f"{ec2}subnet/subnet-1", f"{ec2}route-table/rtb-1"} <= on, sorted(on)
+
+
 def test_observe_by_owner_reads_the_tagging_index_and_writes_nothing():
     reqs = ask("aws:AWS::IAM::Role", "observe:by_owner", phase="observe")
     assert reqs and not [r for r in reqs if set(r["labels"]) & WRITE_LABELS]

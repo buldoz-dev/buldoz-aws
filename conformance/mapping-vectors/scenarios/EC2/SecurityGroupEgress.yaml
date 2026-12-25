@@ -1,0 +1,194 @@
+# Vector scenarios of AWS::EC2::SecurityGroupEgress: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json). The mirror of SecurityGroupIngress.
+type: aws:AWS::EC2::SecurityGroupEgress
+scenarios:
+- name: create
+  operation: create
+  description: AuthorizeSecurityGroupEgress with one permission; the identifier is the one rule id answered
+  covers: [fn.to_string]
+  input:
+    properties: {GroupId: sg-0a1, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 10.0.0.0/8, Description: https out}
+  calls:
+  - service: ec2
+    op: AuthorizeSecurityGroupEgress
+    output:
+      Return: true
+      SecurityGroupRules:
+      - SecurityGroupRuleId: sgr-0a1
+        GroupId: sg-0a1
+        GroupOwnerId: '123456789012'
+        IsEgress: true
+        IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIpv4: 10.0.0.0/8
+        Description: https out
+        Tags: []
+- name: create-two-rules
+  operation: create
+  description: 'Two destinations give two rules, which this type cannot be: `fail` (Fatal UnexpectedRules), message from
+    the mapping'
+  covers: [call.fail, template]
+  exact_message: true
+  input:
+    properties: {GroupId: sg-0a1, IpProtocol: '-1', CidrIp: 10.0.0.0/8, CidrIpv6: '::/0'}
+  calls:
+  - service: ec2
+    op: AuthorizeSecurityGroupEgress
+    output:
+      Return: true
+      SecurityGroupRules:
+      - SecurityGroupRuleId: sgr-0a1
+        GroupId: sg-0a1
+        GroupOwnerId: '123456789012'
+        IsEgress: true
+        IpProtocol: '-1'
+        FromPort: -1
+        ToPort: -1
+        CidrIpv4: 10.0.0.0/8
+        Tags: []
+      - SecurityGroupRuleId: sgr-0b2
+        GroupId: sg-0a1
+        GroupOwnerId: '123456789012'
+        IsEgress: true
+        IpProtocol: '-1'
+        FromPort: -1
+        ToPort: -1
+        Tags: []
+        CidrIpv6: ::/0
+- name: read
+  operation: read
+  description: DescribeSecurityGroupRules (match id and IsEgress true), the group reference read back
+  input:
+    identifier: {Id: sgr-0a1}
+  calls:
+  - service: ec2
+    op: DescribeSecurityGroupRules
+    output:
+      SecurityGroupRules:
+      - SecurityGroupRuleId: sgr-0a1
+        GroupId: sg-0a1
+        GroupOwnerId: '123456789012'
+        IsEgress: true
+        IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        ReferencedGroupInfo: {GroupId: sg-0b2}
+        Description: https out
+        Tags: []
+- name: read-ingress
+  operation: read
+  description: 'A rule id that is an ingress rule does not match: NotFound'
+  covers: [call.match]
+  input:
+    identifier: {Id: sgr-0a1}
+  calls:
+  - service: ec2
+    op: DescribeSecurityGroupRules
+    output:
+      SecurityGroupRules:
+      - SecurityGroupRuleId: sgr-0a1
+        GroupId: sg-0a1
+        GroupOwnerId: '123456789012'
+        IsEgress: false
+        IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIpv4: 10.0.0.0/8
+        Tags: []
+- name: update
+  operation: update
+  description: 'Only the description changes in place: ModifySecurityGroupRules with the whole rule (group from current)'
+  input:
+    identifier: {Id: sgr-0a1}
+    patch: {Description: null}
+    current: {GroupId: sg-0a1, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 10.0.0.0/8, Description: https out}
+  calls:
+  - {service: ec2, op: ModifySecurityGroupRules, output: {Return: true}}
+- name: update-create-only
+  operation: update
+  description: 'CidrIp is create-only: NotUpdatable'
+  input:
+    identifier: {Id: sgr-0a1}
+    patch: {CidrIp: 0.0.0.0/0}
+    current: {}
+- name: delete
+  operation: delete
+  description: The rule is read first (its group), then revoked
+  input:
+    identifier: {Id: sgr-0a1}
+  calls:
+  - service: ec2
+    op: DescribeSecurityGroupRules
+    output:
+      SecurityGroupRules:
+      - SecurityGroupRuleId: sgr-0a1
+        GroupId: sg-0a1
+        GroupOwnerId: '123456789012'
+        IsEgress: true
+        IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIpv4: 10.0.0.0/8
+        Tags: []
+  - {service: ec2, op: RevokeSecurityGroupEgress, output: {Return: true}}
+- name: children
+  operation: children
+  description: 'list.params.children_of: the group''s rules on the server; where drops ingress rules and the default
+    allow-all egress rule (AWS''s: the exclusive collection must not plan its deletion)'
+  covers: [list.params.children_of, list.where]
+  input: {parent_id: sg-0a1}
+  calls:
+  - service: ec2
+    op: DescribeSecurityGroupRules
+    output:
+      SecurityGroupRules:
+      - SecurityGroupRuleId: sgr-default
+        GroupId: sg-0a1
+        GroupOwnerId: '123456789012'
+        IsEgress: true
+        IpProtocol: '-1'
+        FromPort: -1
+        ToPort: -1
+        CidrIpv4: 0.0.0.0/0
+        Tags: []
+      - SecurityGroupRuleId: sgr-0a1
+        GroupId: sg-0a1
+        GroupOwnerId: '123456789012'
+        IsEgress: true
+        IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIpv4: 10.0.0.0/8
+        Tags: []
+      - SecurityGroupRuleId: sgr-in
+        GroupId: sg-0a1
+        GroupOwnerId: '123456789012'
+        IsEgress: false
+        IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIpv4: 10.0.0.0/8
+        Tags: []
+- name: read-many
+  operation: read_many
+  description: list.params.by_ids filter
+  covers: [list.params.by_ids]
+  input:
+    identifiers:
+    - {Id: sgr-0a1}
+  calls:
+  - service: ec2
+    op: DescribeSecurityGroupRules
+    output:
+      SecurityGroupRules:
+      - SecurityGroupRuleId: sgr-0a1
+        GroupId: sg-0a1
+        GroupOwnerId: '123456789012'
+        IsEgress: true
+        IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIpv4: 10.0.0.0/8
+        Tags: []

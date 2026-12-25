@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "description": "CreateInternetGateway, tags on create (TagSpecifications); no wait (the answer is final)",
+  "mapping": {
+    "path": "AWS/EC2/InternetGateway.yaml",
+    "type": "aws:AWS::EC2::InternetGateway",
+    "sha256": "3d3374df9e7930b04ea7162a1604571c9f5dcc72cbdfa29754d3daabbf5c1213"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {},
+    "tags": {
+      "team": "net",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "edge"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "CreateInternetGateway",
+      "params": {
+        "TagSpecifications": [
+          {
+            "ResourceType": "internet-gateway",
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "edge"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              },
+              {
+                "Key": "team",
+                "Value": "net"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "InternetGateway": {
+            "InternetGatewayId": "igw-0a1",
+            "OwnerId": "123456789012",
+            "Attachments": [],
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "edge"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              },
+              {
+                "Key": "team",
+                "Value": "net"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "InternetGatewayId": "igw-0a1"
+    },
+    "sleeps": []
+  }
+}

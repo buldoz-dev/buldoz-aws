@@ -1,0 +1,198 @@
+# Vector scenarios of AWS::EC2::EIP: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::EIP
+scenarios:
+- name: create
+  operation: create
+  description: AllocateAddress, tags on create (TagSpecifications); the identifier from the answer
+  input:
+    properties: {Domain: vpc}
+    tags: {team: net, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': ip}
+  calls:
+  - service: ec2
+    op: AllocateAddress
+    output:
+      PublicIp: 192.0.2.10
+      AllocationId: eipalloc-0a1
+      Domain: vpc
+      PublicIpv4Pool: amazon
+      NetworkBorderGroup: eu-west-3
+- name: create-transfer
+  operation: create
+  description: 'TransferAddress set: AcceptAddressTransfer instead of AllocateAddress (identifier from its answer)'
+  covers: [create.call.when]
+  input:
+    properties: {TransferAddress: 192.0.2.77}
+    tags: {'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': ip}
+  calls:
+  - service: ec2
+    op: AcceptAddressTransfer
+    output:
+      AddressTransfer:
+        PublicIp: 192.0.2.77
+        AllocationId: eipalloc-0x7
+        TransferAccountId: '210987654321'
+        AddressTransferStatus: accepted
+- name: create-instance
+  operation: create
+  description: 'InstanceId at create: AssociateAddress after the allocate (after_create)'
+  covers: [update.after_create]
+  input:
+    properties: {InstanceId: i-0a1}
+    tags: {'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': ip}
+  calls:
+  - service: ec2
+    op: AllocateAddress
+    output:
+      PublicIp: 192.0.2.10
+      AllocationId: eipalloc-0a1
+      Domain: vpc
+      PublicIpv4Pool: amazon
+      NetworkBorderGroup: eu-west-3
+  - {service: ec2, op: AssociateAddress, output: {AssociationId: eipassoc-0a1}}
+- name: read
+  operation: read
+  description: DescribeAddresses by AllocationId; NetworkBorderGroup equal to the region reads as unset
+  covers: [fn.when]
+  input:
+    identifier: {PublicIp: 192.0.2.10, AllocationId: eipalloc-0a1}
+  calls:
+  - service: ec2
+    op: DescribeAddresses
+    output:
+      Addresses:
+      - PublicIp: 192.0.2.10
+        AllocationId: eipalloc-0a1
+        Domain: vpc
+        PublicIpv4Pool: amazon
+        NetworkBorderGroup: eu-west-3
+        Tags: [{Key: team, Value: net}]
+- name: read-associated
+  operation: read
+  description: an associated address answers its instance
+  input:
+    identifier: {PublicIp: 192.0.2.10, AllocationId: eipalloc-0a1}
+  calls:
+  - service: ec2
+    op: DescribeAddresses
+    output:
+      Addresses:
+      - PublicIp: 192.0.2.10
+        AllocationId: eipalloc-0a1
+        Domain: vpc
+        PublicIpv4Pool: amazon
+        NetworkBorderGroup: eu-west-3
+        InstanceId: i-0a1
+        AssociationId: eipassoc-0a1
+        Tags: []
+- name: read-not-found
+  operation: read
+  description: 'InvalidAllocationID.NotFound: NotFound'
+  input:
+    identifier: {PublicIp: 192.0.2.10, AllocationId: eipalloc-0a1}
+  calls:
+  - {service: ec2, op: DescribeAddresses, error: {code: InvalidAllocationID.NotFound, http_status: 400}}
+- name: update
+  operation: update
+  description: InstanceId set in place (AssociateAddress)
+  input:
+    identifier: {PublicIp: 192.0.2.10, AllocationId: eipalloc-0a1}
+    patch: {InstanceId: i-0b2}
+    current: {InstanceId: i-0a1}
+  calls:
+  - {service: ec2, op: AssociateAddress, output: {AssociationId: eipassoc-0b2}}
+- name: update-unset
+  operation: update
+  description: 'InstanceId removed: the association read, then DisassociateAddress'
+  covers: [update.unset]
+  input:
+    identifier: {PublicIp: 192.0.2.10, AllocationId: eipalloc-0a1}
+    patch: {InstanceId: null}
+    current: {InstanceId: i-0a1}
+  calls:
+  - service: ec2
+    op: DescribeAddresses
+    output:
+      Addresses:
+      - PublicIp: 192.0.2.10
+        AllocationId: eipalloc-0a1
+        Domain: vpc
+        InstanceId: i-0a1
+        AssociationId: eipassoc-0a1
+        Tags: []
+  - {service: ec2, op: DisassociateAddress}
+- name: update-create-only
+  operation: update
+  description: 'Domain is create-only (no modify API): NotUpdatable'
+  input:
+    identifier: {PublicIp: 192.0.2.10, AllocationId: eipalloc-0a1}
+    patch: {Domain: standard}
+    current: {}
+- name: delete
+  operation: delete
+  description: 'an associated address cannot be released: disassociated first, then ReleaseAddress'
+  input:
+    identifier: {PublicIp: 192.0.2.10, AllocationId: eipalloc-0a1}
+  calls:
+  - service: ec2
+    op: DescribeAddresses
+    output:
+      Addresses:
+      - PublicIp: 192.0.2.10
+        AllocationId: eipalloc-0a1
+        Domain: vpc
+        InstanceId: i-0a1
+        AssociationId: eipassoc-0a1
+        Tags: []
+  - {service: ec2, op: DisassociateAddress}
+  - {service: ec2, op: ReleaseAddress}
+- name: delete-unassociated
+  operation: delete
+  description: 'no association: straight to ReleaseAddress (the when skips the disassociate)'
+  covers: [call.when]
+  input:
+    identifier: {PublicIp: 192.0.2.10, AllocationId: eipalloc-0a1}
+  calls:
+  - service: ec2
+    op: DescribeAddresses
+    output:
+      Addresses:
+      - PublicIp: 192.0.2.10
+        AllocationId: eipalloc-0a1
+        Domain: vpc
+        Tags: []
+  - {service: ec2, op: ReleaseAddress}
+- name: tag
+  operation: tag
+  description: CreateTags on the allocation id
+  input:
+    identifier: {PublicIp: 192.0.2.10, AllocationId: eipalloc-0a1}
+    tags: {env: prod}
+  calls:
+  - {service: ec2, op: CreateTags}
+- name: untag
+  operation: untag
+  description: DeleteTags
+  input:
+    identifier: {PublicIp: 192.0.2.10, AllocationId: eipalloc-0a1}
+    keys: [env]
+  calls:
+  - {service: ec2, op: DeleteTags}
+- name: list
+  operation: list
+  description: DescribeAddresses (not paginated)
+  input: {}
+  calls:
+  - service: ec2
+    op: DescribeAddresses
+    output:
+      Addresses:
+      - PublicIp: 192.0.2.10
+        AllocationId: eipalloc-0a1
+        Domain: vpc
+        Tags: [{Key: team, Value: net}]
+      - PublicIp: 192.0.2.11
+        AllocationId: eipalloc-0b2
+        Domain: vpc
+        Tags: []

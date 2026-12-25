@@ -1,0 +1,147 @@
+# AWS::EC2::VPCEndpoint: provider-assigned Id, tags on create (TagSpecifications),
+# server-side tag filters. The create waits for 'available' (gateway endpoints are
+# immediate, interface endpoints take minutes) and fails on 'failed'/'rejected'; the
+# engine's client token makes it idempotent. The route table / subnet / security group
+# attachments change with ModifyVpcEndpoint's Add*/Remove* lists (one call per item:
+# add/remove entries); the policy and the DNS options with ModifyVpcEndpoint in place
+# (an unset policy becomes the registry default, the full-access document AWS answers
+# when none is set). An endpoint being deleted ('deleting'/'deleted') reads as gone;
+# DeleteVpcEndpoints is a batch call that answers failures in Unsuccessful instead of
+# raising: the fail block re-raises them.
+# Drafted by scripts/draft_type.py from aws-ec2-vpcendpoint.json + botocore 1.44.23;
+# wait, add/remove entries, policy reset and delete fail written by hand (12-21).
+format: 1
+type: aws:AWS::EC2::VPCEndpoint
+service: ec2
+codecs: {PolicyDocument: json}
+create:
+  call:
+    op: CreateVpcEndpoint
+    params:
+      VpcId: $props.VpcId
+      ServiceName: $nonempty(props.ServiceName)
+      VpcEndpointType: $nonempty(props.VpcEndpointType)
+      PolicyDocument: $wire.PolicyDocument
+      RouteTableIds: $props.RouteTableIds
+      SubnetIds: $props.SubnetIds
+      SecurityGroupIds: $props.SecurityGroupIds
+      IpAddressType: $nonempty(props.IpAddressType)
+      DnsOptions: $props.DnsOptions
+      PrivateDnsEnabled: $props.PrivateDnsEnabled
+      ServiceNetworkArn: $nonempty(props.ServiceNetworkArn)
+      ResourceConfigurationArn: $nonempty(props.ResourceConfigurationArn)
+      ServiceRegion: $nonempty(props.ServiceRegion)
+      TagSpecifications: "$when(tags, [{ResourceType: 'vpc-endpoint', Tags: tags_kv}])"
+      # the engine's token (64 characters at most): a create sent again after a lost answer
+      # gets the first attempt's endpoint, where a second one would be refused
+      # (RouteAlreadyExists: one gateway endpoint per service and route table)
+      ClientToken: "$truncate(nonempty(client_token), `64`)"
+    wait:
+      call: {op: DescribeVpcEndpoints, params: {VpcEndpointIds: [$out.VpcEndpoint.VpcEndpointId]}}
+      until: "$poll.VpcEndpoints[0].State == 'available'"
+      fail_if: "$contains(['failed', 'rejected', 'expired'], poll.VpcEndpoints[0].State || '')"
+      code: EndpointFailed
+      message: "$join(' ', ['vpc endpoint state:', poll.VpcEndpoints[0].State || 'gone'])"
+      timeout: 600
+  identifier: {Id: $out.VpcEndpoint.VpcEndpointId}
+read:
+  calls:
+    - op: DescribeVpcEndpoints
+      params: {VpcEndpointIds: [$id.Id]}
+      items: VpcEndpoints
+      match: {VpcEndpointId: $id.Id}
+      absent_if: "$contains(['deleting', 'deleted'], endpoint.State)"
+      not_found: InvalidVpcEndpointId.NotFound
+      as: endpoint
+  identifier: {Id: $endpoint.VpcEndpointId}
+  properties:
+    Id: $endpoint.VpcEndpointId
+    VpcId: $endpoint.VpcId
+    ServiceName: $endpoint.ServiceName
+    VpcEndpointType: $endpoint.VpcEndpointType
+    # Floci 2.6 answers no policy where AWS answers the full-access default: read it as
+    # AWS spells it (never fires on AWS, which always answers one)
+    PolicyDocument: >-
+      $endpoint.PolicyDocument ||
+      '{"Version":"2008-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"*","Resource":"*"}]}'
+    # empty lists read as unset: a gateway endpoint answers [] for the interface fields
+    RouteTableIds: $nonempty(endpoint.RouteTableIds)
+    SubnetIds: $nonempty(endpoint.SubnetIds)
+    SecurityGroupIds: "$nonempty(endpoint.Groups[].GroupId)"
+    IpAddressType: $nonempty(endpoint.IpAddressType)
+    DnsOptions: $endpoint.DnsOptions
+    PrivateDnsEnabled: $endpoint.PrivateDnsEnabled
+    ServiceNetworkArn: $nonempty(endpoint.ServiceNetworkArn)
+    ResourceConfigurationArn: $nonempty(endpoint.ResourceConfigurationArn)
+    ServiceRegion: $nonempty(endpoint.ServiceRegion)
+    # CloudFormation's DnsEntries strings are '<hosted zone id>:<dns name>'
+    DnsEntries: "$nonempty(endpoint.DnsEntries[].join(':', [HostedZoneId, DnsName]))"
+    NetworkInterfaceIds: $nonempty(endpoint.NetworkInterfaceIds)
+    CreationTimestamp: $iso8601(endpoint.CreationTimestamp)
+    Tags: $tag_list(endpoint.Tags)
+  created_at: $epoch(endpoint.CreationTimestamp)
+update:
+  # a removed policy comes back as the registry default (the full-access document AWS
+  # answers when none is set): sending it explicitly is the reset, no ResetPolicy needed
+  - covers: [PolicyDocument]
+    call: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, PolicyDocument: $wire.PolicyDocument}}
+  - covers: [IpAddressType, DnsOptions, PrivateDnsEnabled]
+    call:
+      op: ModifyVpcEndpoint
+      params:
+        VpcEndpointId: $id.Id
+        IpAddressType: $nonempty(props.IpAddressType)
+        DnsOptions: $props.DnsOptions
+        PrivateDnsEnabled: $props.PrivateDnsEnabled
+  - covers: [RouteTableIds]
+    add: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, AddRouteTableIds: [$item]}}
+    remove: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, RemoveRouteTableIds: [$item]}}
+  - covers: [SubnetIds]
+    add: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, AddSubnetIds: [$item]}}
+    remove: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, RemoveSubnetIds: [$item]}}
+  - covers: [SecurityGroupIds]
+    add: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, AddSecurityGroupIds: [$item]}}
+    remove: {op: ModifyVpcEndpoint, params: {VpcEndpointId: $id.Id, RemoveSecurityGroupIds: [$item]}}
+delete:
+  op: DeleteVpcEndpoints
+  params: {VpcEndpointIds: [$id.Id]}
+  # a batch call: failures come back in Unsuccessful, not as errors
+  fail:
+    if: "$length(out.Unsuccessful || `[]`) > `0`"
+    code: "$out.Unsuccessful[0].Error.Code"
+    classify: true
+    message: "$out.Unsuccessful[0].Error.Message"
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.Id], Tags: $tags_kv}}
+  untag: {op: DeleteTags, params: {Resources: [$id.Id], Tags: '$keys[].{Key: @}'}}
+list:
+  call: {op: DescribeVpcEndpoints, items: VpcEndpoints}
+  where: "$!contains(['deleting', 'deleted'], item.State)"
+  as: endpoint
+  params:
+    by_ids: {Filters: [{Name: vpc-endpoint-id, Values: '$ids[].Id'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    ec2:vpc-endpoint: {VpcEndpointId: $id.Id}
+  related:
+    - {type: ec2:vpc, arn: {VpcId: $props.VpcId}, actions: [ec2:CreateVpcEndpoint]}
+    # The endpoint's attachments are authorized too (real AWS, A1 run of 12-23: CreateVpcEndpoint
+    # of a gateway endpoint denied "on resource: …:route-table/rtb-…"); the reference lists
+    # route-table, subnet and security-group for CreateVpcEndpoint and ModifyVpcEndpoint (its
+    # Add*/Remove* lists), not for DeleteVpcEndpoints. Each is a list of ids, which one ARN cannot
+    # name: any of the type in the account and region.
+    - {type: ec2:route-table, arn: {}, actions: [ec2:CreateVpcEndpoint, ec2:ModifyVpcEndpoint]}
+    - {type: ec2:subnet, arn: {}, actions: [ec2:CreateVpcEndpoint, ec2:ModifyVpcEndpoint]}
+    - {type: ec2:security-group, arn: {}, actions: [ec2:CreateVpcEndpoint, ec2:ModifyVpcEndpoint]}
+  calls:
+    CreateVpcEndpoint: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = CreateVpcEndpoint
+  dismissed:
+    ec2:DescribeSubnets: CloudFormation validates the subnets; the mapping sends the ids as given and the API answers for them
+    ec2:DescribeSecurityGroups: CloudFormation validates the groups; the mapping sends the ids as given
+    ec2:DescribeVpcs: CloudFormation validates the VPC; the mapping sends the id as given
+    vpc-lattice:CreateServiceNetworkVpcEndpointAssociation: ServiceNetworkArn travels in CreateVpcEndpoint; the association is the service's side, made by AWS
+    vpc-lattice:DescribeServiceNetworkVpcEndpointAssociation: the endpoint's describe answers the service network
+    vpce:AllowMultiRegion: a condition-only action CloudFormation asks for cross-region endpoints (ServiceRegion); granted by policy, never called
+x-floci: Floci 2.6 may answer another default policy or skip the state machine; check the matrix and record divergences

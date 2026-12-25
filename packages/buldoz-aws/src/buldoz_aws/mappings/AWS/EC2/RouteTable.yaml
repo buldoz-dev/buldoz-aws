@@ -1,0 +1,46 @@
+# AWS::EC2::RouteTable: provider-assigned RouteTableId, tags on create
+# (TagSpecifications), server-side tag filters (as VPC.yaml). Routes and associations are
+# their own types (AWS::EC2::Route, AWS::EC2::SubnetRouteTableAssociation). Every VPC's
+# main route table is AWS's (created with the VPC, deleted with it): never listed, and an
+# id pointing at one reads as gone, like the default VPC and subnets.
+# Drafted by scripts/draft_type.py from aws-ec2-routetable.json + botocore 1.44.23 (12-21).
+format: 1
+type: aws:AWS::EC2::RouteTable
+service: ec2
+create:
+  call:
+    op: CreateRouteTable
+    params:
+      VpcId: $props.VpcId
+      TagSpecifications: "$when(tags, [{ResourceType: 'route-table', Tags: tags_kv}])"
+  identifier: {RouteTableId: $out.RouteTable.RouteTableId}
+read:
+  calls:
+    - op: DescribeRouteTables
+      params: {RouteTableIds: [$id.RouteTableId]}
+      items: RouteTables
+      match: {RouteTableId: $id.RouteTableId}
+      absent_if: "$length(table.Associations[?Main] || `[]`) > `0`"
+      not_found: InvalidRouteTableID.NotFound
+      as: table
+  identifier: {RouteTableId: $table.RouteTableId}
+  properties: {RouteTableId: $table.RouteTableId, VpcId: $table.VpcId, Tags: $tag_list(table.Tags)}
+delete: {op: DeleteRouteTable, params: {RouteTableId: $id.RouteTableId}}
+tags:
+  tag: {op: CreateTags, params: {Resources: [$id.RouteTableId], Tags: $tags_kv}}
+  untag: {op: DeleteTags, params: {Resources: [$id.RouteTableId], Tags: '$keys[].{Key: @}'}}
+list:
+  call: {op: DescribeRouteTables, items: RouteTables}
+  where: "$length(item.Associations[?Main] || `[]`) == `0`"
+  as: table
+  params:
+    by_ids: {Filters: [{Name: route-table-id, Values: '$ids[].RouteTableId'}]}
+    by_owner: {Filters: "$kv_list(tags, 'k', 'v')[].{Name: join('', ['tag:', k]), Values: [v]}"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    ec2:route-table: {RouteTableId: $id.RouteTableId}
+  related:
+    - {type: ec2:vpc, arn: {VpcId: $props.VpcId}, actions: [ec2:CreateRouteTable]}
+  calls:
+    CreateRouteTable: {ec2:CreateTags: always}  # TagSpecifications (the markers); ec2:CreateAction = CreateRouteTable

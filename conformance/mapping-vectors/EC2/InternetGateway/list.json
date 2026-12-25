@@ -1,0 +1,89 @@
+{
+  "format": 1,
+  "description": "every internet gateway (none is AWS's, unlike VPCs and route tables)",
+  "mapping": {
+    "path": "AWS/EC2/InternetGateway.yaml",
+    "type": "aws:AWS::EC2::InternetGateway",
+    "sha256": "3d3374df9e7930b04ea7162a1604571c9f5dcc72cbdfa29754d3daabbf5c1213"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeInternetGateways",
+      "params": {},
+      "response": {
+        "output": {
+          "InternetGateways": [
+            {
+              "InternetGatewayId": "igw-0a1",
+              "OwnerId": "123456789012",
+              "Attachments": [
+                {
+                  "VpcId": "vpc-0a1",
+                  "State": "available"
+                }
+              ],
+              "Tags": [
+                {
+                  "Key": "team",
+                  "Value": "net"
+                }
+              ]
+            },
+            {
+              "InternetGatewayId": "igw-0b2",
+              "OwnerId": "123456789012",
+              "Attachments": [],
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "InternetGatewayId": "igw-0a1"
+        },
+        "properties": {
+          "InternetGatewayId": "igw-0a1",
+          "Tags": [
+            {
+              "Key": "team",
+              "Value": "net"
+            }
+          ]
+        },
+        "created_at": null
+      },
+      {
+        "identifier": {
+          "InternetGatewayId": "igw-0b2"
+        },
+        "properties": {
+          "InternetGatewayId": "igw-0b2",
+          "Tags": []
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}

@@ -1,0 +1,188 @@
+# Vector scenarios of AWS::EC2::LaunchTemplate: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::LaunchTemplate
+scenarios:
+- name: create
+  operation: create
+  description: CreateLaunchTemplate; the template's own tags travel in the program's TagSpecifications (write-only)
+  input:
+    properties:
+      LaunchTemplateName: bdzt-app
+      LaunchTemplateData: {InstanceType: t4g.nano}
+      VersionDescription: v1
+      TagSpecifications: [{ResourceType: launch-template, Tags: [{Key: team, Value: net}]}]
+  calls:
+  - service: ec2
+    op: CreateLaunchTemplate
+    output:
+      LaunchTemplate:
+        LaunchTemplateId: lt-0a1
+        LaunchTemplateName: bdzt-app
+        CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
+        CreatedBy: arn:aws:iam::123456789012:user/test
+        DefaultVersionNumber: 1
+        LatestVersionNumber: 1
+- name: read
+  operation: read
+  description: DescribeLaunchTemplates by id; the version numbers read back as strings
+  covers: [fn.to_string]
+  input:
+    identifier: {LaunchTemplateId: lt-0a1}
+  calls:
+  - service: ec2
+    op: DescribeLaunchTemplates
+    output:
+      LaunchTemplates:
+      - LaunchTemplateId: lt-0a1
+        LaunchTemplateName: bdzt-app
+        CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
+        CreatedBy: arn:aws:iam::123456789012:user/test
+        DefaultVersionNumber: 1
+        LatestVersionNumber: 2
+- name: read-not-found
+  operation: read
+  description: 'InvalidLaunchTemplateId.NotFoundException: NotFound'
+  input:
+    identifier: {LaunchTemplateId: lt-0a1}
+  calls:
+  - {service: ec2, op: DescribeLaunchTemplates, error: {code: InvalidLaunchTemplateId.NotFoundException, http_status: 400}}
+- name: update
+  operation: update
+  description: 'a data change makes a new version ($Latest as source) and points the default at it'
+  input:
+    identifier: {LaunchTemplateId: lt-0a1}
+    patch:
+      LaunchTemplateData: {InstanceType: t4g.micro}
+      VersionDescription: v2
+    current: {LaunchTemplateName: bdzt-app}
+  calls:
+  - service: ec2
+    op: CreateLaunchTemplateVersion
+    output:
+      LaunchTemplateVersion:
+        LaunchTemplateId: lt-0a1
+        LaunchTemplateName: bdzt-app
+        VersionNumber: 2
+        VersionDescription: v2
+        CreateTime: {$timestamp: '2026-12-21T11:00:00Z'}
+        DefaultVersion: false
+        LaunchTemplateData: {InstanceType: t4g.micro}
+  - service: ec2
+    op: ModifyLaunchTemplate
+    output:
+      LaunchTemplate:
+        LaunchTemplateId: lt-0a1
+        LaunchTemplateName: bdzt-app
+        CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
+        DefaultVersionNumber: 2
+        LatestVersionNumber: 2
+- name: update-tags
+  operation: update
+  description: 'the template''s own tags replaced whole: read, the old deleted, the new created'
+  input:
+    identifier: {LaunchTemplateId: lt-0a1}
+    patch:
+      TagSpecifications: [{ResourceType: launch-template, Tags: [{Key: team, Value: web}]}]
+    current:
+      TagSpecifications: [{ResourceType: launch-template, Tags: [{Key: team, Value: net}]}]
+  calls:
+  - service: ec2
+    op: DescribeTags
+    output:
+      Tags:
+      - {Key: team, Value: net, ResourceId: lt-0a1, ResourceType: launch-template}
+  - {service: ec2, op: DeleteTags}
+  - {service: ec2, op: CreateTags}
+- name: update-tags-unset
+  operation: update
+  description: 'TagSpecifications removed: the current tags read and deleted, nothing created'
+  covers: [update.unset]
+  input:
+    identifier: {LaunchTemplateId: lt-0a1}
+    patch: {TagSpecifications: null}
+    current:
+      TagSpecifications: [{ResourceType: launch-template, Tags: [{Key: team, Value: net}]}]
+  calls:
+  - service: ec2
+    op: DescribeTags
+    output:
+      Tags:
+      - {Key: team, Value: net, ResourceId: lt-0a1, ResourceType: launch-template}
+  - {service: ec2, op: DeleteTags}
+- name: update-create-only
+  operation: update
+  description: 'LaunchTemplateName is create-only: NotUpdatable'
+  input:
+    identifier: {LaunchTemplateId: lt-0a1}
+    patch: {LaunchTemplateName: bdzt-other}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteLaunchTemplate by id
+  input:
+    identifier: {LaunchTemplateId: lt-0a1}
+  calls:
+  - service: ec2
+    op: DeleteLaunchTemplate
+    output:
+      LaunchTemplate:
+        LaunchTemplateId: lt-0a1
+        LaunchTemplateName: bdzt-app
+        CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
+        DefaultVersionNumber: 2
+        LatestVersionNumber: 2
+- name: find-by-natural-key
+  operation: find_by_natural_key
+  description: 'lookup: DescribeLaunchTemplates by the unique name, then the full read'
+  covers: [lookup]
+  input:
+    keys:
+    - {LaunchTemplateName: bdzt-app}
+  calls:
+  - service: ec2
+    op: DescribeLaunchTemplates
+    output:
+      LaunchTemplates:
+      - LaunchTemplateId: lt-0a1
+        LaunchTemplateName: bdzt-app
+        CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
+        DefaultVersionNumber: 1
+        LatestVersionNumber: 1
+  - service: ec2
+    op: DescribeLaunchTemplates
+    output:
+      LaunchTemplates:
+      - LaunchTemplateId: lt-0a1
+        LaunchTemplateName: bdzt-app
+        CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
+        DefaultVersionNumber: 1
+        LatestVersionNumber: 1
+- name: find-by-natural-key-missing
+  operation: find_by_natural_key
+  description: 'a name no template answers to is skipped (NotFound swallowed): nothing found'
+  covers: [lookup]
+  input:
+    keys:
+    - {LaunchTemplateName: bdzt-gone}
+  calls:
+  - {service: ec2, op: DescribeLaunchTemplates, error: {code: InvalidLaunchTemplateName.NotFoundException, http_status: 400}}
+- name: list
+  operation: list
+  description: DescribeLaunchTemplates, each item seeding its read
+  input: {}
+  calls:
+  - service: ec2
+    op: DescribeLaunchTemplates
+    output:
+      LaunchTemplates:
+      - LaunchTemplateId: lt-0a1
+        LaunchTemplateName: bdzt-app
+        CreateTime: {$timestamp: '2026-12-21T10:00:00Z'}
+        DefaultVersionNumber: 1
+        LatestVersionNumber: 1
+      - LaunchTemplateId: lt-0b2
+        LaunchTemplateName: bdzt-other
+        CreateTime: {$timestamp: '2026-11-01T00:00:00Z'}
+        DefaultVersionNumber: 1
+        LatestVersionNumber: 1

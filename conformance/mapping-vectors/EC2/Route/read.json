@@ -1,0 +1,102 @@
+{
+  "format": 1,
+  "description": "DescribeRouteTables, the route matched on the destination the identifier's shape names (IPv4)",
+  "covers": [
+    "call.match"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/Route.yaml",
+    "type": "aws:AWS::EC2::Route",
+    "sha256": "d75b276e598c71ecde760ab0e84af65aeeed62d05c36a15fc05b0ebd9e121d75"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "CarrierGatewayId",
+      "CoreNetworkArn",
+      "DestinationCidrBlock",
+      "DestinationIpv6CidrBlock",
+      "DestinationPrefixListId",
+      "EgressOnlyInternetGatewayId",
+      "GatewayId",
+      "InstanceId",
+      "LocalGatewayId",
+      "NatGatewayId",
+      "NetworkInterfaceId",
+      "OdbNetworkArn",
+      "RouteTableId",
+      "TransitGatewayId",
+      "VpcEndpointId",
+      "VpcPeeringConnectionId"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "RouteTableId": "rtb-0a1",
+      "CidrBlock": "0.0.0.0/0"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeRouteTables",
+      "params": {
+        "RouteTableIds": [
+          "rtb-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "RouteTables": [
+            {
+              "RouteTableId": "rtb-0a1",
+              "VpcId": "vpc-0a1",
+              "Routes": [
+                {
+                  "DestinationCidrBlock": "10.0.0.0/16",
+                  "GatewayId": "local",
+                  "Origin": "CreateRouteTable",
+                  "State": "active"
+                },
+                {
+                  "DestinationCidrBlock": "0.0.0.0/0",
+                  "GatewayId": "igw-0a1",
+                  "Origin": "CreateRoute",
+                  "State": "active"
+                }
+              ],
+              "Associations": [],
+              "Tags": []
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "RouteTableId": "rtb-0a1",
+        "CidrBlock": "0.0.0.0/0"
+      },
+      "properties": {
+        "RouteTableId": "rtb-0a1",
+        "CidrBlock": "0.0.0.0/0",
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "GatewayId": "igw-0a1"
+      },
+      "created_at": null
+    },
+    "sleeps": []
+  }
+}

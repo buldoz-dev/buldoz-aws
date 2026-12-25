@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "description": "DescribeRouteTables (match by id); explicit associations do not make it the main table",
+  "mapping": {
+    "path": "AWS/EC2/RouteTable.yaml",
+    "type": "aws:AWS::EC2::RouteTable",
+    "sha256": "cf7b0f99c9ad07fdb469427d9a1c3600cc1bee7655f42a28504edc2c12104e34"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "RouteTableId": "rtb-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeRouteTables",
+      "params": {
+        "RouteTableIds": [
+          "rtb-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "RouteTables": [
+            {
+              "RouteTableId": "rtb-0a1",
+              "VpcId": "vpc-0a1",
+              "OwnerId": "123456789012",
+              "Routes": [
+                {
+                  "DestinationCidrBlock": "10.0.0.0/16",
+                  "GatewayId": "local",
+                  "Origin": "CreateRouteTable",
+                  "State": "active"
+                }
+              ],
+              "Associations": [
+                {
+                  "RouteTableAssociationId": "rtbassoc-0a1",
+                  "RouteTableId": "rtb-0a1",
+                  "SubnetId": "subnet-0a1",
+                  "Main": false,
+                  "AssociationState": {
+                    "State": "associated"
+                  }
+                }
+              ],
+              "Tags": [
+                {
+                  "Key": "team",
+                  "Value": "net"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "RouteTableId": "rtb-0a1"
+      },
+      "properties": {
+        "RouteTableId": "rtb-0a1",
+        "VpcId": "vpc-0a1",
+        "Tags": [
+          {
+            "Key": "team",
+            "Value": "net"
+          }
+        ]
+      },
+      "created_at": null
+    },
+    "sleeps": []
+  }
+}

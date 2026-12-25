@@ -65,6 +65,11 @@ collections:
     parent_property:
     - GroupId
     mode: exclusive
+  egress:
+    child: aws:AWS::EC2::SecurityGroupEgress
+    parent_property:
+    - GroupId
+    mode: exclusive  # the default allow-all rule is left out of the child's listing (its overlay)
 observe:
   bulk: true
   list_operation: ec2:DescribeSecurityGroups
