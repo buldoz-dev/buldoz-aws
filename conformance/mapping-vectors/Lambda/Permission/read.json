@@ -9,7 +9,7 @@
   "mapping": {
     "path": "AWS/Lambda/Permission.yaml",
     "type": "aws:AWS::Lambda::Permission",
-    "sha256": "292d1fcf91f4c5d46d8577aaa540e7130485dca0e4283dca1a7e05d0bb11d0a1"
+    "sha256": "d54d1142153ca773617621c878dd105f307222811c3bfcb88ed24cb14939ca81"
   },
   "registry": {
     "tag_property": null,

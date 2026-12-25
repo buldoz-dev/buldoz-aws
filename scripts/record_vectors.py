@@ -101,7 +101,8 @@ CONTEXT = {
     "out": {"CreatedAt": _TS, "Ms": 1767323045123, "Numeric": "1767323045", "Amount": "20.0", "Half": "20.5",
             "Policy": json.dumps({"Statement": [{"Sid": "a"}]}),
             "TagList": [{"Key": "b", "Value": "2"}, {"Key": "a"}],
-            "KmsTags": [{"TagKey": "k", "TagValue": "v"}], "Arn": "arn:aws:logs:eu-west-3:1:log-group:/a:*"},
+            "KmsTags": [{"TagKey": "k", "TagValue": "v"}], "Arn": "arn:aws:logs:eu-west-3:1:log-group:/a:*",
+            "Condition": {"AWS:SourceAccount": "1", "AWS:SourceArn": "arn:aws:s3:::b", "K": "upper", "k": "exact"}},
 }
 
 VALUE_CASES: list[tuple[str, Any, str]] = [
@@ -195,6 +196,13 @@ FUNCTION_CASES: list[tuple[str, str]] = [
     ("iam_json of URL-encoded JSON text", "$iam_json('%7B%22Version%22%3A%20%222012-10-17%22%7D')"),
     ("iam_json of an object (decoded by the SDK) passes", "$iam_json(`{\"Version\": \"2012-10-17\"}`)"),
     ("iam_json of null is null", "$iam_json(props.missing)"),
+    ("get_ci: an exact match", "$get_ci(out.Condition, 'AWS:SourceAccount')"),
+    ("get_ci: the name compared ignoring case", "$get_ci(out.Condition, 'aws:sourcearn')"),
+    ("get_ci: an exact match wins over an earlier member differing by case", "$get_ci(out.Condition, 'k')"),
+    ("get_ci: without an exact match, the first member in order", "$get_ci(`{\"AB\": 1, \"ab\": 2}`, 'Ab')"),
+    ("get_ci: ASCII case only", "$get_ci(`{\"é\": 1}`, 'É')"),
+    ("get_ci: no such member is null", "$get_ci(out.Condition, 'aws:PrincipalOrgID')"),
+    ("get_ci of null is null", "$get_ci(props.missing, 'k')"),
     ("built-in to_string of a string is itself", "$to_string('x')"),
     ("built-in to_string of an integer", "$to_string(props.n)"),
     ("built-in to_string of a float", "$to_string(`20.5`)"),
@@ -213,6 +221,7 @@ RAISING_CASES: list[tuple[str, str]] = [
     ("epoch_ms of a string fails", "$epoch_ms('1000')"),
     ("number of a non-numeric string fails", "$number('abc')"),
     ("last_segment of a number fails (type)", "$last_segment(`5`, '/')"),
+    ("get_ci of a string fails (type)", "$get_ci('text', 'k')"),
     ("an unknown function fails", "$no_such_function('x')"),
 ]
 

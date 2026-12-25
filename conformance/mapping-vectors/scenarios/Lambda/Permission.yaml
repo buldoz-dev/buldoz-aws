@@ -34,6 +34,19 @@ scenarios:
         {"Sid": "allow-s3", "Effect": "Allow", "Principal": {"Service": "s3.amazonaws.com"}, "Action": "lambda:InvokeFunction",
         "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs", "Condition": {"ArnLike": {"AWS:SourceArn": "arn:aws:s3:::app-bucket"},
         "StringEquals": {"AWS:SourceAccount": "123456789012"}}}]}', RevisionId: r1}
+- name: read-condition-keys-any-case
+  operation: read
+  description: 'Condition key names are case-insensitive: aws:SourceArn, aws:sourceaccount read as AWS:SourceArn, AWS:SourceAccount'
+  covers: [fn.get_ci]
+  input:
+    identifier: {FunctionName: jobs, Id: allow-s3}
+  calls:
+  - service: lambda
+    op: GetPolicy
+    output: {Policy: '{"Version": "2012-10-17", "Id": "default", "Statement": [{"Sid": "allow-s3", "Effect": "Allow", "Principal":
+        {"Service": "s3.amazonaws.com"}, "Action": "lambda:InvokeFunction", "Resource": "arn:aws:lambda:eu-west-3:123456789012:function:jobs",
+        "Condition": {"ArnLike": {"aws:SourceArn": "arn:aws:s3:::app-bucket"}, "StringEquals": {"aws:sourceaccount": "123456789012"}}}]}',
+      RevisionId: r1}
 - name: read-account-principal
   operation: read
   description: An AWS principal (no Service) reads as its ARN

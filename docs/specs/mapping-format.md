@@ -105,7 +105,7 @@ added after the first release are additive and keep `format: 1`: `call.wait`,
 `list.unreadable`, `lookup`, `natural_key`, `inline_zip`/`sha256_base64`/`truncate`/`number`
 functions; then `list.tag_reads`, `list.owned`, update entries' `key`, a call list as
 `create.call`'s value in the schema (the text always allowed one) and the `iam_json` function;
-then `call.retry.message` and `wait.in_row`. (The task that produced this document called them "1.1"; no such version
+then `call.retry.message` and `wait.in_row`; then the `get_ci` function. (The task that produced this document called them "1.1"; no such version
 string exists, see ◆ O-1.) Because the schema is closed, an older interpreter refuses
 a file using a key it does not know rather than ignoring it. A change of meaning of an
 existing construct would bump to `format: 2`.
@@ -162,7 +162,7 @@ Where this format takes a condition (`when`, `until`, `fail_if`, `fail.if`,
 **truthy** when it is not `null`, `""`, `[]`, `{}` or `false` (so `0` is true): the
 same as JMESPath truthiness.
 
-### 6.1 Added functions (19)
+### 6.1 Added functions (20)
 
 All accept `null` where noted and return `null` for it. "Any" means the argument is
 not type-checked by JMESPath; a type the function cannot handle is a runtime failure
@@ -177,6 +177,7 @@ not type-checked by JMESPath; a type the function cannot handle is a runtime fai
 | `json_encode(v)` | JSON text: members in insertion order, separators `", "` and `": "`, non-ASCII escaped as `\uXXXX` (lowercase hex) | `null` → `null`; numbers as § 7.3 |
 | `json_decode(v)` | a string parsed as JSON | `""` and `null` → `null`; a non-string is returned as is; invalid JSON fails |
 | `iam_json(v)` | an IAM policy document as IAM answers it: as the codec `iam_json` decodes (§ 12), for documents read inside a call's result (IAM `GetRolePolicy`) | `null` → `null`; an object passes |
+| `get_ci(o, name)` | the member `name` of object `o`, names compared ignoring ASCII case (IAM condition key names are case-insensitive: Lambda answers `AWS:SourceArn`, other implementations `aws:SourceArn`) | an exact match wins, else the first member in order matching ignoring case; none, or `o` `null` → `null`; a non-object `o` fails |
 | `epoch(v)` | seconds since the Unix epoch, a float: a timestamp, a number, or a numeric string | `""`/`null` → `null`; a non-numeric string fails |
 | `epoch_ms(v)` | `v / 1000` (a float) for a number of milliseconds | `null` → `null`; a string fails |
 | `when(c, v)` | `v` when `c` is truthy, else `null` | `when(0, x)` → `x` |
