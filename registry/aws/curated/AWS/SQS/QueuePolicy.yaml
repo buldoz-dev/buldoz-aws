@@ -1,0 +1,95 @@
+# Curated overlay for aws:AWS::SQS::QueuePolicy on the generated CloudFormation layer (11 § Overlay files).
+# No tier but the native mapping: Cloud Control has no read handler for the type
+# (docs/plan/aws-coverage.md § Types not served at all today). Every CloudFormation property is served.
+type: aws:AWS::SQS::QueuePolicy
+schema:
+  type: object
+  additionalProperties: false
+  required:
+  - PolicyDocument
+  - Queues
+  properties:
+    PolicyDocument:
+      type: object
+    Queues:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items:
+        type: string
+    Id:
+      type: string
+create_only:
+- - Queues
+# Id: the queue URLs joined by "," in the program's order (the mapping's identifier),
+# known at plan
+derive:
+  Id:
+    cel: props.Queues.join(',')
+identity:
+  primary:
+  - - Id
+  location: regional
+  assigned: derived
+  natural_key:
+  - - Queues
+# tagless: the queues name the policy (a queue holds one), the stack owns it by them
+ownership:
+  strategy: natural_key
+  idempotency: natural_key
+# a queue in both the old and the new set: the old policy goes first, the new one stays
+cbd_default: false
+observe:
+  # no list API, but the provider serves both selectors in one request (bulk): the
+  # natural key (the queues) is not the identifier the engine knows at rebuild (Id is
+  # derived), so by_natural_key must reach the mapping's lookup, not a read by id
+  bulk: true
+  read_operation: sqs:GetQueueAttributes
+  selectors:
+  - by_ids
+  - by_natural_key
+  tag_filter: none
+  # SetQueueAttributes changes "can take up to 60 seconds" to show (SQS API reference; as SQS::Queue)
+  lag: PT1M
+api_calls:
+  read:
+  - sqs:GetQueueAttributes
+  create:
+  - sqs:SetQueueAttributes
+  update:attributes:
+  - sqs:SetQueueAttributes
+  delete:
+  - sqs:SetQueueAttributes
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /PolicyDocument:
+    classic_aliases: [policy]
+    normalize:
+    - iam_policy@1
+  /Queues:
+    classic_aliases: [queue_url]
+    # no set@1: the order makes the identity (derive), so a reordered list is a new policy
+    consistency:
+      after: aws:AWS::SQS::Queue
+      retry:
+      - NotFound
+      for: PT1M
+overrides:
+  schema:
+    base: sha256:6e4f95cb4f2c414ce9eb69a34989976ddd206d29f973dc26505ceda831cd7378
+    reason: "every property served; PolicyDocument an object (a JSON string is parsed by the front-end, as IAM::ManagedPolicy); Queues a non-empty list of distinct URLs"
+  identity:
+    base: sha256:626759397eb47c80362cae5c16476cc9da105d1b285aa99ab77df503bbc32e05
+    reason: "Id is the queue URLs, derived at plan; the queues are the natural key for idempotent recovery"
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: "tagless: the queues name the policy (one per queue), the stack owns it by them"
+  observe:
+    base: sha256:1c49f18ddc95f90185c233dd3f06f1ef9cfca70daa97d3efe50978dd5a51aeee
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:589e74e9f46936c81b0e5adca39238f1296c3cb07a808c3505888dfbffedfd27
+    reason: the calls the native driver makes

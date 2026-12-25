@@ -1,5 +1,44 @@
 # Curated overlay for aws:AWS::IAM::Group on the generated CloudFormation layer (11 § Overlay files).
+# Native since batch G1 (mappings/AWS/IAM/Group.yaml): every CloudFormation property is served.
 type: aws:AWS::IAM::Group
+description: 'Native mapping (mappings/AWS/IAM/Group.yaml): path, managed policy attachments (ManagedPolicyArns) and inline policies (Policies). Members are added by AWS::IAM::User (Groups) or AWS::IAM::UserToGroupAddition.'
+schema:
+  type: object
+  additionalProperties: false
+  definitions:
+    Policy:
+      type: object
+      required:
+      - PolicyName
+      - PolicyDocument
+      additionalProperties: false
+      properties:
+        PolicyName:
+          type: string
+          minLength: 1
+          maxLength: 128
+        PolicyDocument:
+          type: object
+  properties:
+    GroupName:
+      type: string
+      maxLength: 128
+    Path:
+      type: string
+    ManagedPolicyArns:
+      type: array
+      uniqueItems: true
+      items:
+        type: string
+    Policies:
+      type: array
+      items:
+        $ref: '#/definitions/Policy'
+    Arn:
+      type: string
+derive:
+  Arn:
+    cel: '''arn:'' + partition + '':iam::'' + account + '':group'' + (has(props.Path) ? props.Path : ''/'') + props.GroupName'
 identity:
   primary:
   - - GroupName
@@ -7,7 +46,99 @@ identity:
   assigned: derived
   natural_key:
   - - GroupName
+# tagless (IAM groups take no tags): the name finds a group again, the stack owns it by it
+ownership:
+  strategy: natural_key
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: iam:ListGroups
+  read_operation: iam:GetGroup
+  selectors:
+  - by_ids
+  - by_natural_key
+  tag_filter: none
+api_calls:
+  observe:
+  - iam:ListGroups
+  - iam:GetGroup
+  - iam:ListAttachedGroupPolicies
+  - iam:ListGroupPolicies
+  - iam:GetGroupPolicy
+  read:
+  - iam:GetGroup
+  - iam:ListAttachedGroupPolicies
+  - iam:ListGroupPolicies
+  - iam:GetGroupPolicy
+  create:
+  - iam:CreateGroup
+  - iam:AttachGroupPolicy
+  - iam:PutGroupPolicy
+  update:attributes:
+  - iam:UpdateGroup
+  - iam:AttachGroupPolicy
+  - iam:DetachGroupPolicy
+  - iam:PutGroupPolicy
+  - iam:DeleteGroupPolicy
+  delete:
+  - iam:ListAttachedGroupPolicies
+  - iam:DetachGroupPolicy
+  - iam:ListGroupPolicies
+  - iam:DeleteGroupPolicy
+  - iam:GetGroup
+  - iam:RemoveUserFromGroup
+  - iam:DeleteGroup
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /GroupName:
+    classic_aliases: [name]
+    autoname:
+      charset: '[A-Za-z0-9+=,.@_-]'
+      case: any
+      max_len: 128
+      suffix_len: 7
+  /Path:
+    default: /
+  /ManagedPolicyArns:  # computed too: read back [] when none
+    provider_computed: true
+    normalize:
+    - set@1
+    # a customer-managed policy created in the same run: AttachGroupPolicy answers
+    # NoSuchEntity until IAM propagates it
+    consistency:
+      after: aws:AWS::IAM::ManagedPolicy
+      retry:
+      - NotFound
+      for: PT1M
+  /Policies:
+    classic_aliases: [inline_policy, inline_policies]
+    provider_computed: true
+    normalize:
+    - set@1
+    set_key:
+    - PolicyName
+  /Policies/*/PolicyDocument:
+    normalize:
+    - iam_policy@1
 overrides:
+  description:
+    base: sha256:013f8b154068f3a3543fbc3770437638c6b44acb9e20a39b985de50d0a6bdcd4
+    reason: reviewed for the native AWS driver
+  schema:
+    base: sha256:91edff2d101784e51d4cc14122e01e24f05ef3963bc124e6a51f16dbbe897067
+    reason: every CloudFormation property served; a policy document an object (a JSON string is parsed by the front-end, as IAM::Role)
+  ownership:
+    base: sha256:53ba7e83673d2ef0c1813d47f3b525ac31a0737ed3ac6ea9360afa3ff6650e36
+    reason: the name finds a group again after a lost create answer (natural_key idempotency)
+  observe:
+    base: sha256:befaafcbd7ae25fe8240a6cb3f8f181b0e5e9550ed8c648ca8f637366974b583
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:65c5741670148d809908c1bbba9b418f2cbbd68b76139fe30d2b1a8c053f0afe
+    reason: the calls the native driver makes
   identity:
     base: sha256:836c5cd470b6d7253847f022f321996a6e23eeeac2ba4e71d7f2f91121d41db1
     reason: 'IAM is global: one pid per account, whatever the backend''s region (as aws:AWS::IAM::Role)'

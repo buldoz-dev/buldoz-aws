@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "description": "absent_if: a topic back on the default policy (its one statement __default_statement_ID) makes the policy gone",
+  "covers": [
+    "call.absent_if"
+  ],
+  "mapping": {
+    "path": "AWS/SNS/TopicPolicy.yaml",
+    "type": "aws:AWS::SNS::TopicPolicy",
+    "sha256": "81d953aec7c96e7a741b80db13d97da0b5cc037159702fba52b192d1003cafd0"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "Topics"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "arn:aws:sns:eu-west-3:123456789012:jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "sns",
+      "op": "GetTopicAttributes",
+      "params": {
+        "TopicArn": "arn:aws:sns:eu-west-3:123456789012:jobs"
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "TopicArn": "arn:aws:sns:eu-west-3:123456789012:jobs",
+            "Policy": "{\"Version\":\"2008-10-17\",\"Id\":\"__default_policy_ID\",\"Statement\":[{\"Sid\":\"__default_statement_ID\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"*\"},\"Action\":[\"SNS:Publish\"],\"Resource\":\"arn:aws:sns:eu-west-3:123456789012:jobs\",\"Condition\":{\"StringEquals\":{\"AWS:SourceOwner\":\"123456789012\"}}}]}"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "NotFound"
+    },
+    "sleeps": []
+  }
+}

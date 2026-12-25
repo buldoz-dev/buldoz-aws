@@ -1,0 +1,34 @@
+# Only the tags change in place; the one create-only property is the VPC (replace needs a
+# second one). The VPC's default ACL is AWS's (never listed, read as gone).
+type: aws:AWS::EC2::NetworkAcl
+roles: [tagged]
+needs:
+  vpc: {sample: aws:AWS::EC2::VPC}
+  vpc2: {sample: aws:AWS::EC2::VPC, with: {CidrBlock: 10.45.0.0/16}}
+sample: {VpcId: "{vpc.VpcId}", Tags: [{Key: team, Value: net}]}
+update: {Tags: [{Key: team, Value: web}]}
+replace: {VpcId: "{vpc2.VpcId}"}
+drift:
+  - calls:  # a foreign tag added, the ownership marker removed: the marker comes back
+      - {service: ec2, op: CreateTags, params: {Resources: ["{id.Id}"], Tags: [{Key: cost-center, Value: "42"}]}}
+      - {service: ec2, op: DeleteTags, params: {Resources: ["{id.Id}"], Tags: [{Key: "buldoz:address"}]}}
+    verify:
+      - call: {service: ec2, op: DescribeNetworkAcls, params: {NetworkAclIds: ["{id.Id}"]}}
+        expect:
+          "NetworkAcls[0].Tags[?Key=='cost-center'].Value | [0]": "42"
+          "NetworkAcls[0].Tags[?Key=='buldoz:address'].Value | [0]": subject
+verify:
+  create:
+    - call: {service: ec2, op: DescribeNetworkAcls, params: {NetworkAclIds: ["{id.Id}"]}}
+      expect:
+        "NetworkAcls[0].VpcId": "{vpc.VpcId}"
+        "NetworkAcls[0].IsDefault": false
+        "NetworkAcls[0].Tags[?Key=='buldoz:stack'].Value | [0]": "{stack}"
+        "NetworkAcls[0].Tags[?Key=='buldoz:address'].Value | [0]": subject
+  update:
+    - call: {service: ec2, op: DescribeNetworkAcls, params: {NetworkAclIds: ["{id.Id}"]}}
+      expect: {"NetworkAcls[0].Tags[?Key=='team'].Value | [0]": web}
+skip:
+  checks:
+    update_and_delete: "only Tags change in place; the kit compares an update's values with the read, whose Tags carry the ownership markers too"
+    plain_lifecycle: "only Tags change in place; the kit compares an update's values with the read, whose Tags carry the ownership markers too"

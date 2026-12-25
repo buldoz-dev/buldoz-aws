@@ -1,0 +1,62 @@
+# Curated overlay for aws:AWS::SES::ReceiptRuleSet on the generated CloudFormation layer (11 § Overlay files).
+# Native mapping: mappings/AWS/SES/ReceiptRuleSet.yaml. Every CloudFormation property is served.
+# Tagless: the name is the identity (known at plan) and the natural key.
+type: aws:AWS::SES::ReceiptRuleSet
+description: 'A named container of SES receipt rules (email receiving). Deleting a rule set deletes the rules it holds; the active rule set cannot be deleted.'
+schema:
+  type: object
+  additionalProperties: false
+  properties:
+    RuleSetName:
+      description: The name of the rule set; autonamed when absent
+      type: string
+      # SES: ASCII letters, digits, periods, underscores and dashes, starting and ending
+      # with a letter or digit, fewer than 64 characters
+      pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
+      maxLength: 63
+ownership:
+  strategy: natural_key
+  idempotency: natural_key
+observe:
+  bulk: true
+  list_operation: ses:ListReceiptRuleSets
+  read_operation: ses:DescribeReceiptRuleSet
+  selectors:
+  - by_ids
+  - by_natural_key
+  tag_filter: none
+api_calls:
+  observe:
+  - ses:ListReceiptRuleSets
+  read:
+  - ses:DescribeReceiptRuleSet
+  create:
+  - ses:CreateReceiptRuleSet
+  delete:
+  - ses:DeleteReceiptRuleSet
+timeouts:
+  create: PT2M
+  delete: PT2M
+properties:
+  /RuleSetName:
+    autoname:
+      charset: '[A-Za-z0-9_.-]'
+      case: any
+      max_len: 63
+      suffix_len: 7
+overrides:
+  description:
+    base: sha256:cd032a98487f5aa5cbd23544906c056004b1ef9d356bb0b7d3164acbcb49ae33
+    reason: reviewed for the native mapping
+  schema:
+    base: sha256:5ff426f93be20c1bec287c5635e06cc7ca39c65a225c62dc27ce33ed3886c6bc
+    reason: every property served; the name's SES constraints
+  ownership:
+    base: sha256:53ba7e83673d2ef0c1813d47f3b525ac31a0737ed3ac6ea9360afa3ff6650e36
+    reason: tagless; owned by its name (CreateReceiptRuleSet refuses an existing one)
+  observe:
+    base: sha256:9e6a04f6c2ff3c4e2fb58e568599e2f3a9e308b4a93a84f7e26eb909019c9114
+    reason: selectors and operations the native driver serves
+  api_calls:
+    base: sha256:81d825ed8bc5d01b43cfc9eb4a75f3ec90a765001f850a73f2e17044f753fd07
+    reason: the calls the native mapping makes (its delete reads nothing first)

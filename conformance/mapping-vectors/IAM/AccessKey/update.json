@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "description": "Status in place: UpdateAccessKey with the identifier's user",
+  "mapping": {
+    "path": "AWS/IAM/AccessKey.yaml",
+    "type": "aws:AWS::IAM::AccessKey",
+    "sha256": "8973bb0cdf881953b07ac9895c7d5b84426c401c5df340077694021adf4b874a"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Status": "Active"
+    },
+    "create_only": [
+      "Serial",
+      "UserName"
+    ],
+    "write_only": [
+      "Serial"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "UserName": "deploy",
+      "Id": "AKIAEXAMPLEKEY12345"
+    },
+    "patch": {
+      "Status": "Inactive"
+    },
+    "current": {
+      "Id": "AKIAEXAMPLEKEY12345",
+      "UserName": "deploy",
+      "Status": "Active"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "UpdateAccessKey",
+      "params": {
+        "UserName": "deploy",
+        "AccessKeyId": "AKIAEXAMPLEKEY12345",
+        "Status": "Inactive"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

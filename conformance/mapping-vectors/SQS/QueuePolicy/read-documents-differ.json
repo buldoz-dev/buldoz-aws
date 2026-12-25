@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "description": "one queue's document changed behind our back: PolicyDocument reads unset (the next plan sets it on all)",
+  "mapping": {
+    "path": "AWS/SQS/QueuePolicy.yaml",
+    "type": "aws:AWS::SQS::QueuePolicy",
+    "sha256": "6de5e21a94d4ec9ba4bb3a649a6929739d6fb9dd8bb3cba635f85d9f1c573341"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "Queues"
+    ],
+    "write_only": [],
+    "observe_lag": "PT1M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs,https://sqs.eu-west-3.amazonaws.com/123456789012/dlq"
+    }
+  },
+  "calls": [
+    {
+      "service": "sqs",
+      "op": "GetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+        "AttributeNames": [
+          "Policy"
+        ]
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "Policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"Send\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::123456789012:root\"},\"Action\":\"sqs:SendMessage\",\"Resource\":\"*\"}]}"
+          }
+        }
+      }
+    },
+    {
+      "service": "sqs",
+      "op": "GetQueueAttributes",
+      "params": {
+        "QueueUrl": "https://sqs.eu-west-3.amazonaws.com/123456789012/dlq",
+        "AttributeNames": [
+          "Policy"
+        ]
+      },
+      "response": {
+        "output": {
+          "Attributes": {
+            "Policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"Drifted\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::123456789012:root\"},\"Action\":\"sqs:ReceiveMessage\",\"Resource\":\"*\"}]}"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "Id": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs,https://sqs.eu-west-3.amazonaws.com/123456789012/dlq"
+      },
+      "properties": {
+        "Id": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs,https://sqs.eu-west-3.amazonaws.com/123456789012/dlq",
+        "Queues": [
+          "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs",
+          "https://sqs.eu-west-3.amazonaws.com/123456789012/dlq"
+        ]
+      },
+      "created_at": null
+    },
+    "sleeps": []
+  }
+}

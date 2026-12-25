@@ -1,0 +1,149 @@
+{
+  "format": 1,
+  "description": "IAM refuses to delete a group with attachments, inline policies or members: each goes first, then DeleteGroup",
+  "covers": [
+    "call.for_each"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/Group.yaml",
+    "type": "aws:AWS::IAM::Group",
+    "sha256": "ebf675a9c5a5397853be8004a8b1f5f61a599069fdf8c4d33599118553647461"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "GroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "GroupName": "deployers"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "ListAttachedGroupPolicies",
+      "params": {
+        "GroupName": "deployers"
+      },
+      "response": {
+        "output": {
+          "AttachedPolicies": [
+            {
+              "PolicyName": "ReadOnlyAccess",
+              "PolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DetachGroupPolicy",
+      "params": {
+        "GroupName": "deployers",
+        "PolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListGroupPolicies",
+      "params": {
+        "GroupName": "deployers"
+      },
+      "response": {
+        "output": {
+          "PolicyNames": [
+            "logs"
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteGroupPolicy",
+      "params": {
+        "GroupName": "deployers",
+        "PolicyName": "logs"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetGroup",
+      "params": {
+        "GroupName": "deployers"
+      },
+      "response": {
+        "output": {
+          "Group": {
+            "Path": "/",
+            "GroupName": "deployers",
+            "GroupId": "AGPAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:group/deployers",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          },
+          "Users": [
+            {
+              "Path": "/",
+              "UserName": "deploy",
+              "UserId": "AIDAEXAMPLE1234567",
+              "Arn": "arn:aws:iam::123456789012:user/deploy",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "RemoveUserFromGroup",
+      "params": {
+        "GroupName": "deployers",
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteGroup",
+      "params": {
+        "GroupName": "deployers"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

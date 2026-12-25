@@ -14,6 +14,12 @@
       "retrieved": "2026-12-14",
       "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
     },
+    "aws-docdb-dbcluster.json": {
+      "sha256": "6f059b63685575ddb47bac1631ba718830fafc0a574bd5a52c72e4469dc665ea",
+      "typeName": "AWS::DocDB::DBCluster",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
     "aws-ec2-eip.json": {
       "sha256": "ed8b6fc99a72ba2231ed2296c4e072ec9524d6036e12e457b6c481db7740a015",
       "typeName": "AWS::EC2::EIP",
@@ -36,6 +42,18 @@
       "sha256": "4ae12e1c047ff8fe8313691ca75f7fb4b413e522b07a554d4954a2d2c4d4dbb2",
       "typeName": "AWS::EC2::LaunchTemplate",
       "retrieved": "2026-12-21",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-ec2-networkacl.json": {
+      "sha256": "973c81f3d411490b57c13058850fb0431c113c4497bdb627e2accfa343cd6910",
+      "typeName": "AWS::EC2::NetworkAcl",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-ec2-networkaclentry.json": {
+      "sha256": "7b9f175bb2634ab70942385c164d32be13089dd16d15e2247b52eb38024ea7d3",
+      "typeName": "AWS::EC2::NetworkAclEntry",
+      "retrieved": "2026-12-22",
       "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
     },
     "aws-ec2-route.json": {
@@ -90,6 +108,18 @@
       "retrieved": "2026-12-21",
       "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
     },
+    "aws-iam-accesskey.json": {
+      "sha256": "b1f36ca9cad383e463115003fbc6ad85be054f18ae72685a5fdf3c86ae4001c9",
+      "typeName": "AWS::IAM::AccessKey",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-iam-group.json": {
+      "sha256": "a5c2fbd75fd2abc2d0e6184354a6b6acaa7c30faee08e2cac56619fe7dbb783c",
+      "typeName": "AWS::IAM::Group",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
     "aws-iam-managedpolicy.json": {
       "sha256": "dca5255cf325cab22457f5bdae12e1f507c46650f3a281e5a65852625e0a8e05",
       "typeName": "AWS::IAM::ManagedPolicy",
@@ -99,6 +129,18 @@
     "aws-iam-role.json": {
       "sha256": "f43e323a6b7f7e652687bf09bd0c4c2bf986b62cfc8c466b4d5e88e88c4731a1",
       "typeName": "AWS::IAM::Role"
+    },
+    "aws-iam-user.json": {
+      "sha256": "f1062fa5a7f515438224e0a0863d3102e4c4e3e98942dcaf216aa1d5df23bd2c",
+      "typeName": "AWS::IAM::User",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-iam-usertogroupaddition.json": {
+      "sha256": "bd7426a918867eaf2c33f4e2da4088a95e7cbf5c2c46956bf390278e31b4b590",
+      "typeName": "AWS::IAM::UserToGroupAddition",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
     },
     "aws-kms-key.json": {
       "sha256": "41e3e32bfd5bbbe353b5675bd683a324c765862e1ab539bcec61b79b70cf77fc",
@@ -146,15 +188,39 @@
       "retrieved": "2026-12-14",
       "archive_sha256": "0ab26c5f99c736ba95a7a27b14f941f1bae0d7d82d493a7a351339d95257e142"
     },
+    "aws-ses-receiptrule.json": {
+      "sha256": "6c72c7e307a8ce78cbf2ca8534dcb5ae83372abf07d28fb3968a76a1969da5e4",
+      "typeName": "AWS::SES::ReceiptRule",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
+    "aws-ses-receiptruleset.json": {
+      "sha256": "fd75b7a1f8e3c0f1840cbdb18971e222361a0cec742fb29343fc608da5cbe8f2",
+      "typeName": "AWS::SES::ReceiptRuleSet",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
     "aws-sns-topic.json": {
       "sha256": "a0974e5654c0b5953b937c77d4d57691817b70f1361ec5d1db7c4e0749b9df39",
       "typeName": "AWS::SNS::Topic",
       "retrieved": "2026-12-14",
       "archive_sha256": "ad8c5c922c06719029cee5b864cf857b98e6ae629d973c8df86f5d2e112248a8"
     },
+    "aws-sns-topicpolicy.json": {
+      "sha256": "36d733caf7010da3833ec5b6473cbd682476af7f6c87e12ab35ae213afc02cd1",
+      "typeName": "AWS::SNS::TopicPolicy",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
+    },
     "aws-sqs-queue.json": {
       "sha256": "2e484214f7c5fdc7f97ae2e5bce027293b2ea55776a3c133ee0326cbde8cedf6",
       "typeName": "AWS::SQS::Queue"
+    },
+    "aws-sqs-queuepolicy.json": {
+      "sha256": "19d0ea9b388b679d7654641ed26650020ddf8f243586f7304556d1e65f7ade9e",
+      "typeName": "AWS::SQS::QueuePolicy",
+      "retrieved": "2026-12-22",
+      "archive_sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
     }
   },
   "retrieved": "2026-12-13",

@@ -187,16 +187,17 @@ out (accounts created since 2024 cannot create one; rank 51,
 `Cognito::UserPoolClient`, takes its place), and the two types the ceiling
 forbids wait in A6. Step Functions (`StateMachine`, rank 95), `SQS::QueuePolicy`
 (67) and `SNS::TopicPolicy` (75), expected in Phase A, are not in the top 50:
-Phase B, but for the two policies the ◆ of § Types not served at all today.
+Phase B for Step Functions; the two policies are in no tier today and went
+first, in G1 (§ Types not served at all today).
 
 | Batch | Types | Kind | Real AWS per run (est.) | Runs | Batch total |
 |---|---|---|---|---|---|
 | **A1** networking | `EC2::InternetGateway`, `VPCGatewayAttachment`, `RouteTable`, `Route`, `SubnetRouteTableAssociation`, `EIP`, `SecurityGroupEgress`, `VPCEndpoint` (gateway endpoints: free), `KeyPair`, `LaunchTemplate` | cheap, VPC quota (one VPC-bound shard) | ≈ 45 min, ≈ $0.20 | 3 | ≈ $0.6, half a day |
-| **A2** IAM, config, messaging (+ ◆ `SQS::QueuePolicy`, `SNS::TopicPolicy`) | `IAM::RolePolicy`, `IAM::InstanceProfile`, `IAM::OIDCProvider`, `KMS::Alias`, `SSM::Parameter`, `SNS::Subscription`, `Events::Rule`, `CloudWatch::Alarm`, `ECR::Repository`, `DynamoDB::Table` | cheap | 2 shards × ≈ 20 min, ≈ $0.15 | 3 | ≈ $0.5, half a day |
+| **A2** IAM, config, messaging | `IAM::RolePolicy`, `IAM::InstanceProfile`, `IAM::OIDCProvider`, `KMS::Alias`, `SSM::Parameter`, `SNS::Subscription`, `Events::Rule`, `CloudWatch::Alarm`, `ECR::Repository`, `DynamoDB::Table` | cheap | 2 shards × ≈ 20 min, ≈ $0.15 | 3 | ≈ $0.5, half a day |
 | **A3** containers, APIs | `ECS::Cluster`, `ECS::TaskDefinition`, `ApiGatewayV2::Api`, `Integration`, `Route`, `Stage`, `ApiGateway::RestApi`, `Resource`, `Method`, `Deployment` | cheap | 2 shards × ≈ 20 min, ≈ $0.15 | 3 | ≈ $0.5, half a day |
 | **A4** DNS, certificates, edge, compute | `Route53::HostedZone`, `Route53::RecordSet`, `CertificateManager::Certificate`, `CloudFront::OriginAccessControl`, `CloudFront::Distribution`, `Cognito::UserPool`, `Cognito::UserPoolClient`, `EC2::Instance`, `AutoScaling::AutoScalingGroup`, `ECS::Service` | slow | ≈ 7 shards × 30–45 min ≈ 4 h of builds, ≈ $0.90 + cents | 2–3 | ≈ $2–3, 1–2 days |
 | **A5** costly | `ElasticLoadBalancingV2::TargetGroup`, `LoadBalancer`, `Listener`, `ListenerRule`, `EC2::NatGateway`, `RDS::DBSubnetGroup`, `RDS::DBInstance`, `EKS::Cluster`, `EKS::Nodegroup` | costly | ≈ 6 shards × ≈ 50 min ≈ $1.10 + resources ≈ $0.80 (EKS ≈ $0.30, NAT ≈ $0.05, ALB ≈ $0.03, RDS ≈ $0.05, nodes) | 2–3 | ≈ $4–6, 2 days |
-| **A6** blocked (◆ ceiling) | `S3::BucketPolicy`, `IAM::User` | cheap | — | — | — |
+| **A6** blocked (◆ ceiling) | `S3::BucketPolicy` (`IAM::User` went native in G1, a dependency of the access key) | cheap | — | — | — |
 
 Phase A in total: ≈ $10–15 of AWS and ≈ 6–8 working days of real-AWS
 iterations, if the generator holds its share. Notes per batch:
@@ -219,19 +220,63 @@ iterations, if the generator holds its share. Notes per batch:
 
 ### Types not served at all today
 
-Ten ranked types are in no tier: Cloud Control cannot provision them, so the
-bundle skips them (`generated-report.json`), and a native mapping is the only
-way short of tfaws. Usage: `IAM::AccessKey` 6,048 (no create handler;
-ceiling), `SQS::QueuePolicy` 5,000 and `SNS::TopicPolicy` 4,136 (no read
-handler), `IAM::UserToGroupAddition` 2,972 (ceiling), `EC2::NetworkAclEntry`
-2,568 (no read handler), `DocDB::DBCluster` 932,
-`ElasticLoadBalancingV2::ListenerCertificate` 702,
-`EC2::VPNGatewayRoutePropagation` 568, `FSx::FileSystem` 464,
-`SES::ReceiptRule` 339 (`note` column of the CSV). ◆ Proposal: count them
-double in the order ("nothing → native" is worth more than "generic →
-native"): `SQS::QueuePolicy` and `SNS::TopicPolicy` join A2 (small mappings
-next to the native queue and topic), `EC2::NetworkAclEntry` joins
-`EC2::NetworkAcl` early in Phase B.
+153 Terraform types (2.8 % of the measured usage) are in no tier: no native
+mapping, and nothing in the bundle (`in_bundle = N`, relation `same` or
+`none`; `property` rows excluded). Three groups (ranking of 12-19; Antoine,
+12-22: **these come first**, § Build order):
+
+1. **A CloudFormation type Cloud Control cannot serve** (no create or no read
+   handler, so the bundle skips it, `generated-report.json`): 14 Terraform
+   types, 23,749 uses, 11 CloudFormation types. A native mapping is the only
+   tier short of tfaws, so a native type of this group is imported from its
+   pinned schema whatever its handlers (`registry/build.py` `serve_native`)
+   and refuses `api: cloudcontrol` (`cloudcontrol.NATIVE_ONLY`). Batch **G1**
+   (table below).
+2. **Real resources CloudFormation does not model**: account and organization
+   settings (`aws_iam_account_password_policy`, `aws_s3_account_public_access_block`,
+   `aws_ebs_encryption_by_default`…), accepter sides (`aws_vpc_peering_connection_accepter`,
+   `aws_ec2_transit_gateway_peering_attachment_accepter`…), objects without a
+   CloudFormation type (`aws_main_route_table_association`, `aws_ebs_snapshot`,
+   `aws_ami_from_instance`, `aws_kms_grant`…): 50 Terraform types, 14,297 uses
+   (`note` of the CSV), plus 59 rows the ranking left unmapped (3,264 uses,
+   none above 171). Each needs a registry type of our own (no upstream schema)
+   and a mapping. Batches **G2 …** by usage.
+3. **Not resources in Buldoz's model**: objects (`aws_s3_object` → assets),
+   waits (`aws_acm_certificate_validation` → a Settle), `aws_default_*`
+   (→ adopt), tags on a foreign object, `*_exclusive` markers, invocations,
+   exports: 26 Terraform types, 51,579 uses. Not a native batch: each has
+   its construct elsewhere (and `bdz convert` maps them).
+
+Group 1 (G1):
+
+| CloudFormation type | Terraform | Uses | Upstream gap | G1 |
+|---|---|---|---|---|
+| `IAM::AccessKey` | `aws_iam_access_key` | 6,048 | no create handler; ceiling | native, Floci matrix; real AWS waits on the ceiling (below) |
+| `SQS::QueuePolicy` | `aws_sqs_queue_policy` | 5,000 | no read handler | native, Floci matrix |
+| `SNS::TopicPolicy` | `aws_sns_topic_policy` | 4,136 | no read handler | native, Floci matrix |
+| `IAM::UserToGroupAddition` | `aws_iam_group_membership` | 2,972 | no create handler; ceiling | native, Floci matrix; real AWS waits on the ceiling (below) |
+| `EC2::NetworkAclEntry` | `aws_network_acl_rule` | 2,568 | no read handler | native, Floci matrix |
+| `DocDB::DBCluster` | `aws_docdb_cluster` | 932 | no create handler; costly | native, Floci matrix; restores and `GlobalClusterIdentifier` unserved |
+| `ElasticLoadBalancingV2::ListenerCertificate` | `aws_lb_listener_certificate` | 702 | no create handler; costly | deferred: needs a listener, load balancer, target group and certificate (A4, A5) |
+| `EC2::VPNGatewayRoutePropagation` | `aws_vpn_gateway_route_propagation` | 568 | no read handler | deferred: needs a route table and gateway attachment (A1) and a VPN gateway |
+| `SES::ReceiptRule` | `aws_ses_receipt_rule` | 339 | no create handler | native, Floci matrix |
+| `FSx::FileSystem` | `aws_fsx_{lustre,windows,ontap,openzfs}_file_system` | 464 | no create handler; costly | deferred: Floci lacks FSx, so real AWS only (◆ below) |
+| `S3::StorageLens` | `aws_s3control_storage_lens_configuration` | 20 | nested primary identifier | deferred: an identity must be top-level (engine 02) |
+
+A type's dependency must be native too (a samples file's `needs` name native
+types), so G1 also makes native what its samples need: `IAM::User` (all but
+`LoginProfile`), `IAM::Group`, `EC2::NetworkAcl`, `SES::ReceiptRuleSet`. None
+of G1 has run on real AWS yet (the batch PR lists the runner statements).
+The ceiling (v6) still denies the IAM part: `NoUsersNorKeys` denies
+`iam:CreateAccessKey` everywhere, and `IamWritesUnderTestPathOnly` has no
+`group/buldoz-test/*`; allowing keys calls for an "every new user bounded"
+statement beside `EveryNewRoleBounded`, or a key on an unbounded user is an
+admin credential (root change, ◆2's follow-up).
+
+◆ `FSx::FileSystem`: Floci does not emulate FSx, and § Decided sends a type
+Floci lacks to Cloud Control, which cannot serve this one. Native with a
+real-AWS-only matrix (costly: a Lustre file system bills by the hour), tfaws,
+or left out?
 
 ### Property track (served subset of types already native)
 
@@ -1169,9 +1214,15 @@ nightly red). No new permission: recording is local to the runner.
 | 3 | **Weekly input refresh** workflow + `input_diff.py` (§ Tracking AWS) — built 12-19, ◆13 defaults taken | buldoz-aws | first refresh PR opened by the job |
 | 4 | **test-infra for Phase A**: runner statements and janitor types for every Phase A service (from the generator's snippets), ◆ ceiling changes decided | buldoz-aws `test-infra/**` (Antoine's go) | deployed, a night green |
 | 5 | **Batch A1** (§ Phase A) through the whole pipeline; measure the real-AWS run (time, $, iterations) and correct § Real AWS | buldoz-aws | merged, DoD for each type |
-| 6 | Batches A2 … A5 | buldoz-aws | 50 types native |
-| 7 | `api_ahead` support in the build (marker, `api_ahead_landed`, refusal on the generic tier) — when the first refresh report shows a member worth it | buldoz-aws | one property served ahead |
-| 8 | Phase B: refresh the ranking, batches B1 … B15, ◆ budget review | buldoz-aws | ~200 types native |
+| 6 | **Batch G1** (§ Types not served at all today, group 1): the types with a CloudFormation type that Cloud Control cannot serve, native-only, by usage; the deferred ones once their dependencies are native | buldoz-aws | merged, DoD for each type |
+| 7 | **Batches G2 …** (group 2 by usage): real resources CloudFormation does not model, each a registry type of our own (curated entry, no upstream schema) and a mapping | buldoz-aws (+ engine for a type without an upstream schema, if needed) | group 2 native |
+| 8 | Batches A2 … A5 | buldoz-aws | 50 types native |
+| 9 | `api_ahead` support in the build (marker, `api_ahead_landed`, refusal on the generic tier) — when the first refresh report shows a member worth it | buldoz-aws | one property served ahead |
+| 10 | Phase B: refresh the ranking, batches B1 … B15, ◆ budget review | buldoz-aws | ~200 types native |
+
+Order (Antoine, 12-22): types with no tier first — G1, then G2 … — then the
+generic → native promotions (A2 … A5, Phase B). Group 3 (§ Types not served
+at all today) is not a batch.
 
 ## Decided (Antoine, 12-19)
 
@@ -1219,6 +1270,13 @@ nightly red). No new permission: recording is local to the runner.
   Cost: native for big types (RDS DBInstance has ~60 properties) is mapping
   work under the parity rule; the draft generator takes most of it.
 
+- **Types with no tier first** (Antoine, 12-22; settles ◆12). The 153
+  Terraform types no tier serves (2.8 % of the usage) come before the
+  generic → native promotions: group 1 (a CloudFormation type Cloud Control
+  cannot serve) is batch G1, group 2 (real resources CloudFormation does not
+  model) batches G2 … by usage; group 3 (objects, waits, `aws_default_*`…) is
+  not a native batch (§ Types not served at all today, § Build order).
+
 ## Open decisions (◆)
 
 Grouped; each is marked where it is discussed.
@@ -1255,8 +1313,9 @@ Grouped; each is marked where it is discussed.
 11. ~~**Generator share and batch size**~~: settled 12-19 by the back-test
     (§ Back-test (12-19)): ten per batch for single-API types, a multi-API
     type counts as two.
-12. **Types unserved today count double** in the order (QueuePolicy and
-    TopicPolicy into A2).
+12. ~~**Types unserved today count double**~~: decided 12-22 (Antoine): the
+    types with no tier go first, batch G1 then G2 … (§ Types not served at
+    all today, § Build order).
 13. **Weekly refresh**: also the eu-north-1 archive; archive history in git
     (≈ 170 MB/year) or fetched by digest; report committed or PR body only; merged by hand or auto-merged when no native type moves; the
     token that opens the PR (App installation vs fine-grained token).
@@ -1267,3 +1326,9 @@ Grouped; each is marked where it is discussed.
     (proposal) vs a separate overlay file; entry field name until 02/11 has
     one; botocore lower bound vs load-time check; renamed property with a
     one-release alias when CloudFormation picks another name.
+15. ~~**`FSx::FileSystem`**~~: decided 12-23 (Antoine): **native, tested on
+    real AWS only**, on the weekly costly/slow cadence (◆7). Smallest FSx for
+    Lustre (scratch SSD, 1.2 TiB) is $0.146/GB-month billed per second in
+    eu-north-1, ≈ $0.24/h, so a run (create, update, delete, ~20–30 min) costs
+    ≈ $0.10–0.15; creation takes ~6–10 min. A janitor deletes leftover
+    `bdzt*` file systems. Lands in a later batch (needs runner statements).

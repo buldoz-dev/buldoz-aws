@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "description": "The identifier is the name",
+  "mapping": {
+    "path": "AWS/IAM/User.yaml",
+    "type": "aws:AWS::IAM::User",
+    "sha256": "ec5fe1f4965f1dc549d209eb313774275f5853cda61058b5b06520211c6f5104"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "UserName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "plan_identifier",
+  "input": {
+    "properties": {
+      "UserName": "deploy"
+    }
+  },
+  "calls": [],
+  "expect": {
+    "result": {
+      "UserName": "deploy"
+    },
+    "sleeps": []
+  }
+}

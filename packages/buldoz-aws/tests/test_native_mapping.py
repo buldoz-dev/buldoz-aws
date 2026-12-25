@@ -133,7 +133,8 @@ def test_mapping_agrees_with_registry_and_botocore(path: Path):
     else:
         updatable = spec.properties - spec.read_only - spec.create_only - {spec.tag_property}
         assert updatable <= covered, f"no update entry for {sorted(updatable - covered)}"
-    readable = spec.properties - spec.write_only - set(spec.derive)  # derived: the engine computes them
+    # derived: the engine computes them; generated secrets: only the create answers them (create.generated)
+    readable = spec.properties - spec.write_only - set(spec.derive) - spec.generated_secrets
     read = set(doc["read"].get("properties") or {}) | set((doc["read"].get("unpack") or {}).get("props") or [])
     assert readable <= read, f"never read back: {sorted(readable - read)}"
     model = botocore.session.Session().get_service_model(doc["service"])

@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "description": "CreateTags",
+  "mapping": {
+    "path": "AWS/EC2/NetworkAcl.yaml",
+    "type": "aws:AWS::EC2::NetworkAcl",
+    "sha256": "dfe21548ffa19a2fb866ecf2fa1bbe7f6e7252381dac6e6d47dca1620b1dcdc9"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "tag",
+  "input": {
+    "identifier": {
+      "Id": "acl-0a1"
+    },
+    "tags": {
+      "env": "prod"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "CreateTags",
+      "params": {
+        "Resources": [
+          "acl-0a1"
+        ],
+        "Tags": [
+          {
+            "Key": "env",
+            "Value": "prod"
+          }
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

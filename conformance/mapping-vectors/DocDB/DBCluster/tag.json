@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "description": "AddTagsToResource on the cluster ARN (built from the identifier)",
+  "mapping": {
+    "path": "AWS/DocDB/DBCluster.yaml",
+    "type": "aws:AWS::DocDB::DBCluster",
+    "sha256": "25bf3c2b69a187f787566261816e8caa97930056727fe09d681f8991d9d291e4"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "BackupRetentionPeriod": 1,
+      "CopyTagsToSnapshot": false,
+      "DeletionProtection": false,
+      "EnableCloudwatchLogsExports": [],
+      "ManageMasterUserPassword": false,
+      "NetworkType": "IPV4",
+      "Port": 27017,
+      "StorageEncrypted": false,
+      "StorageType": "standard"
+    },
+    "create_only": [
+      "AvailabilityZones",
+      "DBClusterIdentifier",
+      "DBSubnetGroupName",
+      "KmsKeyId",
+      "MasterUsername",
+      "StorageEncrypted"
+    ],
+    "write_only": [
+      "MasterUserPassword",
+      "RotateMasterUserPassword"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "tag",
+  "input": {
+    "identifier": {
+      "Id": "docs"
+    },
+    "tags": {
+      "env": "prod"
+    }
+  },
+  "calls": [
+    {
+      "service": "docdb",
+      "op": "AddTagsToResource",
+      "params": {
+        "ResourceName": "arn:aws:rds:eu-west-3:123456789012:cluster:docs",
+        "Tags": [
+          {
+            "Key": "env",
+            "Value": "prod"
+          }
+        ]
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

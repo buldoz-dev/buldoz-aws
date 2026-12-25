@@ -36,6 +36,18 @@ def test_mode_star_skips_unservable_explicit_refused():
     assert exc.value.code == "BadApiMode"
 
 
+def test_a_type_cloud_control_cannot_provision_stays_native():
+    """docs/plan/aws-coverage.md § Types not served at all today: no create or read handler upstream,
+    so the native mapping is the only tier (``*`` skips it, an explicit choice is refused)."""
+    policy = "aws:AWS::SQS::QueuePolicy"
+    assert policy in cloudcontrol.NATIVE_ONLY
+    assert cloudcontrol.mode({**INSTANCE, "api": {"*": "cloudcontrol"}}, policy, native=True) == "native"
+    with pytest.raises(CloudError) as exc:
+        cloudcontrol.mode({**INSTANCE, "api": {"AWS::SQS::QueuePolicy": "cloudcontrol"}}, policy, native=True)
+    assert (exc.value.error_class, exc.value.code) == ("Invalid", "CloudControlUnsupported")
+    assert "no Cloud Control handler" in exc.value.message
+
+
 def test_token_roundtrip_is_self_contained():
     token = cloudcontrol.encode_token({**INSTANCE, "api": {"*": "cloudcontrol"}}, "delete", "aws:AWS::EC2::VPC",
                                       "rt-1", {"VpcId": "vpc-1"})

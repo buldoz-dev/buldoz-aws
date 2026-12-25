@@ -1,0 +1,175 @@
+{
+  "format": 1,
+  "description": "without the prior applied inputs (after a rebuild or an import) the program's Rule is sent whole: UpdateReceiptRule replaces the rule, so what the program leaves out goes back to the API's defaults (with them, the shell keeps the members never applied); the read-back waits for the change",
+  "covers": [
+    "shell.read_back"
+  ],
+  "mapping": {
+    "path": "AWS/SES/ReceiptRule.yaml",
+    "type": "aws:AWS::SES::ReceiptRule",
+    "sha256": "852664592ff21c816986f89fd98143fec48949be056fdef31037d01dfbb50435"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "RuleSetName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "apply_update",
+  "input": {
+    "identifier": {
+      "RuleSetName": "inbound",
+      "Id": "tickets"
+    },
+    "properties": {
+      "RuleSetName": "inbound",
+      "Rule": {
+        "Name": "tickets",
+        "Enabled": false
+      }
+    }
+  },
+  "calls": [
+    {
+      "service": "ses",
+      "op": "DescribeReceiptRule",
+      "params": {
+        "RuleSetName": "inbound",
+        "RuleName": "tickets"
+      },
+      "response": {
+        "output": {
+          "Rule": {
+            "Name": "tickets",
+            "Enabled": true,
+            "TlsPolicy": "Require",
+            "ScanEnabled": true,
+            "Recipients": [
+              "support.example.com"
+            ],
+            "Actions": [
+              {
+                "AddHeaderAction": {
+                  "HeaderName": "X-Queue",
+                  "HeaderValue": "tickets"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "service": "ses",
+      "op": "DescribeReceiptRuleSet",
+      "params": {
+        "RuleSetName": "inbound"
+      },
+      "response": {
+        "output": {
+          "Metadata": {
+            "Name": "inbound",
+            "CreatedTimestamp": {
+              "$timestamp": "2026-12-22T10:00:00Z"
+            }
+          },
+          "Rules": [
+            {
+              "Name": "archive"
+            },
+            {
+              "Name": "tickets"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "ses",
+      "op": "UpdateReceiptRule",
+      "params": {
+        "RuleSetName": "inbound",
+        "Rule": {
+          "Name": "tickets",
+          "Enabled": false
+        }
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "ses",
+      "op": "DescribeReceiptRule",
+      "params": {
+        "RuleSetName": "inbound",
+        "RuleName": "tickets"
+      },
+      "response": {
+        "output": {
+          "Rule": {
+            "Name": "tickets",
+            "Enabled": false,
+            "TlsPolicy": "Optional",
+            "ScanEnabled": false
+          }
+        }
+      }
+    },
+    {
+      "service": "ses",
+      "op": "DescribeReceiptRuleSet",
+      "params": {
+        "RuleSetName": "inbound"
+      },
+      "response": {
+        "output": {
+          "Metadata": {
+            "Name": "inbound",
+            "CreatedTimestamp": {
+              "$timestamp": "2026-12-22T10:00:00Z"
+            }
+          },
+          "Rules": [
+            {
+              "Name": "archive"
+            },
+            {
+              "Name": "tickets"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "RuleSetName": "inbound",
+        "Id": "tickets"
+      },
+      "properties": {
+        "Id": "tickets",
+        "RuleSetName": "inbound",
+        "Rule": {
+          "Name": "tickets",
+          "Enabled": false,
+          "TlsPolicy": "Optional",
+          "ScanEnabled": false
+        },
+        "After": "archive"
+      },
+      "created_at": null
+    },
+    "sleeps": []
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "description": "CreateGroup (no tags: IAM groups take none); the policies attached and put once the group exists",
+  "covers": [
+    "update.after_create"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/Group.yaml",
+    "type": "aws:AWS::IAM::Group",
+    "sha256": "ebf675a9c5a5397853be8004a8b1f5f61a599069fdf8c4d33599118553647461"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "GroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "GroupName": "deployers",
+      "Path": "/ci/",
+      "ManagedPolicyArns": [
+        "arn:aws:iam::aws:policy/ReadOnlyAccess"
+      ],
+      "Policies": [
+        {
+          "PolicyName": "logs",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "logs:GetLogEvents",
+                "Resource": "*"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "CreateGroup",
+      "params": {
+        "GroupName": "deployers",
+        "Path": "/ci/"
+      },
+      "response": {
+        "output": {
+          "Group": {
+            "Path": "/ci/",
+            "GroupName": "deployers",
+            "GroupId": "AGPAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:group/ci/deployers",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "AttachGroupPolicy",
+      "params": {
+        "GroupName": "deployers",
+        "PolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "PutGroupPolicy",
+      "params": {
+        "GroupName": "deployers",
+        "PolicyName": "logs",
+        "PolicyDocument": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"logs:GetLogEvents\", \"Resource\": \"*\"}]}"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "GroupName": "deployers"
+    },
+    "sleeps": []
+  }
+}

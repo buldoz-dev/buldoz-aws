@@ -1,0 +1,113 @@
+# Vector scenarios of AWS::IAM::AccessKey: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json). The secrets are made up.
+type: aws:AWS::IAM::AccessKey
+scenarios:
+- name: create
+  operation: create
+  description: 'CreateAccessKey for the user; Active (the default) needs no second call; the identifier is the key id'
+  covers: [call.when]
+  input:
+    properties: {UserName: deploy, Status: Active, Serial: 1}
+  calls:
+  - service: iam
+    op: CreateAccessKey
+    output:
+      AccessKey: {UserName: deploy, AccessKeyId: AKIAEXAMPLEKEY12345, Status: Active,
+                  SecretAccessKey: wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY, CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+- name: create-generated
+  operation: create_generated
+  description: 'create.generated: the SecretAccessKey of the create''s answer comes back beside the identifier (the
+    engine seals it); Inactive from the start is set right after the create'
+  covers: [create.generated, call.when]
+  input:
+    properties: {UserName: deploy, Status: Inactive}
+  calls:
+  - service: iam
+    op: CreateAccessKey
+    output:
+      AccessKey: {UserName: deploy, AccessKeyId: AKIAEXAMPLEKEY12345, Status: Active,
+                  SecretAccessKey: wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY, CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+  - {service: iam, op: UpdateAccessKey}
+- name: read
+  operation: read
+  description: 'the user''s keys, the one with the id (match); never the secret'
+  covers: [call.match]
+  input:
+    identifier: {UserName: deploy, Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - service: iam
+    op: ListAccessKeys
+    output:
+      AccessKeyMetadata:
+      - {UserName: deploy, AccessKeyId: AKIAOTHERKEY0000000, Status: Active, CreateDate: {$timestamp: '2025-06-07T08:09:10Z'}}
+      - {UserName: deploy, AccessKeyId: AKIAEXAMPLEKEY12345, Status: Inactive, CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+- name: read-not-found
+  operation: read
+  description: 'match: the user no longer lists the key: NotFound'
+  covers: [call.match]
+  input:
+    identifier: {UserName: deploy, Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - service: iam
+    op: ListAccessKeys
+    output:
+      AccessKeyMetadata:
+      - {UserName: deploy, AccessKeyId: AKIAOTHERKEY0000000, Status: Active, CreateDate: {$timestamp: '2025-06-07T08:09:10Z'}}
+      IsTruncated: false
+- name: read-user-gone
+  operation: read
+  description: 'the user deleted (its keys with it): NoSuchEntity is NotFound'
+  input:
+    identifier: {UserName: deploy, Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - {service: iam, op: ListAccessKeys, error: {code: NoSuchEntity, http_status: 404}}
+- name: read-denied
+  operation: read
+  description: 'a caller without iam:ListAccessKeys gets Forbidden, never NotFound (a missing permission must not read as
+    a deleted key, or the next apply makes a second one)'
+  input:
+    identifier: {UserName: deploy, Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - {service: iam, op: ListAccessKeys, error: {code: AccessDenied, http_status: 403}}
+- name: update
+  operation: update
+  description: 'Status in place: UpdateAccessKey with the identifier''s user'
+  input:
+    identifier: {UserName: deploy, Id: AKIAEXAMPLEKEY12345}
+    patch: {Status: Inactive}
+    current: {Id: AKIAEXAMPLEKEY12345, UserName: deploy, Status: Active}
+  calls:
+  - {service: iam, op: UpdateAccessKey}
+- name: update-back-to-default
+  operation: update
+  description: 'Status removed: back to its registry default, Active'
+  covers: [update.default]
+  input:
+    identifier: {UserName: deploy, Id: AKIAEXAMPLEKEY12345}
+    patch: {Status: null}
+    current: {Id: AKIAEXAMPLEKEY12345, UserName: deploy, Status: Inactive}
+  calls:
+  - {service: iam, op: UpdateAccessKey}
+- name: update-create-only
+  operation: update
+  description: 'Serial is create-only (a new serial, a new key): NotUpdatable'
+  input:
+    identifier: {UserName: deploy, Id: AKIAEXAMPLEKEY12345}
+    patch: {Serial: 2}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteAccessKey with the identifier's user
+  input:
+    identifier: {UserName: deploy, Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - {service: iam, op: DeleteAccessKey}
+- name: delete-gone
+  operation: delete
+  description: 'a key already gone: NoSuchEntity, NotFound (the engine''s "already gone")'
+  input:
+    identifier: {UserName: deploy, Id: AKIAEXAMPLEKEY12345}
+  calls:
+  - {service: iam, op: DeleteAccessKey, error: {code: NoSuchEntity, http_status: 404}}

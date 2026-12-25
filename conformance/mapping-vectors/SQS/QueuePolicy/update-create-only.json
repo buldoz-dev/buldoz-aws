@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "description": "Queues is create-only (the identity): NotUpdatable",
+  "mapping": {
+    "path": "AWS/SQS/QueuePolicy.yaml",
+    "type": "aws:AWS::SQS::QueuePolicy",
+    "sha256": "6de5e21a94d4ec9ba4bb3a649a6929739d6fb9dd8bb3cba635f85d9f1c573341"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "Queues"
+    ],
+    "write_only": [],
+    "observe_lag": "PT1M"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "Id": "https://sqs.eu-west-3.amazonaws.com/123456789012/jobs"
+    },
+    "patch": {
+      "Queues": [
+        "https://sqs.eu-west-3.amazonaws.com/123456789012/dlq"
+      ]
+    },
+    "current": {}
+  },
+  "calls": [],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "NotUpdatable"
+    },
+    "sleeps": []
+  }
+}

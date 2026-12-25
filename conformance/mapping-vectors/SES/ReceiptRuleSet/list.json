@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "description": "every set, paginated; each listed item is the read's answer (as: set), no read per set",
+  "covers": [
+    "list.as",
+    "list.items",
+    "pagination"
+  ],
+  "mapping": {
+    "path": "AWS/SES/ReceiptRuleSet.yaml",
+    "type": "aws:AWS::SES::ReceiptRuleSet",
+    "sha256": "fb1fca6398e129e8869cabe70176978edddc41a17ff71792225903ff52532d53"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "RuleSetName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "ses",
+      "op": "ListReceiptRuleSets",
+      "params": {},
+      "response": {
+        "output": {
+          "RuleSets": [
+            {
+              "Name": "inbound",
+              "CreatedTimestamp": {
+                "$timestamp": "2026-12-22T10:00:00Z"
+              }
+            }
+          ],
+          "NextToken": "page-2"
+        }
+      }
+    },
+    {
+      "service": "ses",
+      "op": "ListReceiptRuleSets",
+      "params": {
+        "NextToken": "page-2"
+      },
+      "response": {
+        "output": {
+          "RuleSets": [
+            {
+              "Name": "archive",
+              "CreatedTimestamp": {
+                "$timestamp": "2026-12-21T09:30:00Z"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "RuleSetName": "inbound"
+        },
+        "properties": {
+          "RuleSetName": "inbound"
+        },
+        "created_at": 1797933600.0
+      },
+      {
+        "identifier": {
+          "RuleSetName": "archive"
+        },
+        "properties": {
+          "RuleSetName": "archive"
+        },
+        "created_at": 1797845400.0
+      }
+    ],
+    "sleeps": []
+  }
+}

@@ -94,6 +94,11 @@ normalizers:
       partition: aws
     input: s3.amazonaws.com
     output: s3.amazonaws.com
+  case_insensitive@1:  # DocumentDB answers a maintenance window's days lowercased
+  - input: Tue:01:00-Tue:02:00
+    output: tue:01:00-tue:02:00
+  - input: mon:00:00-mon:03:00
+    output: mon:00:00-mon:03:00
   cel:
   - ref: &id002
       cel: 'v == ''all'' ? ''-1'' : (v == ''6'' ? ''tcp'' : (v == ''17'' ? ''udp'' : (v == ''1'' ? ''icmp'' : v.lowerAscii())))'
@@ -116,3 +121,15 @@ normalizers:
   - ref: *id003
     input: ssh-ed25519 AAAAC3Nza
     output: ssh-ed25519 AAAAC3Nza
+  # AWS::EC2::NetworkAclEntry Egress: absent is false (its default), so a program leaving it
+  # out matches the rule read back at rebuild (natural key)
+  - ref: &egress
+      cel: v == true
+    input: null
+    output: false
+  - ref: *egress
+    input: false
+    output: false
+  - ref: *egress
+    input: true
+    output: true

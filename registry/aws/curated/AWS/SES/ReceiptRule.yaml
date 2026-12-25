@@ -1,0 +1,258 @@
+# Curated overlay for aws:AWS::SES::ReceiptRule on the generated CloudFormation layer (11 § Overlay files).
+# No tier but the native mapping (mappings/AWS/SES/ReceiptRule.yaml): CloudFormation's schema
+# has no handlers, so Cloud Control cannot serve the type (docs/plan/aws-coverage.md § Types
+# not served at all today). Every CloudFormation property is served.
+type: aws:AWS::SES::ReceiptRule
+description: 'One rule of an SES receipt rule set (email receiving): which recipients it matches and the actions run on their mail, in order. Unlike CloudFormation, Rule.Name is required (it is the identity, Id). After names the rule this one follows (none: the first of the set).'
+schema:
+  type: object
+  additionalProperties: false
+  required:
+  - Rule
+  - RuleSetName
+  properties:
+    After:
+      description: the rule of the set this one follows; none puts it first
+      type: string
+    Rule:
+      $ref: '#/definitions/Rule'
+    Id:
+      description: the rule's name (Rule.Name)
+      type: string
+    RuleSetName:
+      type: string
+  definitions:
+    Rule:
+      type: object
+      additionalProperties: false
+      required:
+      - Name
+      properties:
+        Name:
+          # SES: ASCII letters, digits, periods, underscores and dashes, starting and ending
+          # with a letter or digit, fewer than 64 characters
+          type: string
+          pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
+          maxLength: 63
+        Enabled:
+          type: boolean
+        ScanEnabled:
+          type: boolean
+        TlsPolicy:
+          type: string
+          enum:
+          - Require
+          - Optional
+        Recipients:
+          type: array
+          items:
+            type: string
+        Actions:
+          type: array
+          items:
+            $ref: '#/definitions/Action'
+    Action:  # one action per item (the API's ReceiptAction)
+      type: object
+      additionalProperties: false
+      properties:
+        AddHeaderAction:
+          type: object
+          additionalProperties: false
+          required:
+          - HeaderName
+          - HeaderValue
+          properties:
+            HeaderName:
+              type: string
+            HeaderValue:
+              type: string
+        BounceAction:
+          type: object
+          additionalProperties: false
+          required:
+          - Message
+          - Sender
+          - SmtpReplyCode
+          properties:
+            Message:
+              type: string
+            Sender:
+              type: string
+            SmtpReplyCode:
+              type: string
+            StatusCode:
+              type: string
+            TopicArn:
+              type: string
+        ConnectAction:
+          type: object
+          additionalProperties: false
+          required:
+          - IAMRoleARN
+          - InstanceARN
+          properties:
+            IAMRoleARN:
+              type: string
+              minLength: 20
+              maxLength: 2048
+            InstanceARN:
+              type: string
+        LambdaAction:
+          type: object
+          additionalProperties: false
+          required:
+          - FunctionArn
+          properties:
+            FunctionArn:
+              type: string
+            InvocationType:
+              type: string
+              enum:
+              - Event
+              - RequestResponse
+            TopicArn:
+              type: string
+        S3Action:
+          type: object
+          additionalProperties: false
+          required:
+          - BucketName
+          properties:
+            BucketName:
+              type: string
+            IamRoleArn:
+              type: string
+              minLength: 20
+              maxLength: 2048
+            KmsKeyArn:
+              type: string
+            ObjectKeyPrefix:
+              type: string
+            TopicArn:
+              type: string
+        SNSAction:
+          type: object
+          additionalProperties: false
+          required:
+          - TopicArn
+          properties:
+            Encoding:
+              type: string
+              enum:
+              - UTF-8
+              - Base64
+            TopicArn:
+              type: string
+        StopAction:
+          type: object
+          additionalProperties: false
+          required:
+          - Scope
+          properties:
+            Scope:
+              type: string
+              enum:
+              - RuleSet
+            TopicArn:
+              type: string
+        WorkmailAction:
+          type: object
+          additionalProperties: false
+          required:
+          - OrganizationArn
+          properties:
+            OrganizationArn:
+              type: string
+            TopicArn:
+              type: string
+# the set and the name address the rule (a rename or a move is a replace)
+create_only:
+- - RuleSetName
+- - Rule
+  - Name
+# Id: the rule's name (the mapping's identifier with RuleSetName), known at plan
+derive:
+  Id:
+    cel: props.Rule.Name
+identity:
+  primary:
+  - - RuleSetName
+  - - Id
+  location: regional
+  assigned: derived
+  natural_key:
+  - - RuleSetName
+  - - Rule
+    - Name
+# tagless: the set and the name make the rule (CreateReceiptRule refuses an existing name)
+ownership:
+  strategy: natural_key
+  idempotency: natural_key
+observe:
+  # no list API (a set lists its rules, not by set name), but the provider serves both
+  # selectors in one request (bulk): the natural key (set and Rule.Name) is not the
+  # identifier the engine knows at rebuild (Id is derived), so by_natural_key must reach
+  # the mapping's lookup, not a read by id
+  bulk: true
+  read_operation: ses:DescribeReceiptRule
+  selectors:
+  - by_ids
+  - by_natural_key
+  tag_filter: none
+api_calls:
+  read:
+  - ses:DescribeReceiptRule
+  - ses:DescribeReceiptRuleSet
+  create:
+  - ses:CreateReceiptRule
+  update:rule:
+  - ses:UpdateReceiptRule
+  update:after:
+  - ses:SetReceiptRulePosition
+  delete:
+  - ses:DeleteReceiptRule
+timeouts:
+  create: PT2M
+  update: PT2M
+  delete: PT2M
+properties:
+  /RuleSetName:
+    consistency:
+      after: aws:AWS::SES::ReceiptRuleSet
+      retry:
+      - NotFound
+      for: PT30S
+  # the API's documented defaults, which it answers even when left out: a program spelling
+  # them compares equal to one leaving them out (engine RG-10, nested defaults)
+  /Rule/Enabled:
+    default: false
+  /Rule/ScanEnabled:
+    default: false
+  /Rule/TlsPolicy:
+    default: Optional
+  /Rule/Recipients:
+    normalize:  # recipients match in any order
+    - set@1
+  /Rule/Actions/*/SNSAction/Encoding:
+    default: UTF-8
+  /Rule/Actions/*/LambdaAction/InvocationType:
+    default: Event
+overrides:
+  description:
+    base: sha256:62f1151da7c6f479de5ce1b93c8568e842c6859ca27ab161427ccb83ef34d9a3
+    reason: reviewed for the native mapping
+  schema:
+    base: sha256:0752bcbabe9fe7c0656ec80a8e2af0bbf3200fa2c81fe391952b21ce01f937a8
+    reason: "every property served; Rule.Name required (the identity); the API's enums"
+  create_only:
+    base: sha256:4ef48815342b73d206d9f3750356225ef0e1db1542d5e0c2781a78e99783e4ac
+    reason: Rule.Name addresses the rule with RuleSetName (UpdateReceiptRule cannot rename)
+  identity:
+    base: sha256:626759397eb47c80362cae5c16476cc9da105d1b285aa99ab77df503bbc32e05
+    reason: "the set and the rule's name (Id, derived at plan); the natural key for idempotent recovery"
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: tagless; owned by its natural key (the set and the name)
+  observe:
+    base: sha256:1c49f18ddc95f90185c233dd3f06f1ef9cfca70daa97d3efe50978dd5a51aeee
+    reason: selectors and operations the native driver serves

@@ -1,0 +1,157 @@
+{
+  "format": 1,
+  "description": "GetGroup's first page (one member asked: the group itself is what is read), attachments sorted, inline policies one by one (URL-encoded documents decoded)",
+  "covers": [
+    "fn.iam_json",
+    "call.for_each"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/Group.yaml",
+    "type": "aws:AWS::IAM::Group",
+    "sha256": "ebf675a9c5a5397853be8004a8b1f5f61a599069fdf8c4d33599118553647461"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "GroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "GroupName": "deployers"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "GetGroup",
+      "params": {
+        "GroupName": "deployers",
+        "MaxItems": 1
+      },
+      "response": {
+        "output": {
+          "Group": {
+            "Path": "/ci/",
+            "GroupName": "deployers",
+            "GroupId": "AGPAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:group/ci/deployers",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          },
+          "Users": [
+            {
+              "Path": "/",
+              "UserName": "deploy",
+              "UserId": "AIDAEXAMPLE1234567",
+              "Arn": "arn:aws:iam::123456789012:user/deploy",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            }
+          ],
+          "IsTruncated": true,
+          "Marker": "next"
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListAttachedGroupPolicies",
+      "params": {
+        "GroupName": "deployers"
+      },
+      "response": {
+        "output": {
+          "AttachedPolicies": [
+            {
+              "PolicyName": "z-last",
+              "PolicyArn": "arn:aws:iam::123456789012:policy/z-last"
+            },
+            {
+              "PolicyName": "ReadOnlyAccess",
+              "PolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListGroupPolicies",
+      "params": {
+        "GroupName": "deployers"
+      },
+      "response": {
+        "output": {
+          "PolicyNames": [
+            "logs"
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetGroupPolicy",
+      "params": {
+        "GroupName": "deployers",
+        "PolicyName": "logs"
+      },
+      "response": {
+        "output": {
+          "GroupName": "deployers",
+          "PolicyName": "logs",
+          "PolicyDocument": "%7B%22Version%22%3A%20%222012-10-17%22%2C%20%22Statement%22%3A%20%5B%7B%22Effect%22%3A%20%22Allow%22%2C%20%22Action%22%3A%20%22logs%3AGetLogEvents%22%2C%20%22Resource%22%3A%20%22%2A%22%7D%5D%7D"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "GroupName": "deployers"
+      },
+      "properties": {
+        "GroupName": "deployers",
+        "Arn": "arn:aws:iam::123456789012:group/ci/deployers",
+        "Path": "/ci/",
+        "ManagedPolicyArns": [
+          "arn:aws:iam::123456789012:policy/z-last",
+          "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        ],
+        "Policies": [
+          {
+            "PolicyName": "logs",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "logs:GetLogEvents",
+                  "Resource": "*"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "created_at": 1767323045.0
+    },
+    "sleeps": []
+  }
+}

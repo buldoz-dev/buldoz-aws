@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "description": "lookup: the group must exist, the identity is the key itself, then the full read",
+  "covers": [
+    "lookup"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/UserToGroupAddition.yaml",
+    "type": "aws:AWS::IAM::UserToGroupAddition",
+    "sha256": "55a0bbca1604b052f2efe82ee81f813641f639ee324e94adaf8bc6e19c9c9024"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "GroupName",
+      "Users"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "find_by_natural_key",
+  "input": {
+    "keys": [
+      {
+        "GroupName": "deployers",
+        "Users": [
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "GetGroup",
+      "params": {
+        "GroupName": "deployers",
+        "MaxItems": 1
+      },
+      "response": {
+        "output": {
+          "Group": {
+            "Path": "/",
+            "GroupName": "deployers",
+            "GroupId": "AGPAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:group/deployers",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          },
+          "Users": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListGroupsForUser",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "Groups": [
+            {
+              "Path": "/",
+              "GroupName": "deployers",
+              "GroupId": "AGPAEXAMPLE1234567",
+              "Arn": "arn:aws:iam::123456789012:group/deployers",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "Id": "deployers|deploy"
+        },
+        "properties": {
+          "Id": "deployers|deploy",
+          "GroupName": "deployers",
+          "Users": [
+            "deploy"
+          ]
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}

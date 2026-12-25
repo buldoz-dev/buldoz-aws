@@ -1,0 +1,291 @@
+# Curated overlay for aws:AWS::DocDB::DBCluster on the generated CloudFormation layer (11 § Overlay files).
+# No tier but the native mapping: CloudFormation's schema has no handlers, so Cloud Control
+# cannot provision the type (docs/plan/aws-coverage.md § Types not served at all today).
+# Unserved: the restore properties (SnapshotIdentifier, SourceDBClusterIdentifier, RestoreType,
+# RestoreToTime, UseLatestRestorableTime) and GlobalClusterIdentifier (mappings/AWS/DocDB/DBCluster.yaml).
+type: aws:AWS::DocDB::DBCluster
+description: 'Native mapping: an Amazon DocumentDB cluster (its instances are their own type): identifier, engine version, master user (password, or one Secrets Manager manages), network (subnet group, security groups, zones, port, network type), storage (encryption, key, type), backups and maintenance windows, parameter group, log exports, deletion protection, Serverless v2 scaling and tags. Not served: restores (snapshot, point in time) and global clusters.'
+schema:
+  type: object
+  additionalProperties: false
+  definitions:
+    Tag:
+      type: object
+      additionalProperties: false
+      required:
+      - Key
+      - Value
+      properties:
+        Key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        Value:
+          type: string
+          maxLength: 256
+    ServerlessV2ScalingConfiguration:
+      type: object
+      additionalProperties: false
+      required:
+      - MinCapacity
+      - MaxCapacity
+      properties:
+        MinCapacity:
+          type: number
+        MaxCapacity:
+          type: number
+  properties:
+    DBClusterIdentifier:
+      description: lowercase (AWS stores the identifier lowercased, and the identity is it)
+      type: string
+      pattern: ^[a-z](-?[a-z0-9])*$
+      maxLength: 63
+    EngineVersion:
+      type: string
+    AvailabilityZones:
+      type: array
+      uniqueItems: true
+      items:
+        type: string
+    BackupRetentionPeriod:
+      type: integer
+      minimum: 1
+      maximum: 35
+    CopyTagsToSnapshot:
+      type: boolean
+    DBClusterParameterGroupName:
+      type: string
+    DBSubnetGroupName:
+      type: string
+    VpcSecurityGroupIds:
+      type: array
+      uniqueItems: true
+      items:
+        type: string
+    Port:
+      type: integer
+      minimum: 1150
+      maximum: 65535
+    MasterUsername:
+      type: string
+      pattern: ^[A-Za-z][A-Za-z0-9]*$
+      maxLength: 63
+    MasterUserPassword:
+      type: string
+      minLength: 8
+      maxLength: 100
+    ManageMasterUserPassword:
+      type: boolean
+    MasterUserSecretKmsKeyId:
+      type: string
+    RotateMasterUserPassword:
+      description: rotates the managed password when it turns true (an update only; with ManageMasterUserPassword)
+      type: boolean
+    PreferredBackupWindow:
+      type: string
+    PreferredMaintenanceWindow:
+      type: string
+    StorageEncrypted:
+      type: boolean
+    KmsKeyId:
+      type: string
+    StorageType:
+      type: string
+      enum: [standard, iopt1]
+    EnableCloudwatchLogsExports:
+      type: array
+      uniqueItems: true
+      items:
+        type: string
+        enum: [audit, profiler]
+    DeletionProtection:
+      type: boolean
+    NetworkType:
+      type: string
+      enum: [IPV4, DUAL]
+    ServerlessV2ScalingConfiguration:
+      $ref: '#/definitions/ServerlessV2ScalingConfiguration'
+    Tags:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/definitions/Tag'
+    Id:
+      type: string
+    Endpoint:
+      type: string
+    ReadEndpoint:
+      type: string
+    ClusterResourceId:
+      type: string
+    ServerlessV2PlatformVersion:
+      type: string
+create_only:
+- - DBClusterIdentifier
+- - AvailabilityZones
+- - DBSubnetGroupName
+- - MasterUsername
+- - StorageEncrypted
+- - KmsKeyId
+read_only:
+- - Id
+- - Endpoint
+- - ReadEndpoint
+- - ClusterResourceId
+- - ServerlessV2PlatformVersion
+# never read back: the password, and the rotation switch (an action, not a state)
+write_only:
+- - MasterUserPassword
+- - RotateMasterUserPassword
+# Id: the cluster identifier (the mapping's identifier), known at plan
+derive:
+  Id:
+    cel: props.DBClusterIdentifier
+identity:
+  primary:
+  - - Id
+  location: regional
+  assigned: derived
+  natural_key:
+  - - DBClusterIdentifier
+ownership:
+  strategy: tags
+  tag_property:
+  - Tags
+  tag_format: list_kv
+  tag_on_create: true
+  tag_api: separate
+  idempotency: natural_key  # CreateDBCluster refuses an identifier in use (DBClusterAlreadyExistsFault)
+observe:
+  bulk: true
+  list_operation: rds:DescribeDBClusters
+  read_operation: rds:DescribeDBClusters
+  selectors:
+  - by_ids
+  - by_owner
+  - by_natural_key
+  - unowned_since
+  tag_filter: client
+  page_size: 100
+api_calls:
+  observe:
+  - rds:DescribeDBClusters
+  - rds:ListTagsForResource
+  read:
+  - rds:DescribeDBClusters
+  - rds:ListTagsForResource
+  create:
+  - rds:CreateDBCluster
+  - rds:AddTagsToResource
+  - rds:DescribeDBClusters
+  update:attributes:
+  - rds:ModifyDBCluster
+  - rds:DescribeDBClusters
+  update:tags:
+  - rds:AddTagsToResource
+  - rds:RemoveTagsFromResource
+  delete:
+  - rds:DeleteDBCluster
+  - rds:DescribeDBClusters
+timeouts:  # a cluster (no instances) is up in minutes on AWS; an engine upgrade takes longer
+  create: PT30M
+  update: PT30M
+  delete: PT30M
+properties:
+  # AWS's choice when the program leaves them out (Terraform: Optional+Computed): the latest
+  # engine version, three zones, the default parameter and subnet groups, the VPC's default
+  # security group, windows of the region's block, the aws/rds key of an encrypted cluster
+  # (and of a managed password's secret)
+  /EngineVersion:
+    provider_computed: true
+  /DBClusterParameterGroupName:
+    provider_computed: true
+  /DBSubnetGroupName:
+    provider_computed: true
+  /KmsKeyId:
+    provider_computed: true
+    normalize:
+    - arn_or_name@1
+  /MasterUserSecretKmsKeyId:
+    provider_computed: true
+    normalize:
+    - arn_or_name@1
+  /DBClusterIdentifier:
+    classic_aliases: [cluster_identifier, cluster_identifier_prefix]
+    autoname:
+      charset: '[a-z0-9-]'
+      case: lower
+      max_len: 63
+      suffix_len: 7
+  /MasterUserPassword:
+    classic_aliases: [master_password]
+    sensitive: true
+  /BackupRetentionPeriod:
+    default: 1
+  /CopyTagsToSnapshot:
+    default: false
+  /Port:
+    default: 27017
+  /DeletionProtection:
+    default: false
+  /StorageEncrypted:
+    default: false
+  /StorageType:
+    default: standard
+  /NetworkType:
+    default: IPV4
+  /ManageMasterUserPassword:
+    default: false
+  /EnableCloudwatchLogsExports:
+    classic_aliases: [enabled_cloudwatch_logs_exports]
+    default: []
+    normalize:
+    - set@1
+    set_key: []
+  # AWS spreads a cluster over three zones whatever fewer the program names: name three
+  # (fewer reads back as a change, and the zones are create-only)
+  /AvailabilityZones:
+    provider_computed: true
+    normalize:
+    - set@1
+    set_key: []
+  /VpcSecurityGroupIds:
+    provider_computed: true
+    normalize:
+    - set@1
+    set_key: []
+  /PreferredBackupWindow:
+    provider_computed: true
+    normalize:
+    - case_insensitive@1
+  /PreferredMaintenanceWindow:  # AWS answers the days lowercased
+    provider_computed: true
+    normalize:
+    - case_insensitive@1
+  /Tags:
+    normalize:
+    - set@1
+    set_key:
+    - Key
+overrides:
+  description:
+    base: sha256:8507cfd9897a33428e81d28faef7b25242688711c00c1f6afd23446928b91a48
+    reason: reviewed for the native mapping (the upstream description is a placeholder)
+  schema:
+    base: sha256:87819a14a818548703d5a56dcd72536cefd904c250c81dced0e568913f76c2b3
+    reason: "the native mapping serves this reviewed subset (no restore properties, no GlobalClusterIdentifier); identifiers lowercase; lists of zones, groups and log types are sets"
+  create_only:
+    base: sha256:a6557c35a8be70cbf21bbf57c1d5260410a880899730acadc9e2b9c0b5e437fc
+    reason: matches the subset schema (SnapshotIdentifier and SourceDBClusterIdentifier are not served)
+  read_only:
+    base: sha256:5db22684c3f83b4a6c82c63987cb11447d34b3c9e927b542704a5a436d75b171
+    reason: unchanged; restated with the write-only properties the upstream schema leaves out
+  identity:
+    base: sha256:626759397eb47c80362cae5c16476cc9da105d1b285aa99ab77df503bbc32e05
+    reason: Id is the cluster identifier, derived at plan; the identifier is the natural key
+  ownership:
+    base: sha256:9101c95aae9c2f020220c5a0ad36a01a5eb8f2e916b82ed93b3aa84d4b4f001d
+    reason: tagged (AddTagsToResource on the cluster ARN, tags on create); CreateDBCluster refuses an identifier in use
+  observe:
+    base: sha256:1c49f18ddc95f90185c233dd3f06f1ef9cfca70daa97d3efe50978dd5a51aeee
+    reason: selectors and operations the native mapping serves

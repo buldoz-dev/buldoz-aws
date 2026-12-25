@@ -132,7 +132,7 @@ def _api_calls(doc: Mapping[str, Any], spec: Any) -> list[dict[str, Any]]:
         if "hook" in call:
             out += [{"call": f"{client}:{op}", **gate} for client, op in hooks.CALLS[call["hook"]]]
             continue
-        if "for_each" in call:
+        if "for_each" in call and "op" in call["for_each"]:  # `values`: no source call
             source = call["for_each"]
             out.append({"call": f"{source.get('service') or doc['service']}:{source['op']}", **gate})
         out.append({"call": f"{call.get('service') or doc['service']}:{call['op']}", **gate})

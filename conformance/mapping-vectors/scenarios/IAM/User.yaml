@@ -1,0 +1,318 @@
+# Vector scenarios of AWS::IAM::User: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::IAM::User
+scenarios:
+- name: create
+  operation: create
+  description: 'CreateUser: path, boundary and tags in one call; every optional parameter present only when set'
+  input:
+    properties: {UserName: deploy, Path: /ci/, PermissionsBoundary: 'arn:aws:iam::123456789012:policy/boundary'}
+    tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - service: iam
+    op: CreateUser
+    output:
+      User: {Path: /ci/, UserName: deploy, UserId: AIDAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:user/ci/deploy',
+             CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+- name: create-with-memberships
+  operation: create
+  description: 'after_create: the groups joined, the policies attached and the inline policies put once the user exists'
+  covers: [update.after_create]
+  input:
+    properties:
+      UserName: deploy
+      Groups: [deployers]
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/ReadOnlyAccess']
+      Policies:
+      - PolicyName: logs
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'logs:GetLogEvents', Resource: '*'}
+  calls:
+  - service: iam
+    op: CreateUser
+    output:
+      User: {Path: /, UserName: deploy, UserId: AIDAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:user/deploy',
+             CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+  - {service: iam, op: AddUserToGroup}
+  - {service: iam, op: AttachUserPolicy}
+  - {service: iam, op: PutUserPolicy}
+- name: plan-identifier
+  operation: plan_identifier
+  description: The identifier is the name
+  input:
+    properties: {UserName: deploy}
+- name: read
+  operation: read
+  description: 'GetUser (the boundary nested), tags, groups and attachments paginated (each sorted), inline policies one by
+    one (URL-encoded documents decoded)'
+  covers: [fn.nonempty, fn.iam_json, call.for_each]
+  input:
+    identifier: {UserName: deploy}
+  calls:
+  - service: iam
+    op: GetUser
+    output:
+      User:
+        Path: /ci/
+        UserName: deploy
+        UserId: AIDAEXAMPLE1234567
+        Arn: arn:aws:iam::123456789012:user/ci/deploy
+        CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}
+        PermissionsBoundary: {PermissionsBoundaryType: Policy, PermissionsBoundaryArn: 'arn:aws:iam::123456789012:policy/boundary'}
+  - service: iam
+    op: ListUserTags
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: team, Value: platform}
+      IsTruncated: false
+  - service: iam
+    op: ListGroupsForUser
+    output:
+      Groups:
+      - {Path: /, GroupName: z-ops, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/z-ops',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      - {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE7654321, Arn: 'arn:aws:iam::123456789012:group/deployers',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+  - service: iam
+    op: ListAttachedUserPolicies
+    output:
+      AttachedPolicies:
+      - {PolicyName: ReadOnlyAccess, PolicyArn: 'arn:aws:iam::aws:policy/ReadOnlyAccess'}
+      IsTruncated: false
+  - {service: iam, op: ListUserPolicies, output: {PolicyNames: [logs], IsTruncated: false}}
+  - service: iam
+    op: GetUserPolicy
+    output: {UserName: deploy, PolicyName: logs, PolicyDocument: '%7B%22Version%22%3A%20%222012-10-17%22%2C%20%22Statement%22%3A%20%5B%7B%22Effect%22%3A%20%22Allow%22%2C%20%22Action%22%3A%20%22logs%3AGetLogEvents%22%2C%20%22Resource%22%3A%20%22%2A%22%7D%5D%7D'}
+- name: read-bare
+  operation: read
+  description: 'No boundary is unset; no group, attachment or inline policy reads as [] (what a program removing them
+    all sends), not as unset'
+  input:
+    identifier: {UserName: deploy}
+  calls:
+  - service: iam
+    op: GetUser
+    output:
+      User: {Path: /, UserName: deploy, UserId: AIDAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:user/deploy',
+             CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+  - {service: iam, op: ListUserTags, output: {Tags: [], IsTruncated: false}}
+  - {service: iam, op: ListGroupsForUser, output: {Groups: [], IsTruncated: false}}
+  - {service: iam, op: ListAttachedUserPolicies, output: {AttachedPolicies: [], IsTruncated: false}}
+  - {service: iam, op: ListUserPolicies, output: {PolicyNames: [], IsTruncated: false}}
+- name: read-not-found
+  operation: read
+  description: 'NoSuchEntity: NotFound'
+  input:
+    identifier: {UserName: deploy}
+  calls:
+  - {service: iam, op: GetUser, error: {code: NoSuchEntity, http_status: 404}}
+- name: update
+  operation: update
+  description: 'Path in place (UpdateUser NewPath; removed: back to its default "/"); the boundary removed runs its unset
+    call'
+  covers: [update.default, update.unset]
+  input:
+    identifier: {UserName: deploy}
+    patch: {Path: null, PermissionsBoundary: null}
+    current: {UserName: deploy, Path: /ci/, PermissionsBoundary: 'arn:aws:iam::123456789012:policy/boundary'}
+  calls:
+  - {service: iam, op: UpdateUser}
+  - {service: iam, op: DeleteUserPermissionsBoundary}
+- name: update-memberships
+  operation: update
+  description: 'Groups and attachments diffed as sets (out of the gone, into the new); inline policies by name (update.key):
+    one gone deleted, a changed one put (no delete in between)'
+  covers: [update.add_remove, update.key, fn.json_encode]
+  input:
+    identifier: {UserName: deploy}
+    patch:
+      Groups: [deployers, readers]
+      ManagedPolicyArns: []
+      Policies:
+      - PolicyName: logs
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: ['logs:GetLogEvents', 'logs:FilterLogEvents'], Resource: '*'}
+    current:
+      UserName: deploy
+      Groups: [deployers, old]
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/ReadOnlyAccess']
+      Policies:
+      - PolicyName: logs
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'logs:GetLogEvents', Resource: '*'}
+      - PolicyName: gone
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'logs:GetLogEvents', Resource: '*'}
+  calls:
+  - {service: iam, op: RemoveUserFromGroup}
+  - {service: iam, op: AddUserToGroup}
+  - {service: iam, op: DetachUserPolicy}
+  - {service: iam, op: DeleteUserPolicy}
+  - {service: iam, op: PutUserPolicy}
+- name: update-group-propagating
+  operation: update
+  description: 'A group made in the same run: AddUserToGroup answers NoSuchEntity until IAM propagates it (retry NotFound)'
+  covers: [call.retry]
+  input:
+    identifier: {UserName: deploy}
+    patch: {Groups: [deployers]}
+    current: {UserName: deploy, Groups: []}
+  calls:
+  - {service: iam, op: AddUserToGroup, error: {code: NoSuchEntity, http_status: 404}}
+  - {service: iam, op: AddUserToGroup}
+- name: update-create-only
+  operation: update
+  description: 'UserName is create-only: NotUpdatable'
+  input:
+    identifier: {UserName: deploy}
+    patch: {UserName: other}
+    current: {}
+- name: delete
+  operation: delete
+  description: 'IAM refuses to delete a user with attachments, inline policies, memberships, keys or a login profile: each
+    goes first (no login profile: NoSuchEntity is optional), then DeleteUser'
+  covers: [call.for_each, call.optional]
+  input:
+    identifier: {UserName: deploy}
+  calls:
+  - service: iam
+    op: ListAttachedUserPolicies
+    output:
+      AttachedPolicies:
+      - {PolicyName: ReadOnlyAccess, PolicyArn: 'arn:aws:iam::aws:policy/ReadOnlyAccess'}
+      IsTruncated: false
+  - {service: iam, op: DetachUserPolicy}
+  - {service: iam, op: ListUserPolicies, output: {PolicyNames: [logs], IsTruncated: false}}
+  - {service: iam, op: DeleteUserPolicy}
+  - service: iam
+    op: ListGroupsForUser
+    output:
+      Groups:
+      - {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE7654321, Arn: 'arn:aws:iam::123456789012:group/deployers',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+  - {service: iam, op: RemoveUserFromGroup}
+  - service: iam
+    op: ListAccessKeys
+    output:
+      AccessKeyMetadata:
+      - {UserName: deploy, AccessKeyId: AKIAEXAMPLEKEY12345, Status: Active, CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+  - {service: iam, op: DeleteAccessKey}
+  - {service: iam, op: DeleteLoginProfile, error: {code: NoSuchEntity, http_status: 404}}
+  - {service: iam, op: DeleteUser}
+- name: tag
+  operation: tag
+  description: TagUser
+  input:
+    identifier: {UserName: deploy}
+    tags: {env: prod}
+  calls:
+  - {service: iam, op: TagUser}
+- name: untag
+  operation: untag
+  description: UntagUser
+  input:
+    identifier: {UserName: deploy}
+    keys: [env]
+  calls:
+  - {service: iam, op: UntagUser}
+- name: list-by-owner-tags-first
+  operation: list_by_owner
+  description: 'tag_reads: every listed user''s tags first (ListUserTags alone); the full read only for the user carrying
+    the owner''s tags'
+  covers: [list.tag_reads]
+  input:
+    tags: {'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
+  calls:
+  - service: iam
+    op: ListUsers
+    output:
+      Users:
+      - {Path: /, UserName: someone, UserId: AIDAEXAMPLE7654321, Arn: 'arn:aws:iam::123456789012:user/someone',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      - {Path: /, UserName: deploy, UserId: AIDAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:user/deploy',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+  - {service: iam, op: ListUserTags, output: {Tags: [{Key: team, Value: platform}], IsTruncated: false}}
+  - service: iam
+    op: ListUserTags
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      IsTruncated: false
+  - service: iam
+    op: GetUser
+    output:
+      User: {Path: /, UserName: deploy, UserId: AIDAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:user/deploy',
+             CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+  - service: iam
+    op: ListUserTags
+    output:
+      Tags:
+      - {Key: 'buldoz:address', Value: jobs}
+      - {Key: 'buldoz:managed-by', Value: store}
+      - {Key: 'buldoz:stack', Value: app}
+      IsTruncated: false
+  - {service: iam, op: ListGroupsForUser, output: {Groups: [], IsTruncated: false}}
+  - {service: iam, op: ListAttachedUserPolicies, output: {AttachedPolicies: [], IsTruncated: false}}
+  - {service: iam, op: ListUserPolicies, output: {PolicyNames: [], IsTruncated: false}}
+- name: list-unreadable-foreign
+  operation: list
+  description: 'A listed user whose groups may not be read (AccessDenied) is read through its tags alone
+    (list.unreadable): no markers, so it is someone else''s and skipped'
+  covers: [list.unreadable]
+  input: {}
+  calls:
+  - service: iam
+    op: ListUsers
+    output:
+      Users:
+      - {Path: /, UserName: someone, UserId: AIDAEXAMPLE7654321, Arn: 'arn:aws:iam::123456789012:user/someone',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+  - service: iam
+    op: GetUser
+    output:
+      User: {Path: /, UserName: someone, UserId: AIDAEXAMPLE7654321, Arn: 'arn:aws:iam::123456789012:user/someone',
+             CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+  - {service: iam, op: ListUserTags, output: {Tags: [], IsTruncated: false}}
+  - {service: iam, op: ListGroupsForUser, error: {code: AccessDenied, http_status: 403}}
+  - {service: iam, op: ListUserTags, output: {Tags: [], IsTruncated: false}}
+- name: lookup
+  operation: find_by_natural_key
+  description: 'lookup: GetUser per name, then a full read; a name no user answers to is skipped; no user is listed'
+  covers: [lookup]
+  input:
+    keys:
+    - {UserName: deploy}
+    - {UserName: other}
+  calls:
+  - service: iam
+    op: GetUser
+    output:
+      User: {Path: /, UserName: deploy, UserId: AIDAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:user/deploy',
+             CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+  - service: iam
+    op: GetUser
+    output:
+      User: {Path: /, UserName: deploy, UserId: AIDAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:user/deploy',
+             CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+  - {service: iam, op: ListUserTags, output: {Tags: [], IsTruncated: false}}
+  - {service: iam, op: ListGroupsForUser, output: {Groups: [], IsTruncated: false}}
+  - {service: iam, op: ListAttachedUserPolicies, output: {AttachedPolicies: [], IsTruncated: false}}
+  - {service: iam, op: ListUserPolicies, output: {PolicyNames: [], IsTruncated: false}}
+  - {service: iam, op: GetUser, error: {code: NoSuchEntity, http_status: 404}}

@@ -1,0 +1,73 @@
+# AWS::IAM::Group: global (IAM answers in us-east-1), identity GroupName (derived, autonamed
+# when absent). Served natively since batch G1, as the group an
+# AWS::IAM::UserToGroupAddition names (Cloud Control served it before). IAM groups take no
+# tags: the stack owns a group by its name (natural key). Path changes in place
+# (UpdateGroup NewPath, as CloudFormation). ManagedPolicyArns (attachments) and Policies
+# (inline policies) are set after the create; a program that leaves one out leaves what
+# others set alone. Members are not a property: AWS::IAM::User.Groups or
+# AWS::IAM::UserToGroupAddition add them.
+# Drafted by scripts/draft_type.py from aws-iam-group.json + botocore 1.44.23, then written
+# by hand after AWS::IAM::Role (12-22).
+format: 1
+type: aws:AWS::IAM::Group
+service: iam
+create:
+  call: {op: CreateGroup, params: {GroupName: $props.GroupName, Path: $props.Path}}
+  identifier: {GroupName: $props.GroupName}
+read:
+  calls:
+    # GetGroup pages through the members: the first page holds the group itself
+    - {op: GetGroup, params: {GroupName: $id.GroupName, MaxItems: 1}, as: g}
+    - {op: ListAttachedGroupPolicies, params: {GroupName: $id.GroupName}, items: AttachedPolicies, as: attached}
+    - for_each: {op: ListGroupPolicies, params: {GroupName: $id.GroupName}, items: PolicyNames}
+      op: GetGroupPolicy
+      params: {GroupName: $id.GroupName, PolicyName: $item}
+      as: inline
+  identifier: {GroupName: $g.Group.GroupName}
+  properties:
+    GroupName: $g.Group.GroupName
+    Arn: $g.Group.Arn
+    Path: "$g.Group.Path || '/'"
+    # none: an empty list, what a program removing them all sends (one that leaves them out
+    # leaves them alone: the engine ignores what a program never set)
+    ManagedPolicyArns: "$sort(attached[].PolicyArn || `[]`)"
+    Policies: "$inline[].{PolicyName: out.PolicyName, PolicyDocument: iam_json(out.PolicyDocument)} || `[]`"
+  created_at: $epoch(g.Group.CreateDate)
+update:
+  - covers: [Path]  # back to its default: "/"
+    call: {op: UpdateGroup, params: {GroupName: $id.GroupName, NewPath: $patch.Path}}
+  - covers: [ManagedPolicyArns]
+    after_create: true
+    remove: {op: DetachGroupPolicy, params: {GroupName: $id.GroupName, PolicyArn: $item}}
+    add:  # a policy created in the same run may not be visible to IAM yet
+      {op: AttachGroupPolicy, params: {GroupName: $id.GroupName, PolicyArn: $item}, retry: {classes: [NotFound], attempts: 7}}
+  - covers: [Policies]
+    after_create: true
+    key: $item.PolicyName  # PutGroupPolicy replaces a policy of that name: no removal in between
+    remove: {op: DeleteGroupPolicy, params: {GroupName: $id.GroupName, PolicyName: $item.PolicyName}}
+    add: {op: PutGroupPolicy, params: {GroupName: $id.GroupName, PolicyName: $item.PolicyName,
+                                       PolicyDocument: $json_encode(item.PolicyDocument)}}
+# IAM refuses to delete a group with attachments, inline policies or members
+# (DeleteConflict): they go first (CloudFormation's handler leaves members to fail the
+# delete; a member left by someone else would block it forever)
+delete:
+  - {for_each: {op: ListAttachedGroupPolicies, params: {GroupName: $id.GroupName}, items: AttachedPolicies},
+     op: DetachGroupPolicy, params: {GroupName: $id.GroupName, PolicyArn: $item.PolicyArn}}
+  - {for_each: {op: ListGroupPolicies, params: {GroupName: $id.GroupName}, items: PolicyNames},
+     op: DeleteGroupPolicy, params: {GroupName: $id.GroupName, PolicyName: $item}}
+  - {for_each: {op: GetGroup, params: {GroupName: $id.GroupName}, items: Users},
+     op: RemoveUserFromGroup, params: {GroupName: $id.GroupName, UserName: $item.UserName}}
+  - {op: DeleteGroup, params: {GroupName: $id.GroupName}}
+list:
+  call: {op: ListGroups, items: Groups}
+  identifier: {GroupName: $item.GroupName}
+lookup:  # by_natural_key: the named group alone, not every group of the account read in full
+  call: {op: GetGroup, params: {GroupName: $key.GroupName, MaxItems: 1}}
+  identifier: {GroupName: $out.Group.GroupName}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
+x-permissions:
+  arn:
+    # group/<path without its leading slash><name>; a path unknown (no desired values: a delete) is `*`
+    iam:group: {GroupNameWithPath: "$join('', [remove_prefix(props && (props.Path || '/') || '*', '/'), id.GroupName || props.GroupName || '*'])"}
+  beyond_cfn:
+    iam:RemoveUserFromGroup: the delete removes the members first (IAM refuses to delete a group with members)

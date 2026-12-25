@@ -1,0 +1,227 @@
+{
+  "format": 1,
+  "description": "fail_if: a customer key DocumentDB cannot use leaves the cluster inaccessible-encryption-credentials; the create fails WaitFailed with that status as the code, and rolls back (delete, waited for until gone)",
+  "covers": [
+    "wait.fail_if",
+    "create.rollback"
+  ],
+  "mapping": {
+    "path": "AWS/DocDB/DBCluster.yaml",
+    "type": "aws:AWS::DocDB::DBCluster",
+    "sha256": "25bf3c2b69a187f787566261816e8caa97930056727fe09d681f8991d9d291e4"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "BackupRetentionPeriod": 1,
+      "CopyTagsToSnapshot": false,
+      "DeletionProtection": false,
+      "EnableCloudwatchLogsExports": [],
+      "ManageMasterUserPassword": false,
+      "NetworkType": "IPV4",
+      "Port": 27017,
+      "StorageEncrypted": false,
+      "StorageType": "standard"
+    },
+    "create_only": [
+      "AvailabilityZones",
+      "DBClusterIdentifier",
+      "DBSubnetGroupName",
+      "KmsKeyId",
+      "MasterUsername",
+      "StorageEncrypted"
+    ],
+    "write_only": [
+      "MasterUserPassword",
+      "RotateMasterUserPassword"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "DBClusterIdentifier": "docs",
+      "MasterUsername": "bdzadmin",
+      "MasterUserPassword": "Bdz-secret-1",
+      "StorageEncrypted": true,
+      "KmsKeyId": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+    }
+  },
+  "calls": [
+    {
+      "service": "docdb",
+      "op": "CreateDBCluster",
+      "params": {
+        "DBClusterIdentifier": "docs",
+        "Engine": "docdb",
+        "MasterUsername": "bdzadmin",
+        "MasterUserPassword": "Bdz-secret-1",
+        "StorageEncrypted": true,
+        "KmsKeyId": "arn:aws:kms:eu-west-3:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+      },
+      "response": {
+        "output": {
+          "DBCluster": {
+            "DBClusterIdentifier": "docs",
+            "DBClusterArn": "arn:aws:rds:eu-west-3:123456789012:cluster:docs",
+            "DbClusterResourceId": "cluster-ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+            "Engine": "docdb",
+            "EngineVersion": "5.0.0",
+            "Status": "creating",
+            "AvailabilityZones": [
+              "eu-west-3c",
+              "eu-west-3a",
+              "eu-west-3b"
+            ],
+            "BackupRetentionPeriod": 1,
+            "DBClusterParameterGroup": "default.docdb5.0",
+            "DBSubnetGroup": "default",
+            "Endpoint": "docs.cluster-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+            "ReaderEndpoint": "docs.cluster-ro-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+            "MultiAZ": false,
+            "Port": 27017,
+            "MasterUsername": "bdzadmin",
+            "PreferredBackupWindow": "03:00-04:00",
+            "PreferredMaintenanceWindow": "tue:05:00-tue:06:00",
+            "DBClusterMembers": [],
+            "VpcSecurityGroups": [
+              {
+                "VpcSecurityGroupId": "sg-0123456789abcdef0",
+                "Status": "active"
+              }
+            ],
+            "HostedZoneId": "Z3ABCDEFGHIJKL",
+            "StorageEncrypted": true,
+            "ClusterCreateTime": {
+              "$timestamp": "2026-12-22T10:00:00Z"
+            },
+            "DeletionProtection": false
+          }
+        }
+      }
+    },
+    {
+      "service": "docdb",
+      "op": "DescribeDBClusters",
+      "params": {
+        "DBClusterIdentifier": "docs"
+      },
+      "response": {
+        "output": {
+          "DBClusters": [
+            {
+              "DBClusterIdentifier": "docs",
+              "DBClusterArn": "arn:aws:rds:eu-west-3:123456789012:cluster:docs",
+              "DbClusterResourceId": "cluster-ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+              "Engine": "docdb",
+              "EngineVersion": "5.0.0",
+              "Status": "inaccessible-encryption-credentials",
+              "AvailabilityZones": [
+                "eu-west-3c",
+                "eu-west-3a",
+                "eu-west-3b"
+              ],
+              "BackupRetentionPeriod": 1,
+              "DBClusterParameterGroup": "default.docdb5.0",
+              "DBSubnetGroup": "default",
+              "Endpoint": "docs.cluster-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+              "ReaderEndpoint": "docs.cluster-ro-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+              "MultiAZ": false,
+              "Port": 27017,
+              "MasterUsername": "bdzadmin",
+              "PreferredBackupWindow": "03:00-04:00",
+              "PreferredMaintenanceWindow": "tue:05:00-tue:06:00",
+              "DBClusterMembers": [],
+              "VpcSecurityGroups": [
+                {
+                  "VpcSecurityGroupId": "sg-0123456789abcdef0",
+                  "Status": "active"
+                }
+              ],
+              "HostedZoneId": "Z3ABCDEFGHIJKL",
+              "StorageEncrypted": true,
+              "ClusterCreateTime": {
+                "$timestamp": "2026-12-22T10:00:00Z"
+              },
+              "DeletionProtection": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "service": "docdb",
+      "op": "DeleteDBCluster",
+      "params": {
+        "DBClusterIdentifier": "docs",
+        "SkipFinalSnapshot": true
+      },
+      "response": {
+        "output": {
+          "DBCluster": {
+            "DBClusterIdentifier": "docs",
+            "DBClusterArn": "arn:aws:rds:eu-west-3:123456789012:cluster:docs",
+            "DbClusterResourceId": "cluster-ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+            "Engine": "docdb",
+            "EngineVersion": "5.0.0",
+            "Status": "deleting",
+            "AvailabilityZones": [
+              "eu-west-3c",
+              "eu-west-3a",
+              "eu-west-3b"
+            ],
+            "BackupRetentionPeriod": 1,
+            "DBClusterParameterGroup": "default.docdb5.0",
+            "DBSubnetGroup": "default",
+            "Endpoint": "docs.cluster-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+            "ReaderEndpoint": "docs.cluster-ro-c1abcdefghij.eu-west-3.docdb.amazonaws.com",
+            "MultiAZ": false,
+            "Port": 27017,
+            "MasterUsername": "bdzadmin",
+            "PreferredBackupWindow": "03:00-04:00",
+            "PreferredMaintenanceWindow": "tue:05:00-tue:06:00",
+            "DBClusterMembers": [],
+            "VpcSecurityGroups": [
+              {
+                "VpcSecurityGroupId": "sg-0123456789abcdef0",
+                "Status": "active"
+              }
+            ],
+            "HostedZoneId": "Z3ABCDEFGHIJKL",
+            "StorageEncrypted": true,
+            "ClusterCreateTime": {
+              "$timestamp": "2026-12-22T10:00:00Z"
+            },
+            "DeletionProtection": false
+          }
+        }
+      }
+    },
+    {
+      "service": "docdb",
+      "op": "DescribeDBClusters",
+      "params": {
+        "DBClusterIdentifier": "docs"
+      },
+      "response": {
+        "error": {
+          "code": "DBClusterNotFoundFault",
+          "http_status": 404
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "inaccessible-encryption-credentials"
+    },
+    "sleeps": []
+  }
+}

@@ -1,0 +1,53 @@
+# Tagless (ownership natural_key: the queues), no list API (observe.bulk false): read from
+# each queue's Policy attribute. Native only (Cloud Control has no read handler). The
+# policy grants the test account itself, never another (the ceiling's NoSharing spirit).
+type: aws:AWS::SQS::QueuePolicy
+roles: [derived]
+needs:
+  queue: {sample: aws:AWS::SQS::Queue}
+  queue2: {sample: aws:AWS::SQS::Queue}
+sample:
+  Queues: ["{queue.QueueUrl}"]
+  PolicyDocument:
+    Version: "2012-10-17"
+    Statement:
+      - {Sid: Send, Effect: Allow, Principal: {AWS: "arn:{partition}:iam::{account}:root"}, Action: "sqs:SendMessage",
+         Resource: "{queue.Arn}"}
+update:
+  PolicyDocument:
+    Version: "2012-10-17"
+    Statement:
+      - {Sid: Send, Effect: Allow, Principal: {AWS: "arn:{partition}:iam::{account}:root"},
+         Action: ["sqs:SendMessage", "sqs:GetQueueAttributes"], Resource: "{queue.Arn}"}
+replace: {Queues: ["{queue.QueueUrl}", "{queue2.QueueUrl}"]}  # a new set of queues: a new policy
+drift:
+  - calls:  # removed behind our back: created again (no list API: refresh full)
+      - {service: sqs, op: SetQueueAttributes, params: {QueueUrl: "{queue.QueueUrl}", Attributes: {Policy: ""}}}
+    expect: create
+    refresh: full
+    verify:  # SetQueueAttributes takes up to 60 s to reach every reader (until() asks again)
+      - call: {service: sqs, op: GetQueueAttributes, params: {QueueUrl: "{queue.QueueUrl}", AttributeNames: [Policy]}}
+        expect: {"json_decode(Attributes.Policy).Statement[0].Sid": Send}
+  - calls:  # another document set behind our back: put back
+      - service: sqs
+        op: SetQueueAttributes
+        params:
+          QueueUrl: "{queue.QueueUrl}"
+          Attributes:
+            Policy: >-
+              {"Version":"2012-10-17","Statement":[{"Sid":"Drifted","Effect":"Allow",
+              "Principal":{"AWS":"arn:{partition}:iam::{account}:root"},"Action":"sqs:ReceiveMessage",
+              "Resource":"{queue.Arn}"}]}
+    refresh: full
+    verify:
+      - call: {service: sqs, op: GetQueueAttributes, params: {QueueUrl: "{queue.QueueUrl}", AttributeNames: [Policy]}}
+        expect: {"json_decode(Attributes.Policy).Statement[0].Sid": Send}
+verify:
+  create:
+    - call: {service: sqs, op: GetQueueAttributes, params: {QueueUrl: "{queue.QueueUrl}", AttributeNames: [Policy]}}
+      expect:
+        "json_decode(Attributes.Policy).Statement[0].Action": "sqs:SendMessage"
+        "json_decode(Attributes.Policy).Statement[0].Principal": {AWS: "arn:{partition}:iam::{account}:root"}
+  update:
+    - call: {service: sqs, op: GetQueueAttributes, params: {QueueUrl: "{queue.QueueUrl}", AttributeNames: [Policy]}}
+      expect: {"json_decode(Attributes.Policy).Statement[0].Action": ["sqs:SendMessage", "sqs:GetQueueAttributes"]}

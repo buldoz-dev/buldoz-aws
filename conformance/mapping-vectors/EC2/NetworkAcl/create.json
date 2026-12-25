@@ -1,0 +1,119 @@
+{
+  "format": 1,
+  "description": "CreateNetworkAcl, tags on create (TagSpecifications); the new ACL's default deny rules come with it",
+  "mapping": {
+    "path": "AWS/EC2/NetworkAcl.yaml",
+    "type": "aws:AWS::EC2::NetworkAcl",
+    "sha256": "dfe21548ffa19a2fb866ecf2fa1bbe7f6e7252381dac6e6d47dca1620b1dcdc9"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "VpcId": "vpc-0a1"
+    },
+    "tags": {
+      "team": "net",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "acl"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "CreateNetworkAcl",
+      "params": {
+        "VpcId": "vpc-0a1",
+        "TagSpecifications": [
+          {
+            "ResourceType": "network-acl",
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "acl"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              },
+              {
+                "Key": "team",
+                "Value": "net"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "NetworkAcl": {
+            "NetworkAclId": "acl-0a1",
+            "VpcId": "vpc-0a1",
+            "OwnerId": "123456789012",
+            "IsDefault": false,
+            "Associations": [],
+            "Entries": [
+              {
+                "RuleNumber": 32767,
+                "Protocol": "-1",
+                "RuleAction": "deny",
+                "Egress": true,
+                "CidrBlock": "0.0.0.0/0"
+              },
+              {
+                "RuleNumber": 32767,
+                "Protocol": "-1",
+                "RuleAction": "deny",
+                "Egress": false,
+                "CidrBlock": "0.0.0.0/0"
+              }
+            ],
+            "Tags": [
+              {
+                "Key": "buldoz:address",
+                "Value": "acl"
+              },
+              {
+                "Key": "buldoz:managed-by",
+                "Value": "store"
+              },
+              {
+                "Key": "buldoz:stack",
+                "Value": "app"
+              },
+              {
+                "Key": "team",
+                "Value": "net"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "Id": "acl-0a1"
+    },
+    "sleeps": []
+  }
+}

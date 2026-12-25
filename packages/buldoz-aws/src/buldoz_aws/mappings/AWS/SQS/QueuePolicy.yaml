@@ -1,0 +1,68 @@
+# AWS::SQS::QueuePolicy: the access policy of one or more queues (their `Policy`
+# attribute). CloudFormation's schema has no read handler, so Cloud Control cannot serve
+# the type: this mapping is its only tier (docs/plan/aws-coverage.md § Types not served at
+# all today).
+# Identity: the queue URLs joined by "," in the program's order (the overlay's derive: known
+# at plan); a read needs nothing else. Queues is create-only here (CloudFormation changes it
+# in place): another list of queues (reordered too) re-creates the policy, the old queues'
+# policy removed first (cbd_default false in the overlay: a queue in both lists ends with
+# the new document). Read: each queue's Policy; the policy is gone when any queue has none
+# (the next apply sets it on all of them again). One document for every queue: when the
+# queues' documents differ (one changed behind our back), PolicyDocument reads unset, so
+# the next plan sets it on all of them (all equal: the smallest text is the largest).
+# Drafted by scripts/draft_type.py from aws-sqs-queuepolicy.json + botocore 1.44.23 (the
+# handlers list SetQueueAttributes only: nothing to infer); written by hand (12-22).
+format: 1
+type: aws:AWS::SQS::QueuePolicy
+service: sqs
+codecs: {PolicyDocument: json_string}
+natural_key: ["$Queues"]
+let:
+  queues: "$split(id.Id, ',')"
+create:
+  call:
+    for_each: {values: $props.Queues}
+    op: SetQueueAttributes
+    params: {QueueUrl: $item, Attributes: {Policy: $wire.PolicyDocument}}
+  identifier: {Id: "$join(',', props.Queues)"}
+read:
+  calls:
+    - for_each: {values: $queues}
+      op: GetQueueAttributes
+      params: {QueueUrl: $item, AttributeNames: [Policy]}
+      absent_if: "$!(q.Attributes.Policy)"
+      as: q
+  identifier: {Id: $id.Id}
+  properties:
+    Id: $id.Id
+    Queues: $queues
+    PolicyDocument: >-
+      $when(sort(q[].out.Attributes.Policy)[0] == sort(q[].out.Attributes.Policy)[-1], q[0].out.Attributes.Policy)
+update:
+  - covers: [PolicyDocument]
+    call:
+      for_each: {values: $queues}
+      op: SetQueueAttributes
+      params: {QueueUrl: $item, Attributes: {Policy: $wire.PolicyDocument}}
+# SetQueueAttributes changes "can take up to 60 seconds" to propagate (as SQS::Queue: one
+# read showing the new document proves nothing; registry observe.lag PT1M)
+settle: {reads: 6, every: 5}
+delete:  # an empty Policy removes it; a queue deleted meanwhile has none left to remove
+  for_each: {values: $queues}
+  op: SetQueueAttributes
+  params: {QueueUrl: $item, Attributes: {Policy: ""}}
+  optional: []
+lookup:  # by_natural_key: the identity is the key itself; the queues must exist
+  call:
+    for_each: {values: $key.Queues}
+    op: GetQueueAttributes
+    params: {QueueUrl: $item, AttributeNames: [QueueArn]}
+  identifier: {Id: "$join(',', key.Queues)"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): every call is
+# authorized on one of the queues (a list: the queue name stays a pattern); the policy has
+# no ARN of its own.
+x-permissions:
+  arn:
+    sqs:queue: {}
+  beyond_cfn:
+    sqs:GetQueueAttributes: the read (CloudFormation's schema has no read handler, so it lists no read action)

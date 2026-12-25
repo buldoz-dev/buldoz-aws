@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "description": "Path in place (UpdateGroup NewPath); attachments diffed as a set; inline policies by name (update.key)",
+  "covers": [
+    "update.add_remove",
+    "update.key"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/Group.yaml",
+    "type": "aws:AWS::IAM::Group",
+    "sha256": "ebf675a9c5a5397853be8004a8b1f5f61a599069fdf8c4d33599118553647461"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "GroupName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "GroupName": "deployers"
+    },
+    "patch": {
+      "Path": "/ops/",
+      "ManagedPolicyArns": [
+        "arn:aws:iam::123456789012:policy/new"
+      ],
+      "Policies": []
+    },
+    "current": {
+      "GroupName": "deployers",
+      "Path": "/ci/",
+      "ManagedPolicyArns": [
+        "arn:aws:iam::aws:policy/ReadOnlyAccess"
+      ],
+      "Policies": [
+        {
+          "PolicyName": "logs",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "logs:GetLogEvents",
+                "Resource": "*"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "UpdateGroup",
+      "params": {
+        "GroupName": "deployers",
+        "NewPath": "/ops/"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DetachGroupPolicy",
+      "params": {
+        "GroupName": "deployers",
+        "PolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "AttachGroupPolicy",
+      "params": {
+        "GroupName": "deployers",
+        "PolicyArn": "arn:aws:iam::123456789012:policy/new"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteGroupPolicy",
+      "params": {
+        "GroupName": "deployers",
+        "PolicyName": "logs"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

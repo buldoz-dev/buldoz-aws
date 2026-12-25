@@ -1,0 +1,121 @@
+# Vector scenarios of AWS::IAM::UserToGroupAddition: scripts/record_vectors.py runs each
+# against the stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::IAM::UserToGroupAddition
+scenarios:
+- name: create
+  operation: create
+  description: 'one AddUserToGroup per listed user (for_each.values), the identifier the group and users joined by "|"'
+  covers: [call.for_each.values, fn.join]
+  input:
+    properties: {GroupName: deployers, Users: [deploy, 'ci,bot']}
+  calls:
+  - {service: iam, op: AddUserToGroup}
+  - {service: iam, op: AddUserToGroup}
+- name: create-user-propagating
+  operation: create
+  description: 'a user made in the same run: NoSuchEntity until IAM propagates it is the create''s error (the engine
+    retries it through the registry''s consistency pair)'
+  input:
+    properties: {GroupName: deployers, Users: [deploy]}
+  calls:
+  - {service: iam, op: AddUserToGroup, error: {code: NoSuchEntity, http_status: 404}}
+- name: plan-identifier
+  operation: plan_identifier
+  description: the identity is the group and users, known at plan
+  input:
+    properties: {GroupName: deployers, Users: [deploy, 'ci,bot']}
+- name: read
+  operation: read
+  description: 'each listed user''s groups (split of the identifier, a comma in a user name kept), the group among them;
+    other members of the group are not read'
+  covers: [fn.split, call.for_each.values]
+  input:
+    identifier: {Id: 'deployers|deploy|ci,bot'}
+  calls:
+  - service: iam
+    op: ListGroupsForUser
+    output:
+      Groups:
+      - {Path: /, GroupName: readers, GroupId: AGPAEXAMPLE7654321, Arn: 'arn:aws:iam::123456789012:group/readers',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      - {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/deployers',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+  - service: iam
+    op: ListGroupsForUser
+    output:
+      Groups:
+      - {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/deployers',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+- name: read-one-user-not-member
+  operation: read
+  description: 'absent_if: a listed user out of the group makes the whole addition gone (the next apply adds them all
+    again)'
+  covers: [call.absent_if]
+  input:
+    identifier: {Id: 'deployers|deploy|other'}
+  calls:
+  - service: iam
+    op: ListGroupsForUser
+    output:
+      Groups:
+      - {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/deployers',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+  - {service: iam, op: ListGroupsForUser, output: {Groups: [], IsTruncated: false}}
+- name: read-not-found
+  operation: read
+  description: 'a listed user deleted: NoSuchEntity is NotFound'
+  input:
+    identifier: {Id: 'deployers|deploy'}
+  calls:
+  - {service: iam, op: ListGroupsForUser, error: {code: NoSuchEntity, http_status: 404}}
+- name: update-create-only
+  operation: update
+  description: 'Users is create-only (the identity): NotUpdatable'
+  input:
+    identifier: {Id: 'deployers|deploy'}
+    patch: {Users: [deploy, other]}
+    current: {}
+- name: delete
+  operation: delete
+  description: 'each listed user out of the group, the others left'
+  input:
+    identifier: {Id: 'deployers|deploy|ci,bot'}
+  calls:
+  - {service: iam, op: RemoveUserFromGroup}
+  - {service: iam, op: RemoveUserFromGroup}
+- name: delete-user-gone
+  operation: delete
+  description: 'a user deleted meanwhile (or no longer a member) has nothing left to remove (optional: [] keeps the
+    NotFound class)'
+  covers: [call.optional]
+  input:
+    identifier: {Id: 'deployers|deploy|other'}
+  calls:
+  - {service: iam, op: RemoveUserFromGroup, error: {code: NoSuchEntity, http_status: 404}}
+  - {service: iam, op: RemoveUserFromGroup}
+- name: find-by-natural-key
+  operation: find_by_natural_key
+  description: 'lookup: the group must exist, the identity is the key itself, then the full read'
+  covers: [lookup]
+  input:
+    keys:
+    - {GroupName: deployers, Users: [deploy]}
+  calls:
+  - service: iam
+    op: GetGroup
+    output:
+      Group: {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/deployers',
+              CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      Users: []
+      IsTruncated: false
+  - service: iam
+    op: ListGroupsForUser
+    output:
+      Groups:
+      - {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/deployers',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false

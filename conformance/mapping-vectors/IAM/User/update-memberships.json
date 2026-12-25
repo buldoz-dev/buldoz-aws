@@ -1,0 +1,162 @@
+{
+  "format": 1,
+  "description": "Groups and attachments diffed as sets (out of the gone, into the new); inline policies by name (update.key): one gone deleted, a changed one put (no delete in between)",
+  "covers": [
+    "update.add_remove",
+    "update.key",
+    "fn.json_encode"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/User.yaml",
+    "type": "aws:AWS::IAM::User",
+    "sha256": "ec5fe1f4965f1dc549d209eb313774275f5853cda61058b5b06520211c6f5104"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "UserName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "UserName": "deploy"
+    },
+    "patch": {
+      "Groups": [
+        "deployers",
+        "readers"
+      ],
+      "ManagedPolicyArns": [],
+      "Policies": [
+        {
+          "PolicyName": "logs",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": [
+                  "logs:GetLogEvents",
+                  "logs:FilterLogEvents"
+                ],
+                "Resource": "*"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "current": {
+      "UserName": "deploy",
+      "Groups": [
+        "deployers",
+        "old"
+      ],
+      "ManagedPolicyArns": [
+        "arn:aws:iam::aws:policy/ReadOnlyAccess"
+      ],
+      "Policies": [
+        {
+          "PolicyName": "logs",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "logs:GetLogEvents",
+                "Resource": "*"
+              }
+            ]
+          }
+        },
+        {
+          "PolicyName": "gone",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "logs:GetLogEvents",
+                "Resource": "*"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "RemoveUserFromGroup",
+      "params": {
+        "UserName": "deploy",
+        "GroupName": "old"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "AddUserToGroup",
+      "params": {
+        "UserName": "deploy",
+        "GroupName": "readers"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DetachUserPolicy",
+      "params": {
+        "UserName": "deploy",
+        "PolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteUserPolicy",
+      "params": {
+        "UserName": "deploy",
+        "PolicyName": "gone"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "PutUserPolicy",
+      "params": {
+        "UserName": "deploy",
+        "PolicyName": "logs",
+        "PolicyDocument": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": [\"logs:GetLogEvents\", \"logs:FilterLogEvents\"], \"Resource\": \"*\"}]}"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

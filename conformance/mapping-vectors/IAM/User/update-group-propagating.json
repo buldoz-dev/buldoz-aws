@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "description": "A group made in the same run: AddUserToGroup answers NoSuchEntity until IAM propagates it (retry NotFound)",
+  "covers": [
+    "call.retry"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/User.yaml",
+    "type": "aws:AWS::IAM::User",
+    "sha256": "ec5fe1f4965f1dc549d209eb313774275f5853cda61058b5b06520211c6f5104"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "UserName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "UserName": "deploy"
+    },
+    "patch": {
+      "Groups": [
+        "deployers"
+      ]
+    },
+    "current": {
+      "UserName": "deploy",
+      "Groups": []
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "AddUserToGroup",
+      "params": {
+        "UserName": "deploy",
+        "GroupName": "deployers"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchEntity",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "AddUserToGroup",
+      "params": {
+        "UserName": "deploy",
+        "GroupName": "deployers"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": [
+      0.5
+    ]
+  }
+}

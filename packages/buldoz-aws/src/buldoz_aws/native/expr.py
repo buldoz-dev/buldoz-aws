@@ -167,6 +167,15 @@ class _Functions(functions.Functions):
         return None if value is None else value.rstrip(sep).rsplit(sep, 1)[-1]
 
     @functions.signature({"types": ["string", "null"]}, {"types": ["string"]})
+    def _func_split(self, value, sep):
+        """The pieces of ``value`` between each ``sep`` (a non-empty separator), as Python's
+        ``str.split(sep)``: ``"a,b"`` → ``["a", "b"]``, ``""`` → ``[""]``. For identifiers
+        a mapping builds from several values (an SQS policy's queue URLs)."""
+        if not sep:
+            raise ValueError("split: empty separator")
+        return None if value is None else value.split(sep)
+
+    @functions.signature({"types": ["string", "null"]}, {"types": ["string"]})
     def _func_remove_suffix(self, value, suffix):
         return None if value is None else value.removesuffix(suffix)
 

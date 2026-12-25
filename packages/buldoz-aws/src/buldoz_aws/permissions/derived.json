@@ -168,6 +168,18 @@
     "write"
    ]
   },
+  "ec2:CreateNetworkAcl": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "ec2:CreateNetworkAclEntry": {
+   "labels": [
+    "write"
+   ]
+  },
   "ec2:CreateRoute": {
    "labels": [
     "write"
@@ -231,6 +243,16 @@
     "write"
    ]
   },
+  "ec2:DeleteNetworkAcl": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ec2:DeleteNetworkAclEntry": {
+   "labels": [
+    "write"
+   ]
+  },
   "ec2:DeleteRoute": {
    "labels": [
     "write"
@@ -285,6 +307,11 @@
    ]
   },
   "ec2:DescribeLaunchTemplates": {
+   "labels": [
+    "list"
+   ]
+  },
+  "ec2:DescribeNetworkAcls": {
    "labels": [
     "list"
    ]
@@ -391,6 +418,11 @@
     "write"
    ]
   },
+  "ec2:ReplaceNetworkAclEntry": {
+   "labels": [
+    "write"
+   ]
+  },
   "ec2:RevokeSecurityGroupEgress": {
    "labels": [
     "write"
@@ -401,10 +433,42 @@
     "write"
    ]
   },
+  "iam:AddUserToGroup": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:AttachGroupPolicy": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
   "iam:AttachRolePolicy": {
    "global": true,
    "labels": [
     "permission_management",
+    "write"
+   ]
+  },
+  "iam:AttachUserPolicy": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:CreateAccessKey": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:CreateGroup": {
+   "global": true,
+   "labels": [
     "write"
    ]
   },
@@ -431,6 +495,39 @@
    ],
    "request_tag": true,
    "tag_keys": true
+  },
+  "iam:CreateUser": {
+   "global": true,
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "iam:DeleteAccessKey": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:DeleteGroup": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:DeleteGroupPolicy": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:DeleteLoginProfile": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
   },
   "iam:DeletePolicy": {
    "global": true,
@@ -466,6 +563,26 @@
     "write"
    ]
   },
+  "iam:DeleteUser": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:DeleteUserPermissionsBoundary": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:DeleteUserPolicy": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
   "iam:DetachGroupPolicy": {
    "global": true,
    "labels": [
@@ -485,6 +602,18 @@
    "labels": [
     "permission_management",
     "write"
+   ]
+  },
+  "iam:GetGroup": {
+   "global": true,
+   "labels": [
+    "read"
+   ]
+  },
+  "iam:GetGroupPolicy": {
+   "global": true,
+   "labels": [
+    "read"
    ]
   },
   "iam:GetPolicy": {
@@ -511,13 +640,61 @@
     "read"
    ]
   },
+  "iam:GetUser": {
+   "global": true,
+   "labels": [
+    "read"
+   ]
+  },
+  "iam:GetUserPolicy": {
+   "global": true,
+   "labels": [
+    "read"
+   ]
+  },
+  "iam:ListAccessKeys": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListAttachedGroupPolicies": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
   "iam:ListAttachedRolePolicies": {
    "global": true,
    "labels": [
     "list"
    ]
   },
+  "iam:ListAttachedUserPolicies": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
   "iam:ListEntitiesForPolicy": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListGroupPolicies": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListGroups": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListGroupsForUser": {
    "global": true,
    "labels": [
     "list"
@@ -559,7 +736,32 @@
     "list"
    ]
   },
+  "iam:ListUserPolicies": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListUserTags": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
+  "iam:ListUsers": {
+   "global": true,
+   "labels": [
+    "list"
+   ]
+  },
   "iam:PassRole": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:PutGroupPolicy": {
    "global": true,
    "labels": [
     "permission_management",
@@ -577,6 +779,26 @@
    "global": true,
    "labels": [
     "permission_management",
+    "write"
+   ]
+  },
+  "iam:PutUserPermissionsBoundary": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:PutUserPolicy": {
+   "global": true,
+   "labels": [
+    "permission_management",
+    "write"
+   ]
+  },
+  "iam:RemoveUserFromGroup": {
+   "global": true,
+   "labels": [
     "write"
    ]
   },
@@ -604,6 +826,15 @@
    "request_tag": true,
    "tag_keys": true
   },
+  "iam:TagUser": {
+   "global": true,
+   "labels": [
+    "tagging",
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
   "iam:UntagPolicy": {
    "global": true,
    "labels": [
@@ -620,6 +851,20 @@
    ],
    "tag_keys": true
   },
+  "iam:UntagUser": {
+   "global": true,
+   "labels": [
+    "tagging",
+    "write"
+   ],
+   "tag_keys": true
+  },
+  "iam:UpdateAccessKey": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
   "iam:UpdateAssumeRolePolicy": {
    "global": true,
    "labels": [
@@ -627,7 +872,19 @@
     "write"
    ]
   },
+  "iam:UpdateGroup": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
   "iam:UpdateRole": {
+   "global": true,
+   "labels": [
+    "write"
+   ]
+  },
+  "iam:UpdateUser": {
    "global": true,
    "labels": [
     "write"
@@ -888,6 +1145,49 @@
    ],
    "tag_keys": true
   },
+  "rds:AddTagsToResource": {
+   "labels": [
+    "tagging",
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "rds:CreateDBCluster": {
+   "labels": [
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
+  "rds:DeleteDBCluster": {
+   "labels": [
+    "write"
+   ]
+  },
+  "rds:DescribeDBClusters": {
+   "labels": [
+    "list"
+   ]
+  },
+  "rds:ListTagsForResource": {
+   "labels": [
+    "read"
+   ]
+  },
+  "rds:ModifyDBCluster": {
+   "labels": [
+    "write"
+   ]
+  },
+  "rds:RemoveTagsFromResource": {
+   "labels": [
+    "tagging",
+    "write"
+   ],
+   "request_tag": true,
+   "tag_keys": true
+  },
   "s3:CreateBucket": {
    "labels": [
     "write"
@@ -1078,6 +1378,11 @@
     "list"
    ]
   },
+  "secretsmanager:RotateSecret": {
+   "labels": [
+    "write"
+   ]
+  },
   "secretsmanager:TagResource": {
    "labels": [
     "tagging",
@@ -1094,6 +1399,51 @@
    "tag_keys": true
   },
   "secretsmanager:UpdateSecret": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ses:CreateReceiptRule": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ses:CreateReceiptRuleSet": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ses:DeleteReceiptRule": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ses:DeleteReceiptRuleSet": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ses:DescribeReceiptRule": {
+   "labels": [
+    "read"
+   ]
+  },
+  "ses:DescribeReceiptRuleSet": {
+   "labels": [
+    "read"
+   ]
+  },
+  "ses:ListReceiptRuleSets": {
+   "labels": [
+    "read"
+   ]
+  },
+  "ses:SetReceiptRulePosition": {
+   "labels": [
+    "write"
+   ]
+  },
+  "ses:UpdateReceiptRule": {
    "labels": [
     "write"
    ]
@@ -2850,6 +3200,212 @@
   "logs:UpdateLogDelivery": "write",
   "logs:UpdateLookupTable": "write",
   "logs:UpdateScheduledQuery": "write",
+  "rds:AddDBClusterToDBClusterGroup": "write",
+  "rds:AddRoleToDBCluster": "write",
+  "rds:AddRoleToDBInstance": "write",
+  "rds:AddSourceIdentifierToSubscription": "write",
+  "rds:AddTagsToDataGroup": "tagging,write",
+  "rds:AddTagsToResource": "tagging,write",
+  "rds:ApplyPendingMaintenanceAction": "write",
+  "rds:AuthorizeDBSecurityGroupIngress": "permission_management,write",
+  "rds:BacktrackDBCluster": "write",
+  "rds:CancelDBCapacityReservation": "write",
+  "rds:CancelExportTask": "write",
+  "rds:CopyCustomDBEngineVersion": "write",
+  "rds:CopyDBClusterParameterGroup": "write",
+  "rds:CopyDBClusterSnapshot": "write",
+  "rds:CopyDBParameterGroup": "write",
+  "rds:CopyDBSnapshot": "write",
+  "rds:CopyOptionGroup": "write",
+  "rds:CreateBlueGreenDeployment": "write",
+  "rds:CreateBranch": "write",
+  "rds:CreateCustomDBEngineVersion": "write",
+  "rds:CreateDBCapacityReservation": "write",
+  "rds:CreateDBCluster": "write",
+  "rds:CreateDBClusterEndpoint": "write",
+  "rds:CreateDBClusterGroup": "write",
+  "rds:CreateDBClusterGroupAutomatedBackup": "write",
+  "rds:CreateDBClusterGroupSnapshot": "write",
+  "rds:CreateDBClusterParameterGroup": "write",
+  "rds:CreateDBClusterSnapshot": "write",
+  "rds:CreateDBInstance": "write",
+  "rds:CreateDBInstanceReadReplica": "write",
+  "rds:CreateDBParameterGroup": "write",
+  "rds:CreateDBProxy": "write",
+  "rds:CreateDBProxyEndpoint": "write",
+  "rds:CreateDBSecurityGroup": "write",
+  "rds:CreateDBShardGroup": "write",
+  "rds:CreateDBSnapshot": "write",
+  "rds:CreateDBSubnetGroup": "write",
+  "rds:CreateDataGroup": "write",
+  "rds:CreateEventSubscription": "write",
+  "rds:CreateGlobalCluster": "write",
+  "rds:CreateIntegration": "write",
+  "rds:CreateOptionGroup": "write",
+  "rds:CreateTenantDatabase": "write",
+  "rds:CrossRegionCommunication": "write",
+  "rds:DeleteBlueGreenDeployment": "write",
+  "rds:DeleteBranch": "write",
+  "rds:DeleteCustomDBEngineVersion": "write",
+  "rds:DeleteDBCluster": "write",
+  "rds:DeleteDBClusterAutomatedBackup": "write",
+  "rds:DeleteDBClusterEndpoint": "write",
+  "rds:DeleteDBClusterGroup": "write",
+  "rds:DeleteDBClusterGroupAutomatedBackup": "write",
+  "rds:DeleteDBClusterGroupSnapshot": "write",
+  "rds:DeleteDBClusterParameterGroup": "write",
+  "rds:DeleteDBClusterSnapshot": "write",
+  "rds:DeleteDBInstance": "write",
+  "rds:DeleteDBInstanceAutomatedBackup": "write",
+  "rds:DeleteDBParameterGroup": "write",
+  "rds:DeleteDBProxy": "write",
+  "rds:DeleteDBProxyEndpoint": "write",
+  "rds:DeleteDBSecurityGroup": "write",
+  "rds:DeleteDBShardGroup": "write",
+  "rds:DeleteDBSnapshot": "write",
+  "rds:DeleteDBSubnetGroup": "write",
+  "rds:DeleteDataGroup": "write",
+  "rds:DeleteEventSubscription": "write",
+  "rds:DeleteGlobalCluster": "write",
+  "rds:DeleteIntegration": "write",
+  "rds:DeleteOptionGroup": "write",
+  "rds:DeleteTenantDatabase": "write",
+  "rds:DeregisterDBProxyTargets": "write",
+  "rds:DescribeAccountAttributes": "list",
+  "rds:DescribeBlueGreenDeployments": "list",
+  "rds:DescribeBranches": "list",
+  "rds:DescribeCertificates": "list",
+  "rds:DescribeDBCapacityReservations": "list",
+  "rds:DescribeDBClusterAutomatedBackups": "list",
+  "rds:DescribeDBClusterBacktracks": "list",
+  "rds:DescribeDBClusterEndpoints": "list",
+  "rds:DescribeDBClusterGroupAutomatedBackupMembers": "list",
+  "rds:DescribeDBClusterGroupAutomatedBackups": "list",
+  "rds:DescribeDBClusterGroupSnapshots": "list",
+  "rds:DescribeDBClusterGroups": "list",
+  "rds:DescribeDBClusterParameterGroups": "list",
+  "rds:DescribeDBClusterParameters": "list",
+  "rds:DescribeDBClusterSnapshotAttributes": "list",
+  "rds:DescribeDBClusterSnapshotDataGroups": "list",
+  "rds:DescribeDBClusterSnapshots": "list",
+  "rds:DescribeDBClusters": "list",
+  "rds:DescribeDBEngineVersions": "list",
+  "rds:DescribeDBInstanceAutomatedBackups": "list",
+  "rds:DescribeDBInstances": "list",
+  "rds:DescribeDBLogFiles": "list",
+  "rds:DescribeDBMajorEngineVersions": "list",
+  "rds:DescribeDBParameterGroups": "list",
+  "rds:DescribeDBParameters": "list",
+  "rds:DescribeDBProxies": "list",
+  "rds:DescribeDBProxyEndpoints": "list",
+  "rds:DescribeDBProxyTargetGroups": "list",
+  "rds:DescribeDBProxyTargets": "list",
+  "rds:DescribeDBRecommendations": "list",
+  "rds:DescribeDBSecurityGroups": "list",
+  "rds:DescribeDBShardGroups": "list",
+  "rds:DescribeDBSnapshotAttributes": "list",
+  "rds:DescribeDBSnapshotTenantDatabases": "list",
+  "rds:DescribeDBSnapshots": "list",
+  "rds:DescribeDBSubnetGroups": "list",
+  "rds:DescribeDataGroupRestoreWindows": "list",
+  "rds:DescribeDataGroups": "list",
+  "rds:DescribeEngineDefaultClusterParameters": "list",
+  "rds:DescribeEngineDefaultParameters": "list",
+  "rds:DescribeEventCategories": "list",
+  "rds:DescribeEventSubscriptions": "list",
+  "rds:DescribeEvents": "list",
+  "rds:DescribeExportTasks": "list",
+  "rds:DescribeGlobalClusters": "list",
+  "rds:DescribeIntegrations": "list",
+  "rds:DescribeOptionGroupOptions": "list",
+  "rds:DescribeOptionGroups": "list",
+  "rds:DescribeOrderableDBInstanceOptions": "list",
+  "rds:DescribePendingMaintenanceActions": "list",
+  "rds:DescribeRecommendationGroups": "read",
+  "rds:DescribeRecommendations": "read",
+  "rds:DescribeReservedDBInstances": "list",
+  "rds:DescribeReservedDBInstancesOfferings": "list",
+  "rds:DescribeSchemas": "read",
+  "rds:DescribeSourceRegions": "list",
+  "rds:DescribeTenantDatabases": "list",
+  "rds:DescribeValidDBInstanceModifications": "list",
+  "rds:DisableHttpEndpoint": "write",
+  "rds:DisableInternetAccessGateway": "write",
+  "rds:DisableVpcNetworking": "write",
+  "rds:DownloadCompleteDBLogFile": "read",
+  "rds:DownloadDBLogFilePortion": "read",
+  "rds:EnableHttpEndpoint": "write",
+  "rds:EnableInternetAccessGateway": "write",
+  "rds:EnableVpcNetworking": "write",
+  "rds:FailoverDBCluster": "write",
+  "rds:FailoverGlobalCluster": "write",
+  "rds:ListTagsForResource": "read",
+  "rds:ModifyActivityStream": "write",
+  "rds:ModifyCertificates": "write",
+  "rds:ModifyCurrentDBClusterCapacity": "write",
+  "rds:ModifyCustomDBEngineVersion": "write",
+  "rds:ModifyDBCapacityReservation": "write",
+  "rds:ModifyDBCluster": "write",
+  "rds:ModifyDBClusterEndpoint": "write",
+  "rds:ModifyDBClusterGroup": "write",
+  "rds:ModifyDBClusterParameterGroup": "write",
+  "rds:ModifyDBClusterSnapshotAttribute": "write",
+  "rds:ModifyDBInstance": "write",
+  "rds:ModifyDBParameterGroup": "write",
+  "rds:ModifyDBProxy": "write",
+  "rds:ModifyDBProxyEndpoint": "write",
+  "rds:ModifyDBProxyTargetGroup": "write",
+  "rds:ModifyDBRecommendation": "write",
+  "rds:ModifyDBShardGroup": "write",
+  "rds:ModifyDBSnapshot": "write",
+  "rds:ModifyDBSnapshotAttribute": "write",
+  "rds:ModifyDBSubnetGroup": "write",
+  "rds:ModifyDataGroup": "write",
+  "rds:ModifyEventSubscription": "write",
+  "rds:ModifyGlobalCluster": "write",
+  "rds:ModifyIntegration": "write",
+  "rds:ModifyOptionGroup": "write",
+  "rds:ModifyRecommendation": "write",
+  "rds:ModifyTenantDatabase": "write",
+  "rds:MoveDataGroup": "write",
+  "rds:PromoteReadReplica": "write",
+  "rds:PromoteReadReplicaDBCluster": "write",
+  "rds:PurchaseReservedDBInstancesOffering": "write",
+  "rds:RebootDBCluster": "write",
+  "rds:RebootDBInstance": "write",
+  "rds:RebootDBShardGroup": "write",
+  "rds:RegisterDBProxyTargets": "write",
+  "rds:RemoveDBClusterFromDBClusterGroup": "write",
+  "rds:RemoveFromGlobalCluster": "write",
+  "rds:RemoveRoleFromDBCluster": "write",
+  "rds:RemoveRoleFromDBInstance": "write",
+  "rds:RemoveSourceIdentifierFromSubscription": "write",
+  "rds:RemoveTagsFromDataGroup": "tagging,write",
+  "rds:RemoveTagsFromResource": "tagging,write",
+  "rds:ResetDBClusterParameterGroup": "write",
+  "rds:ResetDBParameterGroup": "write",
+  "rds:RestoreDBClusterFromS3": "write",
+  "rds:RestoreDBClusterFromSnapshot": "write",
+  "rds:RestoreDBClusterGroupFromSnapshot": "write",
+  "rds:RestoreDBClusterGroupToPointInTime": "write",
+  "rds:RestoreDBClusterToPointInTime": "write",
+  "rds:RestoreDBInstanceFromDBSnapshot": "write",
+  "rds:RestoreDBInstanceFromS3": "write",
+  "rds:RestoreDBInstanceToPointInTime": "write",
+  "rds:ResyncIntegration": "write",
+  "rds:RevokeDBSecurityGroupIngress": "write",
+  "rds:StartActivityStream": "write",
+  "rds:StartDBCluster": "write",
+  "rds:StartDBInstance": "write",
+  "rds:StartDBInstanceAutomatedBackupsReplication": "write",
+  "rds:StartExportTask": "write",
+  "rds:StopActivityStream": "write",
+  "rds:StopDBCluster": "write",
+  "rds:StopDBInstance": "write",
+  "rds:StopDBInstanceAutomatedBackupsReplication": "write",
+  "rds:SwitchoverBlueGreenDeployment": "write",
+  "rds:SwitchoverGlobalCluster": "write",
+  "rds:SwitchoverReadReplica": "write",
   "s3:AbortMultipartUpload": "write",
   "s3:AllowVendedLogDeliveryForResource": "read",
   "s3:AssociateAccessGrantsIdentityCenter": "permission_management,write",
@@ -3101,6 +3657,245 @@
   "secretsmanager:UpdateSecret": "write",
   "secretsmanager:UpdateSecretVersionStage": "write",
   "secretsmanager:ValidateResourcePolicy": "permission_management,write",
+  "ses:AllowVendedLogDeliveryForResource": "permission_management,write",
+  "ses:ApplyTrackingConfigurationOverrides": "permission_management,write",
+  "ses:AssociateEmailIdentityCertificate": "write",
+  "ses:BatchGetMetricData": "read",
+  "ses:CancelExportJob": "write",
+  "ses:CloneReceiptRuleSet": "write",
+  "ses:CreateAddonInstance": "write",
+  "ses:CreateAddonSubscription": "write",
+  "ses:CreateAddressList": "write",
+  "ses:CreateAddressListImportJob": "write",
+  "ses:CreateArchive": "write",
+  "ses:CreateConfigurationSet": "write",
+  "ses:CreateConfigurationSetEventDestination": "write",
+  "ses:CreateConfigurationSetTrackingOptions": "write",
+  "ses:CreateContact": "write",
+  "ses:CreateContactList": "write",
+  "ses:CreateCustomVerificationEmailTemplate": "write",
+  "ses:CreateDedicatedIpPool": "write",
+  "ses:CreateDeliverabilityTestReport": "write",
+  "ses:CreateDnsSetupUrl": "write",
+  "ses:CreateEmailIdentity": "write",
+  "ses:CreateEmailIdentityPolicy": "permission_management,write",
+  "ses:CreateEmailTemplate": "write",
+  "ses:CreateExportJob": "write",
+  "ses:CreateImportJob": "write",
+  "ses:CreateIngressPoint": "write",
+  "ses:CreateMultiRegionEndpoint": "write",
+  "ses:CreateReceiptFilter": "write",
+  "ses:CreateReceiptRule": "write",
+  "ses:CreateReceiptRuleSet": "write",
+  "ses:CreateRelay": "write",
+  "ses:CreateRuleSet": "write",
+  "ses:CreateTemplate": "write",
+  "ses:CreateTenant": "write",
+  "ses:CreateTenantResourceAssociation": "write",
+  "ses:CreateTrafficPolicy": "write",
+  "ses:DeleteAddonInstance": "write",
+  "ses:DeleteAddonSubscription": "write",
+  "ses:DeleteAddressList": "write",
+  "ses:DeleteArchive": "write",
+  "ses:DeleteConfigurationSet": "write",
+  "ses:DeleteConfigurationSetEventDestination": "write",
+  "ses:DeleteConfigurationSetTrackingOptions": "write",
+  "ses:DeleteContact": "write",
+  "ses:DeleteContactList": "write",
+  "ses:DeleteCustomVerificationEmailTemplate": "write",
+  "ses:DeleteDedicatedIpPool": "write",
+  "ses:DeleteEmailIdentity": "write",
+  "ses:DeleteEmailIdentityPolicy": "permission_management,write",
+  "ses:DeleteEmailTemplate": "write",
+  "ses:DeleteIdentity": "write",
+  "ses:DeleteIdentityPolicy": "permission_management,write",
+  "ses:DeleteIngressPoint": "write",
+  "ses:DeleteMultiRegionEndpoint": "write",
+  "ses:DeleteReceiptFilter": "write",
+  "ses:DeleteReceiptRule": "write",
+  "ses:DeleteReceiptRuleSet": "write",
+  "ses:DeleteRelay": "write",
+  "ses:DeleteRuleSet": "write",
+  "ses:DeleteSuppressedDestination": "write",
+  "ses:DeleteTemplate": "write",
+  "ses:DeleteTenant": "write",
+  "ses:DeleteTenantResourceAssociation": "write",
+  "ses:DeleteTrafficPolicy": "write",
+  "ses:DeleteVerifiedEmailAddress": "write",
+  "ses:DeregisterMemberFromAddressList": "write",
+  "ses:DescribeActiveReceiptRuleSet": "read",
+  "ses:DescribeConfigurationSet": "read",
+  "ses:DescribeReceiptRule": "read",
+  "ses:DescribeReceiptRuleSet": "read",
+  "ses:DisassociateEmailIdentityCertificate": "write",
+  "ses:GetAccount": "read",
+  "ses:GetAccountSendingEnabled": "read",
+  "ses:GetAddonInstance": "read",
+  "ses:GetAddonSubscription": "read",
+  "ses:GetAddressList": "read",
+  "ses:GetAddressListImportJob": "read",
+  "ses:GetArchive": "read",
+  "ses:GetArchiveExport": "read",
+  "ses:GetArchiveMessage": "read",
+  "ses:GetArchiveMessageContent": "read",
+  "ses:GetArchiveSearch": "read",
+  "ses:GetArchiveSearchResults": "read",
+  "ses:GetBlacklistReports": "read",
+  "ses:GetConfigurationSet": "read",
+  "ses:GetConfigurationSetEventDestinations": "read",
+  "ses:GetContact": "read",
+  "ses:GetContactList": "read",
+  "ses:GetCustomVerificationEmailTemplate": "read",
+  "ses:GetDedicatedIp": "read",
+  "ses:GetDedicatedIpPool": "read",
+  "ses:GetDedicatedIps": "read",
+  "ses:GetDeliverabilityDashboardOptions": "read",
+  "ses:GetDeliverabilityTestReport": "read",
+  "ses:GetDomainDeliverabilityCampaign": "read",
+  "ses:GetDomainStatisticsReport": "read",
+  "ses:GetEmailAddressInsights": "read",
+  "ses:GetEmailIdentity": "read",
+  "ses:GetEmailIdentityPolicies": "read",
+  "ses:GetEmailTemplate": "read",
+  "ses:GetExportJob": "read",
+  "ses:GetHealth": "read",
+  "ses:GetIdentityDkimAttributes": "read",
+  "ses:GetIdentityMailFromDomainAttributes": "read",
+  "ses:GetIdentityNotificationAttributes": "read",
+  "ses:GetIdentityPolicies": "read",
+  "ses:GetIdentityVerificationAttributes": "read",
+  "ses:GetImportJob": "read",
+  "ses:GetIngressPoint": "read",
+  "ses:GetMemberOfAddressList": "read",
+  "ses:GetMessageInsights": "read",
+  "ses:GetMultiRegionEndpoint": "read",
+  "ses:GetRecommendation": "read",
+  "ses:GetRelay": "read",
+  "ses:GetReputationEntity": "read",
+  "ses:GetRuleSet": "read",
+  "ses:GetSendQuota": "read",
+  "ses:GetSendStatistics": "read",
+  "ses:GetSuppressedDestination": "read",
+  "ses:GetTemplate": "read",
+  "ses:GetTenant": "read",
+  "ses:GetTrafficPolicy": "read",
+  "ses:ListAddonInstances": "list",
+  "ses:ListAddonSubscriptions": "list",
+  "ses:ListAddressListImportJobs": "list",
+  "ses:ListAddressLists": "list",
+  "ses:ListArchiveExports": "list",
+  "ses:ListArchiveSearches": "list",
+  "ses:ListArchives": "list",
+  "ses:ListConfigurationSets": "list",
+  "ses:ListContactLists": "list",
+  "ses:ListContacts": "list",
+  "ses:ListCustomVerificationEmailTemplates": "list",
+  "ses:ListDedicatedIpPools": "list",
+  "ses:ListDeliverabilityTestReports": "list",
+  "ses:ListDomainDeliverabilityCampaigns": "read",
+  "ses:ListEmailIdentities": "list",
+  "ses:ListEmailIdentityCertificates": "list",
+  "ses:ListEmailTemplates": "list",
+  "ses:ListExportJobs": "list",
+  "ses:ListIdentities": "list",
+  "ses:ListIdentityPolicies": "list",
+  "ses:ListImportJobs": "list",
+  "ses:ListIngressPoints": "list",
+  "ses:ListMembersOfAddressList": "list",
+  "ses:ListMultiRegionEndpoints": "list",
+  "ses:ListReceiptFilters": "read",
+  "ses:ListReceiptRuleSets": "read",
+  "ses:ListRecommendationEvents": "read",
+  "ses:ListRecommendations": "read",
+  "ses:ListRelays": "list",
+  "ses:ListReputationEntities": "list",
+  "ses:ListResourceTenants": "list",
+  "ses:ListRuleSets": "list",
+  "ses:ListSuppressedDestinations": "read",
+  "ses:ListTagsForResource": "read",
+  "ses:ListTemplates": "list",
+  "ses:ListTenantResources": "list",
+  "ses:ListTenants": "list",
+  "ses:ListTrafficPolicies": "list",
+  "ses:ListVerifiedEmailAddresses": "read",
+  "ses:PutAccountDedicatedIpWarmupAttributes": "write",
+  "ses:PutAccountDeliveryAttributes": "write",
+  "ses:PutAccountDetails": "write",
+  "ses:PutAccountPricingAttributes": "write",
+  "ses:PutAccountSendingAttributes": "write",
+  "ses:PutAccountSuppressionAttributes": "write",
+  "ses:PutAccountVdmAttributes": "write",
+  "ses:PutConfigurationSetArchivingOptions": "write",
+  "ses:PutConfigurationSetDeliveryOptions": "write",
+  "ses:PutConfigurationSetReputationOptions": "write",
+  "ses:PutConfigurationSetSendingOptions": "write",
+  "ses:PutConfigurationSetSuppressionOptions": "write",
+  "ses:PutConfigurationSetTrackingOptions": "write",
+  "ses:PutConfigurationSetVdmOptions": "write",
+  "ses:PutDedicatedIpInPool": "write",
+  "ses:PutDedicatedIpPoolScalingAttributes": "write",
+  "ses:PutDedicatedIpWarmupAttributes": "write",
+  "ses:PutDeliverabilityDashboardOption": "write",
+  "ses:PutEmailIdentityConfigurationSetAttributes": "write",
+  "ses:PutEmailIdentityDkimAttributes": "write",
+  "ses:PutEmailIdentityDkimSigningAttributes": "write",
+  "ses:PutEmailIdentityFeedbackAttributes": "write",
+  "ses:PutEmailIdentityMailFromAttributes": "write",
+  "ses:PutIdentityPolicy": "permission_management,write",
+  "ses:PutSuppressedDestination": "write",
+  "ses:PutTenantSuppressionAttributes": "write",
+  "ses:RegisterMemberToAddressList": "write",
+  "ses:ReorderReceiptRuleSet": "write",
+  "ses:ReplicateEmailIdentityDkimSigningKey": "permission_management,write",
+  "ses:SendBounce": "write",
+  "ses:SendBulkEmail": "write",
+  "ses:SendBulkTemplatedEmail": "write",
+  "ses:SendCustomVerificationEmail": "write",
+  "ses:SendEmail": "write",
+  "ses:SendRawEmail": "write",
+  "ses:SendTemplatedEmail": "write",
+  "ses:SetActiveReceiptRuleSet": "write",
+  "ses:SetIdentityDkimEnabled": "write",
+  "ses:SetIdentityFeedbackForwardingEnabled": "write",
+  "ses:SetIdentityHeadersInNotificationsEnabled": "write",
+  "ses:SetIdentityMailFromDomain": "write",
+  "ses:SetIdentityNotificationTopic": "write",
+  "ses:SetReceiptRulePosition": "write",
+  "ses:StartAddressListImportJob": "write",
+  "ses:StartArchiveExport": "write",
+  "ses:StartArchiveSearch": "write",
+  "ses:StopAddressListImportJob": "write",
+  "ses:StopArchiveExport": "write",
+  "ses:StopArchiveSearch": "write",
+  "ses:TagResource": "tagging,write",
+  "ses:TestRenderEmailTemplate": "write",
+  "ses:TestRenderTemplate": "write",
+  "ses:UntagResource": "tagging,write",
+  "ses:UpdateAccountSendingEnabled": "write",
+  "ses:UpdateArchive": "write",
+  "ses:UpdateConfigurationSet": "write",
+  "ses:UpdateConfigurationSetEventDestination": "write",
+  "ses:UpdateConfigurationSetReputationMetricsEnabled": "write",
+  "ses:UpdateConfigurationSetSendingEnabled": "write",
+  "ses:UpdateConfigurationSetTrackingOptions": "write",
+  "ses:UpdateContact": "write",
+  "ses:UpdateContactList": "write",
+  "ses:UpdateCustomVerificationEmailTemplate": "write",
+  "ses:UpdateEmailIdentityPolicy": "permission_management,write",
+  "ses:UpdateEmailTemplate": "write",
+  "ses:UpdateIngressPoint": "write",
+  "ses:UpdateReceiptRule": "write",
+  "ses:UpdateRecommendation": "write",
+  "ses:UpdateRelay": "write",
+  "ses:UpdateReputationEntityCustomerManagedStatus": "write",
+  "ses:UpdateReputationEntityPolicy": "write",
+  "ses:UpdateRuleSet": "write",
+  "ses:UpdateTemplate": "write",
+  "ses:UpdateTrafficPolicy": "write",
+  "ses:VerifyDomainDkim": "write",
+  "ses:VerifyDomainIdentity": "write",
+  "ses:VerifyEmailAddress": "write",
+  "ses:VerifyEmailIdentity": "write",
   "sns:AddPermission": "permission_management,write",
   "sns:CheckIfPhoneNumberIsOptedOut": "read",
   "sns:ConfirmSubscription": "write",
@@ -3341,10 +4136,13 @@
  "mappings": {
   "aws:AWS::Budgets::Budget": "777730558a471f5897d339b3a153eae71881a47273c642b815c0ce40d0431c09",
   "aws:AWS::CodeBuild::Project": "a4c8efdc544a40aefea53ff8ddbe32e29c46e2631ce47f3ffbec8c8a4b2ecf4d",
+  "aws:AWS::DocDB::DBCluster": "25bf3c2b69a187f787566261816e8caa97930056727fe09d681f8991d9d291e4",
   "aws:AWS::EC2::EIP": "caaf48bb342dcafad5cb65ebc41bbfbfb29fc78b44987ed9c75ba0d360e1e5cd",
   "aws:AWS::EC2::InternetGateway": "3d3374df9e7930b04ea7162a1604571c9f5dcc72cbdfa29754d3daabbf5c1213",
   "aws:AWS::EC2::KeyPair": "6688081e5bf8ea25ff72d0979898f0874509239fa6ff25d8e36291ba0b937351",
   "aws:AWS::EC2::LaunchTemplate": "84f88b5be2e6f6fe70ddd2c9faf81f786b4074edcf2c91a482103cf61e8a77ae",
+  "aws:AWS::EC2::NetworkAcl": "dfe21548ffa19a2fb866ecf2fa1bbe7f6e7252381dac6e6d47dca1620b1dcdc9",
+  "aws:AWS::EC2::NetworkAclEntry": "641b595fa561c7c2e7c9581f098826fb46d966cb5bc45ce454a9e466ae24c096",
   "aws:AWS::EC2::Route": "d75b276e598c71ecde760ab0e84af65aeeed62d05c36a15fc05b0ebd9e121d75",
   "aws:AWS::EC2::RouteTable": "cf7b0f99c9ad07fdb469427d9a1c3600cc1bee7655f42a28504edc2c12104e34",
   "aws:AWS::EC2::SecurityGroup": "892feb90ee3a62c993ee030497388839247003e5a8baa1a9cadd6cd14445a180",
@@ -3355,16 +4153,24 @@
   "aws:AWS::EC2::VPC": "c1353cf9e4682666b74b9ec4fcc20b3d288e91b5b87d07dde37ebe4e2e7fe1f7",
   "aws:AWS::EC2::VPCEndpoint": "cd04708dd3542150d20983a6e4a1840f30764ff7e566c6b4875e2436bb93c5e2",
   "aws:AWS::EC2::VPCGatewayAttachment": "b458efb5e5b9686d1f040fa0ff38a8fb9c6320beccbea98987da4dea26294e4a",
+  "aws:AWS::IAM::AccessKey": "8973bb0cdf881953b07ac9895c7d5b84426c401c5df340077694021adf4b874a",
+  "aws:AWS::IAM::Group": "ebf675a9c5a5397853be8004a8b1f5f61a599069fdf8c4d33599118553647461",
   "aws:AWS::IAM::ManagedPolicy": "6855bbbdb55aca69adbd459176f134b60863f173486ab14c16c4112b6d1a7aa1",
   "aws:AWS::IAM::Role": "d1413f90b33a527ddb802b51ddcf0cbeb1085c4cba9817792512dd9904778f33",
+  "aws:AWS::IAM::User": "ec5fe1f4965f1dc549d209eb313774275f5853cda61058b5b06520211c6f5104",
+  "aws:AWS::IAM::UserToGroupAddition": "55a0bbca1604b052f2efe82ee81f813641f639ee324e94adaf8bc6e19c9c9024",
   "aws:AWS::KMS::Key": "70081bb8e833892f08251a4ec83dbcadf4849c14ee43aa660655431cc54ea211",
   "aws:AWS::Lambda::EventSourceMapping": "f75dcc55b5c79c053ab87aedd5ee11be903a5948a29375390c8bd0804d171df4",
   "aws:AWS::Lambda::Function": "f5ac3149295927e3f51fbf1bdeb4c5bd36b21eac4bbedd600a4e39895ffc75c8",
   "aws:AWS::Lambda::Permission": "d54d1142153ca773617621c878dd105f307222811c3bfcb88ed24cb14939ca81",
   "aws:AWS::Logs::LogGroup": "2ad29b72d4d36845ba2043bff04ed1a376b6abe92900d742181ee7fa87d98d30",
   "aws:AWS::S3::Bucket": "41010e00e47d6eaba2cc9a032970895f54c98169012e227b3956982eb9649450",
+  "aws:AWS::SES::ReceiptRule": "852664592ff21c816986f89fd98143fec48949be056fdef31037d01dfbb50435",
+  "aws:AWS::SES::ReceiptRuleSet": "fb1fca6398e129e8869cabe70176978edddc41a17ff71792225903ff52532d53",
   "aws:AWS::SNS::Topic": "c2ebe6e3f72a2f709cd94c65ab3fbc9c8dff086ad547a4b9d631fce11fb9c50f",
+  "aws:AWS::SNS::TopicPolicy": "81d953aec7c96e7a741b80db13d97da0b5cc037159702fba52b192d1003cafd0",
   "aws:AWS::SQS::Queue": "dcd3f21c74f5283946e9b2c796336c3a124955cbdcd06f92dfd0261a446f8c43",
+  "aws:AWS::SQS::QueuePolicy": "6de5e21a94d4ec9ba4bb3a649a6929739d6fb9dd8bb3cba635f85d9f1c573341",
   "aws:AWS::Scheduler::Schedule": "453236399b097df32712d2679913496db39ef3bfd82ebe51dd539d25b3c6ac00",
   "aws:AWS::SecretsManager::Secret": "02b10697c0543af8899f6cd525840423ad52cfb43d970dca558fb1ee9f003b01"
  },
@@ -3378,10 +4184,12 @@
   "kms": "4175cf7ad15c23730dee3dd071093b6a6c071a92741f8cf843a0a6855282a3d2",
   "lambda": "2ed78312191dd86b7be5ad305134e86e5c83bd5e6bcbd84ed2d68c512ea77cae",
   "logs": "ed7fc383c98507ec0bc31f639662f52a264471c6c437e4435e054d486cf60e51",
+  "rds": "df3d37b79b6c687f9c729a2ac9d3a4904b213dca7e1e12f9ffac105659abec01",
   "s3": "60b19b1a04a330a87aa8e90a9f84f65859d21975bf3876fb04a4023c3708ae4b",
   "s3express": "9a19bdc47d6a882a38b1a2cdc08f636442406a064054ef4c43726ac42949f231",
   "scheduler": "e76994420811a151e6fed96513a050bab62a6a35545395950c58ba79096f22cd",
   "secretsmanager": "020d434f4c07ecfc0ab7b8304b877323c5e3db06a01e872c7c192b18431f15e1",
+  "ses": "644cd79877e242171c7d1368876d0933bcf7be974c535c29e3ec5e664703ceac",
   "sns": "36396847c543959df076d04811fa0fc7895a19ab31d946b3aacd0464c4433ed3",
   "sqs": "ab3025f946395ff6dface0582385527a45435b149fdd3e99e3ee9e3d2eafd541",
   "ssm": "44f31293e8eb5b4d9f5eea6ecf13a7ea8a40676eb645698b9de0f5a365636ce5",
@@ -3925,6 +4733,317 @@
     ]
    },
    "service": "codebuild"
+  },
+  "aws:AWS::DocDB::DBCluster": {
+   "beyond_cfn": {
+    "kms:CreateGrant": "DocumentDB's grant on a customer storage key, with the caller's rights (no handlers upstream)",
+    "kms:DescribeKey": "the customer storage key checked with the caller's rights (no handlers upstream)",
+    "rds:AddTagsToResource": "tags on create and tag (no handlers upstream)",
+    "rds:CreateDBCluster": "the create (CloudFormation's schema has no handlers, so it lists no permission)",
+    "rds:DeleteDBCluster": "the delete (no handlers upstream)",
+    "rds:DescribeDBClusters": "the read, the waits and the listing (no handlers upstream)",
+    "rds:ListTagsForResource": "the tags (no handlers upstream)",
+    "rds:ModifyDBCluster": "the update (no handlers upstream)",
+    "rds:RemoveTagsFromResource": "untag (no handlers upstream)",
+    "secretsmanager:CreateSecret": "the managed master password's secret, made with the caller's rights (no handlers upstream)",
+    "secretsmanager:RotateSecret": "RotateMasterUserPassword (no handlers upstream)",
+    "secretsmanager:TagResource": "the managed master password's secret is tagged (no handlers upstream)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:rds:${Region}:${Account}:cluster:${DbClusterInstanceName}",
+     "object": true,
+     "type": "rds:cluster",
+     "vars": {
+      "DbClusterInstanceName": "$id.Id || props.DBClusterIdentifier"
+     }
+    },
+    {
+     "actions": [
+      "rds:CreateDBCluster"
+     ],
+     "format": "arn:${Partition}:rds:${Region}:${Account}:subgrp:${SubnetGroupName}",
+     "object": false,
+     "type": "rds:subgrp",
+     "vars": {
+      "SubnetGroupName": "$props.DBSubnetGroupName || 'default'"
+     }
+    },
+    {
+     "actions": [
+      "rds:CreateDBCluster",
+      "rds:ModifyDBCluster"
+     ],
+     "format": "arn:${Partition}:rds:${Region}:${Account}:cluster-pg:${ClusterParameterGroupName}",
+     "object": false,
+     "type": "rds:cluster-pg",
+     "vars": {
+      "ClusterParameterGroupName": "$props.DBClusterParameterGroupName"
+     }
+    }
+   ],
+   "calls": {
+    "docdb:AddTagsToResource": [
+     {
+      "action": "rds:AddTagsToResource",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "docdb:CreateDBCluster": [
+     {
+      "action": "rds:AddTagsToResource",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     },
+     {
+      "action": "rds:CreateDBCluster",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        1,
+        false
+       ],
+       [
+        2,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "kms:CreateGrant",
+      "conditions": [
+       {
+        "key": "kms:ViaService",
+        "kind": "native",
+        "operator": "StringEquals",
+        "values": [
+         "rds.${instance.region}.amazonaws.com"
+        ]
+       }
+      ],
+      "extra": true,
+      "note": "the storage key's grant to DocumentDB",
+      "resource": "arn:${instance.partition}:kms:${instance.region}:${instance.account}:key/*",
+      "when": "$props.KmsKeyId"
+     },
+     {
+      "action": "kms:DescribeKey",
+      "conditions": [
+       {
+        "key": "kms:ViaService",
+        "kind": "native",
+        "operator": "StringEquals",
+        "values": [
+         "rds.${instance.region}.amazonaws.com"
+        ]
+       }
+      ],
+      "extra": true,
+      "note": "the storage key checked",
+      "resource": "arn:${instance.partition}:kms:${instance.region}:${instance.account}:key/*",
+      "when": "$props.KmsKeyId"
+     },
+     {
+      "action": "secretsmanager:CreateSecret",
+      "extra": true,
+      "note": "the managed master password's secret",
+      "resource": "arn:${instance.partition}:secretsmanager:${instance.region}:${instance.account}:secret:rds!cluster-*",
+      "when": "$props.ManageMasterUserPassword"
+     },
+     {
+      "action": "secretsmanager:TagResource",
+      "extra": true,
+      "note": "the managed master password's secret",
+      "resource": "arn:${instance.partition}:secretsmanager:${instance.region}:${instance.account}:secret:rds!cluster-*",
+      "when": "$props.ManageMasterUserPassword"
+     }
+    ],
+    "docdb:DeleteDBCluster": [
+     {
+      "action": "rds:DeleteDBCluster",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "docdb:DescribeDBClusters": [
+     {
+      "action": "rds:DescribeDBClusters",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "docdb:ListTagsForResource": [
+     {
+      "action": "rds:ListTagsForResource",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "docdb:ModifyDBCluster": [
+     {
+      "action": "rds:ModifyDBCluster",
+      "bind": [
+       [
+        0,
+        true
+       ],
+       [
+        2,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "secretsmanager:CreateSecret",
+      "extra": true,
+      "note": "the managed master password's secret",
+      "resource": "arn:${instance.partition}:secretsmanager:${instance.region}:${instance.account}:secret:rds!cluster-*",
+      "when": "$props.ManageMasterUserPassword"
+     },
+     {
+      "action": "secretsmanager:TagResource",
+      "extra": true,
+      "note": "the managed master password's secret",
+      "resource": "arn:${instance.partition}:secretsmanager:${instance.region}:${instance.account}:secret:rds!cluster-*",
+      "when": "$props.ManageMasterUserPassword"
+     },
+     {
+      "action": "secretsmanager:RotateSecret",
+      "extra": true,
+      "note": "the managed master password rotated",
+      "resource": "arn:${instance.partition}:secretsmanager:${instance.region}:${instance.account}:secret:rds!cluster-*",
+      "when": "$props.RotateMasterUserPassword"
+     }
+    ],
+    "docdb:RemoveTagsFromResource": [
+     {
+      "action": "rds:RemoveTagsFromResource",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {},
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "docdb:CreateDBCluster"
+     },
+     {
+      "call": "docdb:DescribeDBClusters"
+     }
+    ],
+    "delete": [
+     {
+      "call": "docdb:DeleteDBCluster"
+     },
+     {
+      "call": "docdb:DescribeDBClusters"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "docdb:DescribeDBClusters"
+      }
+     ],
+     "params": [],
+     "tag_reads": [
+      {
+       "call": "docdb:ListTagsForResource"
+      }
+     ]
+    },
+    "lookup": [
+     {
+      "call": "docdb:DescribeDBClusters"
+     }
+    ],
+    "read": [
+     {
+      "call": "docdb:DescribeDBClusters"
+     },
+     {
+      "call": "docdb:ListTagsForResource"
+     }
+    ],
+    "rollback": true,
+    "tags": {
+     "tag": [
+      {
+       "call": "docdb:AddTagsToResource"
+      }
+     ],
+     "untag": [
+      {
+       "call": "docdb:RemoveTagsFromResource"
+      }
+     ]
+    },
+    "update": [
+     {
+      "call": [
+       {
+        "call": "docdb:ModifyDBCluster"
+       },
+       {
+        "call": "docdb:DescribeDBClusters"
+       }
+      ],
+      "covers": [
+       "EngineVersion",
+       "BackupRetentionPeriod",
+       "CopyTagsToSnapshot",
+       "DBClusterParameterGroupName",
+       "VpcSecurityGroupIds",
+       "Port",
+       "MasterUserPassword",
+       "ManageMasterUserPassword",
+       "MasterUserSecretKmsKeyId",
+       "RotateMasterUserPassword",
+       "PreferredBackupWindow",
+       "PreferredMaintenanceWindow",
+       "StorageType",
+       "EnableCloudwatchLogsExports",
+       "DeletionProtection",
+       "NetworkType",
+       "ServerlessV2ScalingConfiguration"
+      ]
+     }
+    ]
+   },
+   "service": "docdb"
   },
   "aws:AWS::EC2::EIP": {
    "beyond_cfn": {},
@@ -4667,6 +5786,289 @@
         "call": "ec2:DeleteTags",
         "gated": true
        }
+      ]
+     }
+    ]
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::NetworkAcl": {
+   "beyond_cfn": {},
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:network-acl/${NaclId}",
+     "object": true,
+     "type": "ec2:network-acl",
+     "vars": {
+      "NaclId": "$id.Id"
+     }
+    },
+    {
+     "actions": [
+      "ec2:CreateNetworkAcl"
+     ],
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:vpc/${VpcId}",
+     "object": false,
+     "type": "ec2:vpc",
+     "vars": {
+      "VpcId": "$props.VpcId"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:CreateNetworkAcl": [
+     {
+      "action": "ec2:CreateNetworkAcl",
+      "bind": [
+       [
+        0,
+        false
+       ],
+       [
+        1,
+        false
+       ]
+      ]
+     },
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     }
+    ],
+    "ec2:CreateTags": [
+     {
+      "action": "ec2:CreateTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteNetworkAcl": [
+     {
+      "action": "ec2:DeleteNetworkAcl",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteTags": [
+     {
+      "action": "ec2:DeleteTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeNetworkAcls": [
+     {
+      "action": "ec2:DescribeNetworkAcls"
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:CreateNetworkAcl",
+     "ec2:DescribeNetworkAcls",
+     "ec2:CreateTags"
+    ],
+    "delete": [
+     "ec2:DeleteTags",
+     "ec2:DeleteNetworkAcl",
+     "ec2:DescribeNetworkAcls"
+    ],
+    "list": [
+     "ec2:DescribeNetworkAcls"
+    ],
+    "read": [
+     "ec2:DescribeNetworkAcls",
+     "ec2:DescribeTags"
+    ],
+    "update": [
+     "ec2:DescribeNetworkAcls",
+     "ec2:DeleteTags",
+     "ec2:CreateTags"
+    ]
+   },
+   "dismissed": {
+    "ec2:DescribeTags": "the tags come with DescribeNetworkAcls (its Tags member)"
+   },
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:CreateNetworkAcl"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DeleteNetworkAcl"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeNetworkAcls"
+      }
+     ],
+     "params": [
+      "by_ids",
+      "by_owner"
+     ],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ec2:DescribeNetworkAcls"
+     }
+    ],
+    "rollback": false,
+    "tags": {
+     "tag": [
+      {
+       "call": "ec2:CreateTags"
+      }
+     ],
+     "untag": [
+      {
+       "call": "ec2:DeleteTags"
+      }
+     ]
+    },
+    "update": []
+   },
+   "service": "ec2"
+  },
+  "aws:AWS::EC2::NetworkAclEntry": {
+   "beyond_cfn": {},
+   "bindings": [
+    {
+     "format": "arn:${Partition}:ec2:${Region}:${Account}:network-acl/${NaclId}",
+     "object": true,
+     "type": "ec2:network-acl",
+     "vars": {
+      "NaclId": "$props.NetworkAclId"
+     }
+    }
+   ],
+   "calls": {
+    "ec2:CreateNetworkAclEntry": [
+     {
+      "action": "ec2:CreateNetworkAclEntry",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DeleteNetworkAclEntry": [
+     {
+      "action": "ec2:DeleteNetworkAclEntry",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "ec2:DescribeNetworkAcls": [
+     {
+      "action": "ec2:DescribeNetworkAcls"
+     }
+    ],
+    "ec2:ReplaceNetworkAclEntry": [
+     {
+      "action": "ec2:ReplaceNetworkAclEntry",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ec2:CreateNetworkAclEntry",
+     "ec2:DescribeNetworkAcls"
+    ],
+    "delete": [
+     "ec2:DeleteNetworkAclEntry",
+     "ec2:DescribeNetworkAcls"
+    ],
+    "update": [
+     "ec2:ReplaceNetworkAclEntry",
+     "ec2:DescribeNetworkAcls"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "ec2:CreateNetworkAclEntry"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ec2:DeleteNetworkAclEntry"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ec2:DescribeNetworkAcls"
+      }
+     ],
+     "params": [
+      "children_of"
+     ],
+     "tag_reads": []
+    },
+    "lookup": [
+     {
+      "call": "ec2:DescribeNetworkAcls"
+     }
+    ],
+    "read": [
+     {
+      "call": "ec2:DescribeNetworkAcls"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "ec2:ReplaceNetworkAclEntry"
+       }
+      ],
+      "covers": [
+       "Protocol",
+       "RuleAction",
+       "CidrBlock",
+       "Ipv6CidrBlock",
+       "Icmp",
+       "PortRange"
       ]
      }
     ]
@@ -6456,6 +7858,406 @@
    },
    "service": "ec2"
   },
+  "aws:AWS::IAM::AccessKey": {
+   "beyond_cfn": {
+    "iam:CreateAccessKey": "the create (the schema lists no handler permissions)",
+    "iam:DeleteAccessKey": "the delete (the schema lists no handler permissions)",
+    "iam:ListAccessKeys": "the read (the schema lists no handler permissions)",
+    "iam:UpdateAccessKey": "Status (the schema lists no handler permissions)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:iam::${Account}:user/${UserNameWithPath}",
+     "object": true,
+     "type": "iam:user",
+     "vars": {
+      "UserNameWithPath": "$join('', ['*', id.UserName || props.UserName || '*'])"
+     }
+    }
+   ],
+   "calls": {
+    "iam:CreateAccessKey": [
+     {
+      "action": "iam:CreateAccessKey",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteAccessKey": [
+     {
+      "action": "iam:DeleteAccessKey",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListAccessKeys": [
+     {
+      "action": "iam:ListAccessKeys",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:UpdateAccessKey": [
+     {
+      "action": "iam:UpdateAccessKey",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {},
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "iam:CreateAccessKey"
+     },
+     {
+      "call": "iam:UpdateAccessKey",
+      "gated": true
+     }
+    ],
+    "delete": [
+     {
+      "call": "iam:DeleteAccessKey"
+     }
+    ],
+    "delete_steps": {},
+    "read": [
+     {
+      "call": "iam:ListAccessKeys"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "iam:UpdateAccessKey"
+       }
+      ],
+      "covers": [
+       "Status"
+      ]
+     }
+    ]
+   },
+   "service": "iam"
+  },
+  "aws:AWS::IAM::Group": {
+   "beyond_cfn": {
+    "iam:RemoveUserFromGroup": "the delete removes the members first (IAM refuses to delete a group with members)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:iam::${Account}:group/${GroupNameWithPath}",
+     "object": true,
+     "type": "iam:group",
+     "vars": {
+      "GroupNameWithPath": "$join('', [remove_prefix(props && (props.Path || '/') || '*', '/'), id.GroupName || props.GroupName || '*'])"
+     }
+    }
+   ],
+   "calls": {
+    "iam:AttachGroupPolicy": [
+     {
+      "action": "iam:AttachGroupPolicy",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:CreateGroup": [
+     {
+      "action": "iam:CreateGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteGroup": [
+     {
+      "action": "iam:DeleteGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteGroupPolicy": [
+     {
+      "action": "iam:DeleteGroupPolicy",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:DetachGroupPolicy": [
+     {
+      "action": "iam:DetachGroupPolicy",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:GetGroup": [
+     {
+      "action": "iam:GetGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:GetGroupPolicy": [
+     {
+      "action": "iam:GetGroupPolicy",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:ListAttachedGroupPolicies": [
+     {
+      "action": "iam:ListAttachedGroupPolicies",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:ListGroupPolicies": [
+     {
+      "action": "iam:ListGroupPolicies",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:ListGroups": [
+     {
+      "action": "iam:ListGroups"
+     }
+    ],
+    "iam:PutGroupPolicy": [
+     {
+      "action": "iam:PutGroupPolicy",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:RemoveUserFromGroup": [
+     {
+      "action": "iam:RemoveUserFromGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:UpdateGroup": [
+     {
+      "action": "iam:UpdateGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "iam:CreateGroup",
+     "iam:PutGroupPolicy",
+     "iam:AttachGroupPolicy",
+     "iam:GetGroupPolicy",
+     "iam:GetGroup"
+    ],
+    "delete": [
+     "iam:GetGroup",
+     "iam:DeleteGroup",
+     "iam:ListAttachedGroupPolicies",
+     "iam:ListGroupPolicies",
+     "iam:DetachGroupPolicy",
+     "iam:DeleteGroupPolicy",
+     "iam:GetGroupPolicy"
+    ],
+    "list": [
+     "iam:ListGroups"
+    ],
+    "read": [
+     "iam:GetGroup",
+     "iam:ListGroupPolicies",
+     "iam:GetGroupPolicy",
+     "iam:ListAttachedGroupPolicies"
+    ],
+    "update": [
+     "iam:GetGroup",
+     "iam:UpdateGroup",
+     "iam:DetachGroupPolicy",
+     "iam:AttachGroupPolicy",
+     "iam:DeleteGroupPolicy",
+     "iam:PutGroupPolicy",
+     "iam:GetGroupPolicy"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "iam:CreateGroup"
+     }
+    ],
+    "delete": [
+     {
+      "call": "iam:ListAttachedGroupPolicies"
+     },
+     {
+      "call": "iam:DetachGroupPolicy"
+     },
+     {
+      "call": "iam:ListGroupPolicies"
+     },
+     {
+      "call": "iam:DeleteGroupPolicy"
+     },
+     {
+      "call": "iam:GetGroup"
+     },
+     {
+      "call": "iam:RemoveUserFromGroup"
+     },
+     {
+      "call": "iam:DeleteGroup"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "iam:ListGroups"
+      }
+     ],
+     "params": [],
+     "tag_reads": []
+    },
+    "lookup": [
+     {
+      "call": "iam:GetGroup"
+     }
+    ],
+    "read": [
+     {
+      "call": "iam:GetGroup"
+     },
+     {
+      "call": "iam:ListAttachedGroupPolicies"
+     },
+     {
+      "call": "iam:ListGroupPolicies"
+     },
+     {
+      "call": "iam:GetGroupPolicy"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "iam:UpdateGroup"
+       }
+      ],
+      "covers": [
+       "Path"
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "iam:AttachGroupPolicy"
+       }
+      ],
+      "after_create": true,
+      "covers": [
+       "ManagedPolicyArns"
+      ],
+      "remove": [
+       {
+        "call": "iam:DetachGroupPolicy"
+       }
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "iam:PutGroupPolicy"
+       }
+      ],
+      "after_create": true,
+      "covers": [
+       "Policies"
+      ],
+      "remove": [
+       {
+        "call": "iam:DeleteGroupPolicy"
+       }
+      ]
+     }
+    ]
+   },
+   "service": "iam"
+  },
   "aws:AWS::IAM::ManagedPolicy": {
    "beyond_cfn": {
     "iam:ListPolicyTags": "the markers (CloudFormation's schema has no Tags for a managed policy)",
@@ -7243,6 +9045,618 @@
       ]
      }
     ]
+   },
+   "service": "iam"
+  },
+  "aws:AWS::IAM::User": {
+   "beyond_cfn": {
+    "iam:ListUsers": "the list (CloudFormation's handler lists it as iam:listUsers)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:iam::${Account}:user/${UserNameWithPath}",
+     "object": true,
+     "type": "iam:user",
+     "vars": {
+      "UserNameWithPath": "$join('', [remove_prefix(props && (props.Path || '/') || '*', '/'), id.UserName || props.UserName || '*'])"
+     }
+    },
+    {
+     "actions": [
+      "iam:AddUserToGroup",
+      "iam:RemoveUserFromGroup"
+     ],
+     "format": "arn:${Partition}:iam::${Account}:group/${GroupNameWithPath}",
+     "object": false,
+     "type": "iam:group",
+     "vars": {}
+    }
+   ],
+   "calls": {
+    "iam:AddUserToGroup": [
+     {
+      "action": "iam:AddUserToGroup",
+      "bind": [
+       [
+        1,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:AttachUserPolicy": [
+     {
+      "action": "iam:AttachUserPolicy",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:CreateUser": [
+     {
+      "action": "iam:CreateUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     },
+     {
+      "action": "iam:TagUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ],
+      "dependent": true
+     }
+    ],
+    "iam:DeleteAccessKey": [
+     {
+      "action": "iam:DeleteAccessKey",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteLoginProfile": [
+     {
+      "action": "iam:DeleteLoginProfile",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteUser": [
+     {
+      "action": "iam:DeleteUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteUserPermissionsBoundary": [
+     {
+      "action": "iam:DeleteUserPermissionsBoundary",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DeleteUserPolicy": [
+     {
+      "action": "iam:DeleteUserPolicy",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:DetachUserPolicy": [
+     {
+      "action": "iam:DetachUserPolicy",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:GetUser": [
+     {
+      "action": "iam:GetUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:GetUserPolicy": [
+     {
+      "action": "iam:GetUserPolicy",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListAccessKeys": [
+     {
+      "action": "iam:ListAccessKeys",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListAttachedUserPolicies": [
+     {
+      "action": "iam:ListAttachedUserPolicies",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListGroupsForUser": [
+     {
+      "action": "iam:ListGroupsForUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListUserPolicies": [
+     {
+      "action": "iam:ListUserPolicies",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListUserTags": [
+     {
+      "action": "iam:ListUserTags",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:ListUsers": [
+     {
+      "action": "iam:ListUsers"
+     }
+    ],
+    "iam:PutUserPermissionsBoundary": [
+     {
+      "action": "iam:PutUserPermissionsBoundary",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:PutUserPolicy": [
+     {
+      "action": "iam:PutUserPolicy",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:RemoveUserFromGroup": [
+     {
+      "action": "iam:RemoveUserFromGroup",
+      "bind": [
+       [
+        1,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:TagUser": [
+     {
+      "action": "iam:TagUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:UntagUser": [
+     {
+      "action": "iam:UntagUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:UpdateUser": [
+     {
+      "action": "iam:UpdateUser",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "iam:CreateLoginProfile",
+     "iam:AddUserToGroup",
+     "iam:PutUserPolicy",
+     "iam:AttachUserPolicy",
+     "iam:CreateUser",
+     "iam:GetUser",
+     "iam:TagUser"
+    ],
+    "delete": [
+     "iam:DeleteAccessKey",
+     "iam:RemoveUserFromGroup",
+     "iam:DeleteUserPolicy",
+     "iam:DeleteUser",
+     "iam:DetachUserPolicy",
+     "iam:DeleteLoginProfile",
+     "iam:ListAccessKeys",
+     "iam:GetUserPolicy",
+     "iam:ListGroupsForUser",
+     "iam:ListAttachedUserPolicies",
+     "iam:ListUserPolicies",
+     "iam:GetUser",
+     "iam:GetLoginProfile"
+    ],
+    "list": [
+     "iam:listUsers"
+    ],
+    "read": [
+     "iam:GetUserPolicy",
+     "iam:ListGroupsForUser",
+     "iam:ListAttachedUserPolicies",
+     "iam:ListUserPolicies",
+     "iam:GetUser",
+     "iam:GetLoginProfile"
+    ],
+    "update": [
+     "iam:UpdateLoginProfile",
+     "iam:UpdateUser",
+     "iam:PutUserPermissionsBoundary",
+     "iam:AttachUserPolicy",
+     "iam:DeleteUserPolicy",
+     "iam:DeleteUserPermissionsBoundary",
+     "iam:TagUser",
+     "iam:UntagUser",
+     "iam:CreateLoginProfile",
+     "iam:RemoveUserFromGroup",
+     "iam:AddUserToGroup",
+     "iam:PutUserPolicy",
+     "iam:DetachUserPolicy",
+     "iam:GetLoginProfile",
+     "iam:DeleteLoginProfile",
+     "iam:GetUser",
+     "iam:ListUserTags"
+    ]
+   },
+   "dismissed": {
+    "iam:CreateLoginProfile": "LoginProfile is not served (a console password; ◆1 falls back to Cloud Control)",
+    "iam:GetLoginProfile": "LoginProfile is not served (the delete removes one blindly)",
+    "iam:UpdateLoginProfile": "LoginProfile is not served",
+    "iam:listUsers": "CloudFormation's list handler spells iam:ListUsers so (the derivation produces it)"
+   },
+   "parts": {
+    "create": [
+     {
+      "call": "iam:CreateUser"
+     }
+    ],
+    "delete": [
+     {
+      "call": "iam:ListAttachedUserPolicies"
+     },
+     {
+      "call": "iam:DetachUserPolicy"
+     },
+     {
+      "call": "iam:ListUserPolicies"
+     },
+     {
+      "call": "iam:DeleteUserPolicy"
+     },
+     {
+      "call": "iam:ListGroupsForUser"
+     },
+     {
+      "call": "iam:RemoveUserFromGroup"
+     },
+     {
+      "call": "iam:ListAccessKeys"
+     },
+     {
+      "call": "iam:DeleteAccessKey"
+     },
+     {
+      "call": "iam:DeleteLoginProfile"
+     },
+     {
+      "call": "iam:DeleteUser"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "iam:ListUsers"
+      }
+     ],
+     "params": [],
+     "tag_reads": [
+      {
+       "call": "iam:ListUserTags"
+      }
+     ]
+    },
+    "lookup": [
+     {
+      "call": "iam:GetUser"
+     }
+    ],
+    "read": [
+     {
+      "call": "iam:GetUser"
+     },
+     {
+      "call": "iam:ListUserTags"
+     },
+     {
+      "call": "iam:ListGroupsForUser"
+     },
+     {
+      "call": "iam:ListAttachedUserPolicies"
+     },
+     {
+      "call": "iam:ListUserPolicies"
+     },
+     {
+      "call": "iam:GetUserPolicy"
+     }
+    ],
+    "rollback": false,
+    "tags": {
+     "tag": [
+      {
+       "call": "iam:TagUser"
+      }
+     ],
+     "untag": [
+      {
+       "call": "iam:UntagUser"
+      }
+     ]
+    },
+    "update": [
+     {
+      "call": [
+       {
+        "call": "iam:UpdateUser"
+       }
+      ],
+      "covers": [
+       "Path"
+      ]
+     },
+     {
+      "call": [
+       {
+        "call": "iam:PutUserPermissionsBoundary"
+       }
+      ],
+      "covers": [
+       "PermissionsBoundary"
+      ],
+      "unset": [
+       {
+        "call": "iam:DeleteUserPermissionsBoundary"
+       }
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "iam:AddUserToGroup"
+       }
+      ],
+      "after_create": true,
+      "covers": [
+       "Groups"
+      ],
+      "remove": [
+       {
+        "call": "iam:RemoveUserFromGroup"
+       }
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "iam:AttachUserPolicy"
+       }
+      ],
+      "after_create": true,
+      "covers": [
+       "ManagedPolicyArns"
+      ],
+      "remove": [
+       {
+        "call": "iam:DetachUserPolicy"
+       }
+      ]
+     },
+     {
+      "add": [
+       {
+        "call": "iam:PutUserPolicy"
+       }
+      ],
+      "after_create": true,
+      "covers": [
+       "Policies"
+      ],
+      "remove": [
+       {
+        "call": "iam:DeleteUserPolicy"
+       }
+      ]
+     }
+    ]
+   },
+   "service": "iam"
+  },
+  "aws:AWS::IAM::UserToGroupAddition": {
+   "beyond_cfn": {
+    "iam:AddUserToGroup": "the create (the schema lists no handler permissions)",
+    "iam:GetGroup": "the natural-key lookup (the schema lists no handler permissions)",
+    "iam:ListGroupsForUser": "the read (the schema lists no handler permissions)",
+    "iam:RemoveUserFromGroup": "the delete (the schema lists no handler permissions)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:iam::${Account}:group/${GroupNameWithPath}",
+     "object": true,
+     "type": "iam:group",
+     "vars": {
+      "GroupNameWithPath": "$join('', ['*', props.GroupName || group || '*'])"
+     }
+    },
+    {
+     "format": "arn:${Partition}:iam::${Account}:user/${UserNameWithPath}",
+     "object": true,
+     "type": "iam:user",
+     "vars": {}
+    }
+   ],
+   "calls": {
+    "iam:AddUserToGroup": [
+     {
+      "action": "iam:AddUserToGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:GetGroup": [
+     {
+      "action": "iam:GetGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ],
+    "iam:ListGroupsForUser": [
+     {
+      "action": "iam:ListGroupsForUser",
+      "bind": [
+       [
+        1,
+        true
+       ]
+      ]
+     }
+    ],
+    "iam:RemoveUserFromGroup": [
+     {
+      "action": "iam:RemoveUserFromGroup",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {},
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "iam:AddUserToGroup"
+     }
+    ],
+    "delete": [
+     {
+      "call": "iam:RemoveUserFromGroup"
+     }
+    ],
+    "delete_steps": {},
+    "lookup": [
+     {
+      "call": "iam:GetGroup"
+     }
+    ],
+    "read": [
+     {
+      "call": "iam:ListGroupsForUser"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": []
    },
    "service": "iam"
   },
@@ -9445,6 +11859,218 @@
    },
    "service": "s3"
   },
+  "aws:AWS::SES::ReceiptRule": {
+   "beyond_cfn": {
+    "iam:PassRole": "a role an action names, passed to SES (CloudFormation's schema lists no handler)",
+    "ses:CreateReceiptRule": "the create (CloudFormation's schema lists no handler)",
+    "ses:DeleteReceiptRule": "the delete (CloudFormation's schema lists no handler)",
+    "ses:DescribeReceiptRule": "the read (CloudFormation's schema lists no handler)",
+    "ses:DescribeReceiptRuleSet": "the read of the rule's position (After)",
+    "ses:SetReceiptRulePosition": "the update of After (CloudFormation's schema lists no handler)",
+    "ses:UpdateReceiptRule": "the update of the rule (CloudFormation's schema lists no handler)"
+   },
+   "bindings": [
+    {
+     "actions": [
+      "iam:PassRole"
+     ],
+     "format": "arn:${Partition}:iam::${Account}:role/${RoleNameWithPath}",
+     "object": false,
+     "resource": "$length(props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@] || `[]`) == `1` && (props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@])[0] || `null`",
+     "type": "iam:role"
+    }
+   ],
+   "calls": {
+    "ses:CreateReceiptRule": [
+     {
+      "action": "ses:CreateReceiptRule"
+     },
+     {
+      "action": "iam:PassRole",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ],
+      "context": {
+       "iam:PassedToService": [
+        "ses.amazonaws.com"
+       ]
+      },
+      "dependent": true,
+      "when": "$props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@]"
+     }
+    ],
+    "ses:DeleteReceiptRule": [
+     {
+      "action": "ses:DeleteReceiptRule"
+     }
+    ],
+    "ses:DescribeReceiptRule": [
+     {
+      "action": "ses:DescribeReceiptRule"
+     }
+    ],
+    "ses:DescribeReceiptRuleSet": [
+     {
+      "action": "ses:DescribeReceiptRuleSet"
+     }
+    ],
+    "ses:SetReceiptRulePosition": [
+     {
+      "action": "ses:SetReceiptRulePosition"
+     }
+    ],
+    "ses:UpdateReceiptRule": [
+     {
+      "action": "iam:PassRole",
+      "bind": [
+       [
+        0,
+        false
+       ]
+      ],
+      "context": {
+       "iam:PassedToService": [
+        "ses.amazonaws.com"
+       ]
+      },
+      "dependent": true,
+      "when": "$props.Rule.Actions[].[S3Action.IamRoleArn, ConnectAction.IAMRoleARN][] | [?@]"
+     },
+     {
+      "action": "ses:UpdateReceiptRule"
+     }
+    ]
+   },
+   "cfn": {},
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "ses:CreateReceiptRule"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ses:DeleteReceiptRule"
+     }
+    ],
+    "delete_steps": {},
+    "lookup": [
+     {
+      "call": "ses:DescribeReceiptRule"
+     }
+    ],
+    "read": [
+     {
+      "call": "ses:DescribeReceiptRule"
+     },
+     {
+      "call": "ses:DescribeReceiptRuleSet"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "ses:UpdateReceiptRule"
+       }
+      ],
+      "covers": [
+       "Rule"
+      ]
+     },
+     {
+      "call": [
+       {
+        "call": "ses:SetReceiptRulePosition"
+       }
+      ],
+      "covers": [
+       "After"
+      ]
+     }
+    ]
+   },
+   "service": "ses"
+  },
+  "aws:AWS::SES::ReceiptRuleSet": {
+   "beyond_cfn": {},
+   "bindings": [],
+   "calls": {
+    "ses:CreateReceiptRuleSet": [
+     {
+      "action": "ses:CreateReceiptRuleSet"
+     }
+    ],
+    "ses:DeleteReceiptRuleSet": [
+     {
+      "action": "ses:DeleteReceiptRuleSet"
+     }
+    ],
+    "ses:DescribeReceiptRuleSet": [
+     {
+      "action": "ses:DescribeReceiptRuleSet"
+     }
+    ],
+    "ses:ListReceiptRuleSets": [
+     {
+      "action": "ses:ListReceiptRuleSets"
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "ses:CreateReceiptRuleSet"
+    ],
+    "delete": [
+     "ses:DescribeReceiptRuleSet",
+     "ses:DeleteReceiptRuleSet"
+    ],
+    "list": [
+     "ses:ListReceiptRuleSets"
+    ],
+    "read": [
+     "ses:DescribeReceiptRuleSet"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "ses:CreateReceiptRuleSet"
+     }
+    ],
+    "delete": [
+     {
+      "call": "ses:DeleteReceiptRuleSet"
+     }
+    ],
+    "delete_steps": {},
+    "list": {
+     "call": [
+      {
+       "call": "ses:ListReceiptRuleSets"
+      }
+     ],
+     "params": [],
+     "tag_reads": []
+    },
+    "read": [
+     {
+      "call": "ses:DescribeReceiptRuleSet"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": []
+   },
+   "service": "ses"
+  },
   "aws:AWS::SNS::Topic": {
    "beyond_cfn": {},
    "bindings": [
@@ -9662,6 +12288,93 @@
        "ContentBasedDeduplication",
        "SignatureVersion",
        "TracingConfig"
+      ]
+     }
+    ]
+   },
+   "service": "sns"
+  },
+  "aws:AWS::SNS::TopicPolicy": {
+   "beyond_cfn": {
+    "sns:GetTopicAttributes": "the read (CloudFormation's schema has no read handler, so it lists no read action)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:sns:${Region}:${Account}:${TopicName}",
+     "object": true,
+     "type": "sns:topic",
+     "vars": {}
+    }
+   ],
+   "calls": {
+    "sns:GetTopicAttributes": [
+     {
+      "action": "sns:GetTopicAttributes",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "sns:SetTopicAttributes": [
+     {
+      "action": "sns:SetTopicAttributes",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "sns:SetTopicAttributes"
+    ],
+    "delete": [
+     "sns:SetTopicAttributes"
+    ],
+    "update": [
+     "sns:SetTopicAttributes"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "sns:SetTopicAttributes"
+     }
+    ],
+    "delete": [
+     {
+      "call": "sns:SetTopicAttributes"
+     }
+    ],
+    "delete_steps": {},
+    "lookup": [
+     {
+      "call": "sns:GetTopicAttributes"
+     }
+    ],
+    "read": [
+     {
+      "call": "sns:GetTopicAttributes"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "sns:SetTopicAttributes"
+       }
+      ],
+      "covers": [
+       "PolicyDocument"
       ]
      }
     ]
@@ -9891,6 +12604,93 @@
        "ContentBasedDeduplication",
        "KmsMasterKeyId",
        "RedrivePolicy"
+      ]
+     }
+    ]
+   },
+   "service": "sqs"
+  },
+  "aws:AWS::SQS::QueuePolicy": {
+   "beyond_cfn": {
+    "sqs:GetQueueAttributes": "the read (CloudFormation's schema has no read handler, so it lists no read action)"
+   },
+   "bindings": [
+    {
+     "format": "arn:${Partition}:sqs:${Region}:${Account}:${QueueName}",
+     "object": true,
+     "type": "sqs:queue",
+     "vars": {}
+    }
+   ],
+   "calls": {
+    "sqs:GetQueueAttributes": [
+     {
+      "action": "sqs:GetQueueAttributes",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ],
+    "sqs:SetQueueAttributes": [
+     {
+      "action": "sqs:SetQueueAttributes",
+      "bind": [
+       [
+        0,
+        true
+       ]
+      ]
+     }
+    ]
+   },
+   "cfn": {
+    "create": [
+     "sqs:SetQueueAttributes"
+    ],
+    "delete": [
+     "sqs:SetQueueAttributes"
+    ],
+    "update": [
+     "sqs:SetQueueAttributes"
+    ]
+   },
+   "dismissed": {},
+   "parts": {
+    "create": [
+     {
+      "call": "sqs:SetQueueAttributes"
+     }
+    ],
+    "delete": [
+     {
+      "call": "sqs:SetQueueAttributes"
+     }
+    ],
+    "delete_steps": {},
+    "lookup": [
+     {
+      "call": "sqs:GetQueueAttributes"
+     }
+    ],
+    "read": [
+     {
+      "call": "sqs:GetQueueAttributes"
+     }
+    ],
+    "rollback": false,
+    "tags": {},
+    "update": [
+     {
+      "call": [
+       {
+        "call": "sqs:SetQueueAttributes"
+       }
+      ],
+      "covers": [
+       "PolicyDocument"
       ]
      }
     ]

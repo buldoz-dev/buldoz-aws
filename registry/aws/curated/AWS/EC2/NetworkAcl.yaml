@@ -1,0 +1,54 @@
+# Curated overlay for aws:AWS::EC2::NetworkAcl on the generated CloudFormation layer (11 § Overlay files).
+# Full Cloud Control parity: the generated schema is served whole (no schema override).
+# Every VPC's default ACL (IsDefault) is AWS's: the mapping reads it as gone and never lists it.
+type: aws:AWS::EC2::NetworkAcl
+collections:
+  entries:
+    child: aws:AWS::EC2::NetworkAclEntry
+    parent_property:
+    - NetworkAclId
+    mode: exclusive  # the default deny rules (32767, IPv6 32768) are left out of the child's listing
+observe:
+  bulk: true
+  list_operation: ec2:DescribeNetworkAcls
+  read_operation: ec2:DescribeNetworkAcls
+  selectors:
+  - by_ids
+  - by_owner
+  - unowned_since
+  tag_filter: server
+  page_size: 100  # DescribeNetworkAcls caps MaxResults at 100
+  # EC2 is eventually consistent: an object just created may be missing from the
+  # tag-filtered lists for a while (as VPC.yaml)
+  lag: PT30S
+api_calls:
+  observe:
+  - ec2:DescribeNetworkAcls
+  read:
+  - ec2:DescribeNetworkAcls
+  create:
+  - ec2:CreateNetworkAcl
+  - ec2:CreateTags
+  update:tags:
+  - ec2:CreateTags
+  - ec2:DeleteTags
+  delete:
+  - ec2:DeleteNetworkAcl
+timeouts:
+  create: PT2M
+  delete: PT5M
+properties:
+  /VpcId:
+    consistency:
+      after: aws:AWS::EC2::VPC
+      retry:
+      - NotFound
+      - Invalid
+      for: PT30S
+overrides:
+  observe:
+    base: sha256:cdb45a6d82dd1a0841ff4e10449b3459b95113c5100df667ead72f949d277f93
+    reason: selectors and operations the native driver serves (server-side tag filters)
+  api_calls:
+    base: sha256:ea9883f0e2efe87e24ffab5b643d31e7a047bf7ecda816ae44ba55c47a64b07d
+    reason: the calls the native driver makes

@@ -1,0 +1,201 @@
+# Vector scenarios of AWS::IAM::Group: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::IAM::Group
+scenarios:
+- name: create
+  operation: create
+  description: 'CreateGroup (no tags: IAM groups take none); the policies attached and put once the group exists'
+  covers: [update.after_create]
+  input:
+    properties:
+      GroupName: deployers
+      Path: /ci/
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/ReadOnlyAccess']
+      Policies:
+      - PolicyName: logs
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'logs:GetLogEvents', Resource: '*'}
+  calls:
+  - service: iam
+    op: CreateGroup
+    output:
+      Group: {Path: /ci/, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/ci/deployers',
+              CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+  - {service: iam, op: AttachGroupPolicy}
+  - {service: iam, op: PutGroupPolicy}
+- name: plan-identifier
+  operation: plan_identifier
+  description: The identifier is the name
+  input:
+    properties: {GroupName: deployers}
+- name: read
+  operation: read
+  description: 'GetGroup''s first page (one member asked: the group itself is what is read), attachments sorted, inline
+    policies one by one (URL-encoded documents decoded)'
+  covers: [fn.iam_json, call.for_each]
+  input:
+    identifier: {GroupName: deployers}
+  calls:
+  - service: iam
+    op: GetGroup
+    output:
+      Group: {Path: /ci/, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/ci/deployers',
+              CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      Users:
+      - {Path: /, UserName: deploy, UserId: AIDAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:user/deploy',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: true
+      Marker: next
+  - service: iam
+    op: ListAttachedGroupPolicies
+    output:
+      AttachedPolicies:
+      - {PolicyName: z-last, PolicyArn: 'arn:aws:iam::123456789012:policy/z-last'}
+      - {PolicyName: ReadOnlyAccess, PolicyArn: 'arn:aws:iam::aws:policy/ReadOnlyAccess'}
+      IsTruncated: false
+  - {service: iam, op: ListGroupPolicies, output: {PolicyNames: [logs], IsTruncated: false}}
+  - service: iam
+    op: GetGroupPolicy
+    output: {GroupName: deployers, PolicyName: logs, PolicyDocument: '%7B%22Version%22%3A%20%222012-10-17%22%2C%20%22Statement%22%3A%20%5B%7B%22Effect%22%3A%20%22Allow%22%2C%20%22Action%22%3A%20%22logs%3AGetLogEvents%22%2C%20%22Resource%22%3A%20%22%2A%22%7D%5D%7D'}
+- name: read-bare
+  operation: read
+  description: 'No attachment and no inline policy read as [] (what a program removing them all sends), not as unset'
+  input:
+    identifier: {GroupName: deployers}
+  calls:
+  - service: iam
+    op: GetGroup
+    output:
+      Group: {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/deployers',
+              CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      Users: []
+      IsTruncated: false
+  - {service: iam, op: ListAttachedGroupPolicies, output: {AttachedPolicies: [], IsTruncated: false}}
+  - {service: iam, op: ListGroupPolicies, output: {PolicyNames: [], IsTruncated: false}}
+- name: read-not-found
+  operation: read
+  description: 'NoSuchEntity: NotFound'
+  input:
+    identifier: {GroupName: deployers}
+  calls:
+  - {service: iam, op: GetGroup, error: {code: NoSuchEntity, http_status: 404}}
+- name: update
+  operation: update
+  description: 'Path in place (UpdateGroup NewPath); attachments diffed as a set; inline policies by name (update.key)'
+  covers: [update.add_remove, update.key]
+  input:
+    identifier: {GroupName: deployers}
+    patch:
+      Path: /ops/
+      ManagedPolicyArns: ['arn:aws:iam::123456789012:policy/new']
+      Policies: []
+    current:
+      GroupName: deployers
+      Path: /ci/
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/ReadOnlyAccess']
+      Policies:
+      - PolicyName: logs
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - {Effect: Allow, Action: 'logs:GetLogEvents', Resource: '*'}
+  calls:
+  - {service: iam, op: UpdateGroup}
+  - {service: iam, op: DetachGroupPolicy}
+  - {service: iam, op: AttachGroupPolicy}
+  - {service: iam, op: DeleteGroupPolicy}
+- name: update-path-default
+  operation: update
+  description: 'Path removed: back to its registry default "/"'
+  covers: [update.default]
+  input:
+    identifier: {GroupName: deployers}
+    patch: {Path: null}
+    current: {GroupName: deployers, Path: /ci/}
+  calls:
+  - {service: iam, op: UpdateGroup}
+- name: update-create-only
+  operation: update
+  description: 'GroupName is create-only: NotUpdatable'
+  input:
+    identifier: {GroupName: deployers}
+    patch: {GroupName: other}
+    current: {}
+- name: delete
+  operation: delete
+  description: 'IAM refuses to delete a group with attachments, inline policies or members: each goes first, then
+    DeleteGroup'
+  covers: [call.for_each]
+  input:
+    identifier: {GroupName: deployers}
+  calls:
+  - service: iam
+    op: ListAttachedGroupPolicies
+    output:
+      AttachedPolicies:
+      - {PolicyName: ReadOnlyAccess, PolicyArn: 'arn:aws:iam::aws:policy/ReadOnlyAccess'}
+      IsTruncated: false
+  - {service: iam, op: DetachGroupPolicy}
+  - {service: iam, op: ListGroupPolicies, output: {PolicyNames: [logs], IsTruncated: false}}
+  - {service: iam, op: DeleteGroupPolicy}
+  - service: iam
+    op: GetGroup
+    output:
+      Group: {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/deployers',
+              CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      Users:
+      - {Path: /, UserName: deploy, UserId: AIDAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:user/deploy',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+  - {service: iam, op: RemoveUserFromGroup}
+  - {service: iam, op: DeleteGroup}
+- name: list
+  operation: list
+  description: 'ListGroups, each group read in full'
+  input: {}
+  calls:
+  - service: iam
+    op: ListGroups
+    output:
+      Groups:
+      - {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/deployers',
+         CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      IsTruncated: false
+  - service: iam
+    op: GetGroup
+    output:
+      Group: {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/deployers',
+              CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      Users: []
+      IsTruncated: false
+  - {service: iam, op: ListAttachedGroupPolicies, output: {AttachedPolicies: [], IsTruncated: false}}
+  - {service: iam, op: ListGroupPolicies, output: {PolicyNames: [], IsTruncated: false}}
+- name: lookup
+  operation: find_by_natural_key
+  description: 'lookup: GetGroup per name, then a full read; a name no group answers to is skipped; no group is listed'
+  covers: [lookup]
+  input:
+    keys:
+    - {GroupName: deployers}
+    - {GroupName: other}
+  calls:
+  - service: iam
+    op: GetGroup
+    output:
+      Group: {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/deployers',
+              CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      Users: []
+      IsTruncated: false
+  - service: iam
+    op: GetGroup
+    output:
+      Group: {Path: /, GroupName: deployers, GroupId: AGPAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:group/deployers',
+              CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
+      Users: []
+      IsTruncated: false
+  - {service: iam, op: ListAttachedGroupPolicies, output: {AttachedPolicies: [], IsTruncated: false}}
+  - {service: iam, op: ListGroupPolicies, output: {PolicyNames: [], IsTruncated: false}}
+  - {service: iam, op: GetGroup, error: {code: NoSuchEntity, http_status: 404}}

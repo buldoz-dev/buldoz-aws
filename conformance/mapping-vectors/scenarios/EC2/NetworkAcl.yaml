@@ -1,0 +1,176 @@
+# Vector scenarios of AWS::EC2::NetworkAcl: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::EC2::NetworkAcl
+scenarios:
+- name: create
+  operation: create
+  description: CreateNetworkAcl, tags on create (TagSpecifications); the new ACL's default deny rules come with it
+  input:
+    properties: {VpcId: vpc-0a1}
+    tags: {team: net, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': acl}
+  calls:
+  - service: ec2
+    op: CreateNetworkAcl
+    output:
+      NetworkAcl:
+        NetworkAclId: acl-0a1
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        IsDefault: false
+        Associations: []
+        Entries:
+        - {RuleNumber: 32767, Protocol: '-1', RuleAction: deny, Egress: true, CidrBlock: 0.0.0.0/0}
+        - {RuleNumber: 32767, Protocol: '-1', RuleAction: deny, Egress: false, CidrBlock: 0.0.0.0/0}
+        Tags:
+        - {Key: 'buldoz:address', Value: acl}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: net}
+- name: create-untagged
+  operation: create
+  description: no tags, no TagSpecifications
+  input:
+    properties: {VpcId: vpc-0a1}
+  calls:
+  - service: ec2
+    op: CreateNetworkAcl
+    output:
+      NetworkAcl: {NetworkAclId: acl-0a1, VpcId: vpc-0a1, IsDefault: false, Associations: [], Entries: [], Tags: []}
+- name: read
+  operation: read
+  description: DescribeNetworkAcls (match by id); entries and subnet associations are not properties
+  covers: [call.match]
+  input:
+    identifier: {Id: acl-0a1}
+  calls:
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - NetworkAclId: acl-0a1
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        IsDefault: false
+        Associations:
+        - {NetworkAclAssociationId: aclassoc-0a1, NetworkAclId: acl-0a1, SubnetId: subnet-0a1}
+        Entries:
+        - {RuleNumber: 100, Protocol: '6', RuleAction: allow, Egress: false, CidrBlock: 10.0.0.0/8,
+           PortRange: {From: 443, To: 443}}
+        - {RuleNumber: 32767, Protocol: '-1', RuleAction: deny, Egress: false, CidrBlock: 0.0.0.0/0}
+        Tags: [{Key: team, Value: net}]
+- name: read-default
+  operation: read
+  description: 'absent_if: the VPC''s default ACL is AWS''s: gone'
+  covers: [call.absent_if]
+  input:
+    identifier: {Id: acl-0d1}
+  calls:
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - NetworkAclId: acl-0d1
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        IsDefault: true
+        Associations: []
+        Entries:
+        - {RuleNumber: 100, Protocol: '-1', RuleAction: allow, Egress: false, CidrBlock: 0.0.0.0/0}
+        - {RuleNumber: 32767, Protocol: '-1', RuleAction: deny, Egress: false, CidrBlock: 0.0.0.0/0}
+        Tags: []
+- name: read-not-found
+  operation: read
+  description: 'InvalidNetworkAclID.NotFound: NotFound'
+  input:
+    identifier: {Id: acl-0a1}
+  calls:
+  - {service: ec2, op: DescribeNetworkAcls, error: {code: InvalidNetworkAclID.NotFound, http_status: 400}}
+- name: update-create-only
+  operation: update
+  description: 'VpcId is create-only: NotUpdatable'
+  input:
+    identifier: {Id: acl-0a1}
+    patch: {VpcId: vpc-0b2}
+    current: {}
+- name: delete
+  operation: delete
+  description: DeleteNetworkAcl (its entries go with it)
+  input:
+    identifier: {Id: acl-0a1}
+  calls:
+  - {service: ec2, op: DeleteNetworkAcl}
+- name: tag
+  operation: tag
+  description: CreateTags
+  input:
+    identifier: {Id: acl-0a1}
+    tags: {env: prod}
+  calls:
+  - {service: ec2, op: CreateTags}
+- name: untag
+  operation: untag
+  description: DeleteTags
+  input:
+    identifier: {Id: acl-0a1}
+    keys: [env]
+  calls:
+  - {service: ec2, op: DeleteTags}
+- name: list-by-owner
+  operation: list_by_owner
+  description: 'server-side tag filters (observe.tag_filter: server), checked again by where (Floci ignores
+    them): another stack''s ACL and the default ACL left out'
+  covers: [list.params.by_owner, list.where, fn.merge, fn.tag_map]
+  input:
+    tags: {'buldoz:managed-by': store, 'buldoz:stack': app}
+  calls:
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - {NetworkAclId: acl-0d1, VpcId: vpc-0a1, IsDefault: true, Associations: [], Entries: [], Tags: []}
+      - NetworkAclId: acl-0b2
+        VpcId: vpc-0a1
+        IsDefault: false
+        Associations: []
+        Entries: []
+        Tags:
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: other}
+      - NetworkAclId: acl-0a1
+        VpcId: vpc-0a1
+        IsDefault: false
+        Associations: []
+        Entries: []
+        Tags:
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+- name: read-many
+  operation: read_many
+  description: 'by_ids: a network-acl-id filter; an id not returned is absent'
+  covers: [list.params.by_ids]
+  input:
+    identifiers: [{Id: acl-0a1}, {Id: acl-0b2}]
+  calls:
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - {NetworkAclId: acl-0a1, VpcId: vpc-0a1, IsDefault: false, Associations: [], Entries: [], Tags: []}
+- name: list
+  operation: list
+  description: where drops the VPCs' default ACLs (IsDefault)
+  covers: [list.where]
+  input: {}
+  calls:
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - {NetworkAclId: acl-0d1, VpcId: vpc-0a1, IsDefault: true, Associations: [], Entries: [], Tags: []}
+      - NetworkAclId: acl-0a1
+        VpcId: vpc-0a1
+        IsDefault: false
+        Associations: []
+        Entries: []
+        Tags: [{Key: team, Value: net}]

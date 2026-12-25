@@ -1,0 +1,95 @@
+# AWS::EC2::NetworkAclEntry: one rule of a network ACL, tagless (ownership parent_exclusive:
+# its ACL's exclusive `entries` collection). CloudFormation's schema has no read handler, so
+# Cloud Control cannot serve the type: this mapping is its only tier
+# (docs/plan/aws-coverage.md § Types with no tier).
+# Identity: `Id` = "<NetworkAclId>:<ingress|egress>:<RuleNumber>", the three create-only
+# properties that name a rule in its ACL, derived at plan (the overlay's derive; Egress
+# absent is ingress, CloudFormation's default). Read: DescribeNetworkAcls of the ACL, the
+# entry matched in its Entries on direction and rule number. Every other property changes
+# in place through ReplaceNetworkAclEntry, which takes the whole rule (as CloudFormation's
+# update handler). Protocol is an integer here, a string on the wire ("-1", "6").
+# Every ACL carries AWS's deny-all rules (32767; IPv6 32768): numbers a program cannot use
+# (1-32766), left out of the children listing so the collection never plans their removal.
+# Drafted by scripts/draft_type.py from aws-ec2-networkaclentry.json + botocore 1.44.23 (no
+# read or list handler upstream: read, identity, delete and listing written by hand, 12-22).
+format: 1
+type: aws:AWS::EC2::NetworkAclEntry
+service: ec2
+codecs: {Protocol: int_string}
+natural_key: ["$NetworkAclId", "$Egress || `false`", "$RuleNumber"]
+let:
+  acl: "$split(id.Id, ':')[0]"
+  egress: "$split(id.Id, ':')[1] == 'egress'"
+  rule: "$to_number(split(id.Id, ':')[2])"
+create:
+  call:
+    op: CreateNetworkAclEntry
+    params:
+      NetworkAclId: $props.NetworkAclId
+      RuleNumber: $props.RuleNumber
+      Egress: $to_bool(props.Egress)
+      Protocol: $wire.Protocol
+      RuleAction: $props.RuleAction
+      CidrBlock: $props.CidrBlock
+      Ipv6CidrBlock: $props.Ipv6CidrBlock
+      IcmpTypeCode: $props.Icmp
+      PortRange: $props.PortRange
+    # EC2 is eventually consistent: an entry sent right after its ACL's create may not
+    # find the ACL yet (as Route on A1)
+    retry: {classes: [NotFound], attempts: 5, delay: 0.5}
+  # known at plan once the ACL is (a `$` value is an expression: no template; join fails on null)
+  identifier:
+    Id: >-
+      $props.NetworkAclId && props.RuleNumber &&
+      join(':', [props.NetworkAclId, props.Egress && 'egress' || 'ingress', to_string(props.RuleNumber)])
+read:
+  calls:
+    - op: DescribeNetworkAcls
+      params: {NetworkAclIds: [$acl]}
+      items: NetworkAcls[0].Entries
+      match: {Egress: $egress, RuleNumber: $rule}
+      not_found: InvalidNetworkAclEntry.NotFound
+      as: entry
+  identifier: {Id: $id.Id}
+  properties:
+    Id: $id.Id
+    NetworkAclId: $acl
+    Egress: $entry.Egress
+    RuleNumber: $entry.RuleNumber
+    Protocol: $entry.Protocol
+    RuleAction: $entry.RuleAction
+    CidrBlock: $nonempty(entry.CidrBlock)
+    Ipv6CidrBlock: $nonempty(entry.Ipv6CidrBlock)
+    Icmp: $entry.IcmpTypeCode
+    PortRange: $entry.PortRange
+update:  # the whole rule again: a property removed is left out (ReplaceNetworkAclEntry resets it)
+  - covers: [Protocol, RuleAction, CidrBlock, Ipv6CidrBlock, Icmp, PortRange]
+    call:
+      op: ReplaceNetworkAclEntry
+      params:
+        NetworkAclId: $acl
+        RuleNumber: $rule
+        Egress: $egress
+        Protocol: $to_string(props.Protocol)
+        RuleAction: $props.RuleAction
+        CidrBlock: $props.CidrBlock
+        Ipv6CidrBlock: $props.Ipv6CidrBlock
+        IcmpTypeCode: $props.Icmp
+        PortRange: $props.PortRange
+delete: {op: DeleteNetworkAclEntry, params: {NetworkAclId: $acl, RuleNumber: $rule, Egress: $egress}}
+list:  # children_of the ACL; no flat describe of entries exists, so no by_ids (reads by id)
+  call: {op: DescribeNetworkAcls, items: NetworkAcls}
+  items: "[0].Entries"
+  where: "$item.RuleNumber < `32767`"  # AWS's deny-all rules are not objects
+  identifier: {Id: "$join(':', [parent_id, item.Egress && 'egress' || 'ingress', to_string(item.RuleNumber)])"}
+  params:
+    children_of: {NetworkAclIds: [$parent_id]}
+lookup:  # by_natural_key: the identity is the key itself; the read then finds the rule
+  call: {op: DescribeNetworkAcls, params: {NetworkAclIds: [$key.NetworkAclId]}}
+  identifier: {Id: "$join(':', [key.NetworkAclId, key.Egress && 'egress' || 'ingress', to_string(key.RuleNumber)])"}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): an entry is
+# authorized on its network ACL; it has no ARN of its own. The read's DescribeNetworkAcls is
+# in CloudFormation's create, update and delete handlers too.
+x-permissions:
+  arn:
+    ec2:network-acl: {NaclId: $props.NetworkAclId}

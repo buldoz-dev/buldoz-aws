@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "description": "the set is gone: RuleSetDoesNotExist is NotFound (the mapping's errors)",
+  "covers": [
+    "errors"
+  ],
+  "mapping": {
+    "path": "AWS/SES/ReceiptRuleSet.yaml",
+    "type": "aws:AWS::SES::ReceiptRuleSet",
+    "sha256": "fb1fca6398e129e8869cabe70176978edddc41a17ff71792225903ff52532d53"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "RuleSetName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "RuleSetName": "inbound"
+    }
+  },
+  "calls": [
+    {
+      "service": "ses",
+      "op": "DescribeReceiptRuleSet",
+      "params": {
+        "RuleSetName": "inbound"
+      },
+      "response": {
+        "error": {
+          "code": "RuleSetDoesNotExist",
+          "http_status": 400,
+          "message": "Rule set does not exist: inbound"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "RuleSetDoesNotExist"
+    },
+    "sleeps": []
+  }
+}

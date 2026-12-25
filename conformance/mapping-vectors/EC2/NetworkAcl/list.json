@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "description": "where drops the VPCs' default ACLs (IsDefault)",
+  "covers": [
+    "list.where"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/NetworkAcl.yaml",
+    "type": "aws:AWS::EC2::NetworkAcl",
+    "sha256": "dfe21548ffa19a2fb866ecf2fa1bbe7f6e7252381dac6e6d47dca1620b1dcdc9"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "list",
+  "input": {},
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeNetworkAcls",
+      "params": {},
+      "response": {
+        "output": {
+          "NetworkAcls": [
+            {
+              "NetworkAclId": "acl-0d1",
+              "VpcId": "vpc-0a1",
+              "IsDefault": true,
+              "Associations": [],
+              "Entries": [],
+              "Tags": []
+            },
+            {
+              "NetworkAclId": "acl-0a1",
+              "VpcId": "vpc-0a1",
+              "IsDefault": false,
+              "Associations": [],
+              "Entries": [],
+              "Tags": [
+                {
+                  "Key": "team",
+                  "Value": "net"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "Id": "acl-0a1"
+        },
+        "properties": {
+          "Id": "acl-0a1",
+          "VpcId": "vpc-0a1",
+          "Tags": [
+            {
+              "Key": "team",
+              "Value": "net"
+            }
+          ]
+        },
+        "created_at": null
+      }
+    ],
+    "sleeps": []
+  }
+}

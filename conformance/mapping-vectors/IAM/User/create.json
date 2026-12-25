@@ -1,0 +1,88 @@
+{
+  "format": 1,
+  "description": "CreateUser: path, boundary and tags in one call; every optional parameter present only when set",
+  "mapping": {
+    "path": "AWS/IAM/User.yaml",
+    "type": "aws:AWS::IAM::User",
+    "sha256": "ec5fe1f4965f1dc549d209eb313774275f5853cda61058b5b06520211c6f5104"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "UserName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "UserName": "deploy",
+      "Path": "/ci/",
+      "PermissionsBoundary": "arn:aws:iam::123456789012:policy/boundary"
+    },
+    "tags": {
+      "team": "platform",
+      "buldoz:managed-by": "store",
+      "buldoz:stack": "app",
+      "buldoz:address": "jobs"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "CreateUser",
+      "params": {
+        "UserName": "deploy",
+        "Path": "/ci/",
+        "PermissionsBoundary": "arn:aws:iam::123456789012:policy/boundary",
+        "Tags": [
+          {
+            "Key": "buldoz:address",
+            "Value": "jobs"
+          },
+          {
+            "Key": "buldoz:managed-by",
+            "Value": "store"
+          },
+          {
+            "Key": "buldoz:stack",
+            "Value": "app"
+          },
+          {
+            "Key": "team",
+            "Value": "platform"
+          }
+        ]
+      },
+      "response": {
+        "output": {
+          "User": {
+            "Path": "/ci/",
+            "UserName": "deploy",
+            "UserId": "AIDAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:user/ci/deploy",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "UserName": "deploy"
+    },
+    "sleeps": []
+  }
+}

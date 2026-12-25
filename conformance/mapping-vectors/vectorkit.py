@@ -69,7 +69,8 @@ CLOCK_START = 1000.0  # the fake monotonic clock at the start of each vector
 
 OPERATIONS = ("create", "plan_identifier", "read", "update", "update_step", "delete", "delete_step", "tag", "untag",
               "list", "list_by_owner", "list_by_owner_indexed", "read_many", "children", "find_by_natural_key",
-              "apply_update")
+              "apply_update",
+              "create_generated")
 
 
 # --------------------------------------------------------------------------- value model
@@ -368,6 +369,10 @@ def _operation(vector: dict[str, Any], clients: VectorClients) -> Any:
     current = Found(dict(identifier or {}), dict(inp.get("current") or {}))
     if op == "create":
         return driver.create(ctx, dict(inp.get("properties") or {}), inp.get("tags"), inp.get("client_token"))
+    if op == "create_generated":  # the identifier and the generated sensitive values (create.generated)
+        identifier, generated = driver.create_generated(ctx, dict(inp.get("properties") or {}), inp.get("tags"),
+                                                        inp.get("client_token"))
+        return {"identifier": identifier, "generated": generated}
     if op == "plan_identifier":
         return driver.plan_identifier(instance, dict(inp.get("properties") or {}))
     if op == "read":

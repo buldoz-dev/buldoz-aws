@@ -161,7 +161,15 @@ class MappedDriver(Driver):
             raise self._remap(exc, spec) from None
 
     def _pages(self, ctx: Ctx, spec: Mapping[str, Any], env: Mapping[str, Any]) -> Iterator[list[Any]]:
-        """``for_each`` source: the items of each page of a list call."""
+        """``for_each`` source: the items of each page of a list call, or the evaluated
+        ``values`` (one page, no call: the targets a mapping already knows, an SQS
+        policy's queues)."""
+        if "values" in spec:
+            values = evaluate(spec["values"], env)
+            if values is not None and not isinstance(values, list):
+                raise cloud_error("Fatal", "TypeError", f"{self.type_name}: for_each.values is not a list: {values!r}")
+            yield values or []
+            return
         client = ctx.client(spec.get("service") or self.service)
         method = xform_name(spec["op"])
         params = evaluate(spec.get("params") or {}, env) or {}
@@ -330,6 +338,20 @@ class MappedDriver(Driver):
         return props
 
     def create(self, ctx: Ctx, props: Props, tags: dict[str, str] | None, client_token: str | None) -> Identifier:
+        return self._create(ctx, props, tags, client_token)[0]
+
+    def create_generated(self, ctx: Ctx, props: Props, tags: dict[str, str] | None,
+                         client_token: str | None) -> tuple[Identifier, Props]:
+        """``create``, and the ``create.generated`` values (evaluated over ``out``, ``null``
+        ones left out): sensitive attributes the create answers once and no read gives
+        back (IAM ``SecretAccessKey``). The caller hands them to the engine, which seals
+        them (15 § Storage classes, generated); they are never logged here."""
+        identifier, env = self._create(ctx, props, tags, client_token)
+        values = evaluate(self.doc["create"].get("generated") or {}, env) or {}
+        return identifier, {k: v for k, v in values.items() if v is not None}
+
+    def _create(self, ctx: Ctx, props: Props, tags: dict[str, str] | None,
+                client_token: str | None) -> tuple[Identifier, dict[str, Any]]:
         spec = self.doc["create"]
         props = {k: v for k, v in self._omit(props).items() if v is not None}
         wire = {k: encode(self.codecs, k, v) for k, v in props.items()}
@@ -355,7 +377,7 @@ class MappedDriver(Driver):
                     changes = {k: props[k] for k in entry["covers"] if props.get(k) is not None}
                     if changes:
                         self._apply_entry(ctx, entry, identifier, current, changes, "create")
-        return identifier
+        return identifier, env
 
     def _rolled_back(self, ctx: Ctx, spec: Mapping[str, Any], env: dict[str, Any], exc: CloudError) -> CloudError:
         """The object was created, then its wait reached a failure state (a

@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "description": "DescribeNetworkAcls (match by id); entries and subnet associations are not properties",
+  "covers": [
+    "call.match"
+  ],
+  "mapping": {
+    "path": "AWS/EC2/NetworkAcl.yaml",
+    "type": "aws:AWS::EC2::NetworkAcl",
+    "sha256": "dfe21548ffa19a2fb866ecf2fa1bbe7f6e7252381dac6e6d47dca1620b1dcdc9"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "acl-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeNetworkAcls",
+      "params": {
+        "NetworkAclIds": [
+          "acl-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "NetworkAcls": [
+            {
+              "NetworkAclId": "acl-0a1",
+              "VpcId": "vpc-0a1",
+              "OwnerId": "123456789012",
+              "IsDefault": false,
+              "Associations": [
+                {
+                  "NetworkAclAssociationId": "aclassoc-0a1",
+                  "NetworkAclId": "acl-0a1",
+                  "SubnetId": "subnet-0a1"
+                }
+              ],
+              "Entries": [
+                {
+                  "RuleNumber": 100,
+                  "Protocol": "6",
+                  "RuleAction": "allow",
+                  "Egress": false,
+                  "CidrBlock": "10.0.0.0/8",
+                  "PortRange": {
+                    "From": 443,
+                    "To": 443
+                  }
+                },
+                {
+                  "RuleNumber": 32767,
+                  "Protocol": "-1",
+                  "RuleAction": "deny",
+                  "Egress": false,
+                  "CidrBlock": "0.0.0.0/0"
+                }
+              ],
+              "Tags": [
+                {
+                  "Key": "team",
+                  "Value": "net"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "Id": "acl-0a1"
+      },
+      "properties": {
+        "Id": "acl-0a1",
+        "VpcId": "vpc-0a1",
+        "Tags": [
+          {
+            "Key": "team",
+            "Value": "net"
+          }
+        ]
+      },
+      "created_at": null
+    },
+    "sleeps": []
+  }
+}

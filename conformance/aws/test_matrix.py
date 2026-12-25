@@ -1051,7 +1051,7 @@ def _engine(samples: Samples, tmp_path: Path, native_bundle: Path, full: bool, p
             # by owner: this store's id (real AWS: the nightly's, shared) and this run's stack
             report = engine.rebuild(store_id=store_id)
             assert report["status"] == "rebuilt", report
-            assert {row["address"] for row in report["rows"]} == set(before), report
+            assert {row["address"] for row in report["rows"]} == set(before), json.dumps(report, default=str)[:6000]
             assert not report["conflicts"] and not report["vanished"], report
             assert {a: row["pid"] for a, row in engine.state().items()} == before
             finished(run(strict=True))

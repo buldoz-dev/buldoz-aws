@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "description": "a listed user deleted: NoSuchEntity is NotFound",
+  "mapping": {
+    "path": "AWS/IAM/UserToGroupAddition.yaml",
+    "type": "aws:AWS::IAM::UserToGroupAddition",
+    "sha256": "55a0bbca1604b052f2efe82ee81f813641f639ee324e94adaf8bc6e19c9c9024"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "GroupName",
+      "Users"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "deployers|deploy"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "ListGroupsForUser",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchEntity",
+          "http_status": 404
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "NoSuchEntity"
+    },
+    "sleeps": []
+  }
+}

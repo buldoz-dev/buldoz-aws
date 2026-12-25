@@ -4,6 +4,7 @@
     "aws:AWS::Budgets::Budget",
     "aws:AWS::IAM::ManagedPolicy",
     "aws:AWS::IAM::Role",
+    "aws:AWS::IAM::User",
     "aws:AWS::Organizations::Account"
   ],
   "types": {
@@ -954,6 +955,9 @@
     ],
     "aws:AWS::DirectoryService::SimpleAD": [
       "ds"
+    ],
+    "aws:AWS::DocDB::DBCluster": [
+      "rds"
     ],
     "aws:AWS::DocDB::DBClusterParameterGroup": [
       "rds"

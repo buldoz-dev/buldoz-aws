@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "description": "one DeleteReceiptRuleSet (its rules go with it)",
+  "mapping": {
+    "path": "AWS/SES/ReceiptRuleSet.yaml",
+    "type": "aws:AWS::SES::ReceiptRuleSet",
+    "sha256": "fb1fca6398e129e8869cabe70176978edddc41a17ff71792225903ff52532d53"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "RuleSetName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "RuleSetName": "inbound"
+    }
+  },
+  "calls": [
+    {
+      "service": "ses",
+      "op": "DeleteReceiptRuleSet",
+      "params": {
+        "RuleSetName": "inbound"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

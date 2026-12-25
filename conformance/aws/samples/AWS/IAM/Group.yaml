@@ -1,0 +1,36 @@
+# Tagless (IAM groups take none: ownership natural_key, the name). Under the role path, as
+# the users and roles the runner makes (real AWS: the ceiling's group path, testinfra).
+type: aws:AWS::IAM::Group
+roles: [derived]
+sample:
+  GroupName: "{name}"
+  Path: "{role_path}"
+  Policies:
+    - PolicyName: read-logs
+      PolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Action: "logs:GetLogEvents", Resource: "*"}]}
+update:
+  Policies:
+    - PolicyName: read-logs
+      PolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Action: ["logs:GetLogEvents",
+                       "logs:FilterLogEvents"], Resource: "*"}]}
+replace: {GroupName: "{name}-r"}
+drift:  # no owner selector (tagless): a cached row stays fresh for max_age, so refresh full
+  - calls:  # the inline policy removed behind our back: put back
+      - {service: iam, op: DeleteGroupPolicy, params: {GroupName: "{id.GroupName}", PolicyName: read-logs}}
+    refresh: full
+    verify:
+      - call: {service: iam, op: GetGroupPolicy, params: {GroupName: "{id.GroupName}", PolicyName: read-logs}}
+        expect: {"PolicyDocument.Statement[0].Action": "logs:GetLogEvents"}
+  - calls: [{service: iam, op: DeleteGroupPolicy, params: {GroupName: "{id.GroupName}", PolicyName: read-logs}},
+            {service: iam, op: DeleteGroup, params: {GroupName: "{id.GroupName}"}}]
+    expect: create
+    refresh: full
+verify:
+  create:
+    - call: {service: iam, op: GetGroup, params: {GroupName: "{id.GroupName}"}}
+      expect: {Group.Arn: "arn:aws:iam::{account}:group{role_path}{name}", Group.Path: "{role_path}"}
+    - call: {service: iam, op: GetGroupPolicy, params: {GroupName: "{id.GroupName}", PolicyName: read-logs}}
+      expect: {"PolicyDocument.Statement[0].Action": "logs:GetLogEvents"}
+  update:
+    - call: {service: iam, op: GetGroupPolicy, params: {GroupName: "{id.GroupName}", PolicyName: read-logs}}
+      expect: {"PolicyDocument.Statement[0].Action": ["logs:GetLogEvents", "logs:FilterLogEvents"]}

@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "description": "its set is gone, the rule with it: NotFound (the engine's \"already gone\")",
+  "covers": [
+    "errors"
+  ],
+  "mapping": {
+    "path": "AWS/SES/ReceiptRule.yaml",
+    "type": "aws:AWS::SES::ReceiptRule",
+    "sha256": "852664592ff21c816986f89fd98143fec48949be056fdef31037d01dfbb50435"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "RuleSetName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "RuleSetName": "inbound",
+      "Id": "tickets"
+    }
+  },
+  "calls": [
+    {
+      "service": "ses",
+      "op": "DeleteReceiptRule",
+      "params": {
+        "RuleSetName": "inbound",
+        "RuleName": "tickets"
+      },
+      "response": {
+        "error": {
+          "code": "RuleSetDoesNotExist",
+          "http_status": 400,
+          "message": "Rule set does not exist: inbound"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "RuleSetDoesNotExist"
+    },
+    "sleeps": []
+  }
+}

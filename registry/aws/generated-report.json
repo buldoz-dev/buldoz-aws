@@ -5,28 +5,28 @@
     "sha256": "238c13792096a16b51422d3c7051f88441d9635cd838e593f8a72b8f75abaff3"
   },
   "bundle": {
-    "bytes": 32398971,
-    "files": 1702
+    "bytes": 32436223,
+    "files": 1709
   },
   "counts": {
-    "bulk": 1296,
-    "cloudcontrol": 1670,
-    "native": 28,
+    "bulk": 1302,
+    "cloudcontrol": 1666,
+    "native": 39,
     "ownership": {
-      "natural_key": 228,
-      "parent_exclusive": 5,
-      "state_only": 291,
-      "tags": 1174
+      "natural_key": 232,
+      "parent_exclusive": 6,
+      "state_only": 292,
+      "tags": 1175
     },
-    "skipped": 110,
+    "skipped": 103,
     "skipped_by_reason": {
       "nested primaryIdentifier": 3,
-      "no create handler": 100,
-      "no read handler": 7
+      "no create handler": 96,
+      "no read handler": 4
     },
-    "types": 1698
+    "types": 1705
   },
-  "root": "sha256:d5ff305e156b5eb4bf6c7bf8627e3abc4aff9dcd3690f4c77dcce91a9d2c5fde",
+  "root": "sha256:6fa9556d276b89abb1eead76be06b1b7e684b8799938cdeb11b4175d85f8651e",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"
@@ -75,12 +75,6 @@
     ],
     "aws:AWS::CodeStar::GitHubRepository": [
       "no create handler (non-provisionable)"
-    ],
-    "aws:AWS::DocDB::DBCluster": [
-      "no create handler (non-provisionable)"
-    ],
-    "aws:AWS::EC2::NetworkAclEntry": [
-      "no read handler"
     ],
     "aws:AWS::EC2::NetworkInterfacePermission": [
       "no create handler (non-provisionable)"
@@ -151,14 +145,8 @@
     "aws:AWS::Greengrass::SubscriptionDefinitionVersion": [
       "no create handler (non-provisionable)"
     ],
-    "aws:AWS::IAM::AccessKey": [
-      "no create handler (non-provisionable)"
-    ],
     "aws:AWS::IAM::Policy": [
       "no read handler"
-    ],
-    "aws:AWS::IAM::UserToGroupAddition": [
-      "no create handler (non-provisionable)"
     ],
     "aws:AWS::IoTThingsGraph::FlowTemplate": [
       "no create handler (non-provisionable)"
@@ -286,15 +274,6 @@
     "aws:AWS::S3::StorageLens": [
       "nested primaryIdentifier [['StorageLensConfiguration', 'Id']] (identities key on top-level properties)"
     ],
-    "aws:AWS::SES::ReceiptRule": [
-      "no create handler (non-provisionable)"
-    ],
-    "aws:AWS::SNS::TopicPolicy": [
-      "no read handler"
-    ],
-    "aws:AWS::SQS::QueuePolicy": [
-      "no read handler"
-    ],
     "aws:AWS::SageMaker::Device": [
       "nested primaryIdentifier [['Device', 'DeviceName']] (identities key on top-level properties)"
     ],
@@ -376,6 +355,14 @@
       "Visibility",
       "VpcConfig"
     ],
+    "aws:AWS::DocDB::DBCluster": [
+      "GlobalClusterIdentifier",
+      "RestoreToTime",
+      "RestoreType",
+      "SnapshotIdentifier",
+      "SourceDBClusterIdentifier",
+      "UseLatestRestorableTime"
+    ],
     "aws:AWS::EC2::SecurityGroup": [
       "SecurityGroupEgress",
       "SecurityGroupIngress"
@@ -407,6 +394,9 @@
     "aws:AWS::IAM::ManagedPolicy": [
       "Groups",
       "Users"
+    ],
+    "aws:AWS::IAM::User": [
+      "LoginProfile"
     ],
     "aws:AWS::KMS::Key": [
       "BypassPolicyLockoutSafetyCheck",

@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "description": "CreateAccessKey for the user; Active (the default) needs no second call; the identifier is the key id",
+  "covers": [
+    "call.when"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/AccessKey.yaml",
+    "type": "aws:AWS::IAM::AccessKey",
+    "sha256": "8973bb0cdf881953b07ac9895c7d5b84426c401c5df340077694021adf4b874a"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Status": "Active"
+    },
+    "create_only": [
+      "Serial",
+      "UserName"
+    ],
+    "write_only": [
+      "Serial"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create",
+  "input": {
+    "properties": {
+      "UserName": "deploy",
+      "Status": "Active",
+      "Serial": 1
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "CreateAccessKey",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "AccessKey": {
+            "UserName": "deploy",
+            "AccessKeyId": "AKIAEXAMPLEKEY12345",
+            "Status": "Active",
+            "SecretAccessKey": "wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "UserName": "deploy",
+      "Id": "AKIAEXAMPLEKEY12345"
+    },
+    "sleeps": []
+  }
+}

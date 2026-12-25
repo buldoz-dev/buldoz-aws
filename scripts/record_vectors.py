@@ -176,6 +176,10 @@ FUNCTION_CASES: list[tuple[str, str]] = [
     ("remove_suffix", "$remove_suffix(out.Arn, ':*')"),
     ("remove_suffix without the suffix", "$remove_suffix('abc', ':*')"),
     ("remove_suffix of null is null", "$remove_suffix(props.missing, ':*')"),
+    ("split", "$split('a,b,c', ',')"),
+    ("split without the separator is one piece", "$split('abc', ',')"),
+    ("split of an empty string is one empty piece", "$split('', ',')"),
+    ("split of null is null", "$split(props.missing, ',')"),
     ("number: a whole value is an integer", "$number(out.Amount)"),
     ("number: a fraction stays a float", "$number(out.Half)"),
     ("number of a number", "$number(`3`)"),
@@ -222,6 +226,7 @@ RAISING_CASES: list[tuple[str, str]] = [
     ("number of a non-numeric string fails", "$number('abc')"),
     ("last_segment of a number fails (type)", "$last_segment(`5`, '/')"),
     ("get_ci of a string fails (type)", "$get_ci('text', 'k')"),
+    ("split with an empty separator fails", "$split('abc', '')"),
     ("an unknown function fails", "$no_such_function('x')"),
 ]
 

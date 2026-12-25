@@ -1,0 +1,38 @@
+# The key of a test user. SecretAccessKey comes back from the create only, sealed (kit role
+# secret: sensitive_marks); no read gives it back. Tagless, no list API (refresh full):
+# state_only, so a rebuild from nothing cannot find it again. Native only (Cloud Control has
+# no create handler). Real AWS: the ceiling denies iam:CreateAccessKey everywhere
+# (NoUsersNorKeys) until a root change allows it under /buldoz-test/ (docs/plan/aws-coverage.md ◆2).
+type: aws:AWS::IAM::AccessKey
+roles: [secret]
+generated: SecretAccessKey
+needs:
+  user: {sample: aws:AWS::IAM::User}
+sample:
+  UserName: "{user.UserName}"
+  Status: Active
+  Serial: 1
+update: {Status: Inactive}
+replace: {Serial: 2}  # CloudFormation's rotation: a new serial, a new key
+drift:
+  - calls:  # disabled behind our back: enabled again
+      - {service: iam, op: UpdateAccessKey, params: {UserName: "{user.UserName}", AccessKeyId: "{id.Id}", Status: Inactive}}
+    refresh: full
+    verify:
+      - call: {service: iam, op: ListAccessKeys, params: {UserName: "{user.UserName}"}}
+        expect: {"AccessKeyMetadata[0].AccessKeyId": "{id.Id}", "AccessKeyMetadata[0].Status": Active}
+  - calls:  # deleted behind our back: a new key
+      - {service: iam, op: DeleteAccessKey, params: {UserName: "{user.UserName}", AccessKeyId: "{id.Id}"}}
+    expect: create
+    refresh: full
+verify:  # the user's only key (check keys are expressions: no placeholders there)
+  create:
+    - call: {service: iam, op: ListAccessKeys, params: {UserName: "{user.UserName}"}}
+      expect: {"length(AccessKeyMetadata)": 1, "AccessKeyMetadata[0].AccessKeyId": "{id.Id}",
+               "AccessKeyMetadata[0].Status": Active}
+  update:
+    - call: {service: iam, op: ListAccessKeys, params: {UserName: "{user.UserName}"}}
+      expect: {"AccessKeyMetadata[0].AccessKeyId": "{id.Id}", "AccessKeyMetadata[0].Status": Inactive}
+skip:
+  checks:
+    rebuild: "state_only (tagless, no natural key, listed per user): a store rebuilt from nothing cannot find the key again (02 § Ownership strategy)"

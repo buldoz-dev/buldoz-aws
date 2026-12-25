@@ -55,6 +55,12 @@
       "sha256": "ed7fc383c98507ec0bc31f639662f52a264471c6c437e4435e054d486cf60e51",
       "url": "https://servicereference.us-east-1.amazonaws.com/v1/logs/logs.json"
     },
+    "rds": {
+      "bytes": 188338,
+      "modified": 1797393719,
+      "sha256": "df3d37b79b6c687f9c729a2ac9d3a4904b213dca7e1e12f9ffac105659abec01",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/rds/rds.json"
+    },
     "s3": {
       "bytes": 186153,
       "modified": 1796756524,
@@ -78,6 +84,12 @@
       "modified": 1797441162,
       "sha256": "020d434f4c07ecfc0ab7b8304b877323c5e3db06a01e872c7c192b18431f15e1",
       "url": "https://servicereference.us-east-1.amazonaws.com/v1/secretsmanager/secretsmanager.json"
+    },
+    "ses": {
+      "bytes": 198388,
+      "modified": 1797548514,
+      "sha256": "644cd79877e242171c7d1368876d0933bcf7be974c535c29e3ec5e664703ceac",
+      "url": "https://servicereference.us-east-1.amazonaws.com/v1/ses/ses.json"
     },
     "sns": {
       "bytes": 29808,

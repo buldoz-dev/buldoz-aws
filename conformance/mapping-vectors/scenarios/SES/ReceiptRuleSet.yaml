@@ -1,0 +1,100 @@
+# Vector scenarios of AWS::SES::ReceiptRuleSet: scripts/record_vectors.py runs each against the
+# stub client and writes conformance/mapping-vectors/<Service>/<Type>/<name>.json
+# (format: scenarios.schema.json).
+type: aws:AWS::SES::ReceiptRuleSet
+scenarios:
+- name: create
+  operation: create
+  description: the name is the identifier; a tagless type sends no tags
+  input:
+    properties: {RuleSetName: inbound}
+    tags: null
+  calls:
+  - {service: ses, op: CreateReceiptRuleSet}
+- name: create-exists
+  operation: create
+  description: 'an existing set of that name: AlreadyExists (the class the code''s pattern gives)'
+  input:
+    properties: {RuleSetName: inbound}
+    tags: null
+  calls:
+  - {service: ses, op: CreateReceiptRuleSet, error: {code: AlreadyExists, http_status: 400}}
+- name: plan-identifier
+  operation: plan_identifier
+  description: the identity is the name, known at plan
+  input:
+    properties: {RuleSetName: inbound}
+- name: read
+  operation: read
+  description: the name and the creation time from the set's metadata (its rules are SES::ReceiptRule's)
+  covers: [fn.epoch, value.timestamp]
+  input:
+    identifier: {RuleSetName: inbound}
+  calls:
+  - service: ses
+    op: DescribeReceiptRuleSet
+    output:
+      Metadata: {Name: inbound, CreatedTimestamp: {$timestamp: '2026-12-22T10:00:00Z'}}
+      Rules:
+      - {Name: archive, Enabled: true, TlsPolicy: Optional, ScanEnabled: false}
+- name: read-not-found
+  operation: read
+  description: 'the set is gone: RuleSetDoesNotExist is NotFound (the mapping''s errors)'
+  covers: [errors]
+  input:
+    identifier: {RuleSetName: inbound}
+  calls:
+  - {service: ses, op: DescribeReceiptRuleSet, error: {code: RuleSetDoesNotExist, http_status: 400,
+                                                       message: 'Rule set does not exist: inbound'}}
+- name: update-create-only
+  operation: update
+  description: 'RuleSetName is create-only: Invalid NotUpdatable, nothing sent'
+  input:
+    identifier: {RuleSetName: inbound}
+    patch: {RuleSetName: inbound-2}
+    current: {}
+- name: delete
+  operation: delete
+  description: one DeleteReceiptRuleSet (its rules go with it)
+  input:
+    identifier: {RuleSetName: inbound}
+  calls:
+  - {service: ses, op: DeleteReceiptRuleSet}
+- name: delete-active
+  operation: delete
+  description: 'the active set cannot be deleted: CannotDelete is DependencyViolation (deactivate it first)'
+  covers: [errors]
+  input:
+    identifier: {RuleSetName: inbound}
+  calls:
+  - {service: ses, op: DeleteReceiptRuleSet, error: {code: CannotDelete, http_status: 400,
+                                                     message: 'Cannot delete active rule set: inbound'}}
+- name: list
+  operation: list
+  description: 'every set, paginated; each listed item is the read''s answer (as: set), no read per set'
+  covers: [list.as, list.items, pagination]
+  input: {}
+  calls:
+  - service: ses
+    op: ListReceiptRuleSets
+    output:
+      RuleSets: [{Name: inbound, CreatedTimestamp: {$timestamp: '2026-12-22T10:00:00Z'}}]
+      NextToken: page-2
+  - service: ses
+    op: ListReceiptRuleSets
+    output:
+      RuleSets: [{Name: archive, CreatedTimestamp: {$timestamp: '2026-12-21T09:30:00Z'}}]
+- name: find-by-natural-key
+  operation: find_by_natural_key
+  description: 'no lookup: every set listed, kept when its name is the key'
+  covers: [natural_key]
+  input:
+    keys:
+    - {RuleSetName: archive}
+  calls:
+  - service: ses
+    op: ListReceiptRuleSets
+    output:
+      RuleSets:
+      - {Name: inbound, CreatedTimestamp: {$timestamp: '2026-12-22T10:00:00Z'}}
+      - {Name: archive, CreatedTimestamp: {$timestamp: '2026-12-21T09:30:00Z'}}

@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "description": "RuleSetName is create-only: Invalid NotUpdatable, nothing sent",
+  "mapping": {
+    "path": "AWS/SES/ReceiptRule.yaml",
+    "type": "aws:AWS::SES::ReceiptRule",
+    "sha256": "852664592ff21c816986f89fd98143fec48949be056fdef31037d01dfbb50435"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "RuleSetName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "update",
+  "input": {
+    "identifier": {
+      "RuleSetName": "inbound",
+      "Id": "tickets"
+    },
+    "patch": {
+      "RuleSetName": "inbound-2"
+    },
+    "current": {}
+  },
+  "calls": [],
+  "expect": {
+    "error": {
+      "class": "Invalid",
+      "code": "NotUpdatable"
+    },
+    "sleeps": []
+  }
+}

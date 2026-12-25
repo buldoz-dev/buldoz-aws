@@ -1,0 +1,167 @@
+{
+  "format": 1,
+  "description": "lookup: GetUser per name, then a full read; a name no user answers to is skipped; no user is listed",
+  "covers": [
+    "lookup"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/User.yaml",
+    "type": "aws:AWS::IAM::User",
+    "sha256": "ec5fe1f4965f1dc549d209eb313774275f5853cda61058b5b06520211c6f5104"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "UserName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "find_by_natural_key",
+  "input": {
+    "keys": [
+      {
+        "UserName": "deploy"
+      },
+      {
+        "UserName": "other"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "GetUser",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "User": {
+            "Path": "/",
+            "UserName": "deploy",
+            "UserId": "AIDAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:user/deploy",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetUser",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "User": {
+            "Path": "/",
+            "UserName": "deploy",
+            "UserId": "AIDAEXAMPLE1234567",
+            "Arn": "arn:aws:iam::123456789012:user/deploy",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListUserTags",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "Tags": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListGroupsForUser",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "Groups": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListAttachedUserPolicies",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "AttachedPolicies": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListUserPolicies",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "PolicyNames": [],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "GetUser",
+      "params": {
+        "UserName": "other"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchEntity",
+          "http_status": 404
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "UserName": "deploy"
+        },
+        "properties": {
+          "UserName": "deploy",
+          "Arn": "arn:aws:iam::123456789012:user/deploy",
+          "Path": "/",
+          "Tags": [],
+          "Groups": [],
+          "ManagedPolicyArns": [],
+          "Policies": []
+        },
+        "created_at": 1767323045.0
+      }
+    ],
+    "sleeps": []
+  }
+}

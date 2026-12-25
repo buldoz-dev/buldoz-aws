@@ -1,0 +1,74 @@
+{
+  "format": 1,
+  "description": "no lookup: every set listed, kept when its name is the key",
+  "covers": [
+    "natural_key"
+  ],
+  "mapping": {
+    "path": "AWS/SES/ReceiptRuleSet.yaml",
+    "type": "aws:AWS::SES::ReceiptRuleSet",
+    "sha256": "fb1fca6398e129e8869cabe70176978edddc41a17ff71792225903ff52532d53"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "RuleSetName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "find_by_natural_key",
+  "input": {
+    "keys": [
+      {
+        "RuleSetName": "archive"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "service": "ses",
+      "op": "ListReceiptRuleSets",
+      "params": {},
+      "response": {
+        "output": {
+          "RuleSets": [
+            {
+              "Name": "inbound",
+              "CreatedTimestamp": {
+                "$timestamp": "2026-12-22T10:00:00Z"
+              }
+            },
+            {
+              "Name": "archive",
+              "CreatedTimestamp": {
+                "$timestamp": "2026-12-21T09:30:00Z"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": [
+      {
+        "identifier": {
+          "RuleSetName": "archive"
+        },
+        "properties": {
+          "RuleSetName": "archive"
+        },
+        "created_at": 1797845400.0
+      }
+    ],
+    "sleeps": []
+  }
+}

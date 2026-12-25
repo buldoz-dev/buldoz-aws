@@ -1,0 +1,243 @@
+# AWS::DocDB::DBCluster: an Amazon DocumentDB cluster (its instances are their own type).
+# CloudFormation's schema has no handlers, so Cloud Control cannot serve the type: this
+# mapping is its only tier (docs/plan/aws-coverage.md § Types not served at all today).
+# Identity: the cluster identifier (Id, derived at plan; AWS stores it lowercase, so the
+# overlay refuses capitals). The DocumentDB API is the RDS control plane: DescribeDBClusters
+# answers Aurora and Neptune clusters too, so a read keeps only Engine docdb (an Aurora
+# cluster of the same identifier is not ours: NotFound) and a listing filters on it.
+# Every write waits for Status `available` (creating, modifying, upgrading,
+# resetting-master-credentials… in between); a cluster `deleting` reads as gone and a delete
+# waits until DescribeDBClusters no longer finds it, so the identifier is free again.
+# ModifyDBCluster always applies immediately (ApplyImmediately: only the password and a
+# rename wait for the maintenance window otherwise). Delete skips the final snapshot (the
+# CloudFormation schema has no property for one; DeletionPolicy is CloudFormation's).
+# Unserved (the curated schema leaves them out): the restore properties (SnapshotIdentifier,
+# SourceDBClusterIdentifier, RestoreType, RestoreToTime, UseLatestRestorableTime: other
+# create calls, untestable without a snapshot or backups to restore) and
+# GlobalClusterIdentifier (not in the DescribeDBClusters answer; needs a global cluster).
+# Drafted by scripts/draft_type.py from aws-docdb-dbcluster.json (no handlers: the draft ran
+# on a copy given the rds permissions) + botocore 1.44.23 `docdb`; written by hand (12-22).
+format: 1
+type: aws:AWS::DocDB::DBCluster
+service: docdb
+errors:
+  DBClusterNotFoundFault: NotFound
+  # a cluster busy (backing-up after a create, modifying, upgrading…) refuses another change
+  InvalidDBClusterStateFault: OperationInProgress
+let:
+  arn: "arn:${instance.partition}:rds:${instance.region}:${instance.account}:cluster:${id.Id}"
+x-available: &available  # after a create or a change: the cluster settles back to `available`
+  call: {op: DescribeDBClusters, params: {DBClusterIdentifier: $id.Id}}
+  until: "$poll.DBClusters[0].Status == 'available'"
+  fail_if: "$contains(['inaccessible-encryption-credentials', 'migration-failed'], poll.DBClusters[0].Status || '')"
+  code: $poll.DBClusters[0].Status
+  # a change shows `modifying` a moment after ModifyDBCluster answers: one `available` proves nothing
+  in_row: 2
+  delay: 5
+  max_delay: 30
+  timeout: 2400
+x-busy: &busy {classes: [OperationInProgress], attempts: 10, delay: 5, max_delay: 30}
+create:
+  call:
+    op: CreateDBCluster
+    params:
+      DBClusterIdentifier: $props.DBClusterIdentifier
+      Engine: docdb
+      EngineVersion: $props.EngineVersion
+      AvailabilityZones: $props.AvailabilityZones
+      BackupRetentionPeriod: $props.BackupRetentionPeriod
+      CopyTagsToSnapshot: $props.CopyTagsToSnapshot
+      DBClusterParameterGroupName: $props.DBClusterParameterGroupName
+      DBSubnetGroupName: $props.DBSubnetGroupName
+      VpcSecurityGroupIds: $props.VpcSecurityGroupIds
+      Port: $props.Port
+      MasterUsername: $props.MasterUsername
+      MasterUserPassword: $props.MasterUserPassword
+      ManageMasterUserPassword: $props.ManageMasterUserPassword
+      MasterUserSecretKmsKeyId: $props.MasterUserSecretKmsKeyId
+      PreferredBackupWindow: $props.PreferredBackupWindow
+      PreferredMaintenanceWindow: $props.PreferredMaintenanceWindow
+      StorageEncrypted: $props.StorageEncrypted
+      KmsKeyId: $props.KmsKeyId
+      StorageType: $props.StorageType
+      EnableCloudwatchLogsExports: $props.EnableCloudwatchLogsExports
+      DeletionProtection: $props.DeletionProtection
+      NetworkType: $props.NetworkType
+      ServerlessV2ScalingConfiguration: $props.ServerlessV2ScalingConfiguration
+      Tags: $tags_kv
+    wait:
+      <<: *available
+      call: {op: DescribeDBClusters, params: {DBClusterIdentifier: $props.DBClusterIdentifier}}
+      in_row: 1  # nothing to see change: `creating` until it is up
+  identifier: {Id: $props.DBClusterIdentifier}
+read:
+  calls:
+    - op: DescribeDBClusters
+      params: {DBClusterIdentifier: $id.Id}
+      items: DBClusters
+      match: {Engine: docdb}  # the RDS control plane: an Aurora or Neptune cluster is not one
+      absent_if: "$c.Status == 'deleting'"
+      as: c
+    - {op: ListTagsForResource, params: {ResourceName: $c.DBClusterArn}, as: t}
+  identifier: {Id: $c.DBClusterIdentifier}
+  properties:
+    Id: $c.DBClusterIdentifier
+    DBClusterIdentifier: $c.DBClusterIdentifier
+    EngineVersion: $c.EngineVersion
+    AvailabilityZones: $c.AvailabilityZones
+    BackupRetentionPeriod: $c.BackupRetentionPeriod
+    # left out of the answer when at their defaults (log exports none; Floci answers none of these)
+    CopyTagsToSnapshot: "$c.CopyTagsToSnapshot || `false`"
+    DBClusterParameterGroupName: $c.DBClusterParameterGroup
+    DBSubnetGroupName: $c.DBSubnetGroup
+    VpcSecurityGroupIds: $c.VpcSecurityGroups[].VpcSecurityGroupId
+    Port: $c.Port
+    MasterUsername: $c.MasterUsername
+    # Secrets Manager holds the password when MasterUserSecret is there
+    ManageMasterUserPassword: $to_bool(c.MasterUserSecret)
+    MasterUserSecretKmsKeyId: $c.MasterUserSecret.KmsKeyId
+    PreferredBackupWindow: $c.PreferredBackupWindow
+    PreferredMaintenanceWindow: $c.PreferredMaintenanceWindow
+    StorageEncrypted: $c.StorageEncrypted
+    KmsKeyId: $c.KmsKeyId
+    StorageType: "$c.StorageType || 'standard'"
+    EnableCloudwatchLogsExports: "$c.EnabledCloudwatchLogsExports || `[]`"
+    DeletionProtection: $c.DeletionProtection
+    NetworkType: "$c.NetworkType || 'IPV4'"
+    ServerlessV2ScalingConfiguration: $c.ServerlessV2ScalingConfiguration
+    Endpoint: $c.Endpoint
+    ReadEndpoint: $c.ReaderEndpoint
+    ClusterResourceId: $c.DbClusterResourceId
+    ServerlessV2PlatformVersion: $c.ServerlessV2PlatformVersion
+    Tags: $tag_list(t.TagList)
+  created_at: $epoch(c.ClusterCreateTime)
+update:
+  - covers: [EngineVersion, BackupRetentionPeriod, CopyTagsToSnapshot, DBClusterParameterGroupName,
+             VpcSecurityGroupIds, Port, MasterUserPassword, ManageMasterUserPassword, MasterUserSecretKmsKeyId,
+             RotateMasterUserPassword, PreferredBackupWindow, PreferredMaintenanceWindow, StorageType,
+             EnableCloudwatchLogsExports, DeletionProtection, NetworkType, ServerlessV2ScalingConfiguration]
+    call:
+      op: ModifyDBCluster
+      params:
+        DBClusterIdentifier: $id.Id
+        ApplyImmediately: true
+        EngineVersion: $patch.EngineVersion
+        # the program names the version: a major one is upgraded to as asked
+        AllowMajorVersionUpgrade: "$when(patch.EngineVersion, `true`)"
+        BackupRetentionPeriod: $patch.BackupRetentionPeriod
+        CopyTagsToSnapshot: $patch.CopyTagsToSnapshot
+        DBClusterParameterGroupName: $patch.DBClusterParameterGroupName
+        VpcSecurityGroupIds: $patch.VpcSecurityGroupIds
+        Port: $patch.Port
+        MasterUserPassword: $patch.MasterUserPassword
+        ManageMasterUserPassword: $patch.ManageMasterUserPassword
+        MasterUserSecretKmsKeyId: $patch.MasterUserSecretKmsKeyId
+        RotateMasterUserPassword: $patch.RotateMasterUserPassword
+        PreferredBackupWindow: $patch.PreferredBackupWindow
+        PreferredMaintenanceWindow: $patch.PreferredMaintenanceWindow
+        StorageType: $patch.StorageType
+        # the log types to turn on and off: DocumentDB has two, audit and profiler
+        CloudwatchLogsExportConfiguration:
+          EnableLogTypes: >-
+            $nonempty([when(patch.EnableCloudwatchLogsExports != `null`
+                   && contains(patch.EnableCloudwatchLogsExports, 'audit')
+                   && !contains(current.EnableCloudwatchLogsExports || `[]`, 'audit'), 'audit'),
+                 when(patch.EnableCloudwatchLogsExports != `null`
+                   && contains(patch.EnableCloudwatchLogsExports, 'profiler')
+                   && !contains(current.EnableCloudwatchLogsExports || `[]`, 'profiler'), 'profiler')][])
+          DisableLogTypes: >-
+            $nonempty([when(patch.EnableCloudwatchLogsExports != `null`
+                   && !contains(patch.EnableCloudwatchLogsExports, 'audit')
+                   && contains(current.EnableCloudwatchLogsExports || `[]`, 'audit'), 'audit'),
+                 when(patch.EnableCloudwatchLogsExports != `null`
+                   && !contains(patch.EnableCloudwatchLogsExports, 'profiler')
+                   && contains(current.EnableCloudwatchLogsExports || `[]`, 'profiler'), 'profiler')][])
+        DeletionProtection: $patch.DeletionProtection
+        NetworkType: $patch.NetworkType
+        ServerlessV2ScalingConfiguration: $patch.ServerlessV2ScalingConfiguration
+      retry: *busy
+      wait: *available
+delete:
+  op: DeleteDBCluster
+  params: {DBClusterIdentifier: $id.Id, SkipFinalSnapshot: true}
+  retry: *busy
+  wait:  # `deleting` for minutes on AWS: the identifier is free once DescribeDBClusters says NotFound
+    call: {op: DescribeDBClusters, params: {DBClusterIdentifier: $id.Id}}
+    until: $!poll
+    delay: 5
+    max_delay: 30
+    timeout: 2400
+tags:
+  tag: {op: AddTagsToResource, params: {ResourceName: $arn, Tags: $tags_kv}}
+  untag: {op: RemoveTagsFromResource, params: {ResourceName: $arn, TagKeys: $keys}}
+list:
+  call:
+    op: DescribeDBClusters
+    params: {Filters: [{Name: engine, Values: [docdb]}]}
+    # the filter is the server's; the condition again for an endpoint that ignores it
+    items: "DBClusters[?Engine == 'docdb' && Status != 'deleting']"
+    page_size: 100
+  as: c
+  tag_reads: [t]  # by_owner: the tags first, a full read for the owner's objects only
+lookup:  # by_natural_key: the named cluster alone, then the full read (Engine docdb)
+  call: {op: DescribeDBClusters, params: {DBClusterIdentifier: $key.DBClusterIdentifier}}
+  identifier: {Id: $key.DBClusterIdentifier}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): every call is
+# authorized on the cluster's ARN (rds:cluster, the identifier its last part).
+x-permissions:
+  arn:
+    rds:cluster: {DbClusterInstanceName: $id.Id || props.DBClusterIdentifier}
+  related:  # the create and a change are authorized on the subnet group and parameter group too
+    - {type: rds:subgrp, arn: {SubnetGroupName: "$props.DBSubnetGroupName || 'default'"}, actions: [rds:CreateDBCluster]}
+    - {type: rds:cluster-pg, arn: {ClusterParameterGroupName: $props.DBClusterParameterGroupName},
+       actions: [rds:CreateDBCluster, rds:ModifyDBCluster]}
+  extra:
+    # service-side calls made with the caller's rights: a customer key for the storage, and the
+    # secret DocumentDB makes for a managed master password (named rds!cluster-<uuid>)
+    - &grant {op: CreateDBCluster, action: kms:CreateGrant, when: $props.KmsKeyId,
+              resource: "arn:${instance.partition}:kms:${instance.region}:${instance.account}:key/*",
+              conditions: [{kind: native, key: kms:ViaService, operator: StringEquals,
+                            values: ["rds.${instance.region}.amazonaws.com"]}],
+              note: the storage key's grant to DocumentDB}
+    - {<<: *grant, action: kms:DescribeKey, note: the storage key checked}
+    - &secret {op: CreateDBCluster, action: secretsmanager:CreateSecret, when: $props.ManageMasterUserPassword,
+               resource: "arn:${instance.partition}:secretsmanager:${instance.region}:${instance.account}:secret:rds!cluster-*",
+               note: the managed master password's secret}
+    - {<<: *secret, action: secretsmanager:TagResource}
+    - {<<: *secret, op: ModifyDBCluster}
+    - {<<: *secret, op: ModifyDBCluster, action: secretsmanager:TagResource}
+    - {<<: *secret, op: ModifyDBCluster, action: secretsmanager:RotateSecret, when: $props.RotateMasterUserPassword,
+       note: the managed master password rotated}
+  calls:
+    CreateDBCluster:
+      rds:AddTagsToResource: always  # the markers ride on the create
+      iam:PassRole: never  # no role is passed (AssociatedRoles is not a property of the type)
+      rds:AddRoleToDBCluster: never
+      rds:CreateDBInstance: never  # instances are their own type
+      rds:DisableVpcNetworking: never  # not DocumentDB parameters
+      rds:EnableVpcNetworking: never
+      rds:EnableInternetAccessGateway: never
+    ModifyDBCluster:
+      iam:PassRole: never
+      rds:ModifyDBInstance: never  # instances are their own type
+      rds:DisableVpcNetworking: never
+      rds:EnableVpcNetworking: never
+      rds:EnableInternetAccessGateway: never
+      rds:DisableInternetAccessGateway: never
+    DeleteDBCluster:
+      rds:AddTagsToResource: never  # only for a final snapshot's tags: the delete skips it
+      rds:CreateDBClusterSnapshot: never  # SkipFinalSnapshot
+      rds:DeleteDBInstance: never  # instances are their own type
+  beyond_cfn:
+    rds:CreateDBCluster: the create (CloudFormation's schema has no handlers, so it lists no permission)
+    rds:DescribeDBClusters: the read, the waits and the listing (no handlers upstream)
+    rds:ListTagsForResource: the tags (no handlers upstream)
+    rds:ModifyDBCluster: the update (no handlers upstream)
+    rds:DeleteDBCluster: the delete (no handlers upstream)
+    rds:AddTagsToResource: tags on create and tag (no handlers upstream)
+    rds:RemoveTagsFromResource: untag (no handlers upstream)
+    kms:CreateGrant: DocumentDB's grant on a customer storage key, with the caller's rights (no handlers upstream)
+    kms:DescribeKey: the customer storage key checked with the caller's rights (no handlers upstream)
+    secretsmanager:CreateSecret: the managed master password's secret, made with the caller's rights (no handlers upstream)
+    secretsmanager:TagResource: the managed master password's secret is tagged (no handlers upstream)
+    secretsmanager:RotateSecret: RotateMasterUserPassword (no handlers upstream)

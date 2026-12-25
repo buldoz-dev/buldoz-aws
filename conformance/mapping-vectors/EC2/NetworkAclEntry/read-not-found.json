@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "description": "the ACL is gone: InvalidNetworkAclID.NotFound",
+  "mapping": {
+    "path": "AWS/EC2/NetworkAclEntry.yaml",
+    "type": "aws:AWS::EC2::NetworkAclEntry",
+    "sha256": "641b595fa561c7c2e7c9581f098826fb46d966cb5bc45ce454a9e466ae24c096"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Egress": false
+    },
+    "create_only": [
+      "Egress",
+      "NetworkAclId",
+      "RuleNumber"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "acl-0a1:ingress:100"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeNetworkAcls",
+      "params": {
+        "NetworkAclIds": [
+          "acl-0a1"
+        ]
+      },
+      "response": {
+        "error": {
+          "code": "InvalidNetworkAclID.NotFound",
+          "http_status": 400
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "InvalidNetworkAclID.NotFound"
+    },
+    "sleeps": []
+  }
+}

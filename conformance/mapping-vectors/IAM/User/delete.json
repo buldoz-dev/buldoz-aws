@@ -1,0 +1,187 @@
+{
+  "format": 1,
+  "description": "IAM refuses to delete a user with attachments, inline policies, memberships, keys or a login profile: each goes first (no login profile: NoSuchEntity is optional), then DeleteUser",
+  "covers": [
+    "call.for_each",
+    "call.optional"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/User.yaml",
+    "type": "aws:AWS::IAM::User",
+    "sha256": "ec5fe1f4965f1dc549d209eb313774275f5853cda61058b5b06520211c6f5104"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {
+      "Path": "/"
+    },
+    "create_only": [
+      "UserName"
+    ],
+    "write_only": [],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "delete",
+  "input": {
+    "identifier": {
+      "UserName": "deploy"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "ListAttachedUserPolicies",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "AttachedPolicies": [
+            {
+              "PolicyName": "ReadOnlyAccess",
+              "PolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DetachUserPolicy",
+      "params": {
+        "UserName": "deploy",
+        "PolicyArn": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListUserPolicies",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "PolicyNames": [
+            "logs"
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteUserPolicy",
+      "params": {
+        "UserName": "deploy",
+        "PolicyName": "logs"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListGroupsForUser",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "Groups": [
+            {
+              "Path": "/",
+              "GroupName": "deployers",
+              "GroupId": "AGPAEXAMPLE7654321",
+              "Arn": "arn:aws:iam::123456789012:group/deployers",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "RemoveUserFromGroup",
+      "params": {
+        "UserName": "deploy",
+        "GroupName": "deployers"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "ListAccessKeys",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "AccessKeyMetadata": [
+            {
+              "UserName": "deploy",
+              "AccessKeyId": "AKIAEXAMPLEKEY12345",
+              "Status": "Active",
+              "CreateDate": {
+                "$timestamp": "2026-01-02T03:04:05Z"
+              }
+            }
+          ],
+          "IsTruncated": false
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteAccessKey",
+      "params": {
+        "UserName": "deploy",
+        "AccessKeyId": "AKIAEXAMPLEKEY12345"
+      },
+      "response": {
+        "output": {}
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteLoginProfile",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "error": {
+          "code": "NoSuchEntity",
+          "http_status": 404
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "DeleteUser",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": null,
+    "sleeps": []
+  }
+}

@@ -1,0 +1,55 @@
+# AWS::IAM::AccessKey: a user's access key. CloudFormation's schema has no create handler,
+# so Cloud Control cannot serve the type: this mapping is its only tier
+# (docs/plan/aws-coverage.md § Types not served at all today).
+# Identity: the user and the AccessKeyId IAM assigns (CloudFormation's Ref is the id alone).
+# The user is part of it because IAM lists and deletes keys per user, and the only call
+# naming a key's user from its id, GetAccessKeyLastUsed, answers AccessDenied (not a
+# not-found) for a key that does not exist (real AWS, probed 12-22 with ReadOnlyAccess):
+# reading that as gone would also read a missing permission as gone, and mint a new key.
+# SecretAccessKey is answered by CreateAccessKey only: create.generated hands it to the
+# engine, which seals it (a generated sensitive value: the registry marks it read-only and
+# sensitive); no read gives it back. Serial is CloudFormation's rotation counter, never
+# sent: a new value replaces the key (create-only and write-only in the registry). Status
+# changes in place (UpdateAccessKey). Keys carry no tags and IAM lists them per user only:
+# the stack owns a key by its state row (state_only).
+# Drafted by hand from aws-iam-accesskey.json + botocore 1.44.23 (the schema lists no
+# handler permissions, so scripts/draft_type.py has nothing to infer from) (12-22).
+format: 1
+type: aws:AWS::IAM::AccessKey
+service: iam
+create:
+  call:
+    - {op: CreateAccessKey, params: {UserName: $props.UserName}, as: k}
+    # a key starts Active: Inactive from the start is set right after (as CloudFormation)
+    - op: UpdateAccessKey
+      when: "$props.Status == 'Inactive'"
+      params: {UserName: $props.UserName, AccessKeyId: $k.AccessKey.AccessKeyId, Status: Inactive}
+  identifier: {UserName: $props.UserName, Id: $k.AccessKey.AccessKeyId}
+  generated: {SecretAccessKey: $k.AccessKey.SecretAccessKey}
+read:  # the user gone (NoSuchEntity) or the key not among its keys: NotFound
+  calls:
+    - op: ListAccessKeys
+      params: {UserName: $id.UserName}
+      items: AccessKeyMetadata
+      match: {AccessKeyId: $id.Id}
+      as: key
+  identifier: {UserName: $key.UserName, Id: $key.AccessKeyId}
+  properties:
+    Id: $key.AccessKeyId
+    UserName: $key.UserName
+    Status: $key.Status
+  created_at: $epoch(key.CreateDate)
+update:
+  - covers: [Status]  # back to its default: Active
+    call: {op: UpdateAccessKey, params: {UserName: $id.UserName, AccessKeyId: $id.Id, Status: $patch.Status}}
+delete: {op: DeleteAccessKey, params: {UserName: $id.UserName, AccessKeyId: $id.Id}}
+# Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md): every call is
+# authorized on the key's user; its path is not known (a pattern).
+x-permissions:
+  arn:
+    iam:user: {UserNameWithPath: "$join('', ['*', id.UserName || props.UserName || '*'])"}
+  beyond_cfn:
+    iam:ListAccessKeys: the read (the schema lists no handler permissions)
+    iam:CreateAccessKey: the create (the schema lists no handler permissions)
+    iam:UpdateAccessKey: Status (the schema lists no handler permissions)
+    iam:DeleteAccessKey: the delete (the schema lists no handler permissions)

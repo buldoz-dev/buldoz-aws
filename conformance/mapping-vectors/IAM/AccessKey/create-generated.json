@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "description": "create.generated: the SecretAccessKey of the create's answer comes back beside the identifier (the engine seals it); Inactive from the start is set right after the create",
+  "covers": [
+    "create.generated",
+    "call.when"
+  ],
+  "mapping": {
+    "path": "AWS/IAM/AccessKey.yaml",
+    "type": "aws:AWS::IAM::AccessKey",
+    "sha256": "8973bb0cdf881953b07ac9895c7d5b84426c401c5df340077694021adf4b874a"
+  },
+  "registry": {
+    "tag_property": null,
+    "steps": {},
+    "defaults": {
+      "Status": "Active"
+    },
+    "create_only": [
+      "Serial",
+      "UserName"
+    ],
+    "write_only": [
+      "Serial"
+    ],
+    "observe_lag": null
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "create_generated",
+  "input": {
+    "properties": {
+      "UserName": "deploy",
+      "Status": "Inactive"
+    }
+  },
+  "calls": [
+    {
+      "service": "iam",
+      "op": "CreateAccessKey",
+      "params": {
+        "UserName": "deploy"
+      },
+      "response": {
+        "output": {
+          "AccessKey": {
+            "UserName": "deploy",
+            "AccessKeyId": "AKIAEXAMPLEKEY12345",
+            "Status": "Active",
+            "SecretAccessKey": "wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY",
+            "CreateDate": {
+              "$timestamp": "2026-01-02T03:04:05Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "service": "iam",
+      "op": "UpdateAccessKey",
+      "params": {
+        "UserName": "deploy",
+        "AccessKeyId": "AKIAEXAMPLEKEY12345",
+        "Status": "Inactive"
+      },
+      "response": {
+        "output": {}
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "identifier": {
+        "UserName": "deploy",
+        "Id": "AKIAEXAMPLEKEY12345"
+      },
+      "generated": {
+        "SecretAccessKey": "wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY"
+      }
+    },
+    "sleeps": []
+  }
+}

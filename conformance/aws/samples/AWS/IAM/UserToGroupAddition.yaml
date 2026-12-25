@@ -1,0 +1,29 @@
+# Tagless (ownership natural_key: the group and its listed users), no list API: read from each
+# listed user's groups. Native only (Cloud Control has no create handler). Additive: the
+# group's other members are left alone. The user shares the group need (its own sample's
+# need, unused by its sample).
+type: aws:AWS::IAM::UserToGroupAddition
+roles: [derived]
+needs:
+  group: {sample: aws:AWS::IAM::Group}
+  user: {sample: aws:AWS::IAM::User, share: {group: group}}
+  user2: {sample: aws:AWS::IAM::User, share: {group: group}}
+sample:
+  GroupName: "{group.GroupName}"
+  Users: ["{user.UserName}"]
+replace: {Users: ["{user.UserName}", "{user2.UserName}"]}  # another list: a new addition
+drift:
+  - calls:  # a listed user removed behind our back: added again (no list API: refresh full)
+      - {service: iam, op: RemoveUserFromGroup, params: {GroupName: "{group.GroupName}", UserName: "{user.UserName}"}}
+    expect: create
+    refresh: full
+    verify:
+      - call: {service: iam, op: ListGroupsForUser, params: {UserName: "{user.UserName}"}}
+        expect: {"Groups[].GroupName": ["{group.GroupName}"]}
+verify:
+  create:
+    - call: {service: iam, op: GetGroup, params: {GroupName: "{group.GroupName}"}}
+      expect: {"Users[].UserName": ["{user.UserName}"]}
+  replace:
+    - call: {service: iam, op: GetGroup, params: {GroupName: "{group.GroupName}"}}
+      expect: {"sort(Users[].UserName)": ["{user.UserName}", "{user2.UserName}"]}  # "…-user" sorts before "…-user2"

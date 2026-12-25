@@ -16,6 +16,24 @@
   "derived_only": {},
   "stale": []
  },
+ "aws:AWS::DocDB::DBCluster": {
+  "cfn_only": {},
+  "derived_only": {
+   "kms:CreateGrant": "DocumentDB's grant on a customer storage key, with the caller's rights (no handlers upstream)",
+   "kms:DescribeKey": "the customer storage key checked with the caller's rights (no handlers upstream)",
+   "rds:AddTagsToResource": "tags on create and tag (no handlers upstream)",
+   "rds:CreateDBCluster": "the create (CloudFormation's schema has no handlers, so it lists no permission)",
+   "rds:DeleteDBCluster": "the delete (no handlers upstream)",
+   "rds:DescribeDBClusters": "the read, the waits and the listing (no handlers upstream)",
+   "rds:ListTagsForResource": "the tags (no handlers upstream)",
+   "rds:ModifyDBCluster": "the update (no handlers upstream)",
+   "rds:RemoveTagsFromResource": "untag (no handlers upstream)",
+   "secretsmanager:CreateSecret": "the managed master password's secret, made with the caller's rights (no handlers upstream)",
+   "secretsmanager:RotateSecret": "RotateMasterUserPassword (no handlers upstream)",
+   "secretsmanager:TagResource": "the managed master password's secret is tagged (no handlers upstream)"
+  },
+  "stale": []
+ },
  "aws:AWS::EC2::EIP": {
   "cfn_only": {},
   "derived_only": {},
@@ -42,6 +60,18 @@
    "ec2:DescribeTags": "the whole-set tag replacement reads the current tags first (CloudFormation diffs its stored previous TagSpecifications instead)",
    "ec2:ModifyLaunchTemplate": "a data change points the default version at the new one (CloudFormation leaves the default and launches $Latest)"
   },
+  "stale": []
+ },
+ "aws:AWS::EC2::NetworkAcl": {
+  "cfn_only": {
+   "ec2:DescribeTags": "the tags come with DescribeNetworkAcls (its Tags member)"
+  },
+  "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::EC2::NetworkAclEntry": {
+  "cfn_only": {},
+  "derived_only": {},
   "stale": []
  },
  "aws:AWS::EC2::Route": {
@@ -136,6 +166,23 @@
   "derived_only": {},
   "stale": []
  },
+ "aws:AWS::IAM::AccessKey": {
+  "cfn_only": {},
+  "derived_only": {
+   "iam:CreateAccessKey": "the create (the schema lists no handler permissions)",
+   "iam:DeleteAccessKey": "the delete (the schema lists no handler permissions)",
+   "iam:ListAccessKeys": "the read (the schema lists no handler permissions)",
+   "iam:UpdateAccessKey": "Status (the schema lists no handler permissions)"
+  },
+  "stale": []
+ },
+ "aws:AWS::IAM::Group": {
+  "cfn_only": {},
+  "derived_only": {
+   "iam:RemoveUserFromGroup": "the delete removes the members first (IAM refuses to delete a group with members)"
+  },
+  "stale": []
+ },
  "aws:AWS::IAM::ManagedPolicy": {
   "cfn_only": {
    "iam:AttachGroupPolicy": "Groups is not served (Roles only)",
@@ -154,6 +201,28 @@
   },
   "derived_only": {
    "iam:ListRoleTags": "the tags (CloudFormation reads them with GetRole, which answers only some)"
+  },
+  "stale": []
+ },
+ "aws:AWS::IAM::User": {
+  "cfn_only": {
+   "iam:CreateLoginProfile": "LoginProfile is not served (a console password; ◆1 falls back to Cloud Control)",
+   "iam:GetLoginProfile": "LoginProfile is not served (the delete removes one blindly)",
+   "iam:UpdateLoginProfile": "LoginProfile is not served",
+   "iam:listUsers": "CloudFormation's list handler spells iam:ListUsers so (the derivation produces it)"
+  },
+  "derived_only": {
+   "iam:ListUsers": "the list (CloudFormation's handler lists it as iam:listUsers)"
+  },
+  "stale": []
+ },
+ "aws:AWS::IAM::UserToGroupAddition": {
+  "cfn_only": {},
+  "derived_only": {
+   "iam:AddUserToGroup": "the create (the schema lists no handler permissions)",
+   "iam:GetGroup": "the natural-key lookup (the schema lists no handler permissions)",
+   "iam:ListGroupsForUser": "the read (the schema lists no handler permissions)",
+   "iam:RemoveUserFromGroup": "the delete (the schema lists no handler permissions)"
   },
   "stale": []
  },
@@ -293,6 +362,24 @@
   },
   "stale": []
  },
+ "aws:AWS::SES::ReceiptRule": {
+  "cfn_only": {},
+  "derived_only": {
+   "iam:PassRole": "a role an action names, passed to SES (CloudFormation's schema lists no handler)",
+   "ses:CreateReceiptRule": "the create (CloudFormation's schema lists no handler)",
+   "ses:DeleteReceiptRule": "the delete (CloudFormation's schema lists no handler)",
+   "ses:DescribeReceiptRule": "the read (CloudFormation's schema lists no handler)",
+   "ses:DescribeReceiptRuleSet": "the read of the rule's position (After)",
+   "ses:SetReceiptRulePosition": "the update of After (CloudFormation's schema lists no handler)",
+   "ses:UpdateReceiptRule": "the update of the rule (CloudFormation's schema lists no handler)"
+  },
+  "stale": []
+ },
+ "aws:AWS::SES::ReceiptRuleSet": {
+  "cfn_only": {},
+  "derived_only": {},
+  "stale": []
+ },
  "aws:AWS::SNS::Topic": {
   "cfn_only": {
    "iam:GetRole": "delivery-status roles are not served",
@@ -306,9 +393,23 @@
   "derived_only": {},
   "stale": []
  },
+ "aws:AWS::SNS::TopicPolicy": {
+  "cfn_only": {},
+  "derived_only": {
+   "sns:GetTopicAttributes": "the read (CloudFormation's schema has no read handler, so it lists no read action)"
+  },
+  "stale": []
+ },
  "aws:AWS::SQS::Queue": {
   "cfn_only": {},
   "derived_only": {},
+  "stale": []
+ },
+ "aws:AWS::SQS::QueuePolicy": {
+  "cfn_only": {},
+  "derived_only": {
+   "sqs:GetQueueAttributes": "the read (CloudFormation's schema has no read handler, so it lists no read action)"
+  },
   "stale": []
  },
  "aws:AWS::Scheduler::Schedule": {

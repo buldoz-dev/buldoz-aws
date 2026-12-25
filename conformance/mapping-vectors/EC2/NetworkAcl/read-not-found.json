@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "description": "InvalidNetworkAclID.NotFound: NotFound",
+  "mapping": {
+    "path": "AWS/EC2/NetworkAcl.yaml",
+    "type": "aws:AWS::EC2::NetworkAcl",
+    "sha256": "dfe21548ffa19a2fb866ecf2fa1bbe7f6e7252381dac6e6d47dca1620b1dcdc9"
+  },
+  "registry": {
+    "tag_property": "Tags",
+    "steps": {},
+    "defaults": {},
+    "create_only": [
+      "VpcId"
+    ],
+    "write_only": [],
+    "observe_lag": "PT30S"
+  },
+  "instance": {
+    "partition": "aws",
+    "account": "123456789012",
+    "region": "eu-west-3"
+  },
+  "operation": "read",
+  "input": {
+    "identifier": {
+      "Id": "acl-0a1"
+    }
+  },
+  "calls": [
+    {
+      "service": "ec2",
+      "op": "DescribeNetworkAcls",
+      "params": {
+        "NetworkAclIds": [
+          "acl-0a1"
+        ]
+      },
+      "response": {
+        "error": {
+          "code": "InvalidNetworkAclID.NotFound",
+          "http_status": 400
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "class": "NotFound",
+      "code": "InvalidNetworkAclID.NotFound"
+    },
+    "sleeps": []
+  }
+}
