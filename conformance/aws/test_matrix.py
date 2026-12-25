@@ -546,12 +546,22 @@ class Pairs:
 class Objects:
     """What a kit test creates through the provider: the samples' needs (shared
     per test, or one per kit object with ``per_sample``) and the kit's own
-    objects; all deleted at ``close``, newest first."""
+    objects; all deleted at ``close``, newest first.
+
+    The needs are a stack of this test alone (``matrix-needs-<base>``), as the
+    kit's own checks are (buldoz-python bf67a05). Under one fixed name every
+    test of a run claimed the same addresses (the 7 SNS tests of a night: 7
+    KMS keys at address ``key``, one owner), so leftovers of two tests were a
+    conflict the sweep's rebuild never resolves (engine RB-03); a run without
+    ``BULDOZ_TEST_STORE_ID`` (one store id) gathered every run's needs under
+    one owner, which each owner search of it then read (12-25: 226 of the
+    account's 518 KMS keys carried the stack ``matrix-needs``)."""
 
     def __init__(self, channel: Any, samples: Samples) -> None:
         self.kit = Kit(channel, AwsDriver())
         self.samples = samples
         self.base = f"{NAME_PREFIX}{uuid.uuid4().hex[:6]}"
+        self.stack = f"matrix-needs-{self.base}"
         self.values: dict[str, dict[str, Any]] = {}
         self.created: list[tuple[str, Any]] = []  # (type, identifier JsonValue | plain state)
         self.plain: list[tuple[Any, str, dict[str, Any]]] = []
@@ -564,7 +574,7 @@ class Objects:
     def _make(self, type_name: str, props: dict[str, Any], address: str) -> dict[str, Any]:
         token = uuid.uuid4().hex  # one per object: a retry sends it again, as the engine does
         result = self.pairs.retried(type_name, lambda: self.kit.apply(
-            pb.ApplyRequest.CREATE, type_name, desired=props, tags=self.kit.markers("matrix-needs", address),
+            pb.ApplyRequest.CREATE, type_name, desired=props, tags=self.kit.markers(self.stack, address),
             token=token), result_class)
         if result.WhichOneof("result") == "error":
             raise AssertionError(f"need {address} ({type_name}): {result.error}")
