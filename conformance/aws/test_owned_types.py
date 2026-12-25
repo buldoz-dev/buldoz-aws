@@ -14,7 +14,10 @@ complete only for the verified types, review of 12-17).
 It is also the check behind ``tagindex.VERIFIED_TYPES``, the only types an
 answer against AWS is complete for: a rebuild through the index must find
 every row, so a verified type the index missed fails it (nightly on real
-AWS), and every verified type must be held by the stack."""
+AWS), and every verified type must be held by the stack. network.py declares
+its KMS key here only (`with_key`; Floci 2.6 indexes keys too): a verified
+type serves `by_owner` from the index (`list.owned`), the nightly's ~580
+leftover keys otherwise read one by one by every owner search (12-25)."""
 
 from __future__ import annotations
 
@@ -29,10 +32,12 @@ from buldoz_aws.tagindex import MODE_ENV, VERIFIED_TYPES
 # network.py: a VPC; the Tagging API index of the whole account (conftest.py § parallel runs)
 pytestmark = [pytest.mark.quota("vpc"), pytest.mark.account_wide]
 
-ADDRESSES = {"vpc", "subnet", "web", "https", "jobs", "worker", "data"}
+# with_key: network.py's KMS key (VERIFIED_TYPES), there only
+ADDRESSES = {"vpc", "subnet", "web", "https", "jobs", "worker", "data", "key"}
 
 
 def test_rebuild_lists_only_the_types_the_index_names(aws_engine):
+    aws_engine.defaults["with_key"] = "yes"
     finished(aws_engine.run())
     before = {a: r["pid"] for a, r in aws_engine.state().items()}
     held = {r["type"] for r in aws_engine.state().values()}

@@ -305,7 +305,14 @@ queues read one by one took 2.7 s of a 4.3 s plan):
   ARN the index still holds after a delete (NotFound) or whose object no
   longer carries the tags is left out; `tag:GetResources` denied falls back
   to the listing. SQS: `GetQueueUrl` from the ARN's name; Floci, same
-  account: 20 ms.
+  account: 20 ms. KMS keys (12-25): the KeyId from the ARN, no call. The
+  nightly account held 583 keys, nearly all test leftovers pending deletion
+  (ListKeys gives no state), and the listing read the tags of each on every
+  owner search: ~6,200 ListResourceTags a night. Through the index: one
+  `GetResources` page and the owner's keys read, whatever the account holds.
+  A search naming one address (identify RECOVER after a lost create) still
+  lists: the index lags fresh keys, and a key has no natural key to find it
+  by otherwise.
 
 ### `lookup` (natural key without listing)
 

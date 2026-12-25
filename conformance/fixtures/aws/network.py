@@ -33,3 +33,7 @@ if case != "empty":
                  description="worker v2" if case == "update" else "worker")
     versioning = {"versioning_configuration": {"status": "Enabled"}} if case == "update" else {}
     aws.s3.Bucket("data", bucket_name=f"data-{run}", **versioning)
+    # with_key (test_owned_types.py, the check behind tagindex.VERIFIED_TYPES): a KMS key, found
+    # through the Tagging API index; left out elsewhere, each key outliving its delete for 7 days
+    if config.get("with_key"):
+        aws.kms.Key("key", description=f"key-{run}")

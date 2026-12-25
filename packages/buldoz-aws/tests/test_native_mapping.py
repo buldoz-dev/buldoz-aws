@@ -1935,3 +1935,114 @@ def test_role_natural_key_reads_the_named_role_alone(aws):
     [found] = driver.find_by_natural_key(ctx, [{"RoleName": name}, {"RoleName": "none"}])
     assert found.identifier == {"RoleName": name}
     assert found.properties == {"RoleName": name, "Tags": [{"Key": "team", "Value": "infra"}]}
+
+
+# --------------------------------------------------------------------------- KMS keys by owner (nightly 12-25)
+
+
+class KmsAccount:
+    """``cloud.Clients`` stand-in answering KMS and the Tagging API from a model of
+    the account's keys (``{KeyId: (KeyState, tags)}``), counting the calls by
+    operation: what an owner search costs in an account full of other keys."""
+
+    def __init__(self, keys: dict[str, tuple[str, dict[str, str]]]) -> None:
+        from collections import Counter
+
+        self.keys = keys
+        self.calls: Counter[str] = Counter()
+        self._session = botocore.session.Session()
+        self._clients: dict[str, object] = {}
+        self._params: dict = {}
+
+    def arn(self, key_id: str) -> str:
+        return f"arn:aws:kms:eu-west-3:123456789012:key/{key_id}"
+
+    def get(self, service: str):
+        if service not in self._clients:
+            client = self._session.create_client(service, region_name="eu-west-3", aws_access_key_id="k",
+                                                 aws_secret_access_key="s")
+            client.meta.events.register_first("before-parameter-build.*.*", self._seen)
+            client.meta.events.register("before-call.*.*", self._answer)
+            self._clients[service] = client
+        return _Guarded(self._clients[service])
+
+    def _seen(self, params, **_):
+        self._params = dict(params)
+
+    def _answer(self, model, **_):
+        from botocore.awsrequest import AWSResponse
+
+        self.calls[model.name] += 1
+        p, out = self._params, None
+        if model.name == "ListKeys":
+            out = {"Keys": [{"KeyId": k, "KeyArn": self.arn(k)} for k in self.keys], "Truncated": False}
+        elif model.name == "GetResources":
+            want = {f["Key"]: f["Values"][0] for f in p.get("TagFilters") or []}
+            assert p.get("ResourceTypeFilters") == ["kms:key"]
+            out = {"PaginationToken": "", "ResourceTagMappingList": [
+                {"ResourceARN": self.arn(k), "Tags": [{"Key": a, "Value": b} for a, b in tags.items()]}
+                for k, (_, tags) in self.keys.items() if all(tags.get(a) == b for a, b in want.items())]}
+        elif p["KeyId"] not in self.keys:
+            return AWSResponse(None, 400, {}, None), {"Error": {"Code": "NotFoundException", "Message": ""},
+                                                      "ResponseMetadata": {"HTTPStatusCode": 400}}
+        else:
+            key_id = p["KeyId"]
+            state, tags = self.keys[key_id]
+            out = {
+                "ListResourceTags": {"Tags": [{"TagKey": a, "TagValue": b} for a, b in tags.items()], "Truncated": False},
+                "DescribeKey": {"KeyMetadata": {"KeyId": key_id, "Arn": self.arn(key_id), "KeyState": state,
+                                                "Enabled": state == "Enabled", "KeyManager": "CUSTOMER",
+                                                "KeyUsage": "ENCRYPT_DECRYPT", "KeySpec": "SYMMETRIC_DEFAULT",
+                                                "CreationDate": dt.datetime(2026, 12, 25, tzinfo=dt.UTC)}},
+                "GetKeyPolicy": {"Policy": '{"Version": "2012-10-17", "Statement": []}', "PolicyName": "default"},
+                "GetKeyRotationStatus": {"KeyRotationEnabled": False},
+            }[model.name]
+        return AWSResponse(None, 200, {}, None), {**out, "ResponseMetadata": {"HTTPStatusCode": 200}}
+
+
+def _kms_account(others: int) -> KmsAccount:
+    """The owner's two keys and one it deleted (pending deletion), among ``others``
+    keys: leftovers of other stacks pending deletion (the nightly's ~580), and
+    keys of someone else."""
+    own = {**OWNER, "buldoz:address": "a"}
+    keys = {"own-1": ("Enabled", own), "own-2": ("Disabled", {**own, "buldoz:address": "b"}),
+            "own-deleted": ("PendingDeletion", {**own, "buldoz:address": "old"})}
+    for i in range(others):
+        keys[f"other-{i}"] = (("PendingDeletion", {**OWNER, "buldoz:stack": f"run-{i}"}) if i % 2
+                              else ("Enabled", {"team": "else"}))
+    return KmsAccount(keys)
+
+
+@pytest.mark.parametrize("others", [0, 10, 600])
+def test_kms_owner_search_does_not_grow_with_the_accounts_other_keys(monkeypatch, others):
+    """Nightly of 12-25: 583 keys in the account (nearly all test leftovers pending
+    deletion), and every by_owner search of AWS::KMS::Key read the tags of each
+    (ListKeys says no state): ~6,200 ListResourceTags a night. Through the Tagging
+    API's index (``list.owned``, KMS::Key verified in tagindex.py): one GetResources
+    page, then a full read of the owner's keys only; the owner's deleted key, still
+    in the index, costs its DescribeKey (it reads as gone)."""
+    monkeypatch.setattr(native_driver, "READ_CONCURRENCY", 1)
+    account = _kms_account(others)
+    out = _cloud(account, "aws").op_list(INSTANCE, "aws:AWS::KMS::Key", {"by_owner": {"tags": OWNER}})
+    assert sorted(item["identifier"]["KeyId"] for item in out["items"]) == ["own-1", "own-2"]
+    assert dict(account.calls) == {"GetResources": 1, "DescribeKey": 3, "GetKeyPolicy": 2,
+                                   "GetKeyRotationStatus": 2, "ListResourceTags": 2}
+
+
+@pytest.mark.parametrize("why", ["no index", "one address"])
+def test_kms_owner_search_lists_the_keys_without_the_index(monkeypatch, why):
+    """Without a trusted index (an emulator, tag:GetResources denied), or for a
+    search naming one address (identify RECOVER after a lost CreateKey answer: the
+    index lags fresh keys, and a key has no natural key), the keys are listed: one
+    ListResourceTags per key of the account, a full read for the owner's only."""
+    monkeypatch.setattr(native_driver, "READ_CONCURRENCY", 1)
+    account = _kms_account(10)
+    tags = OWNER if why == "no index" else {**OWNER, "buldoz:address": "a"}
+    out = _cloud(account, None if why == "no index" else "aws").op_list(
+        INSTANCE, "aws:AWS::KMS::Key", {"by_owner": {"tags": tags}})
+    owned = ["own-1", "own-2"] if why == "no index" else ["own-1"]
+    assert sorted(item["identifier"]["KeyId"] for item in out["items"]) == owned
+    # 13 keys' tags, then the owner's matches in full: own-deleted reads as gone at its DescribeKey
+    deleted = 1 if why == "no index" else 0
+    assert dict(account.calls) == {"ListKeys": 1, "ListResourceTags": 13 + len(owned), "DescribeKey": len(owned) + deleted,
+                                   "GetKeyPolicy": len(owned), "GetKeyRotationStatus": len(owned)}

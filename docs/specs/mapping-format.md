@@ -52,9 +52,10 @@ Two layers take part in an operation; vectors pin both, separately.
   write-only properties, `observe.lag` (vector field `registry`).
 - **Provider shell** (`cloud.py` `AwsCloud`, not part of the format): read after
   write, create-only refusal (`CreateOnly`), change detection with the registry's
-  normalizers, the update read-back and `settle` (§ 11). Vectors of operation
-  `apply_update` exercise it; an implementation that only ports the interpreter MAY
-  skip them.
+  normalizers, the update read-back and `settle` (§ 11), `list_by_owner` from the
+  Tagging API's index (`list.owned`, § 10.8). Vectors of operations `apply_update`
+  and `list_by_owner_indexed` exercise it; an implementation that only ports the
+  interpreter MAY skip them.
 
 ## 3. Documents
 
@@ -658,8 +659,11 @@ tags and `ResourceTypeFilters: [resource_type]`) for the types whose index it tr
 (an emulator's is off unless configured). For each returned ARN (`arn` in the
 context), `owned.call`, if present, gives `out`, `owned.identifier` the object to
 read in full; a NotFound skips the ARN, and an object no longer carrying the tags is
-left out (the index lags). A denied or untrusted index falls back to the listing.
-Vectors do not cover it (no shell operation for it).
+left out (the index lags). A denied or untrusted index falls back to the listing, and
+so does a search whose tags name one address (`buldoz:address`: identify RECOVER
+looking for an object made moments ago, which the index may not hold yet). Vectors
+of operation `list_by_owner_indexed(tags)` pin it: the shell's `by_owner` with the
+index trusted as against AWS; result as `list_by_owner`.
 
 ### 10.9 Result shapes
 
@@ -669,7 +673,7 @@ Vectors do not cover it (no shell operation for it).
 | `plan_identifier` | identifier or `null` |
 | `read` | `{identifier, properties, created_at}` |
 | `update`, `update_step`, `delete`, `delete_step`, `tag`, `untag` | `null` |
-| `list`, `list_by_owner`, `children`, `find_by_natural_key` | array of read results |
+| `list`, `list_by_owner`, `list_by_owner_indexed`, `children`, `find_by_natural_key` | array of read results |
 | `read_many` | `{found: [read results], absent: [identifiers]}` |
 
 ### 10.10 `lookup` and `natural_key`
@@ -949,9 +953,9 @@ scripts/record_vectors.py   runs the scenarios; (re)records every file
 `input` members by operation: `create` properties, tags, client_token;
 `plan_identifier` properties; `read`/`delete`/`tag`/`untag` identifier (+ tags or
 keys); `update` identifier, patch, current; `update_step` identifier, step,
-properties, current; `delete_step` identifier, step; `list_by_owner` tags;
-`read_many` identifiers; `children` parent_id; `find_by_natural_key` keys;
-`apply_update` identifier, properties. Any: `deadline`.
+properties, current; `delete_step` identifier, step; `list_by_owner`,
+`list_by_owner_indexed` tags; `read_many` identifiers; `children` parent_id;
+`find_by_natural_key` keys; `apply_update` identifier, properties. Any: `deadline`.
 
 ### 17.3 Replaying (what a runner does)
 

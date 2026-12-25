@@ -70,6 +70,7 @@ api_calls:
   - kms:GetKeyPolicy
   - kms:GetKeyRotationStatus
   - kms:ListResourceTags
+  - tag:GetResources  # by_owner from the tag index where trusted (buldoz_aws mapping `list.owned`)
   read:
   - kms:DescribeKey
   - kms:GetKeyPolicy

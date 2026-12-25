@@ -515,10 +515,11 @@ class AwsEngine:
             self.stack = f"{stack}-{run_id}"
             SQLiteStore.init(self.store_path, {"store_id": REAL_STORE_ID}).close()
         self.providers = {"aws": {"command": [sys.executable, "-m", "buldoz_aws.provider"], "env": aws_env()}}
+        self.defaults: dict[str, Any] = {}  # config every run and rebuild of this engine gets (network.py with_key)
 
     def config(self, **config: Any) -> dict[str, Any]:
         return {"aws:region": REGION, "aws:account": ACCOUNT, "run": self.run_id, "role_path": ROLE_PATH,
-                **({"role_boundary": ROLE_BOUNDARY} if ROLE_BOUNDARY else {}), **config}
+                **({"role_boundary": ROLE_BOUNDARY} if ROLE_BOUNDARY else {}), **self.defaults, **config}
 
     def run(self, program: str = "network.py", *, plan_only: bool = False, strict: bool = False,
             refresh: str = "auto", settings: dict[str, Any] | None = None, **config: Any) -> dict[str, Any]:

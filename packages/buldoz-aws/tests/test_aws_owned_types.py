@@ -96,7 +96,8 @@ def test_coverage_leaves_out_what_get_resources_does_not_see():
     index = tagindex.load()
     complete = set(index.complete_for("aws"))
     # against AWS: the verified types only (GetResources covers a listed set of types, not all)
-    assert complete == set(tagindex.VERIFIED_TYPES) == {VPC, SUBNET, "aws:AWS::EC2::SecurityGroup", QUEUE, BUCKET}
+    assert complete == set(tagindex.VERIFIED_TYPES) == {VPC, SUBNET, "aws:AWS::EC2::SecurityGroup", QUEUE, BUCKET,
+                                                         "aws:AWS::KMS::Key"}
     assert not {"aws:AWS::SNS::Topic", "aws:AWS::StepFunctions::StateMachine", "aws:AWS::EC2::Instance"} & complete
     # IAM users and roles, Auto Scaling groups: not in GetResources; global services: another region
     assert not {ROLE, POLICY, "aws:AWS::IAM::User", ASG, "aws:AWS::Budgets::Budget",

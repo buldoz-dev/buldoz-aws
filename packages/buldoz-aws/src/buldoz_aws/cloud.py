@@ -56,6 +56,10 @@ if TYPE_CHECKING:
 # (AwsCloud.warm_up): the go-plugin handshake does not wait for them (DX audit A6).
 
 MARKER_PREFIXES = ("buldoz:", "buldoz-")
+# The marker naming one address: a by_owner search carrying it looks for one object
+# (identify RECOVER: a create whose answer was lost, an AlreadyExists check), made
+# moments ago; the Tagging API's index may not hold it yet (_indexed).
+ADDRESS_MARKERS = tuple(prefix + "address" for prefix in MARKER_PREFIXES)
 
 
 @functools.cache
@@ -889,9 +893,19 @@ class AwsCloud:
         (``tagindex``: ``complete_for`` under ``BULDOZ_AWS_OWNED_TYPES``, the
         verified types against AWS, none on an emulator unless named) and the
         mapping says how an ARN becomes an identifier (``list.owned``); None
-        otherwise, or when ``tag:GetResources`` is denied: the type is listed."""
+        otherwise, or when ``tag:GetResources`` is denied: the type is listed.
+
+        Not for a search naming one address (``ADDRESS_MARKERS``: recovering a
+        create whose answer was lost): the index lags fresh tag writes, and the
+        object looked for was made moments ago; a type without another way to
+        find it (no natural key: KMS keys) would be created twice. A stack's
+        searches (observe, rebuild: store and stack only) use the index; the
+        engine reads the rows they miss by identifier (observe.py), so a
+        just-created object the index does not hold yet is still observed."""
         resource_type = getattr(driver, "owned_resource_type", lambda: None)()
         if resource_type is None or self.owned_types_mode is None or not tags:
+            return None
+        if any(k in ADDRESS_MARKERS for k in tags):
             return None
         if ctx.spec.name not in _complete_for(self.owned_types_mode):
             return None
