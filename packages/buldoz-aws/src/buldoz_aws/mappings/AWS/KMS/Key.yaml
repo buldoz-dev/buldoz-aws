@@ -78,6 +78,13 @@ list:  # pending-deletion and AWS-managed keys read as gone and are skipped
   tag_reads: [tags]  # by_owner: the tags first, a full read for the owner's objects only
   # a foreign object a key or resource policy keeps from us: skipped unless its tags say ours
   unreadable: [tags]
+  # by_owner from the Tagging API's index where it is trusted (cloud.py _indexed): the owner's
+  # keys only. The listing reads the tags of every key of the account, the pending-deletion
+  # ones included (ListKeys says no state): 583 keys, ~6,200 ListResourceTags a night
+  # (12-25). The index still holds the owner's keys pending deletion: the read finds them gone.
+  owned:
+    resource_type: kms:key
+    identifier: {KeyId: "$last_segment(arn, '/')"}
 # Permissions (engine 18 § AWS realization; docs/plan/m7-aws-permissions.md)
 x-permissions:
   arn:

@@ -4,7 +4,8 @@ A vector (``<Service>/<Type>/<name>.json``, schema ``vector.schema.json``) is on
 operation of the interpreter on one mapping: its inputs, every AWS call it must
 make in order (service, operation, parameters) with the answer to give, and the
 expected outcome. This module runs a vector through the Python interpreter
-(``MappedDriver``; ``apply_update`` through ``AwsCloud``) and reports what
+(``MappedDriver``; ``apply_update`` and ``list_by_owner_indexed`` through
+``AwsCloud``) and reports what
 happened, so ``test_mapping_vectors.py`` can compare and
 ``scripts/record_vectors.py`` can record.
 
@@ -67,7 +68,8 @@ FORMAT = 1
 CLOCK_START = 1000.0  # the fake monotonic clock at the start of each vector
 
 OPERATIONS = ("create", "plan_identifier", "read", "update", "update_step", "delete", "delete_step", "tag", "untag",
-              "list", "list_by_owner", "read_many", "children", "find_by_natural_key", "apply_update")
+              "list", "list_by_owner", "list_by_owner_indexed", "read_many", "children", "find_by_natural_key",
+              "apply_update")
 
 
 # --------------------------------------------------------------------------- value model
@@ -393,6 +395,16 @@ def _operation(vector: dict[str, Any], clients: VectorClients) -> Any:
         return [found_json(f) for f in driver.children(ctx, inp["parent_id"])]
     if op == "find_by_natural_key":
         return [found_json(f) for f in driver.find_by_natural_key(ctx, [dict(k) for k in inp["keys"]])]
+    if op == "list_by_owner_indexed":
+        # the provider shell's by_owner (cloud.py op_list) with the Tagging API's index
+        # trusted as against AWS (BULDOZ_AWS_OWNED_TYPES=aws): GetResources then each
+        # owned object read (list.owned), or the listing where the shell does not use it
+        cloud = AwsCloud(registry())
+        cloud.owned_types_mode = "aws"
+        cloud.clients = lambda instance, credentials=None: clients  # type: ignore[method-assign]
+        items = cloud.op_list(instance, type_name, {"by_owner": {"tags": dict(inp["tags"])}})["items"]
+        return [to_json({"identifier": v["identifier"], "properties": v["properties"], "created_at": v["created_at"]})
+                for v in items]
     if op == "apply_update":
         # the provider shell's update (cloud.py op_update): read, change detection and
         # create-only refusal, the driver's update, then the read-back (settle)

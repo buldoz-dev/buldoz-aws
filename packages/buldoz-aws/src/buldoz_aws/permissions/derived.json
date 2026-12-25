@@ -3144,7 +3144,7 @@
   "aws:AWS::EC2::VPC": "c1353cf9e4682666b74b9ec4fcc20b3d288e91b5b87d07dde37ebe4e2e7fe1f7",
   "aws:AWS::IAM::ManagedPolicy": "6855bbbdb55aca69adbd459176f134b60863f173486ab14c16c4112b6d1a7aa1",
   "aws:AWS::IAM::Role": "d1413f90b33a527ddb802b51ddcf0cbeb1085c4cba9817792512dd9904778f33",
-  "aws:AWS::KMS::Key": "d511c6e664963430109a75633bd74193af0b7166c10364ba813812b6c22540da",
+  "aws:AWS::KMS::Key": "70081bb8e833892f08251a4ec83dbcadf4849c14ee43aa660655431cc54ea211",
   "aws:AWS::Lambda::EventSourceMapping": "f75dcc55b5c79c053ab87aedd5ee11be903a5948a29375390c8bd0804d171df4",
   "aws:AWS::Lambda::Function": "f5ac3149295927e3f51fbf1bdeb4c5bd36b21eac4bbedd600a4e39895ffc75c8",
   "aws:AWS::Lambda::Permission": "d54d1142153ca773617621c878dd105f307222811c3bfcb88ed24cb14939ca81",
@@ -5479,6 +5479,7 @@
        "call": "kms:ListKeys"
       }
      ],
+     "owned": [],
      "params": [],
      "tag_reads": [
       {

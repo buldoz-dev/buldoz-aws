@@ -138,6 +138,8 @@ SENTINELS: dict[str, str] = {
 VECTORS_ONLY: dict[str, str] = {
     "call.retry.message": "Floci never answers the role-not-yet-assumable error the retry matches",
     "let": "a value binding, evaluated the same by every operation (pure: the vectors pin it)",
+    "list.owned": "the provider shell's by_owner from the Tagging API index, off on an emulator by default: "
+                  "the vectors pin it, test_owned_types.py checks the index on real AWS (nightly)",
 }
 # Coverage labels of pure evaluation (values, functions, codecs): pinned offline only.
 PURE_COVERS = ("fn.", "codec.", "value.", "$pack", "yaml.")

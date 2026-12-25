@@ -84,6 +84,7 @@ GLOBAL_NAMESPACES = frozenset({
 VERIFIED_TYPES = frozenset({
     "aws:AWS::EC2::VPC", "aws:AWS::EC2::Subnet", "aws:AWS::EC2::SecurityGroup",
     "aws:AWS::SQS::Queue", "aws:AWS::S3::Bucket",
+    "aws:AWS::KMS::Key",  # network.py's `key` (with_key); its ARNs: kms:key, the pending-deletion ones too
 })
 
 # Curated namespaces (ARN service) of tagged types whose schema lists no tagging

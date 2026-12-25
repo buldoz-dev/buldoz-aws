@@ -41,14 +41,14 @@
     },
     "operation": {
       "enum": ["create", "plan_identifier", "read", "update", "update_step", "delete", "delete_step", "tag", "untag",
-               "list", "list_by_owner", "read_many", "children", "find_by_natural_key", "apply_update"]
+               "list", "list_by_owner", "list_by_owner_indexed", "read_many", "children", "find_by_natural_key", "apply_update"]
     },
     "input": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "properties": {"type": "object", "description": "create / plan_identifier: desired properties; update_step: the step's desired values; apply_update: the program's properties"},
-        "tags": {"type": ["object", "null"], "additionalProperties": {"type": "string"}, "description": "create, tag, list_by_owner: tags as a map"},
+        "tags": {"type": ["object", "null"], "additionalProperties": {"type": "string"}, "description": "create, tag, list_by_owner, list_by_owner_indexed: tags as a map"},
         "client_token": {"type": ["string", "null"]},
         "identifier": {"type": "object"},
         "current": {"type": "object", "description": "update, update_step: the observed properties"},
