@@ -22,6 +22,7 @@ from buldoz_aws import types as drivers
 from buldoz_aws.cloud import AwsCloud, _Guarded
 from buldoz_aws.provider import BUNDLE, Extension
 from buldoz_aws.types.base import Ctx
+from buldoz_provider import progress
 from buldoz_provider.errors import CloudError
 from buldoz_provider.extension import jv
 from buldoz_provider.gen.buldoz.v1 import extension_pb2 as pb
@@ -557,6 +558,71 @@ def test_fallback_reads_are_bounded_and_ordered():
     assert 1 < state["max"] <= generic.READ_CONCURRENCY
 
 
+# --------------------------------------------------------------------------- progress (05 § observe)
+
+
+def test_every_answered_call_and_page_is_a_step(aws, monkeypatch):
+    """05 § observe, silence timeout: a by_owner listing reports a step per
+    ListResources page and per read of a listed object, the reads on the pool
+    included (each in a copy of the request's context)."""
+    cloud, stub = aws
+    arn = [f"{ARN}-{i}" for i in range(3)]
+    _list(stub, MACHINE, [(arn[0], {"Arn": arn[0]})], next_token="n1")
+    _list(stub, MACHINE, [(arn[1], {"Arn": arn[1]}), (arn[2], {"Arn": arn[2]})], token="n1")
+    for a in arn:
+        _get(stub, MACHINE, a, {"Arn": a, "StateMachineName": "x", "Tags": _kv(OURS)})
+    monkeypatch.setattr(generic, "READ_CONCURRENCY", 1)  # Stubber answers in order
+    steps: list[int] = []
+    with progress.reporting(lambda: steps.append(1)):
+        out = cloud.cloud("list", instance=INSTANCE, type=MACHINE, selector={"by_owner": {"tags": OURS}})
+    assert len(out["items"]) == 3
+    assert len(steps) == 2 + 3  # two pages, three reads
+
+    stub.add_client_error("list_resources", service_error_code="ThrottlingException", http_status_code=400)
+    steps.clear()
+    with progress.reporting(lambda: steps.append(1)), pytest.raises(CloudError):
+        cloud.cloud("list", instance=INSTANCE, type=MACHINE, selector={"by_owner": {"tags": OURS}})
+    assert steps == []  # a failed call is no step
+
+
+def test_pool_reads_report_from_the_request_context():
+    spec = REGISTRY.get(MACHINE)
+
+    class Client:
+        def get_resource(self, TypeName: str, Identifier: str) -> dict[str, Any]:  # noqa: N803
+            progress.step()  # what _Guarded does after each answered call
+            return {"ResourceDescription": {"Identifier": Identifier, "Properties": json.dumps({"StateMachineName": "x"})}}
+
+    class Clients:
+        def get(self, service: str) -> Client:
+            return Client()
+
+    lock, steps = threading.Lock(), []
+
+    def report() -> None:
+        with lock:
+            steps.append(1)
+
+    ids = [{"Arn": f"{ARN}-{i}"} for i in range(40)]
+    with progress.reporting(report):
+        found, _ = generic.CloudControlDriver(spec).read_many(Ctx(Clients(), INSTANCE, spec), ids)
+    assert len(found) == 40 and len(steps) == 40
+
+
+def test_a_stopped_stream_is_not_a_botocore_failure(aws):
+    """``progress.Stopped`` (the engine ended the stream) leaves a page as it is, not as a CloudError."""
+    cloud, stub = aws
+    _list(stub, MACHINE, [(ARN, {"Arn": ARN})], next_token="n1")
+
+    def stop() -> None:
+        raise progress.Stopped
+
+    pages = cloud.clients(INSTANCE).get("cloudcontrol").get_paginator("list_resources").paginate(
+        TypeName=_local(MACHINE))
+    with progress.reporting(stop), pytest.raises(progress.Stopped):
+        next(pages)
+
+
 # --------------------------------------------------------------------------- extension routing
 
 
@@ -591,6 +657,7 @@ def test_extension_instance_carries_api_and_describe_lists_every_type():
     assert families[MACHINE].by_op["create"] == "cloudcontrol:mutate"
     assert families["aws:AWS::SQS::Queue"].by_op["create"] == "sqs:mutate"
     assert families["aws:AWS::SNS::Topic"].by_op["create"] == "sns:mutate"  # a native mapping
+    assert described.capabilities.observe_progress  # 05 § observe: every call and page is a step
 
 
 def test_extension_create_without_tag_on_create_hands_late_tags():

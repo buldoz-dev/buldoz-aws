@@ -143,9 +143,11 @@ class Extension(RegistryExtension):
             }),
             identity_config=["partition", "account", "region"],
             types={name: pb.TypeInfo(registry_entry_hash=h) for name, h in sorted(self._index.items())},
-            # owned_types: the Tagging API index (tagindex.py), off on an emulator by default
+            # owned_types: the Tagging API index (tagindex.py), off on an emulator by default;
+            # observe_progress: every AWS call and page is a step (cloud._Guarded, 05 § observe)
             capabilities=pb.Capabilities(events=False, lro=True, unowned_since=True, put_secret=True,
                                          sink_schemes=["ssm"], owned_types=self._aws.owned_types_mode is not None,
+                                         observe_progress=True,
                                          permissions=self.permissions_capability()),
             ownership_codec=self._codec(None),
             pid_format="aws/<partition>/<account>/<region|->/<type>/<url-encoded primary values, keys sorted, joined by |>",
