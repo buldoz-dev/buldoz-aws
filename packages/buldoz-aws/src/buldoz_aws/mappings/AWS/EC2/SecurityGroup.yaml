@@ -12,6 +12,11 @@ create:
       Description: $props.GroupDescription
       VpcId: $nonempty(props.VpcId)
       TagSpecifications: "$when(tags, [{ResourceType: 'security-group', Tags: tags_kv}])"
+    # EC2 is eventually consistent: reads by id lag the create (InvalidGroup.NotFound); the
+    # create answers once DescribeSecurityGroups finds the group (as RouteTable.yaml)
+    wait:
+      call: {op: DescribeSecurityGroups, params: {GroupIds: [$out.GroupId]}}
+      until: "$poll.SecurityGroups[0].GroupId == out.GroupId"
   identifier: {Id: $out.GroupId}
 read:
   calls:

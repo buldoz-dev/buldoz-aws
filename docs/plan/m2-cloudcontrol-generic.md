@@ -294,3 +294,12 @@ Archive of 2026-12-14 (eu-west-1, sha256 `238c1379…abaff3`, 1,808 schemas):
    `ListResources` for SQS/Logs/SNS, IAM Role read without tags or policy,
    `DeleteResource` of a missing VPC/Role answers SUCCESS (real AWS:
    `NotFound`).
+8. **List handlers that read a whole family (12-25).** `AWS::KMS::ReplicaKey`'s
+   list handler describes every key of the account to keep the replicas: in
+   the nightly account (~600 keys pending deletion) each rebuild's listing
+   cost ~600 `DescribeKey` (~2,270 a night). Not verifiable for the tag
+   index (a replica's primary is in another region; the runner writes in
+   one). **Done** as `generic.NARROWED`: the provider lists the type itself
+   (`ListKeys`, `DescribeKey` of the `mrk-` keys only, the handler's filter),
+   then reads each kept key with `GetResource`. Other handlers of the same
+   shape join it with their documented identifier test.

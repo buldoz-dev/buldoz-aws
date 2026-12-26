@@ -4,7 +4,7 @@
   "mapping": {
     "path": "AWS/EC2/InternetGateway.yaml",
     "type": "aws:AWS::EC2::InternetGateway",
-    "sha256": "3d3374df9e7930b04ea7162a1604571c9f5dcc72cbdfa29754d3daabbf5c1213"
+    "sha256": "ee45f83a6d5df6ffc97b10586824707c82a4dec887d69bccaec437f5f2050a55"
   },
   "registry": {
     "tag_property": "Tags",

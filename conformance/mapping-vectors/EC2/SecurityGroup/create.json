@@ -1,10 +1,13 @@
 {
   "format": 1,
-  "description": "CreateSecurityGroup with TagSpecifications",
+  "description": "CreateSecurityGroup with TagSpecifications, polled until DescribeSecurityGroups finds it (the first poll NotFound)",
+  "covers": [
+    "wait"
+  ],
   "mapping": {
     "path": "AWS/EC2/SecurityGroup.yaml",
     "type": "aws:AWS::EC2::SecurityGroup",
-    "sha256": "892feb90ee3a62c993ee030497388839247003e5a8baa1a9cadd6cd14445a180"
+    "sha256": "01d01fa794f3a965f206c2f695d3372d2f30f17c8c03df5c665beb1e845c93ee"
   },
   "registry": {
     "tag_property": "Tags",
@@ -74,12 +77,51 @@
           "GroupId": "sg-0a1"
         }
       }
+    },
+    {
+      "service": "ec2",
+      "op": "DescribeSecurityGroups",
+      "params": {
+        "GroupIds": [
+          "sg-0a1"
+        ]
+      },
+      "response": {
+        "error": {
+          "code": "InvalidGroup.NotFound",
+          "http_status": 400
+        }
+      }
+    },
+    {
+      "service": "ec2",
+      "op": "DescribeSecurityGroups",
+      "params": {
+        "GroupIds": [
+          "sg-0a1"
+        ]
+      },
+      "response": {
+        "output": {
+          "SecurityGroups": [
+            {
+              "GroupId": "sg-0a1",
+              "GroupName": "app",
+              "Description": "app servers",
+              "VpcId": "vpc-0a1",
+              "OwnerId": "123456789012"
+            }
+          ]
+        }
+      }
     }
   ],
   "expect": {
     "result": {
       "Id": "sg-0a1"
     },
-    "sleeps": []
+    "sleeps": [
+      1.0
+    ]
   }
 }

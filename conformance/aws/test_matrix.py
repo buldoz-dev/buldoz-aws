@@ -47,10 +47,11 @@ from buldoz_provider.extension import ERROR_CLASSES
 from buldoz_provider.gen.buldoz.v1 import extension_pb2 as pb
 from buldoz_provider.gen.tfplugin6 import tfplugin6_pb2 as tf
 
-from . import matrix
+from . import matrix, run_needs
 from .conftest import (
     ACCOUNT,
     BUNDLE,
+    ENDPOINT,
     NAME_PREFIX,
     REAL_AWS,
     REGION,
@@ -316,7 +317,7 @@ def test_the_mapping_function_role_reads_its_queue():
 
     made: list[tuple[str, str, dict[str, Any]]] = []  # the kit's order: the same role, attached first
     objects = Objects.__new__(Objects)
-    objects.base, objects.values = f"{NAME_PREFIX}x", {}
+    objects.base, objects.values, objects.run = f"{NAME_PREFIX}x", {}, None
 
     def make(type_name: str, props: dict[str, Any], address: str) -> dict[str, Any]:
         made.append((address, type_name, props))
@@ -359,6 +360,41 @@ class _Clock:
 
     def sleep(self, seconds: float) -> None:
         self.now += seconds
+
+
+@pytest.mark.offline
+def test_kit_tests_share_the_runs_kms_key_need(tmp_path, monkeypatch):
+    """12-25: each SNS kit test made its own KMS key need (7 a night, each then
+    pending deletion 7 days). The key is the run's (run_needs.py): the first
+    test of any worker makes it under the run's stack, the others (here a test
+    of another worker) reuse it, and close never deletes it. A need that is not
+    a KMS key sample as it is stays the test's own."""
+    made: list[tuple[str, str, bool]] = []
+
+    def make(self: Objects, type_name: str, props: dict[str, Any], address: str, stack: str | None = None,
+             track: bool = True) -> dict[str, Any]:
+        made.append((type_name, stack or self.stack, track))
+        if track:
+            self.track(type_name, f"id-{len(made)}")
+        return {"KeyId": f"k-{len(made)}", "Arn": f"arn-{len(made)}", **props}
+
+    monkeypatch.setattr(Objects, "_make", make)
+    monkeypatch.setattr(Objects, "close", lambda self: None)
+    topic = SAMPLES["aws:AWS::SNS::Topic"]
+    channel = types.SimpleNamespace(**{k: lambda *a, **kw: None for k in (
+        "unary_unary", "unary_stream", "stream_unary", "stream_stream")})  # no provider: _make is the stand-in
+    workers = [Objects(channel, topic, run=run_needs.RunNeeds(tmp_path)) for _ in range(2)]
+    keys = [o.scope(topic, f"{o.base}-x")["key"] for o in workers]
+    assert len(made) == 1 and keys[0]["KeyId"] == keys[1]["KeyId"] == "k-1"
+    (type_name, stack, track), = made
+    assert type_name == "aws:AWS::KMS::Key" and stack.startswith("matrix-needs-run-") and not track
+    assert all(o.created == [] for o in workers)  # close deletes nothing of the run's
+    monkeypatch.setattr(run_needs.RunNeeds, "from_env", classmethod(lambda cls, env=None: None))
+    alone = Objects(channel, topic)  # no controller directory: the test's own key
+    alone.scope(topic, f"{alone.base}-x")
+    assert made[-1] == ("aws:AWS::KMS::Key", alone.stack, True)
+    mapping = SAMPLES["aws:AWS::Lambda::EventSourceMapping"]  # needs sharing a need: never the run's
+    assert not any(run_needs.shareable(n, SAMPLES[n["sample"]].type) for n in mapping.needs.values())
 
 
 @pytest.mark.offline
@@ -546,12 +582,28 @@ class Pairs:
 class Objects:
     """What a kit test creates through the provider: the samples' needs (shared
     per test, or one per kit object with ``per_sample``) and the kit's own
-    objects; all deleted at ``close``, newest first."""
+    objects; all deleted at ``close``, newest first.
 
-    def __init__(self, channel: Any, samples: Samples) -> None:
+    The needs are a stack of this test alone (``matrix-needs-<base>``), as the
+    kit's own checks are (buldoz-python bf67a05). Under one fixed name every
+    test of a run claimed the same addresses (the 7 SNS tests of a night: 7
+    KMS keys at address ``key``, one owner), so leftovers of two tests were a
+    conflict the sweep's rebuild never resolves (engine RB-03); a run without
+    ``BULDOZ_TEST_STORE_ID`` (one store id) gathered every run's needs under
+    one owner, which each owner search of it then read (12-25: 226 of the
+    account's 518 KMS keys carried the stack ``matrix-needs``).
+
+    A need every test makes alike (a KMS key sample as it is: run_needs.py
+    ``shareable``) is the run's instead, one for every test and worker, under
+    its own stack (``matrix-needs-run-<suffix>``), deleted once at the end of
+    the session (root conftest.py), never by ``close``."""
+
+    def __init__(self, channel: Any, samples: Samples, run: run_needs.RunNeeds | None = None) -> None:
         self.kit = Kit(channel, AwsDriver())
         self.samples = samples
         self.base = f"{NAME_PREFIX}{uuid.uuid4().hex[:6]}"
+        self.stack = f"matrix-needs-{self.base}"
+        self.run = run if run is not None else run_needs.RunNeeds.from_env()  # None: nothing shared
         self.values: dict[str, dict[str, Any]] = {}
         self.created: list[tuple[str, Any]] = []  # (type, identifier JsonValue | plain state)
         self.plain: list[tuple[Any, str, dict[str, Any]]] = []
@@ -561,16 +613,30 @@ class Objects:
         self.created.append((type_name, identifier))
         self.pairs.created(type_name)
 
-    def _make(self, type_name: str, props: dict[str, Any], address: str) -> dict[str, Any]:
+    def _make(self, type_name: str, props: dict[str, Any], address: str, stack: str | None = None,
+              track: bool = True) -> dict[str, Any]:
         token = uuid.uuid4().hex  # one per object: a retry sends it again, as the engine does
         result = self.pairs.retried(type_name, lambda: self.kit.apply(
-            pb.ApplyRequest.CREATE, type_name, desired=props, tags=self.kit.markers("matrix-needs", address),
+            pb.ApplyRequest.CREATE, type_name, desired=props, tags=self.kit.markers(stack or self.stack, address),
             token=token), result_class)
         if result.WhichOneof("result") == "error":
             raise AssertionError(f"need {address} ({type_name}): {result.error}")
         done = self.kit.settle(type_name, result)
-        self.track(type_name, done.identifier)
+        if track:
+            self.track(type_name, done.identifier)
+        else:  # the run's (run_needs): deleted at the end of the session, not by close
+            self.pairs.created(type_name)
         return json.loads(done.properties.value.json or b"{}")
+
+    def _shared(self, sub: Samples) -> dict[str, Any]:
+        """The run's object of ``sub`` (run_needs.py): made by the first test of
+        any worker to need it, under the run's stack, the same address
+        (``shared``) for every test."""
+        def make(stack: str) -> dict[str, Any]:
+            props = resolve(sub.doc["sample"], self.scope(sub, f"{NAME_PREFIX}-{stack}"))
+            return self._make(sub.type, props, "shared", stack=stack, track=False)
+
+        return self.run.get(sub.type, make, where={"region": REGION, "endpoint": ENDPOINT})
 
     def scope(self, samples: Samples, name: str, prefix: str = "",
               shared: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -583,6 +649,9 @@ class Objects:
                 continue
             address = f"{prefix}{key}"
             cache_key = f"{address}@{name}" if need.get("per_sample") else address
+            if cache_key not in self.values and self.run is not None and run_needs.shareable(
+                    need, SAMPLES[need["sample"]].type):
+                self.values[cache_key] = self._shared(SAMPLES[need["sample"]])
             if cache_key not in self.values:
                 sub = SAMPLES[need["sample"]]
                 sub_name = f"{name}-{key}" if need.get("per_sample") else f"{self.base}-{address}"

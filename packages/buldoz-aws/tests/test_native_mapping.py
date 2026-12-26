@@ -1665,6 +1665,48 @@ def test_vpc_attributes_right_after_the_create_retry_not_found(aws, no_sleep):
     assert driver.create(ctx, {"CidrBlock": "10.0.0.0/16", "EnableDnsHostnames": True}, None, None) == {"VpcId": VPC}
 
 
+# type, create op, its params and answer, the read-by-id op, its params, its answer's list
+# key and id key, the NotFound code, the identifier
+_EC2_READ_LAG = [
+    ("RouteTable", "create_route_table", {"VpcId": VPC}, {"RouteTable": {"RouteTableId": "rtb-1", "VpcId": VPC}},
+     "describe_route_tables", {"RouteTableIds": ["rtb-1"]}, "RouteTables", "RouteTableId",
+     "InvalidRouteTableID.NotFound", {"RouteTableId": "rtb-1"}),
+    ("NetworkAcl", "create_network_acl", {"VpcId": VPC}, {"NetworkAcl": {"NetworkAclId": "acl-1", "VpcId": VPC}},
+     "describe_network_acls", {"NetworkAclIds": ["acl-1"]}, "NetworkAcls", "NetworkAclId",
+     "InvalidNetworkAclID.NotFound", {"Id": "acl-1"}),
+    ("InternetGateway", "create_internet_gateway", {}, {"InternetGateway": {"InternetGatewayId": "igw-1"}},
+     "describe_internet_gateways", {"InternetGatewayIds": ["igw-1"]}, "InternetGateways", "InternetGatewayId",
+     "InvalidInternetGatewayID.NotFound", {"InternetGatewayId": "igw-1"}),
+    ("SecurityGroup", "create_security_group", {"GroupName": "web", "Description": "web", "VpcId": VPC},
+     {"GroupId": "sg-1"}, "describe_security_groups", {"GroupIds": ["sg-1"]}, "SecurityGroups", "GroupId",
+     "InvalidGroup.NotFound", {"Id": "sg-1"}),
+]
+
+
+@pytest.mark.parametrize(("name", "create_op", "create_params", "created", "read_op", "read_params", "items",
+                          "id_key", "not_found", "identifier"), _EC2_READ_LAG, ids=[c[0] for c in _EC2_READ_LAG])
+def test_ec2_create_answers_once_a_read_by_id_finds_the_object(aws, no_sleep, name, create_op, create_params,
+                                                               created, read_op, read_params, items, id_key,
+                                                               not_found, identifier):
+    """Real AWS, run of 12-25 (#53): DescribeRouteTables answered
+    InvalidRouteTableID.NotFound for a table just created through the create's six
+    read-back tries (~3 s) and the kit's import right after. EC2 reads by id lag a
+    create; a type without a State to wait on polls until the read finds the object,
+    as Subnet and VPC wait for ``available`` (NetworkAcl, InternetGateway and
+    SecurityGroup alike: decision of 12-26)."""
+    ctx, driver = ctx_for(aws, f"aws:AWS::EC2::{name}")
+    ec2 = aws.stub("ec2")
+    ec2.add_response(create_op, created, create_params)
+    for _ in range(2):
+        ec2.add_client_error(read_op, not_found, http_status_code=400, expected_params=read_params)
+    [ident] = read_params.values()
+    ec2.add_response(read_op, {items: [{id_key: ident[0]}]}, read_params)
+    props = {"GroupName": "web", "GroupDescription": "web", "VpcId": VPC} if name == "SecurityGroup" else (
+        {} if name == "InternetGateway" else {"VpcId": VPC})
+    assert driver.create(ctx, props, None, None) == identifier
+    assert len(no_sleep) == 2
+
+
 def test_eventually_consistent_types_declare_their_lag_and_pairs():
     """Review 12-18, findings 10 and 12: a create whose answer was lost is looked for
     while the lists lag; a policy naming a role created in the same run is retried."""

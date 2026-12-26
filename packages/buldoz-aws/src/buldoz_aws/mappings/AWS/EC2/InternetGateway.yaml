@@ -1,8 +1,9 @@
 # AWS::EC2::InternetGateway: provider-assigned InternetGatewayId, tags on create
 # (TagSpecifications), server-side tag filters, tags changed with CreateTags/DeleteTags
 # (as VPC.yaml). No other property: the VPC attachment is AWS::EC2::VPCGatewayAttachment.
-# CreateInternetGateway answers the finished object (no state to wait on); EC2's eventual
-# consistency is covered by the registry's observe.lag.
+# CreateInternetGateway answers the finished object (no state to wait on), but reads by id
+# lag it (EC2 is eventually consistent): the create polls until DescribeInternetGateways
+# finds it (as RouteTable.yaml). The registry's observe.lag covers the searches only.
 # Drafted by scripts/draft_type.py from aws-ec2-internetgateway.json + botocore 1.44.23 (12-21).
 format: 1
 type: aws:AWS::EC2::InternetGateway
@@ -11,6 +12,9 @@ create:
   call:
     op: CreateInternetGateway
     params: {TagSpecifications: "$when(tags, [{ResourceType: 'internet-gateway', Tags: tags_kv}])"}
+    wait:  # until a read by id finds it (InvalidInternetGatewayID.NotFound meanwhile)
+      call: {op: DescribeInternetGateways, params: {InternetGatewayIds: [$out.InternetGateway.InternetGatewayId]}}
+      until: "$poll.InternetGateways[0].InternetGatewayId == out.InternetGateway.InternetGatewayId"
   identifier: {InternetGatewayId: $out.InternetGateway.InternetGatewayId}
 read:
   calls:

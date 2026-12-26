@@ -5,7 +5,9 @@ type: aws:AWS::EC2::RouteTable
 scenarios:
 - name: create
   operation: create
-  description: CreateRouteTable, tags on create (TagSpecifications)
+  description: 'CreateRouteTable, tags on create (TagSpecifications), polled until DescribeRouteTables
+    finds it (EC2''s read-after-create lag, the first poll NotFound)'
+  covers: [wait]
   input:
     properties: {VpcId: vpc-0a1}
     tags: {team: net, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': rt}
@@ -15,6 +17,21 @@ scenarios:
     output:
       RouteTable:
         RouteTableId: rtb-0a1
+        VpcId: vpc-0a1
+        OwnerId: '123456789012'
+        Routes: [{DestinationCidrBlock: 10.0.0.0/16, GatewayId: local, Origin: CreateRouteTable, State: active}]
+        Associations: []
+        Tags:
+        - {Key: 'buldoz:address', Value: rt}
+        - {Key: 'buldoz:managed-by', Value: store}
+        - {Key: 'buldoz:stack', Value: app}
+        - {Key: team, Value: net}
+  - {service: ec2, op: DescribeRouteTables, error: {code: InvalidRouteTableID.NotFound, http_status: 400}}
+  - service: ec2
+    op: DescribeRouteTables
+    output:
+      RouteTables:
+      - RouteTableId: rtb-0a1
         VpcId: vpc-0a1
         OwnerId: '123456789012'
         Routes: [{DestinationCidrBlock: 10.0.0.0/16, GatewayId: local, Origin: CreateRouteTable, State: active}]

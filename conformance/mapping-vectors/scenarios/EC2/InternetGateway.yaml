@@ -5,7 +5,9 @@ type: aws:AWS::EC2::InternetGateway
 scenarios:
 - name: create
   operation: create
-  description: CreateInternetGateway, tags on create (TagSpecifications); no wait (the answer is final)
+  description: 'CreateInternetGateway, tags on create (TagSpecifications); the answer is final but reads by id
+    lag it: polled until DescribeInternetGateways finds it (the first poll NotFound)'
+  covers: [wait]
   input:
     properties: {}
     tags: {team: net, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': edge}
@@ -22,6 +24,12 @@ scenarios:
         - {Key: 'buldoz:managed-by', Value: store}
         - {Key: 'buldoz:stack', Value: app}
         - {Key: team, Value: net}
+  - {service: ec2, op: DescribeInternetGateways, error: {code: InvalidInternetGatewayID.NotFound, http_status: 400}}
+  - service: ec2
+    op: DescribeInternetGateways
+    output:
+      InternetGateways:
+      - {InternetGatewayId: igw-0a1, OwnerId: '123456789012', Attachments: []}
 - name: read
   operation: read
   description: DescribeInternetGateways (match by id)

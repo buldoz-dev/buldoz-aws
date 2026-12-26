@@ -18,6 +18,7 @@ import pytest
 from botocore.stub import Stubber
 
 from buldoz_aws import cloudcontrol, generic
+from buldoz_aws import types as drivers
 from buldoz_aws.cloud import AwsCloud, _Guarded
 from buldoz_aws.provider import BUNDLE, Extension
 from buldoz_aws.types.base import Ctx
@@ -435,6 +436,92 @@ def test_list_complete_trusts_listed_models(aws):
     ctx = Ctx(cloud.clients(INSTANCE), INSTANCE, spec)
     found = list(driver.list_tagged(ctx, OURS))
     assert [f.properties["StateMachineName"] for f in found] == ["t"]
+
+
+# --------------------------------------------------------------------------- narrowed listings (KMS replica keys)
+
+REPLICA = "aws:AWS::KMS::ReplicaKey"
+
+
+class _KmsClients:
+    """``cloud.Clients`` stand-in with stubbed KMS and Cloud Control clients:
+    a call to any other operation (ListResources) fails the test."""
+
+    def __init__(self) -> None:
+        session = botocore.session.Session()
+        self.raw = {s: session.create_client(s, region_name="eu-west-1", aws_access_key_id="k",
+                                             aws_secret_access_key="s") for s in ("kms", "cloudcontrol")}
+        self.stubs = {s: Stubber(c) for s, c in self.raw.items()}
+
+    def get(self, service: str) -> Any:
+        return _Guarded(self.raw[service])
+
+
+def _meta(key_id: str, state: str = "Enabled", kind: str | None = "REPLICA") -> dict[str, Any]:
+    meta: dict[str, Any] = {"KeyId": key_id, "KeyState": state, "MultiRegion": kind is not None}
+    if kind:
+        meta["MultiRegionConfiguration"] = {"MultiRegionKeyType": kind}
+    return {"KeyMetadata": meta}
+
+
+@pytest.fixture
+def kms_aws(monkeypatch):
+    monkeypatch.setattr(generic, "READ_CONCURRENCY", 1)  # Stubber answers in order
+    cloud = AwsCloud(REGISTRY)
+    clients = _KmsClients()
+    monkeypatch.setattr(cloud, "clients", lambda instance, credentials=None: clients)
+    with clients.stubs["kms"], clients.stubs["cloudcontrol"]:
+        yield cloud, clients.stubs["kms"], clients.stubs["cloudcontrol"]
+        for stub in clients.stubs.values():
+            stub.assert_no_pending_responses()
+
+
+def test_replica_keys_are_listed_without_describing_every_key(kms_aws):
+    """Nightly of 12-25: Cloud Control's ListResources of AWS::KMS::ReplicaKey made
+    CloudFormation describe every key of the account (~600 pending deletion, ~2,270
+    DescribeKey a night). The provider lists the keys itself and describes only
+    the multi-Region ones (key id ``mrk-``): a replica shares its primary's id. As
+    the handler: REPLICA only, not pending deletion; each kept key is read."""
+    cloud, kms, cc = kms_aws
+    others = [f"{i:08x}-1111-2222-3333-444444444444" for i in range(600)]
+    mrk = {"primary": "mrk-0a", "pending": "mrk-0b", "gone": "mrk-0c", "ours": "mrk-0d", "foreign": "mrk-0e"}
+    kms.add_response("list_keys", {"Keys": [{"KeyId": k} for k in [*others[:300], *mrk.values(), *others[300:]]],
+                                   "Truncated": False}, {"Limit": 1000})
+    kms.add_response("describe_key", _meta(mrk["primary"], kind="PRIMARY"), {"KeyId": mrk["primary"]})
+    kms.add_response("describe_key", _meta(mrk["pending"], state="PendingDeletion"), {"KeyId": mrk["pending"]})
+    kms.add_client_error("describe_key", service_error_code="NotFoundException", http_status_code=400,
+                         expected_params={"KeyId": mrk["gone"]})  # deleted since ListKeys
+    kms.add_response("describe_key", _meta(mrk["ours"]), {"KeyId": mrk["ours"]})
+    kms.add_response("describe_key", _meta(mrk["foreign"], state="Disabled"), {"KeyId": mrk["foreign"]})
+    _get(cc, REPLICA, mrk["ours"], {"KeyId": mrk["ours"], "Description": "r", "Tags": _kv(OURS)})
+    _get(cc, REPLICA, mrk["foreign"], {"KeyId": mrk["foreign"], "Tags": _kv({"team": "else"})})
+    out = cloud.cloud("list", instance=INSTANCE, type=REPLICA, selector={"by_owner": {"tags": OURS}})
+    assert [v["identifier"] for v in out["items"]] == [{"KeyId": mrk["ours"]}]
+    assert out["items"][0]["properties"]["Description"] == "r"  # the read
+
+
+def test_replica_keys_in_an_account_without_multi_region_keys_cost_one_call(kms_aws):
+    cloud, kms, _ = kms_aws
+    kms.add_response("list_keys", {"Keys": [{"KeyId": "k-1"}], "Truncated": True, "NextMarker": "m"},
+                     {"Limit": 1000})
+    kms.add_response("list_keys", {"Keys": [{"KeyId": "k-2"}], "Truncated": False}, {"Limit": 1000, "Marker": "m"})
+    assert cloud.cloud("list", instance=INSTANCE, type=REPLICA, selector={"by_owner": {"tags": OURS}})["items"] == []
+
+
+def test_a_replica_key_listing_fails_as_the_handler_does(kms_aws):
+    cloud, kms, _ = kms_aws
+    kms.add_response("list_keys", {"Keys": [{"KeyId": "mrk-1"}], "Truncated": False}, {"Limit": 1000})
+    kms.add_client_error("describe_key", service_error_code="AccessDeniedException", http_status_code=400)
+    with pytest.raises(CloudError) as exc:
+        cloud.cloud("list", instance=INSTANCE, type=REPLICA, selector={"by_owner": {"tags": OURS}})
+    assert exc.value.error_class == "Forbidden"
+
+
+def test_narrowed_types_are_bulk_tagged_registry_types():
+    for type_name in generic.NARROWED:
+        spec = REGISTRY.get(type_name)
+        assert spec.bulk and "by_owner" in spec.selectors and spec.tag_property, type_name
+        assert type_name not in drivers.DRIVERS  # a native type lists through its mapping
 
 
 def test_list_without_bulk_is_refused():

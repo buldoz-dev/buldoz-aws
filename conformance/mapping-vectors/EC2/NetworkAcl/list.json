@@ -7,7 +7,7 @@
   "mapping": {
     "path": "AWS/EC2/NetworkAcl.yaml",
     "type": "aws:AWS::EC2::NetworkAcl",
-    "sha256": "dfe21548ffa19a2fb866ecf2fa1bbe7f6e7252381dac6e6d47dca1620b1dcdc9"
+    "sha256": "1f2031507d7c88518087e95e674892881b5e32d0226f4b79b365dcd983f67202"
   },
   "registry": {
     "tag_property": "Tags",
