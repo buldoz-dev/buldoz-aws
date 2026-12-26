@@ -85,7 +85,7 @@ def _no_change(engine: Any, **config: Any) -> None:
 
 
 def test_bucket_configured_through_methods(aws_engine):
-    name = f"site-{aws_engine.run_id}"
+    name = f"{aws_engine.run_id}-site"
     try:
         created = finished(aws_engine.run(PROGRAM))
         assert [(a["address"], a["kind"]) for a in created["actions"]] == [("site", "create")]
@@ -110,7 +110,7 @@ def test_removed_lifecycle_and_cors_are_reset(aws_engine):
     updates the bucket's lifecycle and cors steps (their `reset`: the mapping's
     unset, DeleteBucketLifecycle / DeleteBucketCors); the bucket has neither
     after the apply, and versioning, still in the program, stays."""
-    name = f"site-{aws_engine.run_id}"
+    name = f"{aws_engine.run_id}-site"
     try:
         finished(aws_engine.run(PROGRAM))
         _settled(lambda: sorted(_rules(name)), ["logs", "uploads"])  # applied before it is taken out

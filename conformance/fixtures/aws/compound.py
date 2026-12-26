@@ -19,9 +19,9 @@ def expire(bucket, rule_id: str, prefix: str, days: int):
 
 
 if case == "removed":
-    aws.s3.Bucket("site", bucket_name=f"site-{run}").set_versioning(status="Enabled")
+    aws.s3.Bucket("site", bucket_name=f"{run}-site").set_versioning(status="Enabled")
 elif case != "empty":
-    site = aws.s3.Bucket("site", bucket_name=f"site-{run}")
+    site = aws.s3.Bucket("site", bucket_name=f"{run}-site")
     site.set_versioning(status="Enabled")
     expire(site, "logs", "logs/", 30)
     site.add_lifecycle_rule(id="uploads", status="Enabled",

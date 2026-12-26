@@ -25,4 +25,4 @@ elif what == "role":
                                                       "Principal": {"Service": "lambda.amazonaws.com"}}]}
     aws.iam.Role("worker", role_name=f"worker-{run}", assume_role_policy_document=trust)
 elif what == "bucket":
-    aws.s3.Bucket("data", bucket_name=f"data-{run}")
+    aws.s3.Bucket("data", bucket_name=f"{run}-data")
