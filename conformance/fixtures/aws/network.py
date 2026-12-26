@@ -32,7 +32,7 @@ if case != "empty":
                  assume_role_policy_document=trust, **({"permissions_boundary": boundary} if boundary else {}),
                  description="worker v2" if case == "update" else "worker")
     versioning = {"versioning_configuration": {"status": "Enabled"}} if case == "update" else {}
-    aws.s3.Bucket("data", bucket_name=f"data-{run}", **versioning)
+    aws.s3.Bucket("data", bucket_name=f"{run}-data", **versioning)
     # with_key (test_owned_types.py, the check behind tagindex.VERIFIED_TYPES): a KMS key, found
     # through the Tagging API index; left out elsewhere, each key outliving its delete for 7 days
     if config.get("with_key"):

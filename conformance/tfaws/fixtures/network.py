@@ -31,4 +31,4 @@ if case != "empty":
                                                       "Principal": {"Service": "lambda.amazonaws.com"}}]}
     tfaws.aws_iam_role("worker", name=f"worker-{run}", path="/", assume_role_policy=json.dumps(trust),
                        description="worker v2" if case == "update" else "worker")
-    tfaws.aws_s3_bucket("data", bucket=f"data-{run}", tags={"tier": "gold" if case == "update" else "silver"})
+    tfaws.aws_s3_bucket("data", bucket=f"{run}-data", tags={"tier": "gold" if case == "update" else "silver"})
