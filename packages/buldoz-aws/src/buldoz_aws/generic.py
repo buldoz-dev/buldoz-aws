@@ -25,6 +25,7 @@ family's own list call and an identifier test AWS documents, then read with
 
 from __future__ import annotations
 
+import contextvars
 import json
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -204,8 +205,11 @@ class CloudControlDriver(Driver):
 
         if len(identifiers) <= 1 or READ_CONCURRENCY <= 1:
             return [one(i) for i in identifiers]
+        # each read in a copy of this context: its calls are steps of the running
+        # ObserveBatch request (buldoz_provider.progress)
+        contexts = [contextvars.copy_context() for _ in identifiers]
         with ThreadPoolExecutor(max_workers=min(READ_CONCURRENCY, len(identifiers))) as pool:
-            return list(pool.map(one, identifiers))
+            return list(pool.map(lambda context, identifier: context.run(one, identifier), contexts, identifiers))
 
     # -- list -----------------------------------------------------------------------
 

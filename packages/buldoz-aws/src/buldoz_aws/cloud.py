@@ -38,6 +38,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, unquote
 
+from buldoz_provider import progress
 from buldoz_provider.errors import CloudError
 from buldoz_provider.registry import Registry, TypeSpec, strip_paths
 
@@ -144,7 +145,10 @@ def _ssm_tag_value_of(value: str) -> str:
 
 class _Guarded:
     """A botocore client whose calls raise ``CloudError`` (05 class) instead of
-    botocore exceptions, paginators included: drivers test ``error_class``."""
+    botocore exceptions, paginators included: drivers test ``error_class``.
+    Each call that answered, each page, is a step of the running
+    ``ObserveBatch`` request (``progress.step()``; 05 § observe, silence
+    timeout: a long listing keeps its stream alive)."""
 
     def __init__(self, client: Any):
         self._client = client
@@ -158,11 +162,13 @@ class _Guarded:
 
         def call(*args: Any, **kwargs: Any) -> Any:
             try:
-                return attr(*args, **kwargs)
+                result = attr(*args, **kwargs)
             except CloudError:
                 raise
             except Exception as exc:
                 raise from_botocore(exc) from exc
+            progress.step()
+            return result
 
         return call
 
@@ -172,12 +178,20 @@ class _GuardedPaginator:
         self._paginator = paginator
 
     def paginate(self, **params: Any) -> Any:
-        try:
-            yield from self._paginator.paginate(**params)
-        except CloudError:
-            raise
-        except Exception as exc:
-            raise from_botocore(exc) from exc
+        pages = None
+        while True:
+            try:
+                if pages is None:
+                    pages = iter(self._paginator.paginate(**params))
+                page = next(pages)
+            except StopIteration:
+                return
+            except CloudError:
+                raise
+            except Exception as exc:
+                raise from_botocore(exc) from exc
+            progress.step()  # outside the try: progress.Stopped is not a botocore failure
+            yield page
 
 
 class Clients:
