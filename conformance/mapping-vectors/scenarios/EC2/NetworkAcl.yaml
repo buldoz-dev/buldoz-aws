@@ -5,7 +5,9 @@ type: aws:AWS::EC2::NetworkAcl
 scenarios:
 - name: create
   operation: create
-  description: CreateNetworkAcl, tags on create (TagSpecifications); the new ACL's default deny rules come with it
+  description: 'CreateNetworkAcl, tags on create (TagSpecifications); the new ACL''s default deny rules come with
+    it; polled until DescribeNetworkAcls finds it (EC2''s read-after-create lag, the first poll NotFound)'
+  covers: [wait]
   input:
     properties: {VpcId: vpc-0a1}
     tags: {team: net, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': acl}
@@ -27,6 +29,12 @@ scenarios:
         - {Key: 'buldoz:managed-by', Value: store}
         - {Key: 'buldoz:stack', Value: app}
         - {Key: team, Value: net}
+  - {service: ec2, op: DescribeNetworkAcls, error: {code: InvalidNetworkAclID.NotFound, http_status: 400}}
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - {NetworkAclId: acl-0a1, VpcId: vpc-0a1, IsDefault: false, Associations: [], Entries: []}
 - name: create-untagged
   operation: create
   description: no tags, no TagSpecifications
@@ -37,6 +45,11 @@ scenarios:
     op: CreateNetworkAcl
     output:
       NetworkAcl: {NetworkAclId: acl-0a1, VpcId: vpc-0a1, IsDefault: false, Associations: [], Entries: [], Tags: []}
+  - service: ec2
+    op: DescribeNetworkAcls
+    output:
+      NetworkAcls:
+      - {NetworkAclId: acl-0a1, VpcId: vpc-0a1, IsDefault: false, Associations: [], Entries: [], Tags: []}
 - name: read
   operation: read
   description: DescribeNetworkAcls (match by id); entries and subnet associations are not properties

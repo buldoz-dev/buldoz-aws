@@ -5,12 +5,20 @@ type: aws:AWS::EC2::SecurityGroup
 scenarios:
 - name: create
   operation: create
-  description: CreateSecurityGroup with TagSpecifications
+  description: CreateSecurityGroup with TagSpecifications, polled until DescribeSecurityGroups finds it (the first
+    poll NotFound)
+  covers: [wait]
   input:
     properties: {GroupName: app, GroupDescription: app servers, VpcId: vpc-0a1}
     tags: {team: platform, 'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
   calls:
   - {service: ec2, op: CreateSecurityGroup, output: {GroupId: sg-0a1}}
+  - {service: ec2, op: DescribeSecurityGroups, error: {code: InvalidGroup.NotFound, http_status: 400}}
+  - service: ec2
+    op: DescribeSecurityGroups
+    output:
+      SecurityGroups:
+      - {GroupId: sg-0a1, GroupName: app, Description: app servers, VpcId: vpc-0a1, OwnerId: '123456789012'}
 - name: read
   operation: read
   description: DescribeSecurityGroups (match by id)
