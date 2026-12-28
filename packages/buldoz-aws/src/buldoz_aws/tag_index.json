@@ -14,6 +14,31 @@
     "aws:AWS::AIOps::InvestigationGroup": [
       "aiops"
     ],
+    "aws:AWS::APIPortal::DiscoveryConfiguration": [
+      "apiportal"
+    ],
+    "aws:AWS::APIPortal::ManagedApi": [
+      "apiportal"
+    ],
+    "aws:AWS::APIPortal::OrganizationDiscoveryConfiguration": [
+      "apiportal",
+      "organizations"
+    ],
+    "aws:AWS::APIPortal::Portal": [
+      "apiportal"
+    ],
+    "aws:AWS::APIPortal::Product": [
+      "apiportal"
+    ],
+    "aws:AWS::APIPortal::ProductApiPage": [
+      "apiportal"
+    ],
+    "aws:AWS::APIPortal::ProductPage": [
+      "apiportal"
+    ],
+    "aws:AWS::APIPortal::ProductSharingPolicy": [
+      "apiportal"
+    ],
     "aws:AWS::APS::AnomalyDetector": [
       "aps"
     ],
@@ -753,6 +778,9 @@
       "config"
     ],
     "aws:AWS::Config::Connector": [
+      "config"
+    ],
+    "aws:AWS::Config::OrganizationConfigRule": [
       "config"
     ],
     "aws:AWS::Config::OrganizationConformancePack": [
@@ -1624,6 +1652,12 @@
     "aws:AWS::IAM::User": [
       "iam"
     ],
+    "aws:AWS::IAM::WorkloadIdentityProvider": [
+      "iam"
+    ],
+    "aws:AWS::IAM::WorkloadIdentityTemplate": [
+      "iam"
+    ],
     "aws:AWS::IVS::AdConfiguration": [
       "ivs"
     ],
@@ -2174,6 +2208,9 @@
     ],
     "aws:AWS::MediaConvert::Queue": [
       "mediaconvert"
+    ],
+    "aws:AWS::MediaLive::Channel": [
+      "medialive"
     ],
     "aws:AWS::MediaLive::ChannelPlacementGroup": [
       "medialive"
@@ -2807,6 +2844,9 @@
       "resiliencehub"
     ],
     "aws:AWS::ResilienceHubV2::System": [
+      "resiliencehub"
+    ],
+    "aws:AWS::ResilienceHubV2::TestTemplate": [
       "resiliencehub"
     ],
     "aws:AWS::ResourceExplorer2::Index": [
