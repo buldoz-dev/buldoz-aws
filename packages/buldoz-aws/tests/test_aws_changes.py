@@ -88,6 +88,32 @@ def test_a_trust_policy_whose_principals_iam_reordered_is_not_sent_again():
         "Description": "worker v2"}
 
 
+def test_a_policy_read_with_an_empty_sid_is_not_sent_again():
+    """Antoine 12-28: hashicorp/aws < 5.0 wrote ``"Sid": ""``, 6.x and converted
+    programs omit it; iam_policy@2 takes both as one (IAM does), a real Sid differs."""
+    def trust(**sid):
+        return {"Version": "2012-10-17", "Statement": [{**sid, "Effect": "Allow", "Action": "sts:AssumeRole",
+                                                        "Principal": {"Service": "lambda.amazonaws.com"}}]}
+    current = {"RoleName": "r", "AssumeRolePolicyDocument": trust(Sid=""), "Description": "d"}
+    assert changes("aws:AWS::IAM::Role", {"AssumeRolePolicyDocument": trust(), "Description": "d"}, current) == {}
+    named = {"AssumeRolePolicyDocument": trust(Sid="Lambda"), "Description": "d"}
+    assert set(changes("aws:AWS::IAM::Role", named, current)) == {"AssumeRolePolicyDocument"}
+
+
+def test_the_provider_catalog_passes_the_bundle_vectors():
+    """The provider's copy of the catalog answers every vector of the bundle (the
+    engine runs the same file at registry build); ``cel`` ones are the engine's."""
+    vectors = json.loads((BUNDLE / "normalizers" / "vectors.json").read_text())["normalizers"]
+    assert "iam_policy@2" in vectors  # the bundle keeps the vectors of the refs it binds
+    for ref, cases in vectors.items():
+        if ref == "cel":
+            continue
+        assert ref in normalize.CATALOG, ref
+        for case in cases:
+            meta = {"normalize": [ref], "normalize_args": case.get("args") or {}}
+            assert normalize.normalize_property(case["input"], meta, case.get("ctx")) == case["output"], (ref, case)
+
+
 def test_a_nested_member_the_program_leaves_out_is_no_change():
     """Schedule's Target read back with AWS's default retry policy: an update of the
     description alone does not send the target again (UpdateSchedule then keeps it)."""

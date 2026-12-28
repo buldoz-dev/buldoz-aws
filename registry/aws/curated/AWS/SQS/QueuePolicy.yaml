@@ -68,7 +68,7 @@ properties:
   /PolicyDocument:
     classic_aliases: [policy]
     normalize:
-    - iam_policy@1
+    - iam_policy@2
   /Queues:
     classic_aliases: [queue_url]
     # no set@1: the order makes the identity (derive), so a reordered list is a new policy
