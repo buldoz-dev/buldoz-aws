@@ -4,6 +4,7 @@
     uv run python scripts/draft_type.py AWS::SSM::Parameter --out /tmp/d  # … under another root
     uv run python scripts/draft_type.py AWS::SSM::Parameter --print       # mapping + report on stdout
     uv run python scripts/draft_type.py AWS::SQS::Queue --served QueueName,DelaySeconds,Tags
+    uv run python scripts/draft_type.py --golden                         # rewrites the golden drafts
 
 Inputs, all local (no network, no AWS profile): the CloudFormation schema (the pinned
 per-file copy in ``registry/upstream/cloudformation`` first, else the vendored archive),
@@ -28,6 +29,12 @@ Outputs (``--out`` root, the repository by default; an existing file is kept unl
   policy snippet for the test-infra PR).
 
 Deterministic: the same inputs give the same bytes.
+
+Golden drafts (``--golden``): the drafts of ``GOLDEN_TYPES`` under ``GOLDEN``, byte for
+byte (``test_draft_type.test_golden_drafts``). A generator change, or an input refresh
+(botocore, the CloudFormation archive, the reference snapshot), rewrites them; the
+weekly refresh (.github/workflows/refresh.yml) does it in its pull request and lists
+the files that moved in the body (``--golden-report``): reviewed there, as any golden.
 """
 
 from __future__ import annotations
@@ -53,6 +60,8 @@ ARCHIVE = ROOT / "registry" / "upstream" / "cloudformation-archive" / "Cloudform
 REFERENCE = ROOT / "registry" / "upstream" / "service-reference"
 MAPPINGS = ROOT / "packages" / "buldoz-aws" / "src" / "buldoz_aws" / "mappings"
 SAMPLES = ROOT / "conformance" / "aws" / "samples"
+GOLDEN = ROOT / "packages" / "buldoz-aws" / "tests" / "draft-golden"
+GOLDEN_TYPES = ("AWS::SSM::Parameter", "AWS::EC2::RouteTable")
 
 LINE = 110  # the repository's line length (ruff), also the mappings'
 TODO = "TODO"
@@ -2249,15 +2258,82 @@ def write(d: Draft, root: Path, *, force: bool = False) -> list[str]:
     return written
 
 
+# the provenance line's botocore version: a refresh moves it in every draft
+BOTOCORE_VERSION = re.compile(r"botocore \d+(?:\.\d+)*")
+
+
+def write_golden(root: Path = GOLDEN) -> list[tuple[str, str | None, str]]:
+    """Rewrite the golden drafts; ``(path, old text or None, new text)`` of each file that moved."""
+    moved = []
+    for type_name in GOLDEN_TYPES:
+        for rel, text in outputs(draft(type_name)).items():
+            path = root / rel
+            old = path.read_text("utf-8") if path.is_file() else None
+            if old == text:
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, "utf-8")
+            moved.append((rel, old, text))
+    return moved
+
+
+def golden_report(moved: list[tuple[str, str | None, str]], root: Path = GOLDEN, *,
+                  max_diff_chars: int = 4000) -> str:
+    """Markdown for a pull request body: which golden drafts moved, and whether more than
+    the botocore version of their provenance line did (that part is worth a review). The
+    diffs share ``max_diff_chars`` (the body also holds the input report, and GitHub caps a
+    body at 65,536 characters); the pull request's own diff has them whole."""
+    import difflib
+
+    base = root.relative_to(ROOT).as_posix()
+    lines = ["### Golden drafts", ""]
+    if not moved:
+        return "\n".join([*lines, f"No golden draft moved (`{base}`).", ""])
+    lines += [f"Rewritten by `scripts/draft_type.py --golden` (`{base}`): review them as any golden.", ""]
+    content = []
+    for rel, old, new in moved:
+        if old is None:
+            kind = "new file"
+        elif BOTOCORE_VERSION.sub("botocore", old) == BOTOCORE_VERSION.sub("botocore", new):
+            kind = "botocore version only"
+        else:
+            kind = "**content**"
+            content.append((rel, old, new))
+        lines.append(f"- `{rel}`: {kind}")
+    budget = max_diff_chars
+    for rel, old, new in content:
+        diff = "\n".join(difflib.unified_diff(old.splitlines(), new.splitlines(), f"a/{rel}", f"b/{rel}",
+                                              lineterm=""))
+        if len(diff) > budget:
+            diff = diff[:max(budget, 0)].rsplit("\n", 1)[0] + "\n… (cut: the pull request's diff has it whole)"
+        budget -= len(diff)
+        lines += ["", f"<details><summary><code>{rel}</code></summary>", "", "```diff", diff, "```", "",
+                  "</details>"]
+    return "\n".join([*lines, ""])
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("type", help="CloudFormation type, e.g. AWS::SSM::Parameter")
+    parser.add_argument("type", nargs="?", help="CloudFormation type, e.g. AWS::SSM::Parameter")
+    parser.add_argument("--golden", action="store_true", help="rewrite the golden drafts (GOLDEN_TYPES)")
+    parser.add_argument("--golden-report", type=Path, help="with --golden: write what moved as Markdown here")
     parser.add_argument("--out", type=Path, default=ROOT, help="root to write under (default: the repository)")
     parser.add_argument("--force", action="store_true", help="overwrite existing files")
     parser.add_argument("--served", help="comma-separated properties to serve (default: every property)")
     parser.add_argument("--print", action="store_true", help="print the mapping and the report, write nothing")
     parser.add_argument("--batch", help="batch name (recorded in the report)")
     args = parser.parse_args(argv)
+    if args.golden:
+        if args.type:
+            parser.error("--golden drafts GOLDEN_TYPES: no type argument")
+        moved = write_golden()
+        for rel, _, _ in moved:
+            print(f"wrote {GOLDEN.relative_to(ROOT).as_posix()}/{rel}")
+        if args.golden_report:
+            args.golden_report.write_text(golden_report(moved), "utf-8")
+        return 0
+    if not args.type:
+        parser.error("a CloudFormation type (or --golden)")
     served = [p.strip() for p in args.served.split(",") if p.strip()] if args.served else None
     d = draft(args.type, served)
     if args.batch:
