@@ -6,8 +6,9 @@
     uv run python scripts/draft_type.py AWS::SQS::Queue --served QueueName,DelaySeconds,Tags
     uv run python scripts/draft_type.py --golden                         # rewrites the golden drafts
 
-Inputs, all local (no network, no AWS profile): the CloudFormation schema (the pinned
-per-file copy in ``registry/upstream/cloudformation`` first, else the vendored archive),
+Inputs, all local (no AWS profile): the CloudFormation schema (the pinned per-file copy
+in ``registry/upstream/cloudformation`` first, else the pinned archive, downloaded once by
+digest when the checkout lacks it: ``buldoz_aws/registry/inputs.py``, the only network use),
 the locked botocore's service model, paginators and waiters, the Service Authorization
 Reference snapshot (``registry/upstream/service-reference``, when the service is
 vendored: ARN formats, operation ↔ IAM action) and the other mappings of the same
@@ -172,7 +173,9 @@ def cfn_schema(type_name: str) -> tuple[dict[str, Any], str]:
     pinned = UPSTREAM / f"{stem_name}.json"
     if pinned.is_file():
         return json.loads(pinned.read_text("utf-8")), pinned.relative_to(ROOT).as_posix()
-    with zipfile.ZipFile(ARCHIVE) as z:
+    # the archive is not tracked (fetched by digest, ◆13): a fresh checkout has none yet
+    from buldoz_aws.registry import inputs
+    with zipfile.ZipFile(inputs.ensure_archive(ARCHIVE)) as z:
         try:
             return json.loads(z.read(f"{stem_name}.json")), f"{ARCHIVE.relative_to(ROOT).as_posix()}!{stem_name}.json"
         except KeyError:
