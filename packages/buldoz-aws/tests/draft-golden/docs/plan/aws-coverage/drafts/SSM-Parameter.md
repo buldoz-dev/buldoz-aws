@@ -1,6 +1,6 @@
 # Draft report: AWS::SSM::Parameter
 
-Drafted by `scripts/draft_type.py` from `registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ssm-parameter.json` and botocore 1.44.23 `ssm` (json protocol). Served: 10 of 10 properties (full Cloud Control parity).
+Drafted by `scripts/draft_type.py` from `registry/upstream/cloudformation-archive/CloudformationSchema.zip!aws-ssm-parameter.json` and botocore 1.45.8 `ssm` (json protocol). Served: 10 of 10 properties (full Cloud Control parity).
 
 ## Inferred
 
