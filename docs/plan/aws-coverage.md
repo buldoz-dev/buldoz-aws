@@ -781,7 +781,10 @@ fields reach users within a week of their release. One run:
    registry with the new archive in a temporary directory (≈ 10 s), writes
    the report, then pins the new archive (`SOURCES.json`).
 2. `sync_service_reference.py --refresh`, `uv lock --upgrade-package botocore`
-   (and boto3, s3transfer), `derive --write`, `registry.build --write-report`.
+   (and boto3, s3transfer), `derive --write`, `registry.build --write-report`,
+   `draft_type.py --golden` (the golden drafts name the locked botocore: a
+   bump moves their provenance line; the body lists every golden file that
+   moved, "botocore version only" or **content** with its diff, for review).
 3. Checks in the same run: ruff, `build --check`, the service reference
    check, `derive --check` (a newly derived action must be explained), the
    offline tests (no Floci). A failure does not stop the PR: the body shows

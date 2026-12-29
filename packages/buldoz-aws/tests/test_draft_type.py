@@ -1,12 +1,13 @@
 """The draft generator (scripts/draft_type.py) and its back-test (scripts/backtest_draft.py):
 docs/plan/aws-coverage.md § Draft generator.
 
-Golden files: the drafts of two types not mapped today, byte for byte, under
+Golden files: the drafts of ``draft_type.GOLDEN_TYPES``, byte for byte, under
 ``draft-golden/`` (the repository layout). After a change to the generator, or a
 botocore / CloudFormation archive refresh, review the diff of::
 
-    uv run python scripts/draft_type.py AWS::SSM::Parameter --out packages/buldoz-aws/tests/draft-golden --force
-    uv run python scripts/draft_type.py AWS::EC2::RouteTable --out packages/buldoz-aws/tests/draft-golden --force
+    uv run python scripts/draft_type.py --golden
+
+The weekly input refresh runs it and lists what moved in its pull request's body.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
-from pathlib import Path
 
 import botocore.session
 import jsonschema
@@ -26,8 +26,6 @@ from buldoz_aws.registry import REPO
 
 pytestmark = pytest.mark.offline
 
-GOLDEN = Path(__file__).resolve().parent / "draft-golden"
-GOLDEN_TYPES = ("AWS::SSM::Parameter", "AWS::EC2::RouteTable")
 
 
 def _module(name: str):
@@ -42,6 +40,7 @@ def _module(name: str):
 
 dt = _module("draft_type")
 bt = _module("backtest_draft")
+GOLDEN, GOLDEN_TYPES = dt.GOLDEN, dt.GOLDEN_TYPES
 
 
 @pytest.fixture(scope="module")
@@ -277,6 +276,21 @@ def test_golden_drafts(drafts, type_name):
         golden = GOLDEN / rel
         assert golden.is_file(), f"missing golden file {rel} (module docstring: how to write them)"
         assert text == golden.read_text("utf-8"), f"{rel} differs from the golden draft (module docstring)"
+
+
+def test_golden_report_tells_a_version_bump_from_a_content_change():
+    old = "# X: DRAFT from s.json and botocore 1.44.23 `ssm`.\nformat: 1\n"
+    bumped = old.replace("1.44.23", "1.45.8")
+    report = dt.golden_report([("a.yaml", old, bumped), ("b.yaml", old, bumped + "read: {}\n"),
+                               ("c.md", None, "new\n")])
+    assert "- `a.yaml`: botocore version only" in report
+    assert "- `b.yaml`: **content**" in report and "+read: {}" in report
+    assert "- `c.md`: new file" in report
+    assert "<code>a.yaml</code>" not in report  # a version bump gets no diff
+    assert "No golden draft moved" in dt.golden_report([])
+    big = old + "".join(f"line {i}\n" for i in range(2000))
+    cut = dt.golden_report([("d.yaml", old, big), ("e.yaml", old, big)], max_diff_chars=1000)
+    assert len(cut) < 2000 and cut.count("(cut: the pull request's diff has it whole)") == 2
 
 
 # --------------------------------------------------------------------------- back-test

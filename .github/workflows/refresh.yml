@@ -3,8 +3,9 @@ name: refresh inputs
 # Weekly AWS input refresh (docs/plan/aws-coverage.md § Tracking AWS): fetch
 # upstream's current CloudFormation archive, Service Authorization Reference and
 # botocore, report what moved (scripts/input_diff.py), rebuild what derives from
-# them and open, or update, one pull request with the report as its body. Never
-# merged by this workflow: the owner (or an agent) reviews and merges.
+# them (golden drafts included: the body lists the ones that moved) and open, or
+# update, one pull request with the report as its body. Never merged by this
+# workflow: the owner (or an agent) reviews and merges.
 #
 # The pull request is opened with the buldoz-ci GitHub App's installation token
 # (decided 12-23 instead of the repository setting that lets GITHUB_TOKEN open
@@ -78,6 +79,10 @@ jobs:
             --max-chars 60000 --artifact input-refresh-report --github-output "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
 
+      # The golden drafts (test_draft_type.py) name the locked botocore and read the archive and
+      # the reference snapshot: rewritten here, like the other derived files, and listed in the
+      # body (a move beyond the botocore version shows its diff). They stay a reviewed signal:
+      # the review of this pull request is that review.
       - name: Refresh the service reference, botocore and what derives from them
         working-directory: buldoz-aws
         run: |
@@ -86,6 +91,8 @@ jobs:
           uv sync --locked
           uv run python -m buldoz_aws.permissions.derive --write
           uv run python -m buldoz_aws.registry.build --write-report
+          uv run python scripts/draft_type.py --golden --golden-report "$RUNNER_TEMP/goldens.md"
+          cat "$RUNNER_TEMP/goldens.md" >> "$GITHUB_STEP_SUMMARY"
 
       # The checks a refresh can break without Floci; ci.yml (dispatched below) runs the rest.
       # Their failure does not stop the PR: it is what the review is for.
@@ -114,6 +121,7 @@ jobs:
           path: |
             ${{ runner.temp }}/report*.md
             ${{ runner.temp }}/diff.json
+            ${{ runner.temp }}/goldens.md
             ${{ runner.temp }}/checks.md
 
       # The archive is fetched by digest (◆13): the build's copy is mirrored as a release asset
@@ -154,7 +162,8 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
-          git add -A registry uv.lock packages/buldoz-aws/src/buldoz_aws/permissions packages/buldoz-aws/src/buldoz_aws/tag_index.json
+          git add -A registry uv.lock packages/buldoz-aws/src/buldoz_aws/permissions packages/buldoz-aws/src/buldoz_aws/tag_index.json \
+            packages/buldoz-aws/tests/draft-golden
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -169,13 +178,17 @@ jobs:
           {
             cat "$RUNNER_TEMP/report.md"
             echo
+            cat "$RUNNER_TEMP/goldens.md"
+            echo
             cat "$RUNNER_TEMP/checks.md"
             echo
             echo "Full report and diff: artifact \`input-refresh-report\` of [the refresh run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Not auto-merged: review, then merge by hand."
           } > "$RUNNER_TEMP/body.md"
           number=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')
           if [ -n "$number" ]; then
-            gh pr edit "$number" --body-file "$RUNNER_TEMP/body.md"
+            # REST, not `gh pr edit` (its GraphQL path fails with some tokens)
+            jq -n --rawfile body "$RUNNER_TEMP/body.md" '{body: $body}' \
+              | gh api -X PATCH "repos/${{ github.repository }}/pulls/$number" --input - > /dev/null
           else
             gh pr create --base main --head "$BRANCH" --title "chore(inputs): weekly AWS input refresh" \
               --body-file "$RUNNER_TEMP/body.md"
