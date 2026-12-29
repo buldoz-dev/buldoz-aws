@@ -131,32 +131,6 @@
           "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
         }
       }
-    },
-    {
-      "service": "kms",
-      "op": "ListResourceTags",
-      "params": {
-        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
-      },
-      "response": {
-        "output": {
-          "Tags": [
-            {
-              "TagKey": "buldoz:address",
-              "TagValue": "jobs"
-            },
-            {
-              "TagKey": "buldoz:managed-by",
-              "TagValue": "store"
-            },
-            {
-              "TagKey": "buldoz:stack",
-              "TagValue": "app"
-            }
-          ],
-          "Truncated": false
-        }
-      }
     }
   ],
   "expect": {

@@ -613,6 +613,24 @@ One failed test, a different one from the two runs before it the same day.
 |---|---|---|
 | Kit `test_kit[Lambda.EventSourceMapping-identify_recover]`: the check's second create (`desired("b")`, its own queue) answered `ALREADY_EXISTS`, "An event source mapping with SQS arn (…-b-queue) and function (…) already exists … UUID …" | Not list lag: the recover by tags waits `lag_s` (30 s) and had found the first mapping. The kit sends a create twice only on `Throttled` (no lookup: 05 says a throttled create made nothing), on `Transient` after a lookup finding nothing (the lookup by the shared markers finds the first mapping, so never here), or on a consistency pair's `Invalid`. The create made the mapping, then its `wait` polled `GetEventSourceMapping`, which shares Lambda's 15 req/s control-plane quota with every Lambda test running in parallel: a `TooManyRequestsException` there was raised as the create's error, `Throttled` without an identifier; the kit sent the create again and Lambda refused the duplicate. The engine does the same (it would then adopt the mapping by its markers; a type without a natural key would get a second object). On Floci, a 429 injected on the first two polls made 3 `CreateEventSourceMapping` | the mapping interpreter's `wait` takes a poll answered `Throttled` or `Transient` as no answer: polled again (at least `retry_after` later), never raised; out of time, `WaitTimeout` (`OperationInProgress`: the engine looks before sending again). Mapping spec § 9.6, vectors `create-poll-throttled`, `delete-wait-throttled-timeout`, Floci fault test `test_a_mapping_whose_poll_is_throttled_is_created_once`. ◆ Left: a `Throttled` from a call after the object was made outside a wait (`after_create` entries: KMS Key, Lambda Function, IAM Role…) still says nothing was made; and the kit (buldoz-python) does not play the engine's `AlreadyExists` → `identify(recover)` → ours |
 
+## Findings of the run of 12-28 (PR #59, 4 workers)
+
+297 passed, 4 failed, all `--strict` runs refused with `aws.default
+aws:AWS::IAM::Role by_owner: Throttled Throttling after 8 attempts`
+(`test_owned_types` after its rebuild, `test_engine[Lambda.Function]`,
+`[Lambda.EventSourceMapping]`, `[IAM.ManagedPolicy]` at their drift step).
+Not #59 (a normalizer); main's nightly the same night was green.
+
+| Finding | Cause | Fix |
+|---|---|---|
+| A Role by_owner refused by IAM's throttle 8 reads in a row, at every strict run the drift step asked for during 120 s | A Role by_owner is ListRoles, one ListRoleTags per role outside `/aws-service-role/` (10 of the account's 22 at rest, plus the workers' test roles), then GetRole, ListRoleTags, ListAttachedRolePolicies, ListRolePolicies (+ GetRolePolicy each) per owned role: ~15–25 IAM calls, 8 in flight. IAM's quotas are the account's (a global service): one throttled call makes the listing `Partial`, and the engine reads a listing again **whole** (05 § observe ◆). Its pauses were on the connect-timeout scale, uniform in `[0, min(2 s, 0.05 s · 2^n)]`: ≤ 7.1 s over the 8 reads, ~3.5 s expected, each re-read ~20 calls again. Three workers in their drift loops kept IAM throttled for minutes | engine (buldoz#70): a `Throttled` read pauses on the throttle scale, the plain kit's `[0, min(4 s, 0.25 s · 2^n)]` (≤ 19.5 s, ~10 s expected). Provider: an owned object's full read takes the `tag_reads` answers instead of asking again (one call less per owned object); a listing's reads stop at the first failure in time (`fanout.py`; `Executor.map` waited in item order) and run in copies of the request's context, so a native listing's reads are progress steps too (they were not) |
+
+Not taken: the Tagging API does not index IAM roles (tagindex.py
+`NOT_INDEXED`); `GetAccountAuthorizationDetails` answers every role's tags
+in one call but needs a permission that reads every policy of the account;
+retrying a throttled call inside the provider contradicts 05 (the extension
+never retries inside: the engine does, and drives the rates).
+
 ## Flakes
 
 **Decided (Antoine, 12-23): A, strict.** Any failed test turns the run red; no

@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "tag_reads: every listed role's tags first (ListRoleTags alone); the full read, policies included, only for the role carrying the owner's tags",
+  "description": "tag_reads: every listed role's tags first (ListRoleTags alone); the full read, policies included, only for the role carrying the owner's tags, its tags not asked again",
   "covers": [
     "list.tag_reads"
   ],
@@ -144,36 +144,6 @@
               ]
             }
           }
-        }
-      }
-    },
-    {
-      "service": "iam",
-      "op": "ListRoleTags",
-      "params": {
-        "RoleName": "worker"
-      },
-      "response": {
-        "output": {
-          "Tags": [
-            {
-              "Key": "buldoz:address",
-              "Value": "jobs"
-            },
-            {
-              "Key": "buldoz:managed-by",
-              "Value": "store"
-            },
-            {
-              "Key": "buldoz:stack",
-              "Value": "app"
-            },
-            {
-              "Key": "team",
-              "Value": "platform"
-            }
-          ],
-          "IsTruncated": false
         }
       }
     },

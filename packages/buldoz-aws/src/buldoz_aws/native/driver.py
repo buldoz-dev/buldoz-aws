@@ -15,7 +15,6 @@ import json
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from typing import Any
 
@@ -23,6 +22,7 @@ from botocore import xform_name
 
 from buldoz_provider.errors import CloudError
 
+from .. import fanout
 from ..errors import classify, cloud_error
 from ..types.base import Ctx, Driver, Found, Identifier, Props, owned_tags
 from . import hooks
@@ -64,17 +64,15 @@ READ_CONCURRENCY = 8
 
 def _each[T, R](items: Sequence[T], fn: Callable[[T], R]) -> list[R]:
     """``fn`` over ``items``, ``READ_CONCURRENCY`` at a time, results in order; the
-    first failure raises. The workers run under this thread's engine deadline."""
-    if len(items) <= 1 or READ_CONCURRENCY <= 1:
-        return [fn(i) for i in items]
+    first failure stops the reads not started and raises (fanout.py). The workers
+    run under this thread's engine deadline, in copies of its context (progress)."""
     at = getattr(_engine, "at", None)
 
     def run(item: T) -> R:
         with call_deadline(at):
             return fn(item)
 
-    with ThreadPoolExecutor(max_workers=min(READ_CONCURRENCY, len(items))) as pool:
-        return list(pool.map(run, items))
+    return fanout.each(items, run, READ_CONCURRENCY)
 
 
 def _calls(spec: Any) -> list[dict[str, Any]]:
@@ -440,15 +438,21 @@ class MappedDriver(Driver):
 
     # -- read / list ----------------------------------------------------------------------
 
-    def _read_env(self, ctx: Ctx, identifier: Identifier | None, seed: tuple[str, Any] | None = None) -> dict:
+    def _read_env(self, ctx: Ctx, identifier: Identifier | None, seed: tuple[str, Any] | None = None,
+                  known: Mapping[str, Any] | None = None) -> dict:
+        """The read's context: its calls' answers by ``as``. ``seed``: the listed
+        item standing for one call (``list.as``); ``known``: answers already read
+        (a listing's ``tag_reads``), not asked again."""
         spec = self.doc["read"]
         env = self._env(ctx, id=dict(identifier or {}))
         if seed:
             env[seed[0]] = seed[1]
             env["id"] = evaluate(spec["identifier"], env)
         self._lets(env)
+        skip = set(known or ()) | ({seed[0]} if seed else set())
+        env.update(known or {})
         for call in spec["calls"]:
-            if seed and call.get("as") == seed[0]:
+            if call.get("as") in skip:
                 continue
             result = self.call(ctx, call, env)
             if "as" in call:
@@ -504,17 +508,20 @@ class MappedDriver(Driver):
             return
 
         # observe.tag_filter: client, the tags first (DX audit A5): an account's other
-        # objects cost their tag reads only, not a full read each
-        def carries(scope: dict[str, Any]) -> bool:
+        # objects cost their tag reads only, not a full read each; the owner's
+        # objects are read in full without asking for their tags again
+        def carries(scope: dict[str, Any]) -> dict[str, Any] | None:
             try:
-                have = self._listed_tags(ctx, spec, scope, spec["tag_reads"])
+                env = self._listed_env(ctx, spec, scope, spec["tag_reads"])
             except CloudError as exc:
                 if exc.error_class == "NotFound":
-                    return False  # gone between list and read
+                    return None  # gone between list and read
                 if exc.error_class == "Forbidden":
-                    return True  # the full read decides (``unreadable``)
+                    return {}  # the full read decides (``unreadable``)
                 raise
-            return all(have.get(k) == v for k, v in tags.items())
+            if not all(self._tags_in(ctx, env).get(k) == v for k, v in tags.items()):
+                return None
+            return {name: env[name] for name in spec["tag_reads"] if name in env}
 
         for found in self._list(ctx, keep=carries):
             current = owned_tags(ctx.spec, found.properties)
@@ -555,9 +562,11 @@ class MappedDriver(Driver):
         yield from self._list(ctx, params, parent_id=parent_id)
 
     def _list(self, ctx: Ctx, params: Mapping[str, Any] | None = None,
-              keep: Callable[[dict[str, Any]], bool] | None = None, **values: Any) -> Iterator[Found]:
+              keep: Callable[[dict[str, Any]], Mapping[str, Any] | None] | None = None,
+              **values: Any) -> Iterator[Found]:
         """The list call, then a read of each listed object, ``READ_CONCURRENCY`` at a
-        time, in order; ``keep`` (a listed object's scope) skips objects before their read."""
+        time, in order; ``keep`` (a listed object's scope) skips objects before their
+        read (None), or answers the read calls it already made (by ``as``)."""
         spec = self.doc["list"]
         env = self._env(ctx, **values)
         call = spec["call"]
@@ -571,13 +580,14 @@ class MappedDriver(Driver):
             scopes = [s for s in scopes if _truthy(evaluate(spec["where"], s))]
 
         def one(scope: dict[str, Any]) -> Found | None:
-            if keep is not None and not keep(scope):
+            known = keep(scope) if keep is not None else None
+            if keep is not None and known is None:
                 return None
             try:
                 if "as" in spec:
-                    found = self._found(self._read_env(ctx, None, seed=(spec["as"], scope["item"])))
+                    found = self._found(self._read_env(ctx, None, seed=(spec["as"], scope["item"]), known=known))
                 else:
-                    found = self.read(ctx, evaluate(spec["identifier"], scope))
+                    found = self._found(self._read_env(ctx, evaluate(spec["identifier"], scope), known=known))
             except CloudError as exc:
                 if exc.error_class == "NotFound":
                     return None  # gone between list and read
@@ -594,6 +604,14 @@ class MappedDriver(Driver):
 
     def _listed_tags(self, ctx: Ctx, spec: Mapping[str, Any], scope: dict[str, Any], calls: list[str]) -> dict[str, str]:
         """A listed object's tags, through the read calls ``calls`` alone."""
+        return self._tags_in(ctx, self._listed_env(ctx, spec, scope, calls))
+
+    def _tags_in(self, ctx: Ctx, env: Mapping[str, Any]) -> dict[str, str]:
+        """The tag property evaluated in a read's context."""
+        return tag_pairs(evaluate(self.doc["read"]["properties"].get(ctx.spec.tag_property or ""), env))
+
+    def _listed_env(self, ctx: Ctx, spec: Mapping[str, Any], scope: dict[str, Any], calls: list[str]) -> dict[str, Any]:
+        """A listed object's read context with the read calls ``calls`` alone made."""
         if "as" in spec:
             env = {**scope, spec["as"]: scope["item"]}
             env["id"] = evaluate(self.doc["read"]["identifier"], env)
@@ -604,7 +622,7 @@ class MappedDriver(Driver):
         for call in self.doc["read"]["calls"]:
             if call.get("as") in wanted:
                 env[call["as"]] = self.call(ctx, call, env)
-        return tag_pairs(evaluate(self.doc["read"]["properties"].get(ctx.spec.tag_property or ""), env))
+        return env
 
     def _marked(self, ctx: Ctx, spec: Mapping[str, Any], scope: dict[str, Any]) -> bool:
         """Might a listed object whose full read is Forbidden be ours? Read through

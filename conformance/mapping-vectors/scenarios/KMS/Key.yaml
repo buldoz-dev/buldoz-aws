@@ -615,7 +615,7 @@ scenarios:
   operation: list_by_owner
   description: 'Without the tag index (an emulator, tag:GetResources denied): ListKeys says no state, so every key of the
     account costs a ListResourceTags, the pending-deletion ones too (list.tag_reads); a key carrying the owner''s tags is
-    read in full, and one pending deletion reads as gone there (skipped)'
+    read in full (its tags not asked again), and one pending deletion reads as gone there (skipped)'
   covers: [list.tag_reads]
   input:
     tags: {'buldoz:managed-by': store, 'buldoz:stack': app}
@@ -657,7 +657,8 @@ scenarios:
         KeyManager: CUSTOMER
         KeySpec: SYMMETRIC_DEFAULT
         DeletionDate: {$timestamp: '2026-01-09T03:04:05Z'}
-  - service: kms
+  - &own-tags
+    service: kms
     op: ListResourceTags
     output:
       Tags:
@@ -690,15 +691,6 @@ scenarios:
     service: kms
     op: GetKeyRotationStatus
     output: {KeyRotationEnabled: false, KeyId: 1234abcd-12ab-34cd-56ef-1234567890ab}
-  - &own-tags
-    service: kms
-    op: ListResourceTags
-    output:
-      Tags:
-      - {TagKey: 'buldoz:address', TagValue: jobs}
-      - {TagKey: 'buldoz:managed-by', TagValue: store}
-      - {TagKey: 'buldoz:stack', TagValue: app}
-      Truncated: false
 - name: list-by-owner-indexed
   operation: list_by_owner_indexed
   description: 'With the tag index trusted (AWS): one GetResources on the owner''s tags and kms:key answers the owner''s
@@ -759,4 +751,3 @@ scenarios:
   - *own-describe
   - *own-policy
   - *own-rotation
-  - *own-tags

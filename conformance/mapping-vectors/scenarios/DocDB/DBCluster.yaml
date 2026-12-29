@@ -364,7 +364,8 @@ scenarios:
   - {service: docdb, op: ListTagsForResource, output: {TagList: [{Key: team, Value: logs}]}}
 - name: list-by-owner-tags-first
   operation: list_by_owner
-  description: 'tag_reads: each listed cluster''s tags first; only the one carrying the owner''s tags is read in full'
+  description: 'tag_reads: each listed cluster''s tags first; only the one carrying the owner''s tags is read in full,
+    its tags not asked again'
   covers: [list.tag_reads]
   input:
     tags: {'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': docs}
@@ -376,7 +377,6 @@ scenarios:
       - {<<: *cluster, DBClusterIdentifier: logs, DBClusterArn: 'arn:aws:rds:eu-west-3:123456789012:cluster:logs'}
       - *cluster
   - {service: docdb, op: ListTagsForResource, output: {TagList: [{Key: team, Value: logs}]}}
-  - {service: docdb, op: ListTagsForResource, output: *tags}
   - {service: docdb, op: ListTagsForResource, output: *tags}
 - name: find-by-natural-key
   operation: find_by_natural_key

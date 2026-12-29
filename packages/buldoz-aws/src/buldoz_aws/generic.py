@@ -25,16 +25,14 @@ family's own list call and an identifier test AWS documents, then read with
 
 from __future__ import annotations
 
-import contextvars
 import json
 from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from buldoz_provider.errors import CloudError
 from buldoz_provider.registry import TypeSpec
 
-from . import cloudcontrol
+from . import cloudcontrol, fanout
 from .errors import cloud_error
 from .types.base import Ctx, Driver, Found
 
@@ -193,7 +191,8 @@ class CloudControlDriver(Driver):
     def _read_all(self, ctx: Ctx, identifiers: list[dict[str, Any]]) -> list[Found | None]:
         """``GetResource`` for each identifier, ``READ_CONCURRENCY`` at a time,
         in order; ``None`` for an object that does not exist (any other
-        failure raises: the selector is then ``Partial``)."""
+        failure raises: the selector is then ``Partial``, and the reads not
+        started are not sent)."""
 
         def one(identifier: dict[str, Any]) -> Found | None:
             try:
@@ -203,13 +202,8 @@ class CloudControlDriver(Driver):
                     return None
                 raise
 
-        if len(identifiers) <= 1 or READ_CONCURRENCY <= 1:
-            return [one(i) for i in identifiers]
-        # each read in a copy of this context: its calls are steps of the running
-        # ObserveBatch request (buldoz_provider.progress)
-        contexts = [contextvars.copy_context() for _ in identifiers]
-        with ThreadPoolExecutor(max_workers=min(READ_CONCURRENCY, len(identifiers))) as pool:
-            return list(pool.map(lambda context, identifier: context.run(one, identifier), contexts, identifiers))
+        # each read in a copy of this context (progress); the first failure stops the rest (fanout.py)
+        return fanout.each(identifiers, one, READ_CONCURRENCY)
 
     # -- list -----------------------------------------------------------------------
 

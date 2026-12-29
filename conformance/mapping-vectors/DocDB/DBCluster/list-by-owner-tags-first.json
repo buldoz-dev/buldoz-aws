@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "tag_reads: each listed cluster's tags first; only the one carrying the owner's tags is read in full",
+  "description": "tag_reads: each listed cluster's tags first; only the one carrying the owner's tags is read in full, its tags not asked again",
   "covers": [
     "list.tag_reads"
   ],
@@ -156,35 +156,6 @@
             {
               "Key": "team",
               "Value": "logs"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "service": "docdb",
-      "op": "ListTagsForResource",
-      "params": {
-        "ResourceName": "arn:aws:rds:eu-west-3:123456789012:cluster:docs"
-      },
-      "response": {
-        "output": {
-          "TagList": [
-            {
-              "Key": "buldoz:address",
-              "Value": "docs"
-            },
-            {
-              "Key": "buldoz:managed-by",
-              "Value": "store"
-            },
-            {
-              "Key": "buldoz:stack",
-              "Value": "app"
-            },
-            {
-              "Key": "team",
-              "Value": "docdb"
             }
           ]
         }

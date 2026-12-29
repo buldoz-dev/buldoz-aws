@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import threading
 from pathlib import Path
 
 import botocore.session
@@ -1728,14 +1729,15 @@ def test_owner_listing_reads_the_tags_first(aws):
     """DX audit A5: ``by_owner`` with the client tag filter read every queue of
     the account in full (~300 leftovers on Floci: 2.7 s of a 4.3 s plan). The
     tags come first (``list.tag_reads``); only the owner's objects are read in
-    full. A queue whose tags cannot be read is read in full (the read decides)."""
+    full, their tags not asked again (real AWS 12-28: one call less per object of
+    a listing that IAM throttled). A queue whose tags cannot be read is read in
+    full (the read decides)."""
     ctx, driver = ctx_for(aws, "aws:AWS::SQS::Queue")
     sqs = aws.stub("sqs")
     sqs.add_response("list_queues", {"QueueUrls": [OTHER_QUEUE, QUEUE]}, {"MaxResults": 1000})
     sqs.add_response("list_queue_tags", {"Tags": {"team": "x"}}, {"QueueUrl": OTHER_QUEUE})
     sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
     sqs.add_response("get_queue_attributes", {"Attributes": {}}, {"QueueUrl": QUEUE, "AttributeNames": ["All"]})
-    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
     assert [f.identifier for f in driver.list_tagged(ctx, OWNER)] == [{"QueueUrl": QUEUE}]
 
 
@@ -1789,7 +1791,6 @@ def test_owner_listing_lists_without_a_trusted_index(aws, why):
     sqs.add_response("list_queues", {"QueueUrls": [QUEUE]}, {"MaxResults": 1000})
     sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
     sqs.add_response("get_queue_attributes", {"Attributes": {}}, {"QueueUrl": QUEUE, "AttributeNames": ["All"]})
-    sqs.add_response("list_queue_tags", {"Tags": MARKERS}, {"QueueUrl": QUEUE})
     out = _cloud(aws, mode).op_list(INSTANCE, "aws:AWS::SQS::Queue", {"by_owner": {"tags": OWNER}})
     assert [item["identifier"] for item in out["items"]] == [{"QueueUrl": QUEUE}]
 
@@ -1980,6 +1981,150 @@ def test_role_natural_key_reads_the_named_role_alone(aws):
     assert found.properties == {"RoleName": name, "Tags": [{"Key": "team", "Value": "infra"}]}
 
 
+# --------------------------------------------------------------------------- IAM roles by owner (real AWS 12-28)
+
+
+class IamAccount:
+    """``cloud.Clients`` stand-in answering IAM from a model of the account's roles
+    (``{RoleName: (tags, inline policy names)}``), safe across the listing's reads
+    in flight; counts the calls by operation. ``throttle``: role names whose
+    ``ListRoleTags`` answers ``Throttling`` at once (IAM's quotas are the
+    account's); ``hold``: the other roles' ``ListRoleTags`` answer once it is set
+    (reads in flight until then, whatever the threads' scheduling)."""
+
+    def __init__(self, roles: dict[str, tuple[dict[str, str], list[str]]], throttle: frozenset[str] = frozenset(),
+                 hold: threading.Event | None = None) -> None:
+        from collections import Counter
+
+        self.roles, self.throttle, self.hold = roles, throttle, hold
+        self.calls: Counter[str] = Counter()
+        self._lock = threading.Lock()
+
+    def get(self, service: str):
+        assert service == "iam"
+        return _Guarded(self)
+
+    def can_paginate(self, method: str) -> bool:
+        return False
+
+    def _call(self, op: str, throttled: bool = False) -> None:
+        with self._lock:
+            self.calls[op] += 1
+        if throttled:  # refused at once
+            from buldoz_aws.errors import cloud_error
+
+            raise cloud_error("Throttled", "Throttling", "Rate exceeded")
+
+    def list_roles(self) -> dict:
+        self._call("ListRoles")
+        return {"Roles": [_role(name) for name in self.roles]}
+
+    def list_role_tags(self, RoleName: str) -> dict:  # noqa: N803
+        self._call("ListRoleTags", throttled=RoleName in self.throttle)
+        if self.hold is not None:
+            assert self.hold.wait(timeout=30), "held read never released"
+        return {"Tags": [{"Key": k, "Value": v} for k, v in self.roles[RoleName][0].items()]}
+
+    def get_role(self, RoleName: str) -> dict:  # noqa: N803
+        self._call("GetRole")
+        return {"Role": _role(RoleName)}
+
+    def list_attached_role_policies(self, RoleName: str) -> dict:  # noqa: N803
+        self._call("ListAttachedRolePolicies")
+        return {"AttachedPolicies": []}
+
+    def list_role_policies(self, RoleName: str) -> dict:  # noqa: N803
+        self._call("ListRolePolicies")
+        return {"PolicyNames": self.roles[RoleName][1]}
+
+    def get_role_policy(self, RoleName: str, PolicyName: str) -> dict:  # noqa: N803
+        from urllib.parse import quote
+
+        self._call("GetRolePolicy")
+        return {"RoleName": RoleName, "PolicyName": PolicyName, "PolicyDocument": quote(json.dumps(POLICY_DOC))}
+
+
+def _iam_account(foreign: int, **kwargs) -> IamAccount:
+    """The owner's two roles (one with an inline policy) among ``foreign`` roles of others."""
+    roles = {f"other-{i:02}": ({"team": "else"}, []) for i in range(foreign)}
+    roles |= {"own-1": ({**OWNER, "buldoz:address": "a"}, ["inline"]), "own-2": ({**OWNER, "buldoz:address": "b"}, [])}
+    return IamAccount(roles, **kwargs)
+
+
+def test_role_owner_listing_reads_each_role_once_and_reports_every_call():
+    """A Role by_owner: ListRoles, one ListRoleTags per role, then the owner's roles
+    in full without their tags again (one IAM call less per owned role, of a
+    listing IAM throttled on real AWS 12-28: ~20 calls, 8 in flight); every call,
+    on the pool's threads too, is a step of the request (05 § observe, silence
+    timeout)."""
+    from buldoz_provider import progress
+
+    account = _iam_account(10)
+    ctx = Ctx(account, INSTANCE, REGISTRY.get("aws:AWS::IAM::Role"))
+    driver = MAPPED["aws:AWS::IAM::Role"]
+    assert native_driver.READ_CONCURRENCY == 8
+    steps: list[int] = []
+    with progress.reporting(lambda: steps.append(1)):
+        found = list(driver.list_tagged(ctx, OWNER))
+    assert sorted(f.identifier["RoleName"] for f in found) == ["own-1", "own-2"]
+    assert next(f for f in found if f.identifier["RoleName"] == "own-1").properties["Tags"] == [
+        {"Key": "buldoz:address", "Value": "a"}, {"Key": "buldoz:managed-by", "Value": "store"},
+        {"Key": "buldoz:stack", "Value": "app"}]
+    assert dict(account.calls) == {"ListRoles": 1, "ListRoleTags": 12, "GetRole": 2, "ListAttachedRolePolicies": 2,
+                                   "ListRolePolicies": 2, "GetRolePolicy": 1}
+    assert len(steps) == sum(account.calls.values())
+
+
+def test_a_throttled_tag_read_stops_the_role_listing(monkeypatch):
+    """Real AWS 12-28: one ListRoleTags throttled makes the listing Partial (the
+    engine reads it again whole, 05 § observe ◆). No read starts once the
+    failure is recorded, wherever it is in item order: of the 42 roles, only
+    the reads in flight then (the other roles' tag reads are held until the
+    failure is recorded, so none finished before), no full read."""
+    from buldoz_aws import fanout
+
+    recorded = threading.Event()
+    each = fanout.each
+    monkeypatch.setattr(fanout, "each", lambda items, fn, concurrency: each(items, fn, concurrency, on_stop=recorded.set))
+    account = _iam_account(40, throttle=frozenset({"other-00"}), hold=recorded)
+    ctx = Ctx(account, INSTANCE, REGISTRY.get("aws:AWS::IAM::Role"))
+    with pytest.raises(CloudError) as raised:
+        list(MAPPED["aws:AWS::IAM::Role"].list_tagged(ctx, OWNER))
+    assert raised.value.error_class == "Throttled"
+    assert recorded.is_set()
+    assert 1 <= account.calls["ListRoleTags"] <= native_driver.READ_CONCURRENCY
+    assert set(account.calls) == {"ListRoles", "ListRoleTags"}
+
+
+def test_the_fan_out_raises_the_earliest_failure_and_runs_in_the_callers_context():
+    import contextvars
+
+    from buldoz_aws import fanout
+
+    where: contextvars.ContextVar[str] = contextvars.ContextVar("where", default="pool")
+    where.set("caller")
+    assert fanout.each(list(range(6)), lambda i: where.get(), 3) == ["caller"] * 6
+
+    recorded = threading.Event()
+    started: list[int] = []
+
+    def read(i: int) -> str:
+        started.append(i)
+        if i in (1, 2):
+            # 2 fails at once; 0 and 1 are in flight until the failure is recorded,
+            # then 1 fails too: the earliest in item order raises
+            if i == 1:
+                assert recorded.wait(timeout=30)
+            raise ValueError(i)
+        assert recorded.wait(timeout=30)
+        return where.get()
+
+    with pytest.raises(ValueError) as raised:
+        fanout.each(list(range(30)), read, 3, on_stop=recorded.set)
+    assert raised.value.args == (1,)
+    assert sorted(started) == [0, 1, 2]  # 0 finished, none of the 27 queued was started
+
+
 # --------------------------------------------------------------------------- KMS keys by owner (nightly 12-25)
 
 
@@ -2085,7 +2230,8 @@ def test_kms_owner_search_lists_the_keys_without_the_index(monkeypatch, why):
         INSTANCE, "aws:AWS::KMS::Key", {"by_owner": {"tags": tags}})
     owned = ["own-1", "own-2"] if why == "no index" else ["own-1"]
     assert sorted(item["identifier"]["KeyId"] for item in out["items"]) == owned
-    # 13 keys' tags, then the owner's matches in full: own-deleted reads as gone at its DescribeKey
+    # 13 keys' tags, then the owner's matches in full, their tags not asked again:
+    # own-deleted reads as gone at its DescribeKey
     deleted = 1 if why == "no index" else 0
-    assert dict(account.calls) == {"ListKeys": 1, "ListResourceTags": 13 + len(owned), "DescribeKey": len(owned) + deleted,
+    assert dict(account.calls) == {"ListKeys": 1, "ListResourceTags": 13, "DescribeKey": len(owned) + deleted,
                                    "GetKeyPolicy": len(owned), "GetKeyRotationStatus": len(owned)}

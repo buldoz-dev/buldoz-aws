@@ -280,7 +280,7 @@ scenarios:
 - name: list-by-owner-tags-first
   operation: list_by_owner
   description: 'tag_reads: every listed role''s tags first (ListRoleTags alone); the full read, policies included, only
-    for the role carrying the owner''s tags'
+    for the role carrying the owner''s tags, its tags not asked again'
   covers: [list.tag_reads]
   input:
     tags: {'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
@@ -325,15 +325,6 @@ scenarios:
           - Effect: Allow
             Principal: {Service: lambda.amazonaws.com}
             Action: sts:AssumeRole
-  - service: iam
-    op: ListRoleTags
-    output:
-      Tags:
-      - {Key: 'buldoz:address', Value: jobs}
-      - {Key: 'buldoz:managed-by', Value: store}
-      - {Key: 'buldoz:stack', Value: app}
-      - {Key: team, Value: platform}
-      IsTruncated: false
   - {service: iam, op: ListAttachedRolePolicies, output: {AttachedPolicies: [], IsTruncated: false}}
   - {service: iam, op: ListRolePolicies, output: {PolicyNames: [], IsTruncated: false}}
 - name: list-unreadable-foreign

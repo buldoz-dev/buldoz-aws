@@ -231,7 +231,7 @@ scenarios:
 - name: list-by-owner-tags-first
   operation: list_by_owner
   description: 'tag_reads: every listed user''s tags first (ListUserTags alone); the full read only for the user carrying
-    the owner''s tags'
+    the owner''s tags, its tags not asked again'
   covers: [list.tag_reads]
   input:
     tags: {'buldoz:managed-by': store, 'buldoz:stack': app, 'buldoz:address': jobs}
@@ -259,14 +259,6 @@ scenarios:
     output:
       User: {Path: /, UserName: deploy, UserId: AIDAEXAMPLE1234567, Arn: 'arn:aws:iam::123456789012:user/deploy',
              CreateDate: {$timestamp: '2026-01-02T03:04:05Z'}}
-  - service: iam
-    op: ListUserTags
-    output:
-      Tags:
-      - {Key: 'buldoz:address', Value: jobs}
-      - {Key: 'buldoz:managed-by', Value: store}
-      - {Key: 'buldoz:stack', Value: app}
-      IsTruncated: false
   - {service: iam, op: ListGroupsForUser, output: {Groups: [], IsTruncated: false}}
   - {service: iam, op: ListAttachedUserPolicies, output: {AttachedPolicies: [], IsTruncated: false}}
   - {service: iam, op: ListUserPolicies, output: {PolicyNames: [], IsTruncated: false}}
