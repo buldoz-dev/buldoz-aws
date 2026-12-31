@@ -105,7 +105,7 @@ properties:
   /KeyPolicy:
     classic_aliases: [policy]
     normalize:
-    - iam_policy@1
+    - iam_policy@2
     provider_computed: true  # left out: the account's default key policy (no static default)
     # A principal IAM has not propagated yet (a role created in the same run): KMS answers
     # MalformedPolicyDocumentException ("invalid principals"), Invalid (review 12-18)

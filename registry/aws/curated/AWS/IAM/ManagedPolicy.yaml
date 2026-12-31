@@ -127,7 +127,7 @@ properties:
   /PolicyDocument:
     classic_aliases: [policy]
     normalize:
-    - iam_policy@1
+    - iam_policy@2
   /Roles:
     normalize:
     - set@1

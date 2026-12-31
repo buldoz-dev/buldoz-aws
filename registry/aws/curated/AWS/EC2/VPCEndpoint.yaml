@@ -46,7 +46,7 @@ properties:
     # default is that document, so a plain (Terraform) state read from AWS equals it as is
     default: {Version: '2008-10-17', Statement: [{Action: '*', Effect: Allow, Principal: '*', Resource: '*'}]}
     normalize:
-    - iam_policy@1
+    - iam_policy@2
   /RouteTableIds:
     normalize:
     - set@1

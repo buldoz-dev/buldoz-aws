@@ -122,7 +122,7 @@ properties:
     - PolicyName
   /Policies/*/PolicyDocument:
     normalize:
-    - iam_policy@1
+    - iam_policy@2
 overrides:
   description:
     base: sha256:013f8b154068f3a3543fbc3770437638c6b44acb9e20a39b985de50d0a6bdcd4

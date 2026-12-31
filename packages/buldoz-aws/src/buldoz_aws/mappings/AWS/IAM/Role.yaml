@@ -2,7 +2,7 @@
 # PermissionsBoundary (a managed policy ARN) is set by CreateRole, changed by
 # Put/DeleteRolePermissionsBoundary, read by GetRole only (ListRoles leaves it out, so
 # listing reads each role). Policy documents come back URL-encoded (iam_json); the
-# registry normalizes them with iam_policy@1. ManagedPolicyArns (attachments) and
+# registry normalizes them with iam_policy@2. ManagedPolicyArns (attachments) and
 # Policies (inline policies) are set after the create; a program that leaves one out
 # leaves what others attached alone (AWS::IAM::ManagedPolicy attaches itself through its
 # Roles: setting both on one pair makes each the other's drift, as in Terraform).

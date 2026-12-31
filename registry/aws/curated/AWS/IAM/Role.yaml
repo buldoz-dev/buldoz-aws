@@ -153,7 +153,7 @@ properties:
   /AssumeRolePolicyDocument:
     classic_aliases: [assume_role_policy]
     normalize:
-    - iam_policy@1
+    - iam_policy@2
     # A trust policy naming another role created in the same run: IAM answers
     # MalformedPolicyDocument ("Invalid principal") until that role propagates (review 12-18)
     consistency:
@@ -191,7 +191,7 @@ properties:
     - PolicyName
   /Policies/*/PolicyDocument:
     normalize:
-    - iam_policy@1
+    - iam_policy@2
 overrides:
   description:
     base: sha256:b5e25cb84e68e85a22639cac761598c48355d6751b3ab2a3b4bba9e6468b63b0
