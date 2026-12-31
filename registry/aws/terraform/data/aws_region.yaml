@@ -1,0 +1,5 @@
+# data "aws_region" without arguments: the backend's region (with region = …, another region: not a
+# backend fact). description and endpoint are unmapped. Curated only.
+curated:
+  target:
+    backend: {id: region, name: region, region: region}

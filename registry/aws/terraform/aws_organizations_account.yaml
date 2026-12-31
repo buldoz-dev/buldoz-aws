@@ -1,0 +1,39 @@
+# aws_organizations_account → aws:AWS::Organizations::Account
+# generated: by `python -m buldoz_aws.registry.tfmap` (hashicorp/aws 6.75.0 schema: names
+# and nesting only; the native entry). curated: by hand, wins per key.
+generated:
+  target: {type: 'aws:AWS::Organizations::Account'}
+  attrs:
+    email:
+      path: [Email]
+    role_name:
+      path: [RoleName]
+    tags: {tags: true}
+  ignore: [arn, govcloud_id, id, joined_method, joined_timestamp, state, status, tags_all]
+  refs:
+    arn: [Arn]
+    email: [Email]
+    joined_method: [JoinedMethod]
+    joined_timestamp: [JoinedTimestamp]
+    role_name: [RoleName]
+    state: [State]
+    status: [Status]
+curated:
+  attrs:
+    name:
+      path: [AccountName]
+    # one parent: a one-element ParentIds list
+    parent_id:
+      path: [ParentIds, '*']
+  drop:
+    close_on_deletion: >-
+      delete behaviour only (Terraform removes the account from the organization, or closes it when true);
+      closing an account cannot be undone: protect it (prevent_destroy → protect)
+  # create-time settings CloudFormation does not model: a TODO when set
+  state_only: [create_govcloud, iam_user_access_to_billing]
+  refs:
+    id: [AccountId]
+    name: [AccountName]
+  import:
+    id: $id
+    identifier: {AccountId: $id}

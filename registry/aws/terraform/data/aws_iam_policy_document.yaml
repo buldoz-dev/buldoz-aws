@@ -1,0 +1,4 @@
+# data "aws_iam_policy_document": a pure function of its arguments, written by the converter as the
+# document itself (tf-convert § Data sources). Curated only.
+curated:
+  target: {mechanism: policy_document}

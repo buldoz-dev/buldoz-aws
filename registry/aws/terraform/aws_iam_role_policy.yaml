@@ -1,0 +1,23 @@
+# aws_iam_role_policy → aws:AWS::IAM::RolePolicy
+# generated: by `python -m buldoz_aws.registry.tfmap` (hashicorp/aws 6.75.0 schema: names
+# and nesting only; the native entry). curated: by hand, wins per key.
+generated:
+  target: {type: 'aws:AWS::IAM::RolePolicy'}
+  ignore: [id]
+curated:
+  # name_prefix stays unmapped: PolicyName is not autonamed (a TODO when set)
+  attrs:
+    name:
+      path: [PolicyName]
+    policy:
+      codec: json_string
+      path: [PolicyDocument]
+    role:
+      path: [RoleName]
+  refs:
+    id: $self.RoleName:$self.PolicyName
+    name: [PolicyName]
+    role: [RoleName]
+  import:
+    id: $role:$name
+    identifier: {PolicyName: $name, RoleName: $role}

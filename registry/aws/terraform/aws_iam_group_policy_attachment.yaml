@@ -1,0 +1,17 @@
+# aws_iam_group_policy_attachment → no generated part (curated only)
+# generated: by `python -m buldoz_aws.registry.tfmap` (hashicorp/aws 6.75.0 schema: names
+# and nesting only; the native entry). curated: by hand, wins per key.
+curated:
+  # folded into the group's ManagedPolicyArns, which becomes exclusive (a policy attached outside the
+  # program is detached); import: the group's identifier, the item checked in what the importer adopted
+  target:
+    property: [ManagedPolicyArns]
+    parent: aws_iam_group
+    parent_by: {group: name}
+    item: $policy_arn
+    exclusive: true
+    method: add_managed_policy_arn
+  ignore: [id]
+  import:
+    id: $group/$policy_arn
+    identifier: {GroupName: $group}

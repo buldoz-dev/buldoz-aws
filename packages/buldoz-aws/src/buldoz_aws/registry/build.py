@@ -21,6 +21,13 @@ Layers, in order (11 § Layers):
 - ``curated``: ``registry/aws/curated`` — one overlay per type
   (``AWS/<Service>/<Name>.yaml``) plus ``normalizers/vectors.yaml``.
 
+The Terraform map (``registry/aws/terraform``, one file per hashicorp/aws
+type, drafted by ``tfmap.py``; engine 11 § Terraform map) is compiled into
+the bundle's ``tfmap.json``: listed in the manifest's ``files``, outside the
+root, except for the ``classic_aliases`` its renames generate. The report
+records its hash and entry counts, so a stale map is caught like a stale
+bundle.
+
 Every curated value that replaces a generated one carries ``override: {base,
 reason}``; when the vendored schemas are refreshed, each override whose
 upstream value moved fails the build with ``stale_override`` (look again).
@@ -334,8 +341,37 @@ def describe(generated: Any, curated: Any, docs: Mapping[str, Mapping[str, Any]]
             describe_schema(doc["schema"], docs.get(type_name) or {})
 
 
-def result(out: Path | None = None, archive: Path | None = None) -> BuildResult:
-    return build_layers(layers(archive), ns="aws", version=VERSION, out_dir=out, skip_invalid=True)
+def tfmap_source() -> Any:
+    """The Terraform map's per-type files (``registry/aws/terraform``)."""
+    from buldoz_registry.tfmap import load_tfmap
+
+    from .tfmap import PROVIDER, TERRAFORM
+
+    return load_tfmap(PROVIDER, TERRAFORM)
+
+
+def result(out: Path | None = None, archive: Path | None = None, with_tfmap: bool = True) -> BuildResult:
+    """The build; ``with_tfmap=False``: without the Terraform map (its drafts
+    match against the entries the map has not touched: tfmap.py)."""
+    return build_layers(layers(archive), ns="aws", version=VERSION, out_dir=out, skip_invalid=True,
+                        tfmap=tfmap_source() if with_tfmap else None)
+
+
+def tfmap_report(built: BuildResult) -> dict[str, Any] | None:
+    """What the report records of the compiled map: its hash, the entries by
+    origin, and the Terraform types left out (``skip_invalid``)."""
+    from buldoz_core import canonicalize
+    from buldoz_core.hashing import digest_bytes
+
+    if built.tfmap is None:
+        return None
+    origins: dict[str, int] = {}
+    for kind in ("types", "data_sources"):
+        for entry in (built.tfmap.get(kind) or {}).values():
+            key = f"{kind}:{entry.get('origin', 'generated')}"
+            origins[key] = origins.get(key, 0) + 1
+    return {"hash": digest_bytes(canonicalize(built.tfmap)), "entries": dict(sorted(origins.items())),
+            "skipped": sorted(k for k in built.skipped if k.startswith("tfmap:"))}
 
 
 def report_of(built: BuildResult, bundle_dir: Path | None = None) -> dict[str, Any]:
@@ -365,6 +401,7 @@ def report_of(built: BuildResult, bundle_dir: Path | None = None) -> dict[str, A
             "skipped_by_reason": dict(sorted(reasons.items())),
         },
         "skipped": built.skipped,
+        "tfmap": tfmap_report(built),
         # DX audit A4: what each native type's schema leaves out of CloudFormation's
         "unserved": {t: props for t in sorted(set(DRIVERS) & set(built.entries))
                      if (props := unserved(built.entries[t]["schema"], upstream_schemas().get(t) or {}))},
@@ -401,6 +438,40 @@ def expected_root() -> str:
     return json.loads(REPORT.read_text("utf-8"))["root"]
 
 
+def expected_tfmap_hash() -> str | None:
+    """The hash of tfmap.json the report records (outside the root: a bundle
+    with the right root may still carry an older map)."""
+    return (json.loads(REPORT.read_text("utf-8")).get("tfmap") or {}).get("hash")
+
+
+def stale_tfmap(bundle: Path) -> str | None:
+    """Why the Terraform map ``bundle`` (a directory or a wheel) ships is not the
+    one the report records, or None (the root does not cover it: ``stale``
+    alone would let an older map ship)."""
+    import zipfile
+
+    from . import WHEEL_MANIFEST
+
+    if bundle.is_file() and bundle.suffix == ".whl":
+        with zipfile.ZipFile(bundle) as wheel:
+            files = json.loads(wheel.read(WHEEL_MANIFEST)).get("files") or {}
+        got = files.get("tfmap.json")
+    else:
+        got = _tfmap_hash(bundle)
+    want = expected_tfmap_hash()
+    if got == want:
+        return None
+    return (f"the Terraform map in {bundle} is stale: tfmap.json {got}, the report records {want}; rebuild with "
+            "`uv run python -m buldoz_aws.registry.build`")
+
+
+def _tfmap_hash(bundle: Path) -> str | None:
+    manifest = bundle / "manifest.json"
+    if not manifest.is_file():
+        return None
+    return (json.loads(manifest.read_text("utf-8")).get("files") or {}).get("tfmap.json")
+
+
 def ensure(out: Path = BUNDLE, report: Path | None = None) -> Path:
     """The bundle at ``out``, built first when missing or not the one the
     report records (a fresh checkout, an engine or registry change). When it
@@ -408,7 +479,8 @@ def ensure(out: Path = BUNDLE, report: Path | None = None) -> Path:
     (the test session checks it against the checked-in one instead of building
     a second time: conftest.py, test_aws_scale.py)."""
     manifest = out / "manifest.json"
-    if manifest.is_file() and json.loads(manifest.read_text("utf-8")).get("root") == expected_root():
+    if manifest.is_file() and json.loads(manifest.read_text("utf-8")).get("root") == expected_root() \
+            and _tfmap_hash(out) == expected_tfmap_hash():
         return out
     with tempfile.TemporaryDirectory(prefix="buldoz-aws-bundle-", dir=out.parent) as tmp:
         built = Path(tmp) / "bundle"
@@ -470,7 +542,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         return check()
     if args.verify:
-        why = stale(args.verify)
+        why = stale(args.verify) or stale_tfmap(args.verify)
         if why:
             print(why, file=sys.stderr)
             return 1

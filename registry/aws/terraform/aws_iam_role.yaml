@@ -1,0 +1,50 @@
+# aws_iam_role → aws:AWS::IAM::Role
+# generated: by `python -m buldoz_aws.registry.tfmap` (hashicorp/aws 6.75.0 schema: names
+# and nesting only; the native entry). curated: by hand, wins per key.
+generated:
+  target: {type: 'aws:AWS::IAM::Role'}
+  attrs:
+    assume_role_policy:
+      path: [AssumeRolePolicyDocument]
+      codec: json_string
+    description:
+      path: [Description]
+    managed_policy_arns:
+      path: [ManagedPolicyArns]
+    max_session_duration:
+      path: [MaxSessionDuration]
+    name:
+      path: [RoleName]
+    name_prefix: {autoname_prefix: true}
+    path:
+      path: [Path]
+    permissions_boundary:
+      path: [PermissionsBoundary]
+    tags: {tags: true}
+  ignore: [arn, create_date, id, tags_all, unique_id]
+  refs:
+    arn: [Arn]
+    description: [Description]
+    managed_policy_arns: [ManagedPolicyArns]
+    max_session_duration: [MaxSessionDuration]
+    name: [RoleName]
+    path: [Path]
+    permissions_boundary: [PermissionsBoundary]
+    unique_id: [RoleId]
+curated:
+  attrs:
+    # the inline_policy blocks are the role's whole inline policy set, as Policies is
+    inline_policy.name:
+      path: [Policies, '*', PolicyName]
+    inline_policy.policy:
+      codec: json_string
+      path: [Policies, '*', PolicyDocument]
+  drop:
+    force_detach_policies: >-
+      delete behaviour only (Terraform detaches the role's policies before deleting it); the native Role
+      holds its managed and inline policies in ManagedPolicyArns and Policies
+  refs:
+    id: [RoleName]
+  import:
+    id: $name
+    identifier: {RoleName: $name}

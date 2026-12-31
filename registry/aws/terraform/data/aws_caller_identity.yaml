@@ -1,0 +1,5 @@
+# data "aws_caller_identity": the account is the backend's (part of every pid); arn and user_id are
+# the caller's, not backend facts (unmapped: a TODO where referenced). Curated only.
+curated:
+  target:
+    backend: {account_id: account, id: account}

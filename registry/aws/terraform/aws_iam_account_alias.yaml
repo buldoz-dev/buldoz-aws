@@ -1,0 +1,6 @@
+# aws_iam_account_alias → no generated part (curated only)
+# generated: by `python -m buldoz_aws.registry.tfmap` (hashicorp/aws 6.75.0 schema: names
+# and nesting only; the native entry). curated: by hand, wins per key.
+curated:
+  target:
+    plain: an account setting with no CloudFormation type (aws-coverage group 2)
