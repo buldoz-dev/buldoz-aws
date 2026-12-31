@@ -1,0 +1,5 @@
+# data "aws_partition": the backend's partition; dns_suffix and reverse_dns_prefix are not backend facts
+# (unmapped). Curated only.
+curated:
+  target:
+    backend: {id: partition, partition: partition}

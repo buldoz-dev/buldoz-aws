@@ -1,0 +1,34 @@
+# aws_iam_policy → aws:AWS::IAM::ManagedPolicy
+# generated: by `python -m buldoz_aws.registry.tfmap` (hashicorp/aws 6.75.0 schema: names
+# and nesting only; the native entry). curated: by hand, wins per key.
+generated:
+  target: {type: 'aws:AWS::IAM::ManagedPolicy'}
+  attrs:
+    description:
+      path: [Description]
+    name:
+      path: [ManagedPolicyName]
+    name_prefix: {autoname_prefix: true}
+    path:
+      path: [Path]
+    policy:
+      path: [PolicyDocument]
+      codec: json_string
+    tags: {tags: true}
+  ignore: [arn, attachment_count, id, policy_id, tags_all]
+  refs:
+    arn: [PolicyArn]
+    description: [Description]
+    name: [ManagedPolicyName]
+    path: [Path]
+    policy_id: [PolicyId]
+curated:
+  drop:
+    delay_after_policy_creation_in_ms: >-
+      a wait after the create for IAM's eventual consistency; the native types retry on it themselves
+      (registry consistency rules)
+  refs:
+    id: [PolicyArn]
+  import:
+    id: $arn
+    identifier: {PolicyArn: $arn}

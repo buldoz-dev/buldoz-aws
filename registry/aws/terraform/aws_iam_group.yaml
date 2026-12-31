@@ -1,0 +1,22 @@
+# aws_iam_group → aws:AWS::IAM::Group
+# generated: by `python -m buldoz_aws.registry.tfmap` (hashicorp/aws 6.75.0 schema: names
+# and nesting only; the native entry). curated: by hand, wins per key.
+generated:
+  target: {type: 'aws:AWS::IAM::Group'}
+  attrs:
+    name:
+      path: [GroupName]
+    path:
+      path: [Path]
+  ignore: [arn, id, unique_id]
+  refs:
+    arn: [Arn]
+    name: [GroupName]
+    path: [Path]
+curated:
+  # unique_id has no native attribute (AWS::IAM::Group returns none): a reference to it stays a TODO
+  refs:
+    id: [GroupName]
+  import:
+    id: $name
+    identifier: {GroupName: $name}

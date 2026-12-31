@@ -254,9 +254,12 @@ def test_build_cli_writes_the_tracked_files_only_when_asked(monkeypatch, tmp_pat
     assert len(calls) == 2
 
 
-def _bundle_with_root(directory, root: str):
+def _bundle_with_root(directory, root: str, tfmap: str | None = None):
+    from buldoz_aws.registry import build as aws_build
+
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / "manifest.json").write_text(json.dumps({"root": root}))
+    files = {"tfmap.json": tfmap or aws_build.expected_tfmap_hash()}
+    (directory / "manifest.json").write_text(json.dumps({"root": root, "files": files}))
     return directory
 
 
@@ -284,14 +287,19 @@ def test_a_stale_bundle_is_refused(monkeypatch, tmp_path, capsys):
     assert provider.main() == 1
     assert "buldoz-aws: the registry bundle in" in capsys.readouterr().err
 
-    for name, root, code in (("good", want, 0), ("stale", "sha256:" + "1" * 64, 1)):
+    # the Terraform map is outside the root: --verify checks the hash the report records too
+    tfmap, old_map = aws_build.expected_tfmap_hash(), "sha256:" + "2" * 64
+    for name, root, files, code in (("good", want, tfmap, 0), ("stale", "sha256:" + "1" * 64, tfmap, 1),
+                                    ("old-map", want, old_map, 1)):
         wheel = tmp_path / f"buldoz_aws-{name}-py3-none-any.whl"
         with zipfile.ZipFile(wheel, "w") as archive:
-            archive.writestr(WHEEL_MANIFEST, json.dumps({"root": root}))
+            archive.writestr(WHEEL_MANIFEST, json.dumps({"root": root, "files": {"tfmap.json": files}}))
         assert bundle_root(wheel) == root
         assert aws_build.main(["--verify", str(wheel)]) == code
     assert aws_build.main(["--verify", str(_bundle_with_root(tmp_path / "fresh", want))]) == 0
-    assert "is stale" in capsys.readouterr().err
+    assert aws_build.main(["--verify", str(_bundle_with_root(tmp_path / "old-map", want, old_map))]) == 1
+    err = capsys.readouterr().err
+    assert "is stale" in err and "Terraform map" in err
 
 
 def test_classic_aliases_of_the_native_types(tmp_path):

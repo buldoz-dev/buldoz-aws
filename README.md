@@ -32,6 +32,7 @@ types), by the generic Cloud Control tier otherwise (~1,700 types;
 | `registry/upstream/cloudformation-archive` | the whole CloudFormation schema archive, used verbatim, pinned by digest in `SOURCES.json` and fetched on first build (not tracked: `buldoz_aws/registry/inputs.py`) |
 | `registry/aws/generated-report.json` | root, counts and skipped types of the registry build (checked; the bundle is not) |
 | `registry/aws/curated` | curated overlays (ownership, composites, normalizers, front-end method names: [docs/plan/m2-aws.md § Method names](docs/plan/m2-aws.md#method-names)) |
+| `registry/aws/terraform` | the **Terraform map** (tfmap): one file per hashicorp/aws type (`data/` for data sources), a `generated:` part drafted by `python -m buldoz_aws.registry.tfmap` from the recorded schema and the native entry, a `curated:` part by hand; compiled into the bundle's `tfmap.json` (outside the root), read by `bdz convert` and `bdz import terraform` (engine 11 § Terraform map, docs/plan/tf-convert.md) |
 | `registry/upstream/tfplugin` | hashicorp/aws's recorded schema answers (MPL-2.0, `NOTICE.md`), the tfaws generated layer |
 | `registry/tfaws` | tfaws: curated layer (the M2 type set), overlay base, provider pin (`buldoz.lock`), build report |
 | `conformance/aws` | the full AWS suite, on Floci (or real AWS: `BULDOZ_TEST_REAL_AWS=1`): contract kit, engine lifecycle, drift, rebuild, credentials, secrets, Cloud Control, faults |
@@ -92,7 +93,8 @@ in: the test session builds it when it is missing or stale (`conftest.py`),
 and a wheel build needs it built first. A stale bundle cannot run or ship: the
 provider refuses to start from a checkout whose bundle is not the build the
 report records (rebuild it), and CI checks that the wheel carries that build
-(`--verify`). A change to the registry sources, the
+(`--verify`; the Terraform map too: it is outside the root, so the report
+records its hash). A change to the registry sources, the
 importer or the build tool that moves the bundle's root fails the tests until
 `registry/aws/generated-report.json` is regenerated and its diff reviewed.
 

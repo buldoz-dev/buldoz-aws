@@ -5,8 +5,8 @@
     "sha256": "d2a10c8b155321786ceb5324f29530f47cfd04b15b7bcd1a75ba54319af4ffb8"
   },
   "bundle": {
-    "bytes": 32917611,
-    "files": 1727
+    "bytes": 32923446,
+    "files": 1728
   },
   "counts": {
     "bulk": 1315,
@@ -26,7 +26,7 @@
     },
     "types": 1723
   },
-  "root": "sha256:1155eda74ceb4d2f04b646b15738baffd3442d72dd3bd4abc3027192558393d4",
+  "root": "sha256:9e62a484922ed29fbed561041c707a765c66168745579dbda391c8ba7d4a6149",
   "skipped": {
     "aws:AWS::AmazonMQ::ConfigurationAssociation": [
       "no read handler"
@@ -328,6 +328,14 @@
     "aws:Alexa::ASK::Skill": [
       "no create handler (non-provisionable)"
     ]
+  },
+  "tfmap": {
+    "entries": {
+      "data_sources:curated": 4,
+      "types:curated": 8
+    },
+    "hash": "sha256:0a93bb7591ac05517c9edc831eb2ec7c3e0a49559f12b251236e9cc9881cb2a0",
+    "skipped": []
   },
   "unserved": {
     "aws:AWS::CodeBuild::Project": [

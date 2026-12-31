@@ -1,0 +1,17 @@
+# aws_iam_role_policy_attachment → no generated part (curated only)
+# generated: by `python -m buldoz_aws.registry.tfmap` (hashicorp/aws 6.75.0 schema: names
+# and nesting only; the native entry). curated: by hand, wins per key.
+curated:
+  # folded into the role's ManagedPolicyArns, which becomes exclusive (a policy attached outside the
+  # program is detached); import: the role's identifier, the item checked in what the importer adopted
+  target:
+    property: [ManagedPolicyArns]
+    parent: aws_iam_role
+    parent_by: {role: name}
+    item: $policy_arn
+    exclusive: true
+    method: add_managed_policy_arn
+  ignore: [id]
+  import:
+    id: $role/$policy_arn
+    identifier: {RoleName: $role}
