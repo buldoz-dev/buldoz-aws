@@ -670,7 +670,9 @@ item (after `where`), only the read calls named there (in `read.calls` order, `i
 from `identifier`, or the seed for `as`) and evaluates the tag property: an item
 without every wanted tag is skipped before its full read; a NotFound there skips it;
 a Forbidden leaves the decision to the full read (and `unreadable`). The full reads
-then proceed as in step 3, and the wanted tags are checked again on the result; `children` fails `Invalid`/`NoChildren`. Without
+then proceed as in step 3, except that the calls named in `tag_reads` are not made
+again: their answers stand (◆ real AWS 12-28: one call less per owned object, of IAM
+listings an account-wide throttle refused); the wanted tags are checked again on the result; `children` fails `Invalid`/`NoChildren`. Without
 `list`, `list` fails `Invalid`/`NoListApi`.
 
 **`owned`** is not interpreted by the driver: the provider shell may answer

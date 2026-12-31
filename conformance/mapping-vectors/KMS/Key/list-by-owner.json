@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "Without the tag index (an emulator, tag:GetResources denied): ListKeys says no state, so every key of the account costs a ListResourceTags, the pending-deletion ones too (list.tag_reads); a key carrying the owner's tags is read in full, and one pending deletion reads as gone there (skipped)",
+  "description": "Without the tag index (an emulator, tag:GetResources denied): ListKeys says no state, so every key of the account costs a ListResourceTags, the pending-deletion ones too (list.tag_reads); a key carrying the owner's tags is read in full (its tags not asked again), and one pending deletion reads as gone there (skipped)",
   "covers": [
     "list.tag_reads"
   ],
@@ -209,32 +209,6 @@
         "output": {
           "KeyRotationEnabled": false,
           "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
-        }
-      }
-    },
-    {
-      "service": "kms",
-      "op": "ListResourceTags",
-      "params": {
-        "KeyId": "1234abcd-12ab-34cd-56ef-1234567890ab"
-      },
-      "response": {
-        "output": {
-          "Tags": [
-            {
-              "TagKey": "buldoz:address",
-              "TagValue": "jobs"
-            },
-            {
-              "TagKey": "buldoz:managed-by",
-              "TagValue": "store"
-            },
-            {
-              "TagKey": "buldoz:stack",
-              "TagValue": "app"
-            }
-          ],
-          "Truncated": false
         }
       }
     }

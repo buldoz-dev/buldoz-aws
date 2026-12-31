@@ -296,6 +296,8 @@ queues read one by one took 2.7 s of a 4.3 s plan):
   first for every listed object; the full read only for the objects carrying
   the owner's tags (a tag read that is Forbidden leaves the decision to the
   full read and `unreadable`). Floci, 326 queues, 2 owned: 0.9 s → 0.3 s.
+  The full read does not make the tag calls again (real AWS 12-28: an IAM
+  role listing throttled; one call less per owned role).
 - `owned: {resource_type, call?, identifier}`: where the provider trusts the
   Tagging API's index for the type (`tagindex.complete_for` under
   `BULDOZ_AWS_OWNED_TYPES`: the verified types against AWS, none on an

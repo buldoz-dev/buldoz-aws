@@ -45,10 +45,7 @@ def _require_local_endpoint() -> None:
         raise RuntimeError(f"BULDOZ_TEST_FLOCI_ENDPOINT must be a local Floci URL, got {ENDPOINT!r}")
 
 
-@pytest.fixture(autouse=True)
-def _enabled(request):
-    if request.node.get_closest_marker("offline"):
-        return
+def _skip_unless_enabled() -> None:
     if not ENABLED:
         pytest.skip("tfaws: set BULDOZ_TEST_TFAWS=1 (installs hashicorp/aws, 174 MB download once) "
                     "and BULDOZ_TEST_FLOCI_ENDPOINT")
@@ -56,6 +53,13 @@ def _enabled(request):
         pytest.skip("tfaws on real AWS is tf-aws step 7 (the nightly), not here")
     if not ENDPOINT:
         pytest.skip("tfaws: no Floci (BULDOZ_TEST_FLOCI_ENDPOINT)")
+
+
+@pytest.fixture(autouse=True)
+def _enabled(request):
+    if request.node.get_closest_marker("offline"):
+        return
+    _skip_unless_enabled()
     _require_local_endpoint()
 
 
@@ -89,7 +93,12 @@ def built() -> None:
 
 @pytest.fixture(scope="session")
 def tfaws() -> Path:
-    """The installed provider; the bundle and overlay built."""
+    """The installed provider; the bundle and overlay built. Skipped as ``_enabled``
+    skips: a session fixture is set up before a function's autouse one, so without
+    this check a run without ``BULDOZ_TEST_TFAWS`` (ci.yml's test job) still asked
+    the registry and github.com for hashicorp/aws before skipping, and failed on a
+    github.com timeout (buldoz-aws#61, 12-29)."""
+    _skip_unless_enabled()
     built()
     return installed()
 
