@@ -24,6 +24,14 @@ sources under `data/`.
   targets (parent, `parent_by`, item, exclusivity, method), `plain` and
   mechanism decisions, `drop` reasons, `state_only`.
 
+`_provider.yaml` holds the provider-level keys, curated only:
+`account_from` (tf-import ◆6), how `bdz import terraform` reads a
+provider's account from its resources' `arn` when the state has no
+`aws_caller_identity`, and `exclude`, the types whose `arn` names another
+account's object (an argument such as an event target's target; a
+subscription under the topic owner's account). `test_tfmap.py` checks that
+every `arn` argument in the recorded schema is excluded.
+
 The registry build compiles the files into the bundle's `tfmap.json`,
 listed in the manifest's `files` and **outside the root**: editing the map
 moves no program's pin. The exception is the `classic_aliases` its

@@ -330,8 +330,10 @@ def render(tf_type: str, existing: str | None) -> str:
 
 
 def files(directory: Path = TERRAFORM) -> list[Path]:
-    """The resource type files (data sources are curated only)."""
-    return sorted(p for p in directory.glob("*.yaml") if not p.stem.upper().startswith(("README", "SOURCES")))
+    """The resource type files (data sources are curated only; ``_provider.yaml``,
+    the provider-level keys, is curated only too)."""
+    return sorted(p for p in directory.glob("*.yaml")
+                  if not p.stem.startswith("_") and not p.stem.upper().startswith(("README", "SOURCES")))
 
 
 def write(types: list[str], directory: Path = TERRAFORM) -> list[Path]:

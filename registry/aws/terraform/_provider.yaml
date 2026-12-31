@@ -1,0 +1,31 @@
+# Provider-level keys of the hashicorp/aws map (engine 11 § Terraform map,
+# provider-level keys; tf-import ◆6). Curated, no generated part.
+#
+# account_from: for `bdz import terraform`'s account keys when the state
+# holds no aws_caller_identity, a resource's `arn` names the account its
+# object lives in, which is the account its provider targets. IAM ARNs have
+# an empty region (arn:aws:iam::<account>:role/x): the format reads an empty
+# $region. An ARN with no account (an S3 bucket's, arn:aws:s3:::bucket) is no
+# answer. Every answer for one account key must agree, or the importer asks
+# for the key by hand.
+#
+# Organizations ARNs carry the management account
+# (arn:aws:organizations::<management>:account/o-…/<member id>), not the
+# member's. That is right for the types only the management account can
+# create (aws_organizations_account, _organization, _delegated_administrator):
+# their provider targets the management account.
+account_from:
+  attr: arn
+  format: arn:$partition:$service:$region:$account:$resource
+  # The types whose `arn` names no account of their own:
+  exclude:
+    # an argument naming another object (test_tfmap.py checks every
+    # required or optional-only `arn` of the recorded schema is here)
+    - aws_cloudwatch_event_target           # the target (often another account's event bus)
+    - aws_lakeformation_resource            # the registered location
+    - aws_notifications_channel_association # the channel
+    - aws_sns_topic_data_protection_policy  # the topic (possibly another account's)
+    - aws_sns_topic_policy                  # the topic (possibly another account's)
+    # an ARN under the owner of another account's parent
+    - aws_sns_topic_subscription            # the topic owner's account
+    - aws_organizations_policy              # the management account, also when a delegated administrator manages it

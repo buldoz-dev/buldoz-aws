@@ -6,6 +6,7 @@ root), and the entries bdz convert and bdz import terraform rely on."""
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 
 import pytest
@@ -25,7 +26,7 @@ def compiled() -> dict:
     doc = bundle.tfmap()
     assert doc is not None, "the aws bundle carries no tfmap.json"
     return {"types": doc.types, "data_sources": doc.data_sources, "unusable": doc.unusable,
-            "provider": doc.provider, "bundle": bundle}
+            "provider": doc.provider, "account_from": doc.account_from, "bundle": bundle, "tfmap": doc}
 
 
 def test_generated_parts_are_current():
@@ -39,6 +40,7 @@ def test_every_file_is_in_the_bundle(compiled):
     data = {p.stem for p in (tfmap.TERRAFORM / "data").glob("*.yaml")}
     assert compiled["provider"] == "hashicorp/aws"
     assert set(compiled["types"]) == files
+    assert "_provider" not in files  # the provider-level keys, curated only
     assert set(compiled["data_sources"]) == data
     assert compiled["unusable"] == {}
     assert set(IAM_STACK) <= files
@@ -120,6 +122,108 @@ def test_data_sources(compiled):
     data = compiled["data_sources"]
     assert data["aws_iam_policy_document"]["target"] == {"mechanism": "policy_document"}
     assert data["aws_caller_identity"]["target"] == {"backend": {"account_id": "account", "id": "account"}}
+
+
+# --------------------------------------------------------------------------- account_from (tf-import ◆6)
+
+ACCT = {"management": "000000000001", "member": "000000000002", "other": "000000000003"}
+
+
+def test_account_from_reads_the_arn(compiled):
+    """The account in an ARN, empty regions (IAM, Organizations) included;
+    an ARN without an account (S3) is no answer."""
+    from buldoz_engine.tfimport import parse_account
+
+    rule = compiled["account_from"]
+    assert (rule["attr"], rule["format"]) == ("arn", "arn:$partition:$service:$region:$account:$resource")
+    m, n = ACCT["management"], ACCT["member"]
+    assert parse_account(rule, f"arn:aws:iam::{n}:role/admin") == n
+    assert parse_account(rule, f"arn:aws:iam::{n}:policy/team/read") == n
+    assert parse_account(rule, f"arn:aws-us-gov:iam::{n}:group/ops") == n
+    assert parse_account(rule, f"arn:aws-cn:sqs:cn-north-1:{n}:jobs") == n
+    assert parse_account(rule, f"arn:aws:logs:eu-west-3:{n}:log-group:/app:*") == n
+    # an Organizations ARN names the management account, the account
+    # creating aws_organizations_account (only it can)
+    assert parse_account(rule, f"arn:aws:organizations::{m}:account/o-abc123/{n}") == m
+    assert parse_account(rule, "arn:aws:s3:::bucket") is None
+
+
+def test_account_from_excludes_arn_arguments(compiled):
+    """Every type whose `arn` is an argument (it names another object) is
+    excluded, by the recorded hashicorp/aws schema; an optional and computed
+    `arn` is the object's own (deprecated input)."""
+    recording = json.loads(gzip.open(tfmap.recording_path()).read())
+    schemas = recording["GetProviderSchema"]["resource_schemas"]
+    arguments = {t for t, s in schemas.items() for a in s["block"].get("attributes", [])
+                 if a["name"] == "arn" and not a.get("computed")}
+    exclude = set(compiled["account_from"]["exclude"])
+    assert arguments and arguments <= exclude
+    assert exclude <= set(schemas)  # no stale name
+    assert not exclude & set(compiled["types"])  # the mapped types answer
+
+
+def test_account_keys_of_a_member_account_stack(compiled):
+    """bdz import terraform fills every account key of an organization
+    member account stack from the resources' ARNs, without
+    aws_caller_identity: the management provider from the account it
+    created, the member's (an assume_role alias) from its IAM objects; an
+    event target pointing at a third account is excluded."""
+    from buldoz_engine.tfimport import accounts, import_state, parse_state
+
+    aws, member = 'provider["registry.terraform.io/hashicorp/aws"]', 'provider["registry.terraform.io/hashicorp/aws"].member'
+    m, n, o = ACCT["management"], ACCT["member"], ACCT["other"]
+
+    def res(type_, name, attrs, provider=member):
+        return {"mode": "managed", "type": type_, "name": name, "provider": provider,
+                "instances": [{"schema_version": 0, "sensitive_attributes": [], "attributes": attrs}]}
+
+    state = {"version": 4, "terraform_version": "1.9.8", "serial": 1, "lineage": "00000000-aaaa", "outputs": {},
+             "resources": [
+                 res("aws_organizations_account", "member", {"id": n, "name": "member", "arn":
+                     f"arn:aws:organizations::{m}:account/o-abc123/{n}"}, aws),
+                 res("aws_iam_role", "admin", {"id": "admin", "name": "admin", "arn": f"arn:aws:iam::{n}:role/admin"}),
+                 res("aws_iam_policy", "read", {"id": f"arn:aws:iam::{n}:policy/read", "name": "read",
+                                                "arn": f"arn:aws:iam::{n}:policy/read"}),
+                 res("aws_iam_group", "ops", {"id": "ops", "name": "ops", "arn": f"arn:aws:iam::{n}:group/ops"}),
+                 res("aws_iam_role_policy", "inline", {"id": "admin:inline", "role": "admin", "name": "inline"}),
+                 res("aws_iam_role_policy_attachment", "read", {"id": "admin-x", "role": "admin",
+                                                                "policy_arn": f"arn:aws:iam::{n}:policy/read"}),
+                 res("aws_iam_group_policy_attachment", "read", {"id": "ops-x", "group": "ops",
+                                                                 "policy_arn": f"arn:aws:iam::{n}:policy/read"}),
+                 res("aws_iam_account_alias", "alias", {"id": "member-alias", "account_alias": "member-alias"}),
+                 res("aws_cloudwatch_event_target", "forward", {"arn": f"arn:aws:events:eu-west-3:{o}:event-bus/hub",
+                                                                "rule": "r", "target_id": "hub"}),
+             ]}
+
+    def node(address, type_, backend="aws.member"):
+        return [{"address": address, "type": type_, "backend": backend}]
+
+    address_map = {
+        "address_map_version": 1, "source": {"root": ".", "sources_hash": "sha256:" + "0" * 64}, "stack": "demo",
+        "accounts": {"aws.default": "management_account", "aws.member": "member_account",
+                     "tfaws.member": "member_account"},
+        "entries": sorted([
+            {"tf": "aws_organizations_account.member", "nodes": node("member", "aws:AWS::Organizations::Account",
+                                                                      "aws.default")},
+            {"tf": "aws_iam_role.admin", "nodes": node("admin", "aws:AWS::IAM::Role")},
+            {"tf": "aws_iam_policy.read", "nodes": node("read", "aws:AWS::IAM::ManagedPolicy")},
+            {"tf": "aws_iam_group.ops", "nodes": node("ops", "aws:AWS::IAM::Group")},
+            {"tf": "aws_iam_role_policy.inline", "property_of": {"address": "admin", "path": ["Policies"]}},
+            {"tf": "aws_iam_role_policy_attachment.read",
+             "property_of": {"address": "admin", "path": ["ManagedPolicyArns"], "item": "$policy_arn"}},
+            {"tf": "aws_iam_group_policy_attachment.read",
+             "property_of": {"address": "ops", "path": ["ManagedPolicyArns"], "item": "$policy_arn"}},
+            {"tf": "aws_iam_account_alias.alias", "nodes": node("alias", "tfaws:aws_iam_account_alias",
+                                                                 "tfaws.member")},
+            {"tf": "aws_cloudwatch_event_target.forward", "skip": "not in this test"},
+        ], key=lambda e: e["tf"]),
+    }
+    result = import_state(parse_state(state), address_map, {"aws": compiled["bundle"]})
+    got = {a.key: a for a in accounts(result, address_map, {"hashicorp/aws": compiled["tfmap"]})}
+    assert {k: (a.account, a.problem) for k, a in got.items()} == {
+        "management_account": (m, None), "member_account": (n, None)}
+    assert got["management_account"].sources == ("aws_organizations_account.member",)
+    assert got["member_account"].sources == ("aws_iam_group.ops", "aws_iam_policy.read", "aws_iam_role.admin")
 
 
 def test_renames_generate_classic_aliases(compiled):
